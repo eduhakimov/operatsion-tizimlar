@@ -1,0 +1,574 @@
+<!--meta
+{
+  "lead": "Birinchi laboratoriya — «yangi shahar bilan tanishuv» kuni. Windows 11 ish stolining aniq simulyatorida 10 ta missiyani bajarasiz: Start menyusi, fayl boshqaruvchisi, sozlamalar, buyruqlar satri va vazifalar dispetcheri bilan ishlaysiz, OT versiyasi va kompyuter nomini topasiz. Keyin xuddi shu ishlarni haqiqiy kompyuterda takrorlab, hisobot tayyorlaysiz. Python’da esa <code>systeminfo</code> chiqishini tahlil qiluvchi va kichik buyruq qobig‘ini yozasiz.",
+  "goals": [
+    "OT interfeysining asosiy elementlarini (ish stoli, vazifalar paneli, Start, bildirishnomalar maydoni, oynalar) nomlay va ishlata olasiz",
+    "grafik (GUI) va buyruqlar satri (CLI) interfeyslarini farqlab, bitta vazifani ikkala usulda bajara olasiz",
+    "OT nomi, versiyasi, build raqami, kompyuter nomi va apparat xususiyatlarini Settings, winver va systeminfo orqali aniqlay olasiz",
+    "fayl boshqaruvchisida papka yarata, fayl kengaytmalarini ko‘rsata va yo‘llarni (path) o‘qiy olasiz",
+    "asosiy qaynoq tugmalar (Win+E, Win+I, Win+R, Ctrl+Shift+Esc, Alt+Tab) bilan ishlay olasiz",
+    "Task Manager orqali jarayonni topib, uni tugata olasiz"
+  ],
+  "z": "Shahar bilan tanishuv",
+  "pyto": "Laboratoriya qoidasi: har bir amalni <b>ikki yo‘l</b> bilan bajarishga harakat qiling — sichqoncha bilan (GUI) va klaviatura/buyruq bilan (CLI). Masalan, versiyani Settings’da ham, <code>winver</code> buyrug‘i bilan ham toping. Shunda OT qanday «gapirishini» tezroq tushunasiz."
+}
+-->
+<div class="hook"><b class="q">Kompyuter yoniq, lekin siz uni qanchalik bilasiz?</b><p>Ko‘pchilik Windows’dan yillar davomida foydalanadi, lekin «kompyuteringizda qaysi Windows versiyasi o‘rnatilgan?» degan savolga javob bera olmaydi. Texnik yordam xodimi, administrator yoki dasturchi uchun bu — birinchi savol: drayver, dastur yoki yangilanish shu javobga bog‘liq. Bugun OT bilan «rasmiy tanishamiz»: uning yuzini (interfeys), pasportini (versiya, build, kompyuter nomi) va ichki dunyosini (jarayonlar) ko‘ramiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="8 ta atama"><script type="application/json">
+  [
+   {"t":"Foydalanuvchi interfeysi (UI)","d":"Inson va kompyuter o‘rtasidagi muloqot usuli: nimani ko‘rasiz va qanday buyruq berasiz."},
+   {"t":"GUI (Graphical User Interface)","d":"Grafik interfeys: oynalar, ikonkalar, menyular, sichqoncha ko‘rsatkichi (WIMP). Windows Explorer, GNOME, macOS Finder."},
+   {"t":"CLI (Command Line Interface)","d":"Buyruqlar satri: buyruqni matn bilan yozasiz, javobni matn ko‘rinishida olasiz. cmd, PowerShell, bash."},
+   {"t":"Ish stoli (desktop)","d":"OT yuklangandan keyin ochiladigan asosiy ekran: fon rasmi, ikonkalar, oynalar joylashadigan maydon."},
+   {"t":"Vazifalar paneli (taskbar)","d":"Ekran pastidagi panel: Start tugmasi, qidiruv, mahkamlangan va ochiq dasturlar, bildirishnomalar maydoni (soat, Wi-Fi, til)."},
+   {"t":"Fayl boshqaruvchisi (File Explorer)","d":"Fayl va papkalarni ko‘rish, yaratish, nusxalash, ko‘chirish va o‘chirish uchun GUI dastur. Win + E."},
+   {"t":"Build (yig‘ma) raqami","d":"OTning aniq ichki versiyasi, masalan 26100.2314. Bir xil «24H2» versiyada ham yangilanishlar bilan build o‘zgaradi."},
+   {"t":"Qaynoq tugmalar (hotkeys)","d":"Amalni tez bajaruvchi tugmalar birikmasi: Win + I — sozlamalar, Ctrl + Shift + Esc — Task Manager."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <p>OT bilan muloqot qilishning bir necha turi bor. Bir xil vazifani turli interfeyslar orqali bajarish mumkin — farqi tezlik, o‘rganish qulayligi va avtomatlashtirish imkoniyatida.</p>
+  <div class="table-wrap"><div class="cap">1.1-jadval. Interfeys turlari</div>
+  <table><thead><tr><th>Turi</th><th>Misollar</th><th>Kuchli tomoni</th><th>Zaif tomoni</th></tr></thead><tbody>
+    <tr><td><b>GUI</b> — grafik</td><td>Windows ish stoli, GNOME, macOS</td><td>O‘rganish oson, vizual</td><td>Takroriy ishlarni avtomatlashtirish qiyin, ko‘p resurs talab qiladi</td></tr>
+    <tr><td><b>CLI</b> — buyruqlar satri</td><td>cmd, PowerShell, bash, zsh</td><td>Tez, skript bilan avtomatlashtiriladi, masofadan (SSH) ishlaydi</td><td>Buyruqlarni bilish kerak, xato qilish oson</td></tr>
+    <tr><td><b>TUI</b> — matnli «oynalar»</td><td><code>htop</code>, <code>nano</code>, BIOS sozlamalari</td><td>Grafikasiz serverda ham qulay</td><td>Imkoniyatlari cheklangan</td></tr>
+    <tr><td><b>Sensorli</b></td><td>Android, iOS, planshet rejimi</td><td>Tabiiy imo-ishoralar</td><td>Aniq ish (masalan, kod yozish) noqulay</td></tr>
+    <tr><td><b>Ovozli</b></td><td>Siri, Google Assistant</td><td>Qo‘l band bo‘lsa ham ishlaydi</td><td>Shovqinda va murakkab buyruqlarda xato qiladi</td></tr>
+  </tbody></table></div>
+  <div class="table-wrap"><div class="cap">1.2-jadval. Bir xil vazifa — ikki interfeys</div>
+  <table><thead><tr><th>Vazifa</th><th>GUI (Windows 11)</th><th>CLI (cmd)</th></tr></thead><tbody>
+    <tr><td>OT versiyasini bilish</td><td>Settings → System → About</td><td><code>ver</code>, <code>winver</code>, <code>systeminfo</code></td></tr>
+    <tr><td>Kompyuter nomi</td><td>Settings → System → About → Device name</td><td><code>hostname</code></td></tr>
+    <tr><td>Papka yaratish</td><td>Explorer → New → Folder</td><td><code>mkdir OT_lab1</code></td></tr>
+    <tr><td>Papka ichini ko‘rish</td><td>Explorer’da ochish</td><td><code>dir</code></td></tr>
+    <tr><td>Jarayonlar ro‘yxati</td><td>Task Manager (Ctrl + Shift + Esc)</td><td><code>tasklist</code></td></tr>
+    <tr><td>Dasturni majburan yopish</td><td>Task Manager → End task</td><td><code>taskkill /IM notepad.exe</code></td></tr>
+  </tbody></table></div>
+  <div class="w-tf" data-title="Isinish: 4 ta fikr"><script type="application/json">
+  [{"s":"Windows 11 da <code>ver</code> buyrug‘i «Version 10.0…» deb chiqaradi.","a":true,"e":"Windows 10 va 11 ning ichki yadro versiyasi 10.0; ularni build raqami farqlaydi (Windows 11 — 22000 va undan yuqori)."},
+   {"s":"Linux serverlarda grafik interfeys bo‘lmasa, OT to‘liq ishlamaydi.","a":false,"e":"Serverlarning katta qismi faqat CLI bilan ishlaydi — GUI shart emas."},
+   {"s":"Ctrl + Shift + Esc vazifalar dispetcherini to‘g‘ridan-to‘g‘ri ochadi.","a":true,"e":"Ctrl + Alt + Del esa avval xavfsizlik ekranini ochadi."},
+   {"s":"GUI’da bajariladigan hamma ishni CLI’da ham bajarish mumkin.","a":true,"e":"Deyarli hammasini: Windows’da PowerShell, Linux’da bash orqali. Aksincha esa doim ham emas."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="OT interfeysi bilan tanishish" data-sub="1-laboratoriya">
+  <h2>Operatsion tizim bilan tanishish va uning interfeysi</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Ish maqsadi</h4><p style="margin:0">Windows 11 interfeysining asosiy elementlarini o‘rganish; OT haqidagi ma’lumotlarni GUI va CLI vositalari bilan aniqlash; fayl boshqaruvchisi, sozlamalar, buyruqlar satri va vazifalar dispetcheri bilan dastlabki ko‘nikmalarni hosil qilish.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">Windows 10/11 o‘rnatilgan kompyuter (yoki virtual mashina); Settings, File Explorer, Command Prompt, Task Manager, Notepad; ushbu sahifadagi Windows simulyatori va Python topshiriqlari.</p></div>
+  </div>
+
+  <h3>Bajarish tartibi (haqiqiy kompyuterda)</h3>
+  <ol class="steps">
+    <li><div class="st-title">Tizimga kiring va ish stolini o‘rganing</div><p>Ish stoli, vazifalar paneli, Start tugmasi, qidiruv, bildirishnomalar maydoni (soat, til, Wi-Fi, ovoz) qayerda joylashganini toping. Ekran rasmini oling: <b>Win + Shift + S</b>.</p></li>
+    <li><div class="st-title">OT pasportini aniqlang (GUI)</div><p><b>Win + I</b> → System → About. Device name, Processor, Installed RAM, System type, Edition, Version, OS build qatorlarini jadvalga yozing.</p></li>
+    <li><div class="st-title">OT pasportini aniqlang (CLI)</div><p><b>Win + R</b> → <code>cmd</code> → Enter. Buyruqlarni bajaring: <code>ver</code>, <code>hostname</code>, <code>whoami</code>, <code>winver</code>, <code>systeminfo</code>. Natijalarni GUI’dagi ma’lumotlar bilan solishtiring.</p></li>
+    <li><div class="st-title">Fayl boshqaruvchisi</div><p><b>Win + E</b>. Documents ichida <code>OT_lab1</code> papkasini yarating. View → Show → <b>File name extensions</b> ni yoqing — fayllarning <code>.docx</code>, <code>.exe</code> kabi kengaytmalari ko‘rinadi. Manzil satrini bosib, to‘liq yo‘lni (masalan, <code>C:\Users\Talaba\Documents\OT_lab1</code>) yozib oling.</p></li>
+    <li><div class="st-title">Ko‘rinishni sozlang</div><p>Settings → Personalization → Colors → <b>Choose your mode</b>: Dark. Keyin o‘zingizga qulay rejimga qaytaring.</p></li>
+    <li><div class="st-title">Vazifalar dispetcheri</div><p>Notepad’ni oching. <b>Ctrl + Shift + Esc</b> → Processes. Eng ko‘p xotira ishlatayotgan 3 ta jarayonni yozing. Notepad’ni tanlab, <b>End task</b> bosing.</p></li>
+    <li><div class="st-title">Qaynoq tugmalarni sinang</div><p>Alt + Tab, Win + D, Win + L, Win + Tab, Win + V (bufer tarixi) — har birining natijasini bir jumla bilan yozing.</p></li>
+  </ol>
+
+  <h3>Simulyator: Windows 11 ish stoli</h3>
+  <p>Bu — Windows 11 ish stolining soddalashtirilgan, lekin aniq nusxasi. Oynalarni sarlavhasidan ushlab surish, bir nechta oynani ochish, papka yaratish, buyruq yozish mumkin. O‘ng (yoki past)dagi missiyalarni bajaring — bajarilgani avtomatik belgilanadi.</p>
+
+  <div id="a01-win">
+    <style>
+      #a01-win{display:grid;grid-template-columns:1fr 270px;gap:12px}
+      @media (max-width:860px){#a01-win{grid-template-columns:1fr}}
+      #a01-win .a01-scr{position:relative;height:470px;border-radius:14px;overflow:hidden;font:13px "Segoe UI",var(--f-body);color:#1F2937;background:radial-gradient(circle at 70% 40%,#7DD3FC 0,#2563EB 35%,#1E3A8A 70%,#0B1736 100%);user-select:none}
+      #a01-win .a01-scr.dk{color:#E5E7EB}
+      #a01-win .a01-icons{position:absolute;left:10px;top:10px;display:grid;gap:10px}
+      #a01-win .a01-di{width:74px;text-align:center;color:#fff;font-size:12px;cursor:pointer;padding:4px;border-radius:6px;text-shadow:0 1px 2px #000}
+      #a01-win .a01-di:hover{background:rgba(255,255,255,.18)}
+      #a01-win .a01-di .ik{font-size:30px;display:block}
+      #a01-win .a01-tb{position:absolute;left:0;right:0;bottom:0;height:44px;background:rgba(243,244,246,.92);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;gap:4px;border-top:1px solid rgba(0,0,0,.08)}
+      #a01-win .dk .a01-tb{background:rgba(31,41,55,.92);border-color:rgba(255,255,255,.08)}
+      #a01-win .a01-tbb{width:38px;height:36px;border-radius:6px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:19px;position:relative;color:inherit}
+      #a01-win .a01-tbb:hover{background:rgba(0,0,0,.08)}#a01-win .dk .a01-tbb:hover{background:rgba(255,255,255,.1)}
+      #a01-win .a01-tbb.run:after{content:"";position:absolute;bottom:2px;left:14px;width:10px;height:3px;border-radius:2px;background:#2563EB}
+      #a01-win .a01-logo{display:grid;grid-template-columns:8px 8px;gap:2px}
+      #a01-win .a01-logo i{width:8px;height:8px;background:#0EA5E9;display:block}
+      #a01-win .a01-tray{position:absolute;right:10px;top:0;height:44px;display:flex;align-items:center;gap:10px;font-size:12px}
+      #a01-win .a01-tray .t{text-align:right;line-height:1.2}
+      #a01-win .a01-start{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);width:min(440px,92%);background:rgba(243,244,246,.97);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:14px;display:none;z-index:900}
+      #a01-win .dk .a01-start{background:rgba(31,41,55,.97)}
+      #a01-win .a01-start.on{display:block}
+      #a01-win .a01-search{width:100%;box-sizing:border-box;padding:7px 10px;border-radius:16px;border:1px solid rgba(0,0,0,.15);margin-bottom:10px;background:#fff;color:#111}
+      #a01-win .a01-pins{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+      #a01-win .a01-pin{text-align:center;padding:8px 2px;border-radius:6px;cursor:pointer;font-size:11.5px}
+      #a01-win .a01-pin:hover{background:rgba(0,0,0,.07)}#a01-win .dk .a01-pin:hover{background:rgba(255,255,255,.08)}
+      #a01-win .a01-pin .ik{display:block;font-size:24px;margin-bottom:3px}
+      #a01-win .a01-sfoot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid rgba(0,0,0,.1)}
+      #a01-win .a01-w{position:absolute;width:min(560px,94%);height:310px;background:#F9FAFB;border-radius:8px;box-shadow:0 12px 36px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(0,0,0,.2)}
+      #a01-win .dk .a01-w{background:#1F2937;border-color:rgba(255,255,255,.12)}
+      #a01-win .a01-wt{height:32px;display:flex;align-items:center;padding-left:10px;gap:8px;background:#EEF2F7;cursor:move;flex:none}
+      #a01-win .dk .a01-wt{background:#111827}
+      #a01-win .a01-wt .x{margin-left:auto;display:flex}
+      #a01-win .a01-wt .x span{width:42px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+      #a01-win .a01-wt .x span:last-child:hover{background:#E81123;color:#fff}
+      #a01-win .a01-wb{flex:1;overflow:auto;position:relative}
+      #a01-win .a01-ex{display:grid;grid-template-columns:130px 1fr;height:100%}
+      #a01-win .a01-nav{border-right:1px solid rgba(0,0,0,.1);padding:6px 0}
+      #a01-win .a01-nav div{padding:5px 10px;cursor:pointer;white-space:nowrap}
+      #a01-win .a01-nav div:hover,#a01-win .a01-nav div.on{background:rgba(37,99,235,.14)}
+      #a01-win .a01-bar{display:flex;gap:6px;align-items:center;padding:5px 8px;border-bottom:1px solid rgba(0,0,0,.1);flex-wrap:wrap}
+      #a01-win .a01-bar button,#a01-win .a01-btn{font:12px "Segoe UI",sans-serif;padding:3px 9px;border-radius:4px;border:1px solid rgba(0,0,0,.2);background:#fff;color:#111;cursor:pointer}
+      #a01-win .a01-path{flex:1;min-width:120px;padding:3px 8px;border:1px solid rgba(0,0,0,.15);border-radius:4px;background:#fff;color:#111;font-size:12px;overflow:hidden;white-space:nowrap}
+      #a01-win .a01-items{padding:6px 8px}
+      #a01-win .a01-it{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:4px;cursor:default}
+      #a01-win .a01-it:hover{background:rgba(37,99,235,.1)}
+      #a01-win .a01-it input{font:13px "Segoe UI";padding:1px 4px;width:160px}
+      #a01-win .a01-set{display:grid;grid-template-columns:150px 1fr;height:100%}
+      #a01-win .a01-sp{padding:12px 16px}
+      #a01-win .a01-sp h3{margin:0 0 8px;font:600 18px "Segoe UI";color:inherit}
+      #a01-win .a01-sp table{border-collapse:collapse;width:100%;font-size:12.5px}
+      #a01-win .a01-sp td{padding:3px 6px;border-bottom:1px solid rgba(0,0,0,.06)}
+      #a01-win .a01-sp td:first-child{color:#6B7280;width:44%}
+      #a01-win .a01-sp select{padding:3px 6px}
+      #a01-win .a01-cmd{background:#0C0C0C;color:#CCCCCC;font:13px Consolas,var(--f-mono);height:100%;padding:6px 8px;white-space:pre-wrap;overflow:auto;cursor:text;box-sizing:border-box}
+      #a01-win .a01-cmd input{background:transparent;border:0;outline:none;color:#CCCCCC;font:inherit;width:60%}
+      #a01-win .a01-tm table{width:100%;border-collapse:collapse;font-size:12.5px}
+      #a01-win .a01-tm th{text-align:left;padding:5px 8px;border-bottom:1px solid rgba(0,0,0,.15);font-weight:600;position:sticky;top:0;background:inherit}
+      #a01-win .a01-tm td{padding:4px 8px}
+      #a01-win .a01-tm td,#a01-win .a01-sp td{color:inherit;font-weight:400}
+      #a01-win .a01-sp td:first-child{color:#6B7280}
+      #a01-win .a01-tm th{text-transform:none;letter-spacing:0;font:600 12.5px "Segoe UI",sans-serif;color:inherit;background:#EEF2F7}
+      #a01-win .dk .a01-tm th{background:#111827}
+      #a01-win .a01-tm tr.s td{background:rgba(37,99,235,.18)}
+      #a01-win .a01-tm tr{cursor:pointer}
+      #a01-win textarea.a01-np{width:100%;height:100%;border:0;resize:none;font:14px Consolas,monospace;padding:8px;box-sizing:border-box;background:inherit;color:inherit;outline:none}
+      #a01-win .a01-toast{position:absolute;right:12px;bottom:54px;background:rgba(17,24,39,.94);color:#fff;padding:10px 14px;border-radius:8px;font-size:12.5px;max-width:260px;display:none;z-index:1000}
+      #a01-win .a01-mis{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface);font-size:.92rem}
+      #a01-win .a01-mis h4{margin:0 0 6px}
+      #a01-win .a01-mis ol{margin:0;padding-left:20px}
+      #a01-win .a01-mis li{margin:3px 0}
+      #a01-win .a01-mis li.ok{color:var(--ok);font-weight:700;list-style:none;margin-left:-20px}
+      #a01-win .a01-mis li.ok:before{content:"✓ "}
+      #a01-win .a01-ans{margin-top:8px;display:grid;gap:6px}
+      #a01-win .a01-ans input{width:100%;box-sizing:border-box;padding:5px 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text)}
+      #a01-win .a01-xp{font:700 1rem var(--f-mono);color:var(--accent);margin-top:8px}
+    </style>
+    <div class="a01-scr">
+      <div class="a01-icons">
+        <div class="a01-di" data-app="pc"><span class="ik">:ik-kompyuter:</span>This PC</div>
+        <div class="a01-di" data-app="bin"><span class="ik">:ik-axlat:</span>Recycle Bin</div>
+        <div class="a01-di" data-app="docs"><span class="ik">:ik-papka:</span>Documents</div>
+      </div>
+      <div class="a01-start">
+        <input class="a01-search" placeholder="Search for apps, settings, and documents" aria-label="Start qidiruvi">
+        <div style="font-weight:600;margin:2px 0 6px">Pinned</div>
+        <div class="a01-pins"></div>
+        <div class="a01-sfoot"><span>:ik-odam: Talaba</span><span class="a01-pw" style="cursor:pointer" title="Power">:ik-toxta: Power</span></div>
+      </div>
+      <div class="a01-tb">
+        <div class="a01-tbb a01-stb" title="Start"><span class="a01-logo"><i></i><i></i><i></i><i></i></span></div>
+        <div class="a01-tbb" data-app="search" title="Search">:ik-qidiruv:</div>
+        <div class="a01-tbb" data-app="explorer" title="File Explorer">:ik-papka:</div>
+        <div class="a01-tbb" data-app="cmd" title="Command Prompt">:ik-terminal:</div>
+        <div class="a01-tbb" data-app="settings" title="Settings">:ik-sozlama:</div>
+        <div class="a01-tray"><span>ENG</span><span>:ik-wifi:</span><span class="t"><span class="a01-clock">10:24</span><br>28.11.2026</span></div>
+      </div>
+      <div class="a01-toast"></div>
+    </div>
+    <div class="a01-mis">
+      <h4>:ik-royxat: Missiyalar</h4>
+      <ol class="a01-ml"></ol>
+      <div class="a01-ans">
+        <label>9. Windows versiyasi (Version) qanday?<input class="a01-a1" placeholder="masalan: 22H2" spellcheck="false"></label>
+        <label>10. Kompyuter nomi (Device name / hostname)?<input class="a01-a2" placeholder="masalan: PC-01" spellcheck="false"></label>
+      </div>
+      <div class="a01-xp">XP: 0 / 100</div>
+      <button class="btn sm a01-reset" type="button" style="margin-top:8px">:ik-takror: Qaytadan</button>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var R=document.getElementById('a01-win'); if(!R) return;
+    var S=R.querySelector('.a01-scr'), st=R.querySelector('.a01-start'), toastE=R.querySelector('.a01-toast');
+    var MIS=['Start menyusini oching','Documents ichida «OT_lab1» papkasini yarating','Fayl kengaytmalarini ko‘rsatishni yoqing (Explorer → View)','Settings → System → About sahifasini oching','Qorong‘i rejimni (Dark) yoqing','Command Prompt’da «ver» buyrug‘ini bajaring','winver buyrug‘i bilan «About Windows» oynasini oching','Notepad’ni oching va uni Task Manager orqali yoping (End task)','Windows versiyasini yozing','Kompyuter nomini yozing'];
+    var done={}, wins={}, z=10, ext=false, dark=false, ntm=0;
+    var FS={Desktop:[['kurs_ishi','docx'],['OT_qollanma','pdf']],Documents:[['Hisobotlar','dir'],['referat','docx'],['jadval','xlsx']],Downloads:[['python-3.12.7-amd64','exe'],['rasm','jpg'],['arxiv','zip']],Pictures:[['Screenshot 2026-11-28 102114','png']]};
+    var IC={dir:':ik-papka:',docx:':ik-hujjat:',pdf:':ik-hujjat:',xlsx:':ik-grafik:',exe:':ik-sozlama:',jpg:':ik-rasm:',png:':ik-rasm:',zip:':ik-quti:'};
+    function toast(t){toastE.innerHTML=t;toastE.style.display='block';clearTimeout(toastE._t);toastE._t=setTimeout(function(){toastE.style.display='none';},3200);}
+    function ok(k){ if(done[k]) return; done[k]=1; toast(':ik-ok: Missiya '+(k+1)+' bajarildi: '+MIS[k]); drawM(); }
+    function drawM(){
+      var ol=R.querySelector('.a01-ml'); ol.innerHTML='';
+      MIS.slice(0,8).forEach(function(m,i){var li=document.createElement('li');li.className=done[i]?'ok':'';li.textContent=m;ol.appendChild(li);});
+      var n=Object.keys(done).length; R.querySelector('.a01-xp').textContent='XP: '+(n*10)+' / 100'+(n===10?'  — Barcha missiyalar bajarildi!':'');
+    }
+    function clock(){var d=new Date();R.querySelector('.a01-clock').textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
+    clock(); setInterval(clock,30000);
+    function setDark(v){dark=v;S.className='a01-scr'+(v?' dk':'');}
+    /* ---- oyna boshqaruvchisi ---- */
+    function win(id,title,icon,build){
+      if(wins[id]){focus(wins[id]);return wins[id];}
+      var k=Object.keys(wins).length, w=document.createElement('div'); w.className='a01-w'; w.style.left=(90+k*26)+'px'; w.style.top=(14+k*22)+'px';
+      w.innerHTML='<div class="a01-wt"><span>'+icon+'</span><span class="tt">'+title+'</span><span class="x"><span>–</span><span>✕</span></span></div><div class="a01-wb"></div>';
+      S.appendChild(w); wins[id]=w; w._id=id; focus(w);
+      w.addEventListener('mousedown',function(){focus(w);});
+      var bar=w.querySelector('.a01-wt'), dx=0, dy=0, drag=false;
+      bar.addEventListener('pointerdown',function(e){ if(e.target.closest('.x')) return; drag=true; dx=e.clientX-w.offsetLeft; dy=e.clientY-w.offsetTop; bar.setPointerCapture(e.pointerId); });
+      bar.addEventListener('pointermove',function(e){ if(!drag) return; var x=Math.max(-200,Math.min(S.clientWidth-80,e.clientX-dx)), y=Math.max(0,Math.min(S.clientHeight-80,e.clientY-dy)); w.style.left=x+'px'; w.style.top=y+'px'; });
+      bar.addEventListener('pointerup',function(){drag=false;});
+      var xs=w.querySelectorAll('.x span'); xs[0].addEventListener('click',function(){w.style.display='none';}); xs[1].addEventListener('click',function(){close(id);});
+      build(w.querySelector('.a01-wb'),w); tbRun(); return w;
+    }
+    function focus(w){w.style.display='flex';w.style.zIndex=++z;}
+    function close(id){ if(!wins[id]) return; wins[id].remove(); delete wins[id]; tbRun(); }
+    function tbRun(){ R.querySelectorAll('.a01-tbb[data-app]').forEach(function(b){var a=b.getAttribute('data-app');b.className='a01-tbb'+(wins[a]?' run':'');}); if(wins.taskmgr){var t=wins.taskmgr.querySelector('.a01-wb'); if(t._rows) t._rows();} }
+    /* ---- Explorer ---- */
+    function explorer(start){
+      var cur=start||'Documents';
+      var w=win('explorer','File Explorer',':ik-papka:',function(b){
+        b.innerHTML='<div class="a01-bar"><button class="nf">+ New folder</button><button class="vw">View ▾</button><span class="a01-path"></span></div><div class="a01-ex" style="height:calc(100% - 34px)"><div class="a01-nav"></div><div class="a01-items"></div></div>';
+        var nav=b.querySelector('.a01-nav');
+        ['Desktop','Documents','Downloads','Pictures','This PC'].forEach(function(n){var d=document.createElement('div');d.textContent=n;d.addEventListener('click',function(){cur=n;show();});nav.appendChild(d);});
+        b.querySelector('.vw').addEventListener('click',function(){ext=!ext;toast('View → Show → File name extensions: '+(ext?'yoqildi':'o‘chirildi'));if(ext) ok(2);show();});
+        b.querySelector('.nf').addEventListener('click',function(){
+          if(cur==='This PC'){toast('Bu yerda papka yaratib bo‘lmaydi — Documents’ni oching.');return;}
+          var nm='New folder', j=2; while(FS[cur].some(function(x){return x[0]===nm;})) nm='New folder ('+(j++)+')';
+          FS[cur].push([nm,'dir']); show(nm);
+        });
+        b._show=function(){};
+        function show(edit){
+          b.querySelector('.a01-path').textContent=cur==='This PC'?'This PC':'This PC  ›  Local Disk (C:)  ›  Users  ›  Talaba  ›  '+cur;
+          nav.querySelectorAll('div').forEach(function(d){d.className=d.textContent===cur?'on':'';});
+          var it=b.querySelector('.a01-items'); it.innerHTML='';
+          if(cur==='This PC'){ it.innerHTML='<div class="a01-it">:ik-saqlash: Local Disk (C:) — 312 GB free of 476 GB (NTFS)</div><div class="a01-it">:ik-saqlash: DATA (D:) — 801 GB free of 931 GB (NTFS)</div><div class="a01-it">:ik-quti: USB Drive (E:) — 14.2 GB free of 14.9 GB (FAT32)</div>'; return; }
+          FS[cur].forEach(function(f,i){
+            var d=document.createElement('div'); d.className='a01-it';
+            if(edit===f[0]){ d.innerHTML=IC.dir+' '; var inp=document.createElement('input'); inp.value=f[0]; d.appendChild(inp); setTimeout(function(){inp.focus();inp.select();},30);
+              var fd=0; function fin(){if(fd) return; fd=1; var v=inp.value.trim()||f[0]; if(/[\\\/:*?"<>|]/.test(v)){toast(':ik-xato: Fayl nomida \\ / : * ? " &lt; &gt; | belgilari bo‘lmaydi');v=f[0];} f[0]=v; show(); if(cur==='Documents'&&v.toLowerCase()==='ot_lab1') ok(1);}
+              inp.addEventListener('keydown',function(e){if(e.key==='Enter') fin(); e.stopPropagation();}); inp.addEventListener('blur',fin);
+            } else { d.innerHTML=IC[f[1]]+' '+f[0]+(f[1]!=='dir'&&ext?'.'+f[1]:''); if(f[1]==='dir') d.addEventListener('dblclick',function(){toast('Papka bo‘sh.');}); }
+            it.appendChild(d);
+          });
+          it.insertAdjacentHTML('beforeend','<div style="color:#6B7280;font-size:11.5px;margin-top:8px">Maslahat: «+ New folder» → nom yozing → Enter. View — kengaytmalarni ko‘rsatish.</div>');
+        }
+        b._go=function(n){cur=n;show();}; show();
+      });
+      if(start&&w.querySelector('.a01-wb')._go) w.querySelector('.a01-wb')._go(start);
+    }
+    /* ---- Settings ---- */
+    function settings(page){
+      var w=win('settings','Settings',':ik-sozlama:',function(b){
+        b.innerHTML='<div class="a01-set"><div class="a01-nav"></div><div class="a01-sp"></div></div>';
+        var nav=b.querySelector('.a01-nav'), sp=b.querySelector('.a01-sp'), P={
+          'System':function(){sp.innerHTML='<h3>System</h3><table><tr><td>Display</td><td>1920 × 1080, 125%</td></tr><tr><td>Sound</td><td>Speakers (Realtek)</td></tr><tr><td>Storage</td><td>C: 164 GB used / 476 GB</td></tr><tr><td><a href="#" class="ab">About ›</a></td><td>Device specifications, Windows specifications</td></tr></table>';sp.querySelector('.ab').addEventListener('click',function(e){e.preventDefault();P['About']();});},
+          'About':function(){ok(3);sp.innerHTML='<h3>System › About</h3><b>Device specifications</b><table><tr><td>Device name</td><td>OT-LAB-07</td></tr><tr><td>Processor</td><td>12th Gen Intel(R) Core(TM) i5-12400 2.50 GHz</td></tr><tr><td>Installed RAM</td><td>16.0 GB (15.8 GB usable)</td></tr><tr><td>System type</td><td>64-bit operating system, x64-based processor</td></tr></table><br><b>Windows specifications</b><table><tr><td>Edition</td><td>Windows 11 Pro</td></tr><tr><td>Version</td><td>24H2</td></tr><tr><td>Installed on</td><td>05.09.2025</td></tr><tr><td>OS build</td><td>26100.2314</td></tr></table>';},
+          'Personalization':function(){sp.innerHTML='<h3>Personalization › Colors</h3><table><tr><td>Choose your mode</td><td><select class="md"><option>Light</option><option>Dark</option></select></td></tr><tr><td>Transparency effects</td><td>On</td></tr><tr><td>Accent color</td><td>Automatic</td></tr></table>';var s=sp.querySelector('.md');s.value=dark?'Dark':'Light';s.addEventListener('change',function(){setDark(s.value==='Dark');if(dark) ok(4);});},
+          'Time & language':function(){sp.innerHTML='<h3>Time &amp; language › Date &amp; time</h3><table><tr><td>Set time automatically</td><td>On</td></tr><tr><td>Time zone</td><td>(UTC+05:00) Ashgabat, Tashkent</td></tr><tr><td>Language</td><td>English (United States)</td></tr><tr><td>Regional format</td><td>Uzbek (Latin)</td></tr></table>';},
+          'Windows Update':function(){sp.innerHTML='<h3>Windows Update</h3><p class="u">You’re up to date<br><span style="color:#6B7280">Last checked: Today, 09:12</span></p><button class="a01-btn ch">Check for updates</button>';sp.querySelector('.ch').addEventListener('click',function(){var u=sp.querySelector('.u');u.innerHTML='Checking for updates…';setTimeout(function(){u.innerHTML='You’re up to date<br><span style="color:#6B7280">Last checked: Today, just now</span>';},1500);});},
+          'Accounts':function(){sp.innerHTML='<h3>Accounts › Your info</h3><table><tr><td>Name</td><td>Talaba</td></tr><tr><td>Account type</td><td>Local account, Administrator</td></tr><tr><td>Sign-in options</td><td>Password, PIN</td></tr></table>';}
+        };
+        ['System','Personalization','Time & language','Windows Update','Accounts'].forEach(function(n){var d=document.createElement('div');d.textContent=n;d.addEventListener('click',function(){nav.querySelectorAll('div').forEach(function(x){x.className='';});d.className='on';P[n]();});nav.appendChild(d);});
+        b._go=function(p){P[p]();}; P[page||'System'](); nav.firstChild.className='on';
+      });
+      if(page) w.querySelector('.a01-wb')._go(page);
+    }
+    /* ---- Command Prompt ---- */
+    function cmd(){
+      win('cmd','Command Prompt',':ik-terminal:',function(b){
+        b.innerHTML='<div class="a01-cmd"><span class="o">Microsoft Windows [Version 10.0.26100.2314]\n(c) Microsoft Corporation. All rights reserved.\n\n</span><span class="p">C:\\Users\\Talaba&gt;</span><input spellcheck="false" aria-label="cmd buyrug‘i"></div>';
+        var box=b.querySelector('.a01-cmd'), o=b.querySelector('.o'), inp=b.querySelector('input');
+        box.addEventListener('click',function(){inp.focus();}); setTimeout(function(){inp.focus();},50);
+        inp.addEventListener('keydown',function(e){
+          e.stopPropagation(); if(e.key!=='Enter') return;
+          var c=inp.value, s=c.trim().toLowerCase(), out='';
+          inp.value='';
+          if(s==='cls'){o.textContent='';return;}
+          if(s==='exit'){close('cmd');return;}
+          if(s==='ver'){out='\nMicrosoft Windows [Version 10.0.26100.2314]\n';ok(5);}
+          else if(s==='hostname') out='OT-LAB-07\n';
+          else if(s==='whoami') out='ot-lab-07\\talaba\n';
+          else if(s==='winver'){out='';about();}
+          else if(s==='date /t') out='28.11.2026\n';
+          else if(s==='time /t') out=R.querySelector('.a01-clock').textContent+'\n';
+          else if(s.indexOf('echo ')===0) out=c.trim().slice(5).replace(/</g,'&lt;')+'\n';
+          else if(s==='systeminfo') out='\nHost Name:                 OT-LAB-07\nOS Name:                   Microsoft Windows 11 Pro\nOS Version:                10.0.26100 N/A Build 26100\nOS Manufacturer:           Microsoft Corporation\nRegistered Owner:          Talaba\nSystem Manufacturer:       ASUS\nSystem Type:               x64-based PC\nProcessor(s):              1 Processor(s) Installed.\nBIOS Version:              American Megatrends Inc. 2212, 14.03.2024\nTotal Physical Memory:     16 158 MB\nAvailable Physical Memory: 9 412 MB\nTime Zone:                 (UTC+05:00) Ashgabat, Tashkent\n';
+          else if(s==='dir') out='\n Volume in drive C has no label.\n Directory of C:\\Users\\Talaba\n\n28.11.2026  09:40    &lt;DIR&gt;          Desktop\n28.11.2026  10:02    &lt;DIR&gt;          Documents\n27.11.2026  18:15    &lt;DIR&gt;          Downloads\n25.11.2026  11:30    &lt;DIR&gt;          Pictures\n               0 File(s)              0 bytes\n               4 Dir(s)  335 007 744 000 bytes free\n';
+          else if(s==='tasklist') out='\nImage Name                     PID Session Name        Mem Usage\n========================= ======== ================ ============\nSystem                           4 Services                 144 K\nexplorer.exe                  5120 Console               182 340 K\nchrome.exe                    7344 Console               412 880 K\nTelegram.exe                  8012 Console               236 112 K\n'+(wins.notepad?'notepad.exe                   9420 Console                21 504 K\n':'')+'cmd.exe                       9876 Console                 5 120 K\n';
+          else if(s==='ipconfig') out='\nWindows IP Configuration\n\nWireless LAN adapter Wi-Fi:\n   IPv4 Address. . . . . . . . . . . : 192.168.1.37\n   Subnet Mask . . . . . . . . . . . : 255.255.255.0\n   Default Gateway . . . . . . . . . : 192.168.1.1\n';
+          else if(s==='notepad'){notepad();out='';}
+          else if(s==='help') out='Simulyator buyruqlari: ver, winver, hostname, whoami, systeminfo, dir, tasklist, ipconfig, date /t, time /t, echo, notepad, cls, exit\n';
+          else if(s==='') out='';
+          else out="'"+c.trim().split(' ')[0]+"' is not recognized as an internal or external command,\noperable program or batch file.\n";
+          o.innerHTML+='C:\\Users\\Talaba&gt;'+c.replace(/</g,'&lt;')+'\n'+out+'\n'; box.scrollTop=box.scrollHeight;
+        });
+      });
+    }
+    function about(){ ok(6); win('winver','About Windows',':ik-info:',function(b){b.innerHTML='<div class="a01-sp"><h3>Windows 11</h3><p>Microsoft Windows<br>Version 24H2 (OS Build 26100.2314)<br>© Microsoft Corporation. All rights reserved.</p><p style="font-size:12px;color:#6B7280">The Windows 11 Pro operating system and its user interface are protected by trademark and other intellectual property rights.</p><p>This product is licensed to:<br><b>Talaba</b></p><button class="a01-btn okb">OK</button></div>';b.querySelector('.okb').addEventListener('click',function(){close('winver');});}); }
+    function notepad(){ win('notepad','Untitled - Notepad',':ik-qalam:',function(b){b.innerHTML='<textarea class="a01-np" spellcheck="false">OT laboratoriya ishi 1\nIsm: \nGuruh: \n</textarea>';b.querySelector('textarea').addEventListener('keydown',function(e){e.stopPropagation();});}); }
+    function taskmgr(){
+      win('taskmgr','Task Manager',':ik-grafik:',function(b){
+        b.innerHTML='<div class="a01-tm"><div class="a01-bar"><b>Processes</b><span style="flex:1"></span><button class="et">End task</button></div><div style="overflow:auto;height:calc(100% - 34px)"><table><thead><tr><th>Name</th><th>CPU</th><th>Memory</th></tr></thead><tbody></tbody></table></div></div>';
+        var sel=null, tb=b.querySelector('tbody');
+        function rows(){
+          var L=[['Google Chrome (14)','2.1%','1 240,6 MB'],['Microsoft Teams','0.8%','612,3 MB'],['Telegram Desktop','0.3%','236,1 MB'],['Windows Explorer','0.4%','182,3 MB'],['Antimalware Service Executable','0.2%','154,9 MB'],['Desktop Window Manager','1.2%','98,4 MB']];
+          if(wins.notepad) L.push(['Notepad','0%','21,5 MB']);
+          if(wins.cmd) L.push(['Windows Command Processor','0%','5,1 MB']);
+          L.push(['Task Manager','0.6%','34,8 MB']);
+          tb.innerHTML='';
+          L.forEach(function(r){var tr=document.createElement('tr');tr.className=r[0]===sel?'s':'';tr.innerHTML='<td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td>';tr.addEventListener('click',function(){sel=r[0];rows();});tb.appendChild(tr);});
+        }
+        b.querySelector('.et').addEventListener('click',function(){
+          if(!sel){toast('Avval jarayonni tanlang.');return;}
+          if(sel==='Notepad'){close('notepad');toast('Notepad yopildi (End task).');ok(7);sel=null;rows();return;}
+          if(sel==='Windows Command Processor'){close('cmd');sel=null;rows();return;}
+          if(sel==='Windows Explorer'||sel==='Desktop Window Manager'||sel==='Antimalware Service Executable'){toast(':ik-ogoh: «'+sel+'» — tizim jarayoni. Uni tugatish ish stoli yoki himoyani buzadi. Simulyator bunga ruxsat bermaydi.');return;}
+          if(sel==='Task Manager'){close('taskmgr');return;}
+          toast('«'+sel+'» simulyatorda faqat ro‘yxatda — missiya uchun Notepad’ni oching.');
+        });
+        b._rows=rows; rows();
+      });
+      if(wins.taskmgr) wins.taskmgr.querySelector('.a01-wb')._rows();
+    }
+    function bin(){ win('bin','Recycle Bin',':ik-axlat:',function(b){b.innerHTML='<div class="a01-items"><div class="a01-it">:ik-hujjat: eski_referat.docx — Deleted 26.11.2026</div><div class="a01-it">:ik-rasm: meme.png — Deleted 20.11.2026</div><div style="color:#6B7280;font-size:12px;margin-top:8px">Savatdagi fayllarni tiklash mumkin (Restore). Shift + Delete bilan o‘chirilgan fayllar bu yerga tushmaydi.</div></div>';}); }
+    var APPS={explorer:function(){explorer();},settings:function(){settings();},cmd:cmd,notepad:notepad,taskmgr:taskmgr,pc:function(){explorer('This PC');},docs:function(){explorer('Documents');},bin:bin,winver:about,search:function(){openStart();setTimeout(function(){st.querySelector('.a01-search').focus();},30);}};
+    var PINS=[['explorer',':ik-papka:','File Explorer'],['settings',':ik-sozlama:','Settings'],['cmd',':ik-terminal:','Command Prompt'],['notepad',':ik-qalam:','Notepad'],['taskmgr',':ik-grafik:','Task Manager'],['winver',':ik-info:','About Windows'],['pc',':ik-kompyuter:','This PC'],['bin',':ik-axlat:','Recycle Bin']];
+    var pins=st.querySelector('.a01-pins');
+    PINS.forEach(function(p){var d=document.createElement('div');d.className='a01-pin';d.setAttribute('data-n',p[2].toLowerCase());d.innerHTML='<span class="ik">'+p[1]+'</span>'+p[2];d.addEventListener('click',function(){st.className='a01-start';APPS[p[0]]();});pins.appendChild(d);});
+    function openStart(){st.className='a01-start on';ok(0);}
+    R.querySelector('.a01-stb').addEventListener('click',function(e){e.stopPropagation();if(st.className.indexOf('on')>0) st.className='a01-start'; else openStart();});
+    st.addEventListener('click',function(e){e.stopPropagation();});
+    S.addEventListener('click',function(){st.className='a01-start';});
+    st.querySelector('.a01-search').addEventListener('input',function(){var q=this.value.toLowerCase().trim();pins.querySelectorAll('.a01-pin').forEach(function(d){d.style.display=(!q||d.getAttribute('data-n').indexOf(q)>=0||(q==='cmd'&&d.getAttribute('data-n')==='command prompt')||(q==='winver'&&d.getAttribute('data-n')==='about windows'))?'':'none';});});
+    st.querySelector('.a01-search').addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Enter'){var v=[].filter.call(pins.children,function(d){return d.style.display!=='none';});if(v.length) v[0].click();}});
+    st.querySelector('.a01-pw').addEventListener('click',function(){toast('Sleep · Shut down · Restart — simulyatorda kompyuterni o‘chirib bo‘lmaydi :)');});
+    R.querySelectorAll('.a01-tbb[data-app]').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();var a=b.getAttribute('data-app');if(wins[a]&&wins[a].style.display!=='none'&&+wins[a].style.zIndex===z){wins[a].style.display='none';}else APPS[a]();});});
+    R.querySelectorAll('.a01-di').forEach(function(d){d.addEventListener('dblclick',function(){APPS[d.getAttribute('data-app')]();});d.addEventListener('click',function(){if(window.matchMedia('(pointer:coarse)').matches) APPS[d.getAttribute('data-app')]();});});
+    function norm(v){return v.trim().toLowerCase().replace(/\s+/g,'');}
+    R.querySelector('.a01-a1').addEventListener('input',function(){if(norm(this.value)==='24h2'){ok(8);this.style.borderColor='var(--ok)';}});
+    R.querySelector('.a01-a2').addEventListener('input',function(){if(norm(this.value)==='ot-lab-07'){ok(9);this.style.borderColor='var(--ok)';}});
+    R.querySelector('.a01-reset').addEventListener('click',function(){Object.keys(wins).forEach(close);done={};ext=false;setDark(false);FS.Documents=[['Hisobotlar','dir'],['referat','docx'],['jadval','xlsx']];R.querySelectorAll('.a01-ans input').forEach(function(i){i.value='';i.style.borderColor='';});drawM();});
+    drawM();
+  })();
+  </script>
+  <div class="callout tip"><span class="ct">Simulyatorda qanday ishlash kerak</span><p>Ish stolidagi ikonkalarni <b>ikki marta</b> bosing (telefonda — bir marta). Start — chap pastdagi to‘rtta kvadrat. Start qidiruviga <code>cmd</code> yoki <code>winver</code> yozib Enter bosish ham mumkin. Command Prompt’da <code>help</code> — mavjud buyruqlar.</p></div>
+
+  <h3>Sinov ishlari: avval bashorat, keyin tekshiruv</h3>
+  <div class="w-trials" data-title="Simulyatorda tekshiring"><script type="application/json">
+  [{"t":"ver nima deydi?","task":"<p>Simulyatordagi Command Prompt’da <code>ver</code> buyrug‘ini bajaring.</p>","predict":{"q":"Windows 11 da ver natijasi qaysi raqam bilan boshlanadi?","o":["Version 11.0…","Version 10.0…","Version 24H2","Version 26100"],"a":1},"result":"Microsoft Windows [Version 10.0.26100.2314]","why":"Windows 11 yadroning 10.0 versiyasini saqlab qolgan. 11 ekanini build raqami (22000 va undan yuqori) ko‘rsatadi: 26100 — 24H2."},
+   {"t":"Kengaytmasiz fayllar","task":"<p>Explorer’da Downloads papkasini oching. Avval View tugmasini <b>bosmang</b>.</p>","predict":{"q":"«python-3.12.7-amd64» qanday fayl ekanini qanday bilasiz?","o":["Nomidan bilib bo‘ladi","Kengaytmani yoqib ko‘rish kerak: .exe — dastur","Hamma fayllar hujjat","Bilishning iloji yo‘q"],"a":1},"result":"View yoqilgach: python-3.12.7-amd64.exe","why":"Kengaytma fayl turini bildiradi. Yashirilgan kengaytmalar firibgarlarga qulay: «hujjat.pdf.exe» foydalanuvchiga «hujjat.pdf» bo‘lib ko‘rinadi."},
+   {"t":"Tizim jarayonini yopish","task":"<p>Task Manager’ni oching, <b>Windows Explorer</b> ni tanlab End task (Windows 11 da tugma «Restart» deb yozilgan bo‘lishi mumkin) bosing.</p>","predict":{"q":"Haqiqiy Windows’da nima bo‘ladi?","o":["Hech narsa","Ish stoli, vazifalar paneli va papka oynalari vaqtincha yo‘qoladi","Kompyuter o‘chadi","Fayllar o‘chib ketadi"],"a":1},"result":"Simulyator ogohlantiradi","why":"explorer.exe — Windows grafik qobig‘i. Uni tugatsangiz qobiq yo‘qoladi, lekin OT (yadro) ishlashda davom etadi. Qayta ishga tushirish: Task Manager → Run new task → explorer. Bu qobiq va yadro alohida ekanini isbotlaydi."}]
+  </script></div>
+
+  <h3>Hisobot shakli</h3>
+  <p>Haqiqiy kompyuterda bajargan ishingiz bo‘yicha hisobot quyidagilarni o‘z ichiga olsin (belgilab boring):</p>
+  <ul class="checklist">
+    <li data-pts="2">Ish stoli ekran rasmi, unda interfeys elementlari (Start, qidiruv, vazifalar paneli, bildirishnomalar maydoni) belgilangan</li>
+    <li data-pts="2">Settings → System → About ekran rasmi va «OT pasporti» jadvali (Device name, Processor, RAM, System type, Edition, Version, OS build)</li>
+    <li data-pts="2">cmd’dagi <code>ver</code>, <code>hostname</code>, <code>whoami</code>, <code>systeminfo</code> natijalari va GUI ma’lumotlari bilan solishtirish</li>
+    <li data-pts="1">Documents ichida yaratilgan <code>OT_lab1</code> papkasi va uning to‘liq yo‘li; kengaytmalar ko‘rsatilgan Explorer ekrani</li>
+    <li data-pts="1">Task Manager: eng ko‘p xotira ishlatayotgan 3 ta jarayon va Notepad’ni End task bilan yopish</li>
+    <li data-pts="2">Qaynoq tugmalar jadvali (kamida 8 ta) va GUI/CLI bo‘yicha xulosa (qaysi vazifa qaysi usulda tezroq)</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">7 ta topshiriq: oson → qiyin. Birinchilari interfeys bilimini tekshiradi, keyingilari — Python’da OT ma’lumotlari bilan ishlash. Python’da <code>input()</code> ni taklifsiz yozing va <b>Tekshirish</b>ni bosing.</p>
+
+  <div class="w-match" data-title="1. Qaynoq tugmalar" data-desc="Tugmalar birikmasini uning vazifasi bilan moslang."><script type="application/json">
+  [["Win + E","File Explorer’ni ochish"],["Win + I","Settings’ni ochish"],["Win + R","Run oynasi (buyruq yozish)"],["Ctrl + Shift + Esc","Task Manager’ni to‘g‘ridan-to‘g‘ri ochish"],["Alt + Tab","Ochiq oynalar orasida almashish"],["Win + D","Ish stolini ko‘rsatish / yashirish"],["Win + L","Kompyuterni qulflash"],["Win + Shift + S","Ekranning bir qismini rasmga olish"]]
+  </script></div>
+
+  <div class="w-order" data-title="2. Versiyani GUI orqali topish" data-desc="Qadamlarni to‘g‘ri tartibga keltiring."><script type="application/json">
+  ["Win + I tugmalarini bosing (Settings ochiladi)","Chap menyuda System bo‘limini tanlang","Ro‘yxat oxiridagi About bandini bosing","Windows specifications qismida Edition, Version va OS build qatorlarini o‘qing"]
+  </script></div>
+
+  <div class="w-quiz" data-title="3. Interfeys elementlari"><script type="application/json">
+  [{"q":"Soat, til (ENG), Wi-Fi va ovoz belgilari joylashgan qism qanday ataladi?","o":["Bildirishnomalar maydoni (system tray)","Start menyusi","Manzil satri","Sarlavha satri"],"a":0,"e":"Vazifalar panelining o‘ng qismi — notification area."},
+   {"q":"Explorer’dagi «This PC › Local Disk (C:) › Users › Talaba» qatori nima?","o":["Manzil satri (address bar) — joriy yo‘l","Qidiruv natijasi","Fayl nomi","Jarayon nomi"],"a":0,"e":"Matn ko‘rinishida: C:\\Users\\Talaba."},
+   {"q":"Oynaning yuqori o‘ng burchagidagi uchta tugma vazifasi?","o":["Yig‘ish, kattalashtirish/tiklash, yopish","Saqlash, chop etish, yopish","Orqaga, oldinga, yangilash","Kesish, nusxalash, qo‘yish"],"a":0,"e":"Minimize, Maximize/Restore, Close."},
+   {"q":"Recycle Bin’dan faylni tiklab bo‘lmaydi, agar u…","o":["Shift + Delete bilan o‘chirilgan bo‘lsa","Delete bilan o‘chirilgan bo‘lsa","Ish stolida bo‘lsa","Kengaytmasi .docx bo‘lsa"],"a":0,"e":"Shift + Delete savatni chetlab o‘tib, faylni darhol o‘chiradi."}]
+  </script></div>
+
+  <div class="w-py" data-title="4. Fayl turi aniqlovchi" data-desc="Fayl nomi kiritiladi. Kengaytmasiga qarab turini chiqaring: .exe yoki .msi — «Dastur», .docx/.pdf/.txt — «Hujjat», .jpg/.png — «Rasm», .zip/.rar — «Arxiv», boshqa yoki kengaytmasiz — «Noma’lum». Katta-kichik harf farq qilmasin, kengaytma — oxirgi nuqtadan keyingi qism." data-stdin="hisobot.PDF">
+  <script type="text/plain" class="kod">
+nom = input()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"hisobot.PDF","out":"Hujjat","nom":"katta harf"},{"in":"python-3.12.7-amd64.exe","out":"Dastur"},{"in":"rasm.2026.jpg","out":"Rasm","nom":"bir nechta nuqta"},{"in":"arxiv.zip","out":"Arxiv"},{"in":"README","out":"Noma’lum","nom":"kengaytmasiz"},{"in":"hujjat.pdf.exe","out":"Dastur","nom":"firibgar fayl!"}]</script>
+  <script type="text/plain" class="yechim">
+nom = input().strip()
+if "." in nom:
+    ext = nom.rsplit(".", 1)[1].lower()
+else:
+    ext = ""
+if ext in ("exe", "msi"):
+    print("Dastur")
+elif ext in ("docx", "pdf", "txt"):
+    print("Hujjat")
+elif ext in ("jpg", "png"):
+    print("Rasm")
+elif ext in ("zip", "rar"):
+    print("Arxiv")
+else:
+    print("Noma’lum")
+  </script></div>
+
+  <div class="w-py" data-title="5. Yo‘l quruvchi: Windows va Linux" data-desc="Birinchi qatorda foydalanuvchi nomi, ikkinchisida papka nomi kiritiladi. Ikki qatorda chiqaring: Windows yo‘li «C:\Users\NOM\Documents\PAPKA» va Linux yo‘li «/home/NOM/Documents/PAPKA»." data-stdin="Talaba\nOT_lab1">
+  <script type="text/plain" class="kod">
+nom = input()
+papka = input()
+# Eslatma: Python satrida teskari chiziqni ikki marta yozing: "\\"
+  </script>
+  <script type="application/json" class="testlar">[{"in":"Talaba\nOT_lab1","out":"C:\\Users\\Talaba\\Documents\\OT_lab1\n/home/Talaba/Documents/OT_lab1"},{"in":"aziz\nhisobot","out":"C:\\Users\\aziz\\Documents\\hisobot\n/home/aziz/Documents/hisobot"}]</script>
+  <script type="text/plain" class="yechim">
+nom = input()
+papka = input()
+print("C:\\Users\\" + nom + "\\Documents\\" + papka)
+print("/home/" + nom + "/Documents/" + papka)
+  </script></div>
+
+  <div class="w-py" data-title="6. systeminfo’dan OT pasporti" data-desc="Birinchi qatorda n, keyingi n qatorda systeminfo chiqishidan qatorlar («Kalit:   qiymat»). Ulardan uchtasini aynan shunday chiqaring: «OT: …» (OS Name), «Kompyuter: …» (Host Name), «RAM: … MB» (Total Physical Memory raqami, bo‘sh joylarsiz). Kalitdan keyingi birinchi «:» ajratuvchi; qiymat boshidagi bo‘sh joylarni olib tashlang." data-stdin="4\nHost Name:                 OT-LAB-07\nOS Name:                   Microsoft Windows 11 Pro\nOS Version:                10.0.26100 N/A Build 26100\nTotal Physical Memory:     16 158 MB">
+  <script type="text/plain" class="kod">
+n = int(input())
+malumot = {}
+for _ in range(n):
+    qator = input()
+    # kalit va qiymatni ajrating
+  </script>
+  <script type="application/json" class="testlar">[{"in":"4\nHost Name:                 OT-LAB-07\nOS Name:                   Microsoft Windows 11 Pro\nOS Version:                10.0.26100 N/A Build 26100\nTotal Physical Memory:     16 158 MB","out":"OT: Microsoft Windows 11 Pro\nKompyuter: OT-LAB-07\nRAM: 16158 MB"},{"in":"3\nTotal Physical Memory:     8 076 MB\nOS Name:                   Microsoft Windows 10 Home\nHost Name:                 DESKTOP-4K2L9QF","out":"OT: Microsoft Windows 10 Home\nKompyuter: DESKTOP-4K2L9QF\nRAM: 8076 MB","nom":"boshqa tartib"},{"in":"5\nHost Name:                 SRV-01\nOS Name:                   Microsoft Windows Server 2022 Standard\nBIOS Version:              VMware, Inc. VMW71.00V\nTotal Physical Memory:     32 767 MB\nTime Zone:                 (UTC+05:00) Ashgabat, Tashkent","out":"OT: Microsoft Windows Server 2022 Standard\nKompyuter: SRV-01\nRAM: 32767 MB","nom":"qiymat ichida «:» bor"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+malumot = {}
+for _ in range(n):
+    qator = input()
+    kalit, qiymat = qator.split(":", 1)
+    malumot[kalit.strip()] = qiymat.strip()
+ram = malumot["Total Physical Memory"].replace(" MB", "").replace(" ", "")
+print("OT:", malumot["OS Name"])
+print("Kompyuter:", malumot["Host Name"])
+print("RAM:", ram, "MB")
+  </script></div>
+
+  <div class="w-py" data-title="7. Windows 10 yoki 11?" data-desc="ver chiqishi kiritiladi, masalan «Microsoft Windows [Version 10.0.26100.2314]». Build raqamini (uchinchi son) ajratib oling. Build ≥ 22000 bo‘lsa «Windows 11, build B», aks holda «Windows 10, build B» deb chiqaring." data-stdin="Microsoft Windows [Version 10.0.26100.2314]">
+  <script type="text/plain" class="kod">
+s = input()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"Microsoft Windows [Version 10.0.26100.2314]","out":"Windows 11, build 26100"},{"in":"Microsoft Windows [Version 10.0.19045.5131]","out":"Windows 10, build 19045"},{"in":"Microsoft Windows [Version 10.0.22000.194]","out":"Windows 11, build 22000","nom":"chegara 22000"},{"in":"Microsoft Windows [Version 10.0.22631.4460]","out":"Windows 11, build 22631"}]</script>
+  <script type="text/plain" class="yechim">
+s = input()
+versiya = s.split("Version ")[1].rstrip("]")
+build = int(versiya.split(".")[2])
+if build >= 22000:
+    print(f"Windows 11, build {build}")
+else:
+    print(f"Windows 10, build {build}")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td>Versiyani faqat «Windows 11» deb yozish</td><td>Drayver yoki dastur mosligini aniqlab bo‘lmaydi</td><td>Edition + Version + OS build: «Windows 11 Pro, 24H2, 26100.2314»</td></tr>
+    <tr><td>Fayl kengaytmalari yashirin qoldiriladi</td><td>«hujjat.pdf.exe» kabi zararli fayl hujjatdek ko‘rinadi</td><td>View → Show → File name extensions</td></tr>
+    <tr><td>Task Manager’da tizim jarayonini tugatish</td><td>Ish stoli yo‘qoladi yoki tizim beqaror bo‘ladi</td><td>Faqat o‘zingiz ochgan va javob bermayotgan dasturni yoping</td></tr>
+    <tr><td>Fayl nomida <code>\ / : * ? " &lt; &gt; |</code> ishlatish</td><td>Windows nomni qabul qilmaydi</td><td>Harf, raqam, <code>_</code> va <code>-</code> dan foydalaning</td></tr>
+    <tr><td>Muhim faylni Shift + Delete bilan o‘chirish</td><td>Fayl savatga tushmaydi</td><td>Oddiy Delete; tiklash — Recycle Bin → Restore</td></tr>
+    <tr><td>cmd’da buyruq nomini xato yozish (<code>vre</code>)</td><td>«is not recognized as an internal or external command»</td><td>Xabarni o‘qing: bu buyruq nomida xato borligini bildiradi</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: o‘z buyruq qobig‘ingiz</h3>
+    <p>Qobiq (shell) — bu buyruqni o‘qib, uni tanib, javob qaytaradigan dastur. O‘zingizning kichik cmd’ingizni yozing. Birinchi qatorda buyruqlar soni n, keyin n ta buyruq. Buyruq nomi katta-kichik harfga sezgir emas. Qo‘llab-quvvatlanadigan buyruqlar: <span class="xp">+50 XP</span></p>
+    <ul>
+      <li><code>ver</code> → <code>Microsoft Windows [Version 10.0.26100.2314]</code></li>
+      <li><code>hostname</code> → <code>OT-LAB-07</code></li>
+      <li><code>whoami</code> → <code>ot-lab-07\talaba</code></li>
+      <li><code>echo MATN</code> → <code>MATN</code> (echo dan keyingi hamma narsa, asl ko‘rinishida)</li>
+      <li>boshqa har qanday buyruq → <code>'NOM' is not recognized as an internal or external command.</code> (NOM — kiritilgan birinchi so‘z, asl ko‘rinishida)</li>
+    </ul>
+    <div class="w-py" data-title="Mini-cmd" data-stdin="5\nver\nHOSTNAME\necho Salom, OT!\nwhoami\nvre" data-rows="14">
+    <script type="text/plain" class="kod">
+n = int(input())
+for _ in range(n):
+    qator = input()
+    # buyruqni ajrating va javob bering
+    </script>
+    <script type="application/json" class="testlar">[{"in":"5\nver\nHOSTNAME\necho Salom, OT!\nwhoami\nvre","out":"Microsoft Windows [Version 10.0.26100.2314]\nOT-LAB-07\nSalom, OT!\not-lab-07\\talaba\n'vre' is not recognized as an internal or external command."},{"in":"2\nEcho ikki  bo‘sh joy\nipconfig /all","out":"ikki  bo‘sh joy\n'ipconfig' is not recognized as an internal or external command.","nom":"echo matni o‘zgarmaydi"},{"in":"1\nWhoAmI","out":"ot-lab-07\\talaba","nom":"aralash harf"}]</script>
+    <script type="text/plain" class="yechim">
+n = int(input())
+for _ in range(n):
+    qator = input()
+    nom = qator.split(" ", 1)[0]
+    buyruq = nom.lower()
+    if buyruq == "ver":
+        print("Microsoft Windows [Version 10.0.26100.2314]")
+    elif buyruq == "hostname":
+        print("OT-LAB-07")
+    elif buyruq == "whoami":
+        print("ot-lab-07\\talaba")
+    elif buyruq == "echo":
+        print(qator[5:])
+    else:
+        print(f"'{nom}' is not recognized as an internal or external command.")
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"Kompyuter nomini CLI orqali bilish uchun qaysi buyruq?","o":["hostname","ver","dir","cls"],"a":0,"e":"hostname — kompyuter nomi; whoami — kompyuter\\foydalanuvchi."},
+   {"q":"«Windows 11 Pro, 24H2, 26100.2314» da 26100.2314 nima?","o":["OS build raqami","Mahsulot kaliti","Disk hajmi","Seriya raqami"],"a":0,"e":"Build — aniq ichki versiya."},
+   {"q":"GUI ning CLI dan asosiy afzalligi qaysi?","o":["O‘rganish oson va vizual","Skript bilan avtomatlashtirish oson","Masofadan SSH orqali ishlaydi","Kam resurs talab qiladi"],"a":0,"e":"Qolgan uchtasi CLI ning afzalliklari."},
+   {"q":"Task Manager’ni eng tez ochish usuli?","o":["Ctrl + Shift + Esc","Win + E","Alt + F4","Win + D"],"a":0,"e":"To‘g‘ridan-to‘g‘ri ochadi."},
+   {"q":"explorer.exe tugatilsa nima bo‘ladi?","o":["Grafik qobiq (ish stoli, vazifalar paneli) yo‘qoladi, OT esa ishlashda davom etadi","Kompyuter darhol o‘chadi","Barcha fayllar o‘chadi","Internet uziladi"],"a":0,"e":"Qobiq va yadro — alohida qismlar."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Foydalanuvchi interfeysining qanday turlarini bilasiz?</summary><p>GUI (grafik), CLI (buyruqlar satri), TUI (matnli oynalar), sensorli va ovozli interfeyslar.</p></details>
+    <details class="qa"><summary>GUI va CLI ning afzallik va kamchiliklarini ayting.</summary><p>GUI — oson va vizual, lekin avtomatlashtirish qiyin va ko‘p resurs talab qiladi. CLI — tez, skriptlanadi, masofadan ishlaydi, lekin buyruqlarni bilish kerak.</p></details>
+    <details class="qa"><summary>Windows 11 ish stolining asosiy elementlarini sanang.</summary><p>Ish stoli va ikonkalar, vazifalar paneli (Start, qidiruv, mahkamlangan dasturlar), bildirishnomalar maydoni (soat, til, tarmoq, ovoz), oynalar.</p></details>
+    <details class="qa"><summary>OT versiyasini qanday usullar bilan aniqlash mumkin?</summary><p>Settings → System → About; <code>winver</code>; <code>ver</code>; <code>systeminfo</code>; PowerShell’da <code>Get-ComputerInfo</code>.</p></details>
+    <details class="qa"><summary>Edition, Version va OS build farqi nimada?</summary><p>Edition — nashr (Home, Pro, Education); Version — yarim yillik/yillik yangilanish nomi (24H2); OS build — aniq ichki yig‘ma raqami (26100.2314).</p></details>
+    <details class="qa"><summary>Nima uchun fayl kengaytmalarini ko‘rsatish tavsiya etiladi?</summary><p>Fayl turini aniq bilish va «hujjat.pdf.exe» kabi zararli fayllarni aniqlash uchun.</p></details>
+    <details class="qa"><summary>Task Manager’da qanday ma’lumotlarni ko‘rish mumkin?</summary><p>Jarayonlar va ularning CPU, xotira, disk, tarmoq sarfi; Performance (yuklanish grafiklari), Startup apps, Users, Details, Services.</p></details>
+    <details class="qa"><summary>explorer.exe ni tugatish nimani isbotlaydi?</summary><p>Grafik qobiq OT yadrosidan alohida dastur ekanini: qobiq yo‘qolsa ham OT ishlashda davom etadi.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Foydalanuvchi interfeysi turlari (CLI va GUI)»</b> (6 soat). Variantingizdagi vazifani avval GUI, keyin CLI orqali bajaring. Har bir usul uchun qadamlar sonini, sarflangan vaqtni va ekran rasmlarini jadvalga kiriting; qaysi usul qachon qulayligi haqida xulosa yozing.</p>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["OT nomi, versiyasi va build raqamini aniqlash (Settings / systeminfo)","Kompyuter nomi va joriy foydalanuvchini aniqlash (Settings / hostname, whoami)","5 ta ichma-ich papka yaratish (Explorer / mkdir)","Papkadagi barcha .txt fayllarni topish (Explorer qidiruvi / dir *.txt)","Faylni boshqa papkaga nusxalash (Explorer / copy)","Ochiq jarayonlar ro‘yxatini olish (Task Manager / tasklist)","Javob bermayotgan dasturni yopish (Task Manager / taskkill)","IP manzilni aniqlash (Settings → Network / ipconfig)","Disklardagi bo‘sh joyni aniqlash (This PC / PowerShell Get-PSDrive)","Fayl xususiyatlarini (hajm, yaratilgan sana) ko‘rish (Properties / dir)","Ekran ruxsati va masshtabni aniqlash (Settings → Display / PowerShell)","Ubuntu’da: OT versiyasini aniqlash (Settings → About / lsb_release -a, uname -a)"]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Vazifa GUI orqali to‘g‘ri bajarilgan (ekran rasmlari)</td><td>1</td></tr>
+    <tr><td>Vazifa CLI orqali to‘g‘ri bajarilgan (buyruqlar va natijalar)</td><td>2</td></tr>
+    <tr><td>Qadamlar soni va vaqt bo‘yicha solishtirish jadvali</td><td>1</td></tr>
+    <tr><td>Asoslangan xulosa: qaysi usul qachon qulay</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Interfeys</b>GUI, CLI, TUI, sensorli, ovozli — OT bilan muloqot usullari.</div>
+    <div><b>Ish stoli</b>Start, qidiruv, vazifalar paneli, bildirishnomalar maydoni, oynalar.</div>
+    <div><b>OT pasporti</b>Edition + Version + OS build + Device name.</div>
+    <div><b>Ikki yo‘l</b>About ↔ winver/ver/systeminfo; Explorer ↔ dir/mkdir; Task Manager ↔ tasklist/taskkill.</div>
+    <div><b>Kengaytmalar</b>Doim ko‘rinib tursin — xavfsizlik uchun.</div>
+    <div><b>Qobiq ≠ yadro</b>explorer.exe yopilsa ham OT ishlaydi.</div>
+    <div><b>Qaynoq tugmalar</b>Win + E, I, R, D, L; Ctrl + Shift + Esc; Alt + Tab.</div>
+  </div>
+</section>

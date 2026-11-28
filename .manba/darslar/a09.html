@@ -1,0 +1,1040 @@
+<!--meta
+{
+  "lead": "Yotoqxonada Wi-Fi «ulangan», lekin sahifalar ochilmayapti. Kompyuter qanday IP manzil olgan? Shlyuz qayerda? DNS kim? Bugun shu savollarga grafik oynalarsiz — <b>ipconfig</b>, <b>netsh</b>, <b>ip</b> va <b>nmcli</b> buyruqlari bilan javob topasiz: Windows va Ubuntu’da tarmoq sozlamalarini o‘qiysiz, statik IP qo‘yasiz, DNS’ni almashtirasiz va hammasini yana DHCP’ga qaytarasiz. Barcha mashqlar avval shu sahifadagi trenajorda, keyin virtual mashinada.",
+  "goals": [
+    "ipconfig /all va ip a chiqishidan IP manzil, maska, shlyuz, DNS va MAC manzilni topib, ularning vazifasini tushuntira olasiz",
+    "Windows’da netsh (va ncpa.cpl) yordamida statik IP, shlyuz va DNS’ni o‘rnatib, sozlamani yana DHCP’ga qaytara olasiz",
+    "Ubuntu’da ip buyrug‘i bilan vaqtinchalik, nmcli va netplan bilan doimiy sozlama kiritishni farqlay olasiz",
+    "maska va CIDR prefiksni bir-biriga o‘girib, tarmoq manzili, broadcast va xostlar oralig‘ini hisoblay olasiz",
+    "169.254.x.x (APIPA), shlyuz boshqa tarmoqda, DNS yo‘q kabi tipik nosozliklarni sozlamalardan aniqlay olasiz",
+    "tarmoq sozlamalarini tahlil qiluvchi va tekshiruvchi Python skriptlarini yoza olasiz"
+  ],
+  "z": "IP — manzil, shlyuz — darvoza",
+  "pyto": "Laboratoriya qoidasi: biror narsani o‘zgartirishdan <b>oldin</b> joriy sozlamani yozib oling (ipconfig /all yoki ip a natijasini hisobotga ko‘chiring). Shunda xato qilsangiz ham, hammasini bir daqiqada joyiga qaytarasiz."
+}
+-->
+<div class="hook"><b class="q">Nega «Wi-Fi ulangan», lekin Internet yo‘q?</b><p>Yotoqxonadagi Aziz kechasi kursdoshiga yozadi: «Telefon Wi-Fi’ga ulangan, noutbuk ham ulangan, lekin HEMIS ochilmayapti». Kursdoshi bitta buyruq so‘raydi: <code>ipconfig</code>. Ekranda <code>169.254.37.12</code> chiqadi. Bu manzil «men routerdan manzil so‘radim, lekin hech kim javob bermadi» degani — kompyuter o‘ziga manzilni o‘zi o‘ylab topgan. Muammo Internetda ham, brauzerda ham emas, balki <b>tarmoq sozlamasida</b>. Bugun siz ham tarmoq «tibbiy ko‘rigini» bir necha buyruq bilan o‘tkazishni va kerak bo‘lsa sozlamani qo‘lda tuzatishni o‘rganasiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <p class="lead-p">Atamani avval o‘zingiz eslang, keyin kartani bosib tekshiring.</p>
+  <div class="w-flip" data-title="8 ta atama"><script type="application/json">
+  [
+   {"t":"IP manzil (IPv4)","d":"Tarmoqdagi qurilmaning 32 bitli manzili, nuqta bilan ajratilgan 4 ta son (0–255): <code>192.168.1.105</code>. Bitta tarmoqda takrorlanmasligi kerak."},
+   {"t":"Tarmoq maskasi / CIDR","d":"Manzilning qaysi qismi tarmoq, qaysi qismi xost ekanini bildiradi: <code>255.255.255.0</code> = <code>/24</code> (24 ta bir bit)."},
+   {"t":"Shlyuz (default gateway)","d":"O‘z tarmog‘idan tashqaridagi barcha manzillarga paketlar yuboriladigan «darvoza» — odatda router. U kompyuter bilan <b>bir tarmoqda</b> bo‘lishi shart."},
+   {"t":"DNS server","d":"Domen nomini IP manzilga aylantiruvchi xizmat: <code>my.gov.uz</code> → IP. DNS ishlamasa, sahifalar nom bilan ochilmaydi."},
+   {"t":"DHCP","d":"Dynamic Host Configuration Protocol — IP, maska, shlyuz va DNS’ni avtomatik beruvchi xizmat. Manzil ma’lum muddatga «ijaraga» (lease) beriladi."},
+   {"t":"Statik sozlama","d":"Administrator IP, maska, shlyuz va DNS’ni qo‘lda yozadi. Server, printer, kamera kabi manzili o‘zgarmasligi kerak bo‘lgan qurilmalar uchun."},
+   {"t":"MAC manzil","d":"Tarmoq adapterining 48 bitli apparat manzili: <code>3C-52-82-4A-1F-9E</code> (Windows) yoki <code>08:00:27:5e:3a:c1</code> (Linux)."},
+   {"t":"APIPA va loopback","d":"<code>169.254.x.x</code> — DHCP javob bermaganda Windows o‘ziga beradigan avtomanzil. <code>127.0.0.1</code> (loopback) — kompyuterning «o‘zi»ga murojaat."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ish tartibi" data-sub="Laboratoriya">
+  <h2>Laboratoriya ishi tartibi</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Ish maqsadi</h4><p style="margin:0">Windows va Linux (Ubuntu) operatsion tizimlarida tarmoq adapteri sozlamalarini (IP manzil, maska, shlyuz, DNS, MAC) buyruqlar satri va grafik interfeys orqali ko‘rish, statik va dinamik (DHCP) sozlash, o‘zgarishlarni tekshirish hamda vaqtinchalik va doimiy sozlama farqini amalda o‘rganish.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">Windows 10/11 o‘rnatilgan kompyuter (cmd <b>administrator</b> sifatida); VirtualBox yoki VMware’dagi <b>Ubuntu 22.04/24.04</b> virtual mashinasi (4-laboratoriya ishida o‘rnatilgan); shu sahifadagi tarmoq trenajori, IP kalkulyatori va Python vidjetlari.</p></div>
+  </div>
+  <div class="callout warn"><span class="ct">Xavfsizlik qoidasi</span><p>Sozlamalarni <b>o‘zgartirish</b> mashqlarini faqat virtual mashinada, laboratoriya stendida yoki shu sahifadagi trenajorda bajaring. Universitet yoki uy routeriga ulangan haqiqiy kompyuterda noto‘g‘ri statik IP boshqa qurilma bilan <b>manzil to‘qnashuvi</b>ga (IP conflict) olib keladi — siz ham, qo‘shningiz ham tarmoqdan uziladi. Ko‘rish buyruqlari (ipconfig, ip a) esa xavfsiz.</p></div>
+  <h3>Bajarish tartibi</h3>
+  <ol class="num-list">
+    <li>Nazariy eslatmani o‘qing va IP kalkulyatorida o‘z kompyuteringiz manzilini tahlil qiling.</li>
+    <li>1-namuna: Windows’da <code>ipconfig</code>, <code>ipconfig /all</code>, <code>netsh interface ip show config</code> natijasini o‘qing va jadvalga yozing.</li>
+    <li>2-namuna: trenajorning <b>cmd</b> yorlig‘ida statik IP va DNS qo‘ying, keyin yana DHCP’ga qaytaring (virtual mashinada ham takrorlang).</li>
+    <li>3-namuna: Ubuntu’da <code>ip a</code>, <code>ip route</code>, <code>resolvectl status</code> bilan sozlamani o‘qing.</li>
+    <li>4-namuna: <code>nmcli</code> bilan statik sozlama kiriting va faollashtiring; <code>ip addr add</code> bilan vaqtinchalik manzil qo‘shib, farqni kuzating.</li>
+    <li>Trenajordagi 7 ta missiyani bajaring, sinov ishlarini yeching.</li>
+    <li>Mustaqil topshiriqlar (Python) va Boss level’ni bajaring, hisobotni Discord’dagi dars postiga yuboring.</li>
+  </ol>
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Titul, ish maqsadi, ishlatilgan OT va virtual mashina versiyasi</li>
+    <li data-pts="2">«Parametr → Windows qiymati → Linux qiymati» jadvali (IP, maska/prefiks, shlyuz, DNS, MAC, DHCP holati)</li>
+    <li data-pts="2">Windows’da statik sozlash va DHCP’ga qaytarish: buyruqlar va natija skrinshotlari</li>
+    <li data-pts="2">Ubuntu’da nmcli bilan statik sozlash, <code>ip a</code> va <code>ip route</code> natijalari</li>
+    <li data-pts="1">Vaqtinchalik (ip) va doimiy (nmcli/netplan) sozlama farqi — qayta yuklashdan oldin va keyin</li>
+    <li data-pts="1">Mustaqil topshiriqlar: Python kodi va testlar natijasi</li>
+    <li data-pts="1">Xulosa: GUI va CLI usullarini solishtirish (3–5 gap)</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <p class="lead-p">Kompyuter tarmoqda ishlashi uchun to‘rtta parametr kerak. Ularni pochta xizmatiga o‘xshatish mumkin: <b>IP</b> — uyingiz manzili, <b>maska</b> — qaysi qism «mahalla», qaysi qism «uy raqami», <b>shlyuz</b> — mahalladan tashqariga xat jo‘natadigan pochta bo‘limi, <b>DNS</b> — ism bo‘yicha manzil topib beradigan ma’lumotnoma.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 680 190" role="img" aria-label="Kompyuter, router va DNS server sxemasi">
+      <g font-family="Ubuntu Mono, monospace" font-size="13">
+        <rect x="14" y="58" width="170" height="84" rx="12" fill="none" stroke="#EA580C" stroke-width="2"/>
+        <text x="99" y="80" text-anchor="middle" fill="#EA580C" font-weight="700">TALABA-PC</text>
+        <text x="99" y="100" text-anchor="middle" fill="currentColor">IP 192.168.1.105/24</text>
+        <text x="99" y="118" text-anchor="middle" fill="currentColor">GW 192.168.1.1</text>
+        <text x="99" y="134" text-anchor="middle" fill="currentColor">DNS 192.168.1.1</text>
+        <line x1="184" y1="100" x2="268" y2="100" stroke="#16A34A" stroke-width="3"/>
+        <text x="226" y="90" text-anchor="middle" fill="#16A34A">LAN</text>
+        <rect x="268" y="62" width="150" height="76" rx="12" fill="none" stroke="#16A34A" stroke-width="2"/>
+        <text x="343" y="86" text-anchor="middle" fill="#16A34A" font-weight="700">Router (shlyuz)</text>
+        <text x="343" y="106" text-anchor="middle" fill="currentColor">LAN: 192.168.1.1</text>
+        <text x="343" y="124" text-anchor="middle" fill="currentColor">DHCP + DNS proksi</text>
+        <line x1="418" y1="100" x2="500" y2="100" stroke="#2563EB" stroke-width="3" stroke-dasharray="6 4"/>
+        <text x="459" y="90" text-anchor="middle" fill="#2563EB">Internet</text>
+        <rect x="500" y="30" width="166" height="56" rx="12" fill="none" stroke="#2563EB" stroke-width="2"/>
+        <text x="583" y="54" text-anchor="middle" fill="#2563EB" font-weight="700">DNS server</text>
+        <text x="583" y="72" text-anchor="middle" fill="currentColor">my.gov.uz → IP ?</text>
+        <rect x="500" y="112" width="166" height="56" rx="12" fill="none" stroke="#2563EB" stroke-width="2"/>
+        <text x="583" y="136" text-anchor="middle" fill="#2563EB" font-weight="700">Veb-server</text>
+        <text x="583" y="154" text-anchor="middle" fill="currentColor">boshqa tarmoq</text>
+      </g>
+    </svg>
+    <figcaption><b>9.1-rasm.</b> Kompyuter o‘z tarmog‘idagi manzillarga to‘g‘ridan-to‘g‘ri, qolgan hammasiga shlyuz (router) orqali murojaat qiladi; nomni manzilga DNS aylantiradi.</figcaption>
+  </figure>
+  <div class="table-wrap"><div class="cap">9.1-jadval. Maxsus IPv4 manzil oraliqlari</div>
+  <table><thead><tr><th>Oraliq</th><th>Nomi</th><th>Qayerda uchraydi</th></tr></thead><tbody>
+    <tr><td><code>10.0.0.0/8</code></td><td>xususiy (RFC 1918)</td><td>katta korxona tarmoqlari, VirtualBox NAT (<code>10.0.2.15</code>)</td></tr>
+    <tr><td><code>172.16.0.0/12</code> (172.16–172.31)</td><td>xususiy</td><td>korporativ tarmoqlar, Docker (<code>172.17.0.0/16</code>)</td></tr>
+    <tr><td><code>192.168.0.0/16</code></td><td>xususiy</td><td>uy va ofis routerlari</td></tr>
+    <tr><td><code>169.254.0.0/16</code></td><td>APIPA / link-local</td><td>DHCP javob bermadi — <b>nosozlik belgisi</b></td></tr>
+    <tr><td><code>127.0.0.0/8</code></td><td>loopback</td><td><code>127.0.0.1</code> — «localhost», kompyuterning o‘zi</td></tr>
+  </tbody></table></div>
+  <div class="table-wrap"><div class="cap">9.2-jadval. Bir ish — ikki tizim</div>
+  <table><thead><tr><th>Vazifa</th><th>Windows (cmd / PowerShell)</th><th>Linux (Ubuntu)</th></tr></thead><tbody>
+    <tr><td>Qisqa ko‘rish</td><td><code>ipconfig</code></td><td><code>ip -br a</code></td></tr>
+    <tr><td>To‘liq ma’lumot, MAC</td><td><code>ipconfig /all</code>, <code>getmac</code></td><td><code>ip a</code>, <code>ip link</code></td></tr>
+    <tr><td>Shlyuz / marshrutlar</td><td><code>route print</code>, <code>netsh interface ip show config</code></td><td><code>ip route</code></td></tr>
+    <tr><td>DNS serverlar</td><td><code>ipconfig /all</code>, <code>ipconfig /displaydns</code></td><td><code>resolvectl status</code></td></tr>
+    <tr><td>Statik IP</td><td><code>netsh interface ip set address … static …</code></td><td><code>nmcli con mod … ipv4.method manual …</code></td></tr>
+    <tr><td>DHCP’ga qaytarish</td><td><code>netsh … set address … dhcp</code>, <code>ipconfig /renew</code></td><td><code>nmcli con mod … ipv4.method auto</code></td></tr>
+    <tr><td>Grafik oyna</td><td><code>ncpa.cpl</code> (Network Connections)</td><td>Settings → Network (GNOME), <code>nm-connection-editor</code></td></tr>
+  </tbody></table></div>
+  <div class="w-tf" data-title="Isinish: 4 ta fikr"><script type="application/json">
+  [{"s":"Shlyuz kompyuter bilan bir tarmoqda bo‘lishi shart.","a":true,"e":"Kompyuter shlyuzga paketni to‘g‘ridan-to‘g‘ri (bitta kanal orqali) yetkazishi kerak. Boshqa tarmoqdagi shlyuzga u yo‘l topa olmaydi."},
+   {"s":"<code>/24</code> va <code>255.255.255.0</code> — bir xil maska.","a":true,"e":"24 ta bir bit: 11111111.11111111.11111111.00000000 = 255.255.255.0."},
+   {"s":"<code>169.254.10.5</code> manzili router bergan oddiy manzil.","a":false,"e":"Bu APIPA — DHCP serverdan javob kelmaganda Windows o‘zi tanlagan manzil. Internet ishlamaydi."},
+   {"s":"DNS server ishlamasa, IP manzil bilan ham hech qayerga ulanib bo‘lmaydi.","a":false,"e":"DNS faqat nomni manzilga aylantiradi. IP bilan to‘g‘ridan-to‘g‘ri murojaat ishlayveradi — bu DNS nosozligini aniqlashning eng tez usuli."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Sozlamalarni ko‘rish va o‘zgartirish" data-sub="9-laboratoriya">
+  <h2>Tarmoq sozlamalarini ko‘rish va o‘zgartirish</h2>
+  <p class="lead-p">To‘rtta namunaviy topshiriq: Windows’da ko‘rish va o‘zgartirish, Ubuntu’da ko‘rish va o‘zgartirish. Har bir buyruqni pastdagi <b>tarmoq trenajori</b>da sinab boring — u haqiqiy tizim kabi javob beradi va sozlamalarni eslab qoladi.</p>
+
+  <h3>Namunaviy topshiriq 1. Windows: sozlamani o‘qish</h3>
+  <ol class="steps">
+    <li><div class="st-title">Qisqa ko‘rinish</div><p><code>ipconfig</code> — har bir adapter uchun IPv4, maska va shlyuz. Ko‘p adapter chiqishi normal: Ethernet, Wi-Fi, VirtualBox Host-Only va h.k. Sizga kerakligi — <b>shlyuzi bor</b> adapter.</p></li>
+    <li><div class="st-title">To‘liq ko‘rinish</div><p><code>ipconfig /all</code> qo‘shimcha ravishda beradi: <b>Physical Address</b> (MAC), <b>DHCP Enabled</b> (Yes — avtomatik, No — statik), <b>Lease Obtained/Expires</b> (ijara muddati), <b>DHCP Server</b> va <b>DNS Servers</b>.</p></li>
+    <li><div class="st-title">netsh bilan tasdiqlash</div><p><code>netsh interface ip show config</code> xuddi shu ma’lumotni boshqa ko‘rinishda beradi va maskani prefiks bilan yozadi: <code>Subnet Prefix: 192.168.1.0/24 (mask 255.255.255.0)</code>.</p></li>
+    <li><div class="st-title">Jadvalga yozing</div><p>Hisobotingiz uchun: IP, maska, shlyuz, DNS, MAC, DHCP holati. Bu — «o‘zgartirishdan oldingi» nusxa.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Administrator: Command Prompt</span></div><pre>C:\Windows\system32&gt;ipconfig /all
+
+Ethernet adapter Ethernet:
+
+   Connection-specific DNS Suffix  . :
+   Description . . . . . . . . . . . : Realtek PCIe GbE Family Controller
+   Physical Address. . . . . . . . . : 3C-52-82-4A-1F-9E
+   DHCP Enabled. . . . . . . . . . . : Yes
+   Autoconfiguration Enabled . . . . : Yes
+   IPv4 Address. . . . . . . . . . . : 192.168.1.105(Preferred)
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Lease Obtained. . . . . . . . . . : Saturday, November 28, 2026 8:41:17 AM
+   Lease Expires . . . . . . . . . . : Sunday, November 29, 2026 8:41:17 AM
+   Default Gateway . . . . . . . . . : 192.168.1.1
+   DHCP Server . . . . . . . . . . . : 192.168.1.1
+   DNS Servers . . . . . . . . . . . : 192.168.1.1</pre></div>
+  <div class="w-match" data-title="ipconfig /all maydonlari nimani bildiradi?"><script type="application/json">
+  [["Physical Address","adapterning MAC manzili"],["DHCP Enabled . . : No","manzil qo‘lda (statik) berilgan"],["Lease Expires","DHCP ijarasi tugaydigan vaqt"],["Default Gateway","boshqa tarmoqlarga chiqish darvozasi"],["DNS Servers","nomlarni IP’ga aylantiruvchi serverlar"],["Autoconfiguration IPv4 Address","DHCP javob bermagan — APIPA manzil"]]
+  </script></div>
+
+  <h3>Namunaviy topshiriq 2. Windows: statik IP, DNS va DHCP’ga qaytish</h3>
+  <p><b>Shart:</b> laboratoriya stendida kompyuterga <code>192.168.10.25/24</code>, shlyuz <code>192.168.10.1</code>, DNS <code>8.8.8.8</code> berish, ishni tugatgach esa avtomatik sozlamaga qaytarish kerak.</p>
+  <ol class="steps">
+    <li><div class="st-title">cmd’ni administrator sifatida oching</div><p>Start → «cmd» → <b>Run as administrator</b>. Oddiy oynada netsh <code>The requested operation requires elevation (Run as administrator).</code> deb rad etadi.</p></li>
+    <li><div class="st-title">Adapter nomini aniqlang</div><p><code>netsh interface show interface</code> yoki <code>ipconfig</code> dagi «Ethernet adapter <b>Ethernet</b>:» — nom «Ethernet». Wi-Fi’da odatda «Wi-Fi». Nomda bo‘sh joy bo‘lsa — qo‘shtirnoq shart.</p></li>
+    <li><div class="st-title">Manzil, maska, shlyuz</div><p><code>netsh interface ip set address name="Ethernet" static 192.168.10.25 255.255.255.0 192.168.10.1</code>. Muvaffaqiyatli bo‘lsa, netsh hech narsa yozmaydi — bo‘sh qator ham «OK» degani.</p></li>
+    <li><div class="st-title">DNS</div><p><code>netsh interface ip set dns name="Ethernet" static 8.8.8.8</code>; ikkinchi DNS: <code>netsh interface ip add dns name="Ethernet" 1.1.1.1 index=2</code>.</p></li>
+    <li><div class="st-title">Tekshirish</div><p><code>ipconfig /all</code>: <b>DHCP Enabled: No</b>, yangi IP, shlyuz va DNS ko‘rinishi kerak.</p></li>
+    <li><div class="st-title">DHCP’ga qaytarish</div><p><code>netsh interface ip set address name="Ethernet" dhcp</code> va <code>netsh interface ip set dns name="Ethernet" dhcp</code>. So‘ng kerak bo‘lsa <code>ipconfig /renew</code>.</p></li>
+  </ol>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">:ik-sozlama: Grafik usul (GUI)</h4><p style="margin:0"><kbd>Win</kbd>+<kbd>R</kbd> → <code>ncpa.cpl</code> → adapter → <b>Properties</b> → <b>Internet Protocol Version 4 (TCP/IPv4)</b> → <b>Use the following IP address</b>. Windows 11’da: Settings → Network &amp; internet → Ethernet → IP assignment → Edit. Shlyuz boshqa tarmoqda bo‘lsa, GUI ogohlantiradi.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-terminal: PowerShell usuli</h4><pre class="code">Get-NetIPConfiguration
+Get-NetAdapter
+New-NetIPAddress -InterfaceAlias "Ethernet" -IPAddress 192.168.10.25 -PrefixLength 24 -DefaultGateway 192.168.10.1
+Set-DnsClientServerAddress -InterfaceAlias "Ethernet" -ServerAddresses 8.8.8.8
+Set-NetIPInterface -InterfaceAlias "Ethernet" -Dhcp Enabled</pre></div>
+  </div>
+  <div class="callout info"><span class="ct">hosts fayli</span><p>DNS’dan oldin Windows <code>C:\Windows\System32\drivers\etc\hosts</code>, Linux esa <code>/etc/hosts</code> faylini ko‘radi. U yerga <code>192.168.10.5  lab-server</code> qatori yozilsa, «lab-server» nomi DNS’siz ochiladi. Zararli dasturlar ham aynan shu faylni o‘zgartirib, bank saytini soxta manzilga yo‘naltirishga urinadi — shuning uchun uni tahrirlash administrator huquqini talab qiladi.</p></div>
+
+  <h3>Namunaviy topshiriq 3. Ubuntu: sozlamani o‘qish</h3>
+  <ol class="steps">
+    <li><div class="st-title">Interfeyslar</div><p><code>ip a</code> (to‘liq: <code>ip address show</code>). Har bir interfeys: nomi (<code>lo</code>, <code>enp0s3</code>, <code>wlp2s0</code>), holati (<code>state UP/DOWN</code>), MAC (<code>link/ether</code>), IPv4 (<code>inet 10.0.2.15/24</code>). Qisqasi: <code>ip -br a</code>.</p></li>
+    <li><div class="st-title">Shlyuz</div><p><code>ip route</code> → <code>default via 10.0.2.2 dev enp0s3 proto dhcp …</code>: «default via» dan keyingi manzil — shlyuz.</p></li>
+    <li><div class="st-title">DNS</div><p><code>cat /etc/resolv.conf</code> zamonaviy Ubuntu’da faqat <code>nameserver 127.0.0.53</code> ni ko‘rsatadi — bu mahalliy <b>systemd-resolved</b> xizmati. Haqiqiy DNS serverlar: <code>resolvectl status</code>.</p></li>
+    <li><div class="st-title">Kim boshqaradi?</div><p><code>nmcli device status</code> — interfeys NetworkManager tomonidan boshqariladimi va qaysi «ulanish profili» (connection) ga bog‘langan. Ubuntu Desktop’da odatda «Wired connection 1».</p></li>
+  </ol>
+
+  <h3>Namunaviy topshiriq 4. Ubuntu: vaqtinchalik va doimiy sozlama</h3>
+  <ol class="steps">
+    <li><div class="st-title">Vaqtinchalik: ip</div><p><code>sudo ip addr add 10.0.2.77/24 dev enp0s3</code> — manzil darhol qo‘shiladi, lekin <b>qayta yuklashdan keyin yo‘qoladi</b>. <code>sudo ip link set dev enp0s3 down</code>/<code>up</code> — interfeysni o‘chirish/yoqish. <code>sudo ip route add default via 10.0.2.2</code> — shlyuz.</p></li>
+    <li><div class="st-title">Doimiy: nmcli</div><p><code>nmcli con mod "Wired connection 1" ipv4.method manual ipv4.addresses 10.0.2.50/24 ipv4.gateway 10.0.2.2 ipv4.dns 1.1.1.1</code> — profilga yoziladi. Kuchga kirishi uchun: <code>nmcli con up "Wired connection 1"</code>.</p></li>
+    <li><div class="st-title">Tekshirish</div><p><code>ip a</code>, <code>ip route</code>, <code>resolvectl status</code> — uchala parametr ham yangilanganini ko‘ring.</p></li>
+    <li><div class="st-title">Qaytarish</div><p><code>nmcli con mod "Wired connection 1" ipv4.method auto ipv4.addresses "" ipv4.gateway "" ipv4.dns ""</code>, so‘ng yana <code>nmcli con up …</code>.</p></li>
+  </ol>
+  <div class="tabs">
+    <div class="tab" data-label="netplan (Ubuntu Server)"><p>Ubuntu Server’da sozlama YAML faylda saqlanadi: <code>/etc/netplan/50-cloud-init.yaml</code> (nomi farq qilishi mumkin). Chekinish faqat bo‘sh joy bilan, TAB taqiqlanadi.</p>
+<pre class="code">network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    enp0s3:
+      dhcp4: false
+      addresses: [10.0.2.50/24]
+      routes:
+        - to: default
+          via: 10.0.2.2
+      nameservers:
+        addresses: [1.1.1.1, 8.8.8.8]</pre><p><code>sudo netplan try</code> — sinab ko‘radi va 120 soniyada tasdiqlamasangiz, eski sozlamaga qaytaradi (masofadan ulanganda juda foydali). <code>sudo netplan apply</code> — qo‘llaydi. Eski <code>gateway4:</code> kaliti eskirgan, o‘rniga <code>routes</code> ishlatiladi.</p></div>
+    <div class="tab" data-label="Xost nomi"><p><code>hostname</code> — joriy nom; <code>hostnamectl</code> — to‘liq ma’lumot; <code>sudo hostnamectl set-hostname lab-pc07</code> — nomni doimiy o‘zgartirish. Windows’da: <code>hostname</code> va Settings → System → About → Rename this PC.</p></div>
+    <div class="tab" data-label="Eski ifconfig"><p><code>ifconfig</code>, <code>route</code> — eski <b>net-tools</b> paketi buyruqlari. Zamonaviy Ubuntu’da sukut bo‘yicha o‘rnatilmagan; ularning o‘rnini <code>ip</code> (iproute2) egallagan. Internetdagi eski qo‘llanmalarda uchrasa, <code>ip</code> ekvivalentini ishlating.</p></div>
+  </div>
+
+  <h3>:ik-terminal: Tarmoq trenajori: cmd va bash</h3>
+  <p>Ikkita «kompyuter»: Windows 11 (administrator cmd) va VirtualBox’dagi Ubuntu. Ular haqiqiy tizim kabi javob beradi: sozlamani o‘zgartirsangiz, keyingi <code>ipconfig</code> yoki <code>ip a</code> da yangi qiymat chiqadi. Terminal ustiga bosing va yozing; <kbd>↑</kbd>/<kbd>↓</kbd> — buyruqlar tarixi, <code>help</code> — ro‘yxat, <code>cls</code>/<code>clear</code> — tozalash. Pastdagi 7 ta missiyani bajaring.</p>
+  <div class="card" id="a09-net">
+    <style>
+      #a09-net{padding:0;overflow:hidden}
+      #a09-net .a09-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
+      #a09-net .a09-tabs{display:flex;gap:6px;flex-wrap:wrap}
+      #a09-net .a09-tabs button{font:600 .88rem var(--f-mono);padding:6px 12px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);cursor:pointer}
+      #a09-net .a09-tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+      #a09-net .a09-pane{display:none}
+      #a09-net .a09-pane.on{display:block}
+      #a09-net .a09-scr{height:380px;overflow:auto;padding:10px 14px;font:14px/1.42 var(--f-mono);white-space:pre-wrap;word-break:break-word;cursor:text}
+      #a09-net .a09-cmd .a09-scr{background:#0C0C0C;color:#CCCCCC}
+      #a09-net .a09-bash .a09-scr{background:#300A24;color:#EEEEEC}
+      #a09-net .a09-out div{min-height:1.42em}
+      #a09-net .a09-in{display:flex;align-items:baseline}
+      #a09-net .a09-in input{flex:1;min-width:40px;background:transparent;border:0;outline:0;color:inherit;font:inherit;padding:0;margin:0;caret-color:#fff}
+      #a09-net .a09-u{color:#8AE234;font-weight:700}
+      #a09-net .a09-path{color:#729FCF;font-weight:700}
+      #a09-net .a09-h{color:#FCE94F}
+      #a09-net .a09-e{color:#FF8A80}
+      #a09-net .a09-mis{padding:12px 14px;border-top:1px solid var(--line);background:var(--surface-2)}
+      #a09-net .a09-bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:6px}
+      #a09-net .a09-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .4s}
+      #a09-net .a09-mis ol{margin:10px 0 8px;padding-left:22px}
+      #a09-net .a09-mis li{margin:3px 0;color:var(--text-2)}
+      #a09-net .a09-mis li.ok{color:var(--ok);font-weight:600}
+      #a09-net .a09-fin{font-weight:700;color:var(--ok)}
+    </style>
+    <div class="a09-top"><b>Tarmoq trenajori</b><div class="a09-tabs"><button type="button" data-t="cmd" class="on">cmd · Windows 11</button><button type="button" data-t="bash">bash · Ubuntu VM</button></div></div>
+    <div class="a09-pane a09-cmd on" data-p="cmd"><div class="a09-scr"><div class="a09-out"></div><div class="a09-in"><span class="a09-pr"></span><input type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="cmd buyruq satri"></div></div></div>
+    <div class="a09-pane a09-bash" data-p="bash"><div class="a09-scr"><div class="a09-out"></div><div class="a09-in"><span class="a09-pr"></span><input type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="bash buyruq satri"></div></div></div>
+    <div class="a09-mis">
+      <div class="row" style="justify-content:space-between"><b>Missiyalar</b><span class="a09-cnt">0 / 7</span></div>
+      <div class="a09-bar"><i></i></div>
+      <ol></ol>
+      <div class="row"><span class="a09-fin"></span><button class="btn sm a09-reset" type="button">Trenajorni qayta boshlash</button></div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var W=document.getElementById('a09-net'); if(!W) return;
+    var MAC='3C-52-82-4A-1F-9E', LMAC='08:00:27:5e:3a:c1', CON='Wired connection 1';
+    var w, L, done, ok, acn;
+    function ip2n(s){ if(typeof s!=='string') return null; var p=s.split('.'); if(p.length!==4) return null; var n=0; for(var i=0;i<4;i++){ if(!/^\d{1,3}$/.test(p[i])) return null; var v=+p[i]; if(v>255) return null; n=n*256+v; } return n; }
+    function n2ip(n){ return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join('.'); }
+    function pm(p){ return p<=0?0:(p>=32?4294967295:((4294967295<<(32-p))>>>0)); }
+    function m2p(m){ var n=ip2n(m); if(n===null) return -1; for(var p=0;p<=32;p++){ if(pm(p)===n) return p; } return -1; }
+    function net(n,p){ return (n & pm(p))>>>0; }
+    function bc(n,p){ return (net(n,p) | (~pm(p)>>>0))>>>0; }
+    function same(a,b,p){ return net(a,p)===net(b,p); }
+    function H(t){ return {t:t,c:'a09-h'}; }
+    function E(t){ return {t:t,c:'a09-e'}; }
+    function pad(s,n){ s=String(s); while(s.length<n) s+=' '; return s; }
+    function tok(s){ var r=[],c='',q=false,has=false; for(var i=0;i<s.length;i++){ var ch=s.charAt(i); if(ch==='"'){ q=!q; has=true; continue; } if(!q && /\s/.test(ch)){ if(c||has) r.push(c); c=''; has=false; continue; } c+=ch; } if(c||has) r.push(c); return r; }
+    function cidr(s){ var m=/^(\d+\.\d+\.\d+\.\d+)(?:\/(\d{1,2}))?$/.exec(s||''); if(!m||ip2n(m[1])===null) return null; var p=m[2]===undefined?32:+m[2]; if(p>32) return null; return {ip:m[1],p:p}; }
+    function init(){
+      w={dhcp:true,ip:'192.168.1.105',p:24,gw:'192.168.1.1',dnsDhcp:true,dns:[],rel:false,cache:true};
+      L={up:false,act:false,method:'auto',cA:'',cP:24,cGw:'',cDns:[],addrs:[],gw:null,gwk:'',dns:[]};
+      done={}; ok=[false,false,false,false,false,false,false]; acn=2;
+    }
+    /* ---------- Windows ---------- */
+    function wHas(){ return !(w.dhcp && w.rel); }
+    function wDns(){ if(w.dnsDhcp) return (w.dhcp && !w.rel)?['192.168.1.1']:[]; return w.dns; }
+    function wGw(){ return wHas()?(w.gw||''):''; }
+    function ipc(all){
+      var o=['','Windows IP Configuration',''];
+      if(all){ o.push('   Host Name . . . . . . . . . . . . : TALABA-PC','   Primary Dns Suffix  . . . . . . . : ','   Node Type . . . . . . . . . . . . : Hybrid','   IP Routing Enabled. . . . . . . . : No','   WINS Proxy Enabled. . . . . . . . : No',''); }
+      o.push('Ethernet adapter Ethernet:','','   Connection-specific DNS Suffix  . : ');
+      if(all){ o.push('   Description . . . . . . . . . . . : Realtek PCIe GbE Family Controller','   Physical Address. . . . . . . . . : '+MAC,'   DHCP Enabled. . . . . . . . . . . : '+(w.dhcp?'Yes':'No'),'   Autoconfiguration Enabled . . . . : Yes'); }
+      o.push('   Link-local IPv6 Address . . . . . : fe80::5d1c:8a2e:31b7:9c4e%12'+(all?'(Preferred) ':''));
+      if(wHas()){
+        o.push('   IPv4 Address. . . . . . . . . . . : '+w.ip+(all?'(Preferred) ':''));
+        o.push('   Subnet Mask . . . . . . . . . . . : '+n2ip(pm(w.p)));
+        if(all && w.dhcp){ o.push('   Lease Obtained. . . . . . . . . . : Saturday, November 28, 2026 8:41:17 AM','   Lease Expires . . . . . . . . . . : Sunday, November 29, 2026 8:41:17 AM'); }
+      }
+      o.push('   Default Gateway . . . . . . . . . : '+wGw());
+      if(all){
+        if(w.dhcp && !w.rel) o.push('   DHCP Server . . . . . . . . . . . : 192.168.1.1');
+        o.push('   DHCPv6 IAID . . . . . . . . . . . : 104878722','   DHCPv6 Client DUID. . . . . . . . : 00-01-00-01-2C-8E-41-7A-3C-52-82-4A-1F-9E');
+        var d=wDns(); if(d.length){ o.push('   DNS Servers . . . . . . . . . . . : '+d[0]); for(var i=1;i<d.length;i++) o.push('                                       '+d[i]); }
+        o.push('   NetBIOS over Tcpip. . . . . . . . : Enabled');
+        done.mac=true;
+      }
+      return o;
+    }
+    function shcfg(){
+      var o=['','Configuration for interface "Ethernet"','    DHCP enabled:                         '+(w.dhcp?'Yes':'No')];
+      if(wHas()){ o.push('    IP Address:                           '+w.ip,'    Subnet Prefix:                        '+n2ip(net(ip2n(w.ip),w.p))+'/'+w.p+' (mask '+n2ip(pm(w.p))+')'); }
+      if(wGw()){ o.push('    Default Gateway:                      '+wGw(),'    Gateway Metric:                       0'); }
+      o.push('    InterfaceMetric:                      25');
+      var d=wDns(), lab=w.dnsDhcp?'    DNS servers configured through DHCP:  ':'    Statically Configured DNS Servers:    ';
+      o.push(lab+(d.length?d[0]:'None')); for(var i=1;i<d.length;i++) o.push('                                          '+d[i]);
+      o.push('    Register with which suffix:           Primary only','    WINS servers configured through DHCP: None','');
+      return o;
+    }
+    function pa(args){ var kv={},pos=[]; args.forEach(function(a){ var k=a.indexOf('='); if(k>0) kv[a.slice(0,k).toLowerCase()]=a.slice(k+1); else pos.push(a); }); return {kv:kv,pos:pos}; }
+    var BADNAME='The filename, directory name, or volume label syntax is incorrect.', BADP='The parameter is incorrect.';
+    function setAddr(args){
+      var a=pa(args), kv=a.kv, pos=a.pos;
+      var name=kv.name!==undefined?kv.name:pos.shift();
+      if(!name) return ['','Usage: set address [name=]<string> [[source=]dhcp|static] [[address=]<IPv4 address>[/<integer>] [[mask=]<IPv4 mask>] [[gateway=]<IPv4 address>|none]]',''];
+      if(name.toLowerCase()!=='ethernet') return [BADNAME,''];
+      var src=(kv.source||pos.shift()||'').toLowerCase();
+      if(src==='dhcp'){ if(w.dhcp) return ['DHCP is already enabled on this interface.','']; w.dhcp=true; w.rel=false; w.ip='192.168.1.105'; w.p=24; w.gw='192.168.1.1'; return ['']; }
+      if(src!=='static') return [BADP,''];
+      var ipS=kv.address||kv.addr||pos.shift()||'', mk=kv.mask||null, gw=kv.gateway||null, p;
+      var c=cidr(ipS); if(!c) return [BADP,''];
+      if(ipS.indexOf('/')>=0){ p=c.p; if(!gw && pos.length) gw=pos.shift(); }
+      else { if(!mk) mk=pos.shift(); p=mk?m2p(mk):-1; if(!gw && pos.length) gw=pos.shift(); }
+      if(p<1||p>32) return [BADP,''];
+      if(gw && gw.toLowerCase()==='none') gw='';
+      if(gw && ip2n(gw)===null) return [BADP,''];
+      w.dhcp=false; w.rel=false; w.ip=c.ip; w.p=p; w.gw=gw||'';
+      var o=[''], ia=ip2n(c.ip);
+      if(p<31 && (ia===net(ia,p)||ia===bc(ia,p))) o.push(H('[simulyator] Diqqat: '+c.ip+'/'+p+' — tarmoq yoki broadcast manzili, uni xostga berib bo‘lmaydi.'));
+      if(!w.gw) o.push(H('[simulyator] Shlyuz berilmadi: boshqa tarmoqlarga (Internetga) chiqib bo‘lmaydi.'));
+      else if(!same(ia,ip2n(w.gw),p)) o.push(H('[simulyator] Diqqat: shlyuz '+w.gw+' kompyuter bilan bir tarmoqda emas ('+n2ip(net(ia,p))+'/'+p+'). Internet ishlamaydi!'));
+      if(w.dnsDhcp) o.push(H('[simulyator] DNS hali «DHCP orqali» rejimida — statik IP’da DNS server qolmadi. set dns buyrug‘ini bering.'));
+      return o;
+    }
+    function setDns(args, add){
+      var a=pa(args), kv=a.kv, pos=a.pos;
+      var name=kv.name!==undefined?kv.name:pos.shift();
+      if(!name) return [BADP,''];
+      if(name.toLowerCase()!=='ethernet') return [BADNAME,''];
+      if(add){ var ad=kv.address||kv.addr||pos.shift(); if(ip2n(ad)===null) return [BADP,'']; if(w.dnsDhcp){ w.dnsDhcp=false; w.dns=[]; } if(w.dns.indexOf(ad)>=0) return ['The object already exists.','']; var ix=parseInt(kv.index,10); if(ix>0 && ix<=w.dns.length) w.dns.splice(ix-1,0,ad); else w.dns.push(ad); return ['']; }
+      var src=(kv.source||pos.shift()||'').toLowerCase();
+      if(src==='dhcp'){ w.dnsDhcp=true; w.dns=[]; return ['']; }
+      if(src!=='static') return [BADP,''];
+      var ad2=kv.address||kv.addr||pos.shift();
+      if(!ad2 || ad2.toLowerCase()==='none'){ w.dnsDhcp=false; w.dns=[]; return ['']; }
+      if(ip2n(ad2)===null) return [BADP,''];
+      w.dnsDhcp=false; w.dns=[ad2]; return [''];
+    }
+    function netsh(t, raw){
+      var lt=t.map(function(x){ return x.toLowerCase(); });
+      var nf=['The following command was not found: '+raw.replace(/^\s*netsh\s*/i,'')+'.',''];
+      if(lt.length===1) return [H('[simulyator] Interaktiv netsh> rejimi bu yerda yo‘q — buyruqni bitta qatorda yozing.')];
+      var i=1;
+      if(lt[i]==='interface'||lt[i]==='int'||lt[i]==='in') i++; else return nf;
+      if(lt[i]==='show' && (lt[i+1]==='interface'||lt[i+1]==='int')) return ['','Admin State    State          Type             Interface Name','-------------------------------------------------------------------------','Enabled        Connected      Dedicated        Ethernet',''];
+      if(lt[i]==='ip'||lt[i]==='ipv4') i++; else return nf;
+      var verb=lt[i], obj=lt[i+1], args=t.slice(i+2);
+      if(verb==='show' && /^(config|addresses|address)$/.test(obj||'')) return shcfg();
+      if(verb==='show' && /^(dns|dnsservers)$/.test(obj||'')){ var s=shcfg(); return ['',s[1]].concat(s.filter(function(x){ return /DNS|^ {42}/.test(x); })).concat(['']); }
+      if(verb==='set' && obj==='address') return setAddr(args);
+      if(verb==='set' && /^(dns|dnsservers|dnsserver)$/.test(obj||'')) return setDns(args,false);
+      if(verb==='add' && /^(dns|dnsservers|dnsserver)$/.test(obj||'')) return setDns(args,true);
+      return nf;
+    }
+    var HOSTS=['# Copyright (c) 1993-2009 Microsoft Corp.','#','# This is a sample HOSTS file used by Microsoft TCP/IP for Windows.','#','# localhost name resolution is handled within DNS itself.','#	127.0.0.1       localhost','#	::1             localhost','192.168.10.5    lab-server'];
+    function runCmd(line){
+      var t=tok(line); if(!t.length) return [];
+      var c=t[0].toLowerCase(), o1=(t[1]||'').toLowerCase();
+      if(c==='ipconfig'){
+        if(!o1) return ipc(false);
+        if(o1==='/all') return ipc(true);
+        if(o1==='/release'){ if(!w.dhcp) return ['','Windows IP Configuration','','The operation failed as no adapter is in the state permissible for','this operation.']; w.rel=true; return ipc(false); }
+        if(o1==='/renew'){ if(!w.dhcp) return ['','Windows IP Configuration','','The operation failed as no adapter is in the state permissible for','this operation.']; w.rel=false; return ipc(false); }
+        if(o1==='/flushdns'){ w.cache=false; return ['','Windows IP Configuration','','Successfully flushed the DNS Resolver Cache.']; }
+        if(o1==='/displaydns'){ if(!w.cache) return ['','Windows IP Configuration','','Could not display the DNS Resolver Cache.'];
+          return ['','Windows IP Configuration','','    my.gov.uz','    ----------------------------------------','    Record Name . . . . . : my.gov.uz','    Record Type . . . . . : 1','    Time To Live  . . . . : 214','    Data Length . . . . . : 4','    Section . . . . . . . : Answer','    A (Host) Record . . . : 203.0.113.24','','    lab-server','    ----------------------------------------','    Record Name . . . . . : lab-server','    Record Type . . . . . : 1','    Time To Live  . . . . : 86400','    Data Length . . . . . : 4','    Section . . . . . . . : Answer','    A (Host) Record . . . : 192.168.10.5']; }
+        if(o1==='/?') return ['','USAGE:','    ipconfig [/allcompartments] [/? | /all |','                                 /renew [adapter] | /release [adapter] |','                                 /flushdns | /displaydns | /registerdns |','                                 /showclassid adapter | /setclassid adapter [classid] ]'];
+        return ['','Error: unrecognized or incomplete command line.','',H('[simulyator] ipconfig /? — to‘g‘ri kalitlar ro‘yxati.')];
+      }
+      if(c==='netsh') return netsh(t, line);
+      if(c==='hostname') return ['TALABA-PC'];
+      if(c==='getmac') return ['','Physical Address    Transport Name','=================== ==========================================================',MAC+'   \\Device\\Tcpip_{8B1C2F3E-5A7D-4E21-9C0B-6D2E4F1A7B33}'];
+      if(c==='cls') return 'CLS';
+      if(c==='type' && /hosts$/i.test(t[1]||'')) return HOSTS;
+      if(c==='route' && o1==='print') return ['===========================================================================','IPv4 Route Table','===========================================================================','Active Routes:','Network Destination        Netmask          Gateway       Interface  Metric'].concat(wGw()?['          0.0.0.0          0.0.0.0'+pad('',6)+pad(wGw(),15)+pad(w.ip,15)+'25']:[]).concat(wHas()?[pad('     '+n2ip(net(ip2n(w.ip),w.p)),33)+pad(n2ip(pm(w.p)),17)+pad('On-link',14)+pad(w.ip,15)+'281']:[]).concat(['        127.0.0.0        255.0.0.0         On-link         127.0.0.1    331','===========================================================================']);
+      if(/^(ping|tracert|pathping|netstat|nslookup)$/.test(c)) return [H('[simulyator] Diagnostika buyruqlari ('+c+') — 10-laboratoriya ishida. Bugun: ko‘rish va sozlash.')];
+      if(/^(ncpa\.cpl|control)$/.test(c)) return [H('[simulyator] Haqiqiy tizimda «Network Connections» oynasi ochiladi: adapter → Properties → IPv4.')];
+      if(c==='powershell'||/^(get|set|new)-net/i.test(c)) return [H('[simulyator] PowerShell cmdlet’lari bu trenajorda yo‘q — matndagi misollarni haqiqiy PowerShell’da sinang.')];
+      if(c==='help') return [H('Trenajordagi buyruqlar (cmd):'),H('  ipconfig  |  ipconfig /all  |  /release  |  /renew  |  /flushdns  |  /displaydns'),H('  netsh interface ip show config'),H('  netsh interface ip set address name="Ethernet" static IP MASKA SHLYUZ'),H('  netsh interface ip set address name="Ethernet" dhcp'),H('  netsh interface ip set dns name="Ethernet" static 8.8.8.8   |   ... dhcp'),H('  netsh interface ip add dns name="Ethernet" 1.1.1.1 index=2'),H('  getmac  |  hostname  |  route print  |  type C:\\Windows\\System32\\drivers\\etc\\hosts  |  cls')];
+      return ["'"+t[0]+"' is not recognized as an internal or external command,",'operable program or batch file.'];
+    }
+    /* ---------- Linux ---------- */
+    function reach(g){ var n=ip2n(g); if(n===null||!L.up) return false; return L.addrs.some(function(a){ return same(ip2n(a.ip),n,a.p); }); }
+    function activate(){
+      L.addrs=L.addrs.filter(function(a){ return a.k==='ip'; });
+      if(L.method==='auto'){ L.addrs.unshift({ip:'10.0.2.15',p:24,k:'dhcp'}); L.gw='10.0.2.2'; L.gwk='dhcp'; L.dns=['10.0.2.3']; }
+      else { L.addrs.unshift({ip:L.cA,p:L.cP,k:'nm'}); L.gw=L.cGw||null; L.gwk='static'; L.dns=L.cDns.slice(); if(L.gw && !reach(L.gw)) L.gw=null; }
+    }
+    function deact(){ L.act=false; L.addrs=L.addrs.filter(function(a){ return a.k==='ip'; }); if(L.gwk!=='ip') L.gw=null; L.dns=[]; }
+    function loA(){ return ['1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000','    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00','    inet 127.0.0.1/8 scope host lo','       valid_lft forever preferred_lft forever','    inet6 ::1/128 scope host noprefixroute ','       valid_lft forever preferred_lft forever']; }
+    function enA(){
+      var o=['2: enp0s3: <BROADCAST,MULTICAST'+(L.up?',UP,LOWER_UP':'')+'> mtu 1500 qdisc fq_codel state '+(L.up?'UP':'DOWN')+' group default qlen 1000','    link/ether '+LMAC+' brd ff:ff:ff:ff:ff:ff'];
+      L.addrs.forEach(function(a,i){
+        var n=ip2n(a.ip), sec=L.addrs.slice(0,i).some(function(b){ return same(ip2n(b.ip),n,b.p) && b.p===a.p; });
+        var fl=a.k==='dhcp'?'dynamic noprefixroute ':(a.k==='nm'?'noprefixroute ':'');
+        o.push('    inet '+a.ip+'/'+a.p+(a.p<32?' brd '+n2ip(bc(n,a.p)):'')+' scope global '+(sec?'secondary ':'')+fl+'enp0s3');
+        o.push('       valid_lft '+(a.k==='dhcp'?'86137sec preferred_lft 86137sec':'forever preferred_lft forever'));
+      });
+      if(L.up){ o.push('    inet6 fe80::a00:27ff:fe5e:3ac1/64 scope link noprefixroute ','       valid_lft forever preferred_lft forever'); }
+      return o;
+    }
+    function ipA(dev){ if(!dev) return loA().concat(enA()); if(dev==='lo') return loA(); if(dev==='enp0s3') return enA(); return ['Device "'+dev+'" does not exist.']; }
+    function ipBrA(){ var v4=L.addrs.map(function(a){ return a.ip+'/'+a.p; }); if(L.up) v4.push('fe80::a00:27ff:fe5e:3ac1/64'); return [pad('lo',17)+pad('UNKNOWN',15)+'127.0.0.1/8 ::1/128 ', pad('enp0s3',17)+pad(L.up?'UP':'DOWN',15)+v4.join(' ')+(v4.length?' ':'')]; }
+    function ipL(br){ if(br) return [pad('lo',17)+pad('UNKNOWN',15)+'00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> ', pad('enp0s3',17)+pad(L.up?'UP':'DOWN',15)+LMAC+' <BROADCAST,MULTICAST'+(L.up?',UP,LOWER_UP':'')+'> '];
+      return ['1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000','    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00','2: enp0s3: <BROADCAST,MULTICAST'+(L.up?',UP,LOWER_UP':'')+'> mtu 1500 qdisc fq_codel state '+(L.up?'UP':'DOWN')+' mode DEFAULT group default qlen 1000','    link/ether '+LMAC+' brd ff:ff:ff:ff:ff:ff']; }
+    function ipR(){
+      var o=[], src=L.addrs.length?L.addrs[0].ip:'';
+      if(L.gw && L.up){ o.push('default via '+L.gw+' dev enp0s3 '+(L.gwk==='dhcp'?'proto dhcp src '+src+' metric 100 ':(L.gwk==='static'?'proto static metric 100 ':''))); }
+      if(L.up){ var seen={}; L.addrs.forEach(function(a){ var nn=n2ip(net(ip2n(a.ip),a.p))+'/'+a.p; if(seen[nn]||a.p===32) return; seen[nn]=1; o.push(nn+' dev enp0s3 proto kernel scope link src '+a.ip+(a.k==='ip'?' ':' metric 100 ')); }); }
+      return o;
+    }
+    var NOPERM='RTNETLINK answers: Operation not permitted';
+    function addrAD(sub,a,su){
+      var c=cidr(a[0]);
+      if(!a[0]) return ['Error: either "local" is duplicate, or "" is a garbage.'];
+      if(!c) return ['Error: any valid prefix is expected rather than "'+a[0]+'".'];
+      var di=a.indexOf('dev'), dev=di>=0?a[di+1]:null;
+      if(!dev) return ['Not enough information: "dev" argument is required.'];
+      if(dev!=='enp0s3' && dev!=='lo') return ['Cannot find device "'+dev+'"'];
+      if(!su) return [NOPERM];
+      if(dev==='lo') return [H('[simulyator] lo interfeysiga tegmaymiz :) enp0s3 bilan ishlang.')];
+      var ix=-1; L.addrs.forEach(function(x,i){ if(x.ip===c.ip && x.p===c.p) ix=i; });
+      if(sub==='add'){ if(ix>=0) return ['RTNETLINK answers: File exists']; L.addrs.push({ip:c.ip,p:c.p,k:'ip'}); return [H('[simulyator] Manzil qo‘shildi, lekin bu VAQTINCHALIK: qayta yuklashdan keyin yo‘qoladi.')]; }
+      if(ix<0) return ['RTNETLINK answers: Cannot assign requested address'];
+      L.addrs.splice(ix,1); if(L.gw && !reach(L.gw)) L.gw=null; return [];
+    }
+    function linkSet(a,su){
+      if(a[0]==='dev') a=a.slice(1);
+      var dev=a[0], st=a[1];
+      if(!dev) return ['Not enough of information: "dev" argument is required.'];
+      if(dev!=='enp0s3' && dev!=='lo') return ['Cannot find device "'+dev+'"'];
+      if(st!=='up' && st!=='down') return ['Error: either "dev" is duplicate, or "'+(st||'')+'" is a garbage.'];
+      if(!su) return [NOPERM];
+      if(dev==='lo') return [];
+      if(st==='up'){ if(!L.up){ L.up=true; L.act=true; activate(); } }
+      else { L.up=false; L.act=false; L.addrs=L.addrs.filter(function(x){ return x.k==='ip'; }); L.gw=null; L.dns=[]; }
+      return [];
+    }
+    function routeAD(sub,a,su){
+      if(!a.length) return ['Error: "to" is missing.'];
+      if(a[0]!=='default' && a[0]!=='0.0.0.0/0') return [H('[simulyator] Bu trenajorda faqat default marshrut: sudo ip route add default via 10.0.2.2')];
+      var vi=a.indexOf('via'), g=vi>=0?a[vi+1]:null;
+      if(sub==='add'){
+        if(!g) return ['Error: Device for nexthop is not up.'];
+        if(ip2n(g)===null) return ['Error: inet address is expected rather than "'+g+'".'];
+        if(!su) return [NOPERM];
+        if(L.gw) return ['RTNETLINK answers: File exists'];
+        if(!reach(g)) return ['Error: Nexthop has invalid gateway.'];
+        L.gw=g; L.gwk='ip'; return [];
+      }
+      if(!su) return [NOPERM];
+      if(!L.gw) return ['RTNETLINK answers: No such process'];
+      L.gw=null; return [];
+    }
+    function ipCmd(a,su){
+      var br=false; if(a[0]==='-br'||a[0]==='-brief'||a[0]==='--brief'){ br=true; a=a.slice(1); }
+      var obj=a[0]||'', rest=a.slice(1), sub=rest[0]||'show';
+      if(!obj) return ['Usage: ip [ OPTIONS ] OBJECT { COMMAND | help }','where  OBJECT := { address | link | route | neigh | rule | ... }'];
+      if(/^(a|ad|addr|address)$/.test(obj)){
+        if(/^(show|s|list|ls)$/.test(sub)){ if(br) return ipBrA(); return ipA(rest[1]==='dev'?rest[2]:rest[1]); }
+        if(sub==='add'||sub==='del'||sub==='delete') return addrAD(sub==='add'?'add':'del',rest.slice(1),su);
+        if(!/^(show|add|del)/.test(sub) && rest.length===1) return ipA(sub);
+        return ['Command "'+sub+'" is unknown, try "ip address help".'];
+      }
+      if(/^(l|li|link)$/.test(obj)){ if(/^(show|s|list|ls)$/.test(sub)) return ipL(br); if(sub==='set') return linkSet(rest.slice(1),su); return ['Command "'+sub+'" is unknown, try "ip link help".']; }
+      if(/^(r|ro|route)$/.test(obj)){ if(/^(show|s|list|ls)$/.test(sub)) return ipR(); if(sub==='add'||sub==='del'||sub==='delete') return routeAD(sub==='add'?'add':'del',rest.slice(1),su); return ['Command "'+sub+'" is unknown, try "ip route help".']; }
+      return ['Object "'+obj+'" is unknown, try "ip help".'];
+    }
+    function conTable(){ return ['NAME                UUID                                  TYPE      DEVICE ', pad(CON,20)+'4f3c1a2e-8b7d-3c55-9f21-6a0e2d7b1c88  ethernet  '+(L.act?'enp0s3 ':'--     '), 'lo                  9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b  loopback  lo     ']; }
+    function conShow(){
+      var o=['connection.id:                          '+CON,'connection.type:                        802-3-ethernet','connection.autoconnect:                 yes','ipv4.method:                            '+L.method,'ipv4.dns:                               '+(L.cDns.length?L.cDns.join(','):'--'),'ipv4.addresses:                         '+(L.cA?L.cA+'/'+L.cP:'--'),'ipv4.gateway:                           '+(L.cGw||'--')];
+      if(L.act){ o.push('GENERAL.STATE:                          activated'); L.addrs.forEach(function(a,i){ if(a.k!=='ip') o.push('IP4.ADDRESS['+(i+1)+']:                         '+a.ip+'/'+a.p); }); if(L.gw) o.push('IP4.GATEWAY:                            '+L.gw); L.dns.forEach(function(d,i){ o.push('IP4.DNS['+(i+1)+']:                             '+d); }); }
+      return o;
+    }
+    function conMod(a){
+      var name=a[0];
+      if(name!==CON) return ["Error: unknown connection '"+(name||'')+"'."];
+      var m=L.method, A=L.cA, P=L.cP, G=L.cGw, D=L.cDns.slice(), i=1;
+      if(a.length<3) return ['Error: <setting>.<property> argument is missing.'];
+      while(i<a.length){
+        var k=a[i], v=a[i+1]; i+=2;
+        if(v===undefined) return ["Error: value for '"+k+"' is missing."];
+        var plus=k.charAt(0)==='+'; if(plus) k=k.slice(1);
+        if(k==='ipv4.method'){ if(!/^(auto|manual|disabled|link-local|shared)$/.test(v)) return ["Error: failed to modify ipv4.method: '"+v+"' not among [auto, disabled, link-local, manual, shared]."]; m=v; }
+        else if(k==='ipv4.addresses'||k==='ipv4.address'){ if(v===''){ A=''; continue; } var c=cidr(v.split(',')[0].trim()); if(!c) return ["Error: failed to modify ipv4.addresses: invalid IP address: '"+v+"'."]; if(v.indexOf('/')<0) c.p=32; A=c.ip; P=c.p; }
+        else if(k==='ipv4.gateway'){ if(v===''){ G=''; continue; } if(ip2n(v)===null) return ["Error: failed to modify ipv4.gateway: invalid IP address: '"+v+"'."]; G=v; }
+        else if(k==='ipv4.dns'){ var lst=v.split(/[\s,]+/).filter(Boolean); for(var j=0;j<lst.length;j++){ if(ip2n(lst[j])===null) return ["Error: failed to modify ipv4.dns: invalid IPv4 address '"+lst[j]+"'."]; } D=plus?D.concat(lst):lst; }
+        else return ["Error: invalid or not allowed setting '"+k.split('.')[0]+"'."];
+      }
+      if(m==='manual' && !A) return ["Error: Failed to modify connection '"+CON+"': ipv4.addresses: this property cannot be empty for 'method=manual'"];
+      L.method=m; L.cA=A; L.cP=P; L.cGw=G; L.cDns=D;
+      return L.act?[H('[simulyator] Profil saqlandi, lekin hozirgi ulanish o‘zgarmadi. Kuchga kiritish: nmcli con up "'+CON+'"')]:[];
+    }
+    function nm(a){
+      var obj=a[0]||'';
+      if(!obj) return [H('[simulyator] nmcli device status yoki nmcli connection show dan boshlang.')];
+      if(/^d(e|ev|evi|evic|evice)?$/.test(obj)){ var s=a[1]||'status'; if(s==='status'||s==='show') return ['DEVICE  TYPE      STATE                   CONNECTION         ','enp0s3  ethernet  '+pad(L.act?'connected':(L.up?'disconnected':'unavailable'),24)+pad(L.act?CON:'--',19),'lo      loopback  connected (externally)  lo                 ']; return ["Error: argument '"+s+"' not understood. Try passing --help instead."]; }
+      if(/^c(o|on|onn|onnection)?$/.test(obj)){
+        var s2=a[1]||'show';
+        if(s2==='show'||s2==='s'){ if(a[2]) return a[2]===CON?conShow():(a[2]==='lo'?['connection.id:                          lo','connection.type:                        loopback']:["Error: "+a[2]+" - no such connection profile."]); return conTable(); }
+        if(s2==='mod'||s2==='modify'||s2==='m') return conMod(a.slice(2));
+        if(s2==='up'){ if(a[2]!==CON) return ["Error: unknown connection '"+(a[2]||'')+"'."]; L.up=true; L.act=true; activate(); acn++; return ['Connection successfully activated (D-Bus active path: /org/freedesktop/NetworkManager/ActiveConnection/'+acn+')']; }
+        if(s2==='down'){ if(a[2]!==CON) return ["Error: unknown connection '"+(a[2]||'')+"'."]; if(!L.act) return ["Error: '"+CON+"' is not an active connection.","Error: no active connection provided."]; deact(); return ["Connection '"+CON+"' successfully deactivated (D-Bus active path: /org/freedesktop/NetworkManager/ActiveConnection/"+acn+")"]; }
+        return ["Error: argument '"+s2+"' not understood. Try passing --help instead."];
+      }
+      return ["Error: argument '"+obj+"' not understood. Try passing --help instead."];
+    }
+    function resolvectl(){
+      var o=['Global','         Protocols: -LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported','  resolv.conf mode: stub','','Link 2 (enp0s3)'];
+      if(L.dns.length){ o.push('    Current Scopes: DNS','         Protocols: +DefaultRoute -LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported','Current DNS Server: '+L.dns[0],'       DNS Servers: '+L.dns.join(' ')); }
+      else o.push('    Current Scopes: none','         Protocols: -DefaultRoute -LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported');
+      if(L.dns.indexOf('1.1.1.1')>=0) done.res=true;
+      return o;
+    }
+    var bh=[];
+    function runBash(line){
+      var t=tok(line); if(!t.length) return [];
+      var su=false; if(t[0]==='sudo'){ su=true; t=t.slice(1); if(!t.length) return ['usage: sudo -h | -K | -k | -V']; }
+      var c=t[0];
+      if(c==='ip') return ipCmd(t.slice(1),su);
+      if(c==='nmcli') return nm(t.slice(1));
+      if(c==='resolvectl'){ var s=t[1]||'status'; if(s==='status') return resolvectl(); if(s==='dns') return ['Global:','Link 2 (enp0s3): '+L.dns.join(' ')]; return ['Unknown command verb '+s+'.']; }
+      if(c==='cat'){
+        var f=t[1]||'';
+        if(f==='/etc/resolv.conf') return ['# This is /run/systemd/resolve/stub-resolv.conf managed by man:systemd-resolved(8).','# Do not edit.','#','# This file might be symlinked as /etc/resolv.conf. If you\'re looking at','# /etc/resolv.conf and seeing this text, you have followed the symlink.','#','# Run "resolvectl status" to see details about the uplink DNS servers','# currently in use.','','nameserver 127.0.0.53','options edns0 trust-ad','search .'];
+        if(f==='/etc/hostname') return ['ubuntu-vm'];
+        if(f==='/etc/hosts') return ['127.0.0.1 localhost','127.0.1.1 ubuntu-vm','192.168.10.5 lab-server','','# The following lines are desirable for IPv6 capable hosts','::1     ip6-localhost ip6-loopback'];
+        if(!f) return [H('[simulyator] cat FAYL — masalan: cat /etc/resolv.conf')];
+        return ['cat: '+f+': No such file or directory'];
+      }
+      if(c==='hostname'){ if(t[1]==='-I') return [L.addrs.map(function(a){ return a.ip; }).join(' ')+' ']; return ['ubuntu-vm']; }
+      if(c==='hostnamectl') return [' Static hostname: ubuntu-vm','       Icon name: computer-vm','         Chassis: vm','  Virtualization: oracle','Operating System: Ubuntu 24.04.1 LTS','          Kernel: Linux 6.8.0-49-generic','    Architecture: x86-64'];
+      if(c==='ifconfig'||c==='route') return ["Command '"+c+"' not found, but can be installed with:",'','sudo apt install net-tools',H('[simulyator] Zamonaviy ekvivalent: '+(c==='ifconfig'?'ip a':'ip route'))];
+      if(/^(ping|traceroute|tracepath|ss|netstat|dig|nslookup)$/.test(c)) return [H('[simulyator] Diagnostika buyruqlari ('+c+') — 10-laboratoriya ishida.')];
+      if(c==='clear') return 'CLS';
+      if(c==='whoami') return ['talaba'];
+      if(c==='history') return bh.map(function(x,i){ return pad(String(i+1),5)+' '+x; });
+      if(c==='help') return [H('Trenajordagi buyruqlar (bash):'),H('  ip a | ip -br a | ip a show enp0s3 | ip link | ip route'),H('  sudo ip link set dev enp0s3 up|down'),H('  sudo ip addr add 10.0.2.77/24 dev enp0s3   |   sudo ip addr del ...'),H('  sudo ip route add default via 10.0.2.2     |   sudo ip route del default'),H('  nmcli device status | nmcli con show | nmcli con show "Wired connection 1"'),H('  nmcli con mod "Wired connection 1" ipv4.method manual ipv4.addresses 10.0.2.50/24 ipv4.gateway 10.0.2.2 ipv4.dns 1.1.1.1'),H('  nmcli con up "Wired connection 1"  |  nmcli con down ...'),H('  cat /etc/resolv.conf | resolvectl status | hostname | hostname -I | hostnamectl | history | clear')];
+      return [c+': command not found'];
+    }
+    /* ---------- missiyalar ---------- */
+    var MIS=[
+      ['cmd: ipconfig /all bilan kompyuterning MAC manzilini (Physical Address) toping', function(){ return !!done.mac; }],
+      ['cmd: statik IP qo‘ying — 192.168.10.25, maska 255.255.255.0, shlyuz 192.168.10.1', function(){ return !w.dhcp && w.ip==='192.168.10.25' && w.p===24 && w.gw==='192.168.10.1'; }],
+      ['cmd: DNS serverni statik 8.8.8.8 qiling', function(){ return !w.dnsDhcp && w.dns[0]==='8.8.8.8'; }],
+      ['cmd: ishni tugatib, IP va DNS ni yana DHCP’ga qaytaring', function(){ return ok[1] && ok[2] && w.dhcp && w.dnsDhcp && !w.rel; }],
+      ['bash: o‘chiq enp0s3 interfeysini yoqing (state UP)', function(){ return L.up; }],
+      ['bash: nmcli bilan statik 10.0.2.50/24, shlyuz 10.0.2.2, DNS 1.1.1.1 qo‘yib, ulanishni faollashtiring', function(){ return L.act && L.method==='manual' && L.gw==='10.0.2.2' && L.dns.indexOf('1.1.1.1')>=0 && L.addrs.some(function(a){ return a.k==='nm' && a.ip==='10.0.2.50' && a.p===24; }); }],
+      ['bash: resolvectl status bilan yangi DNS ishlayotganini tasdiqlang', function(){ return ok[5] && !!done.res; }]
+    ];
+    var ol=W.querySelector('.a09-mis ol');
+    function renderMis(){
+      var n=0; ol.innerHTML='';
+      MIS.forEach(function(m,i){ var li=document.createElement('li'); li.textContent=(ok[i]?'✓ ':'')+m[0]; if(ok[i]){ li.className='ok'; n++; } ol.appendChild(li); });
+      W.querySelector('.a09-cnt').textContent=n+' / '+MIS.length;
+      W.querySelector('.a09-bar i').style.width=(100*n/MIS.length)+'%';
+      W.querySelector('.a09-fin').textContent=n===MIS.length?':ik-kubok: Barcha missiyalar bajarildi! Endi xuddi shuni virtual mashinada takrorlang.':'';
+    }
+    function chk(){ var ch=true; while(ch){ ch=false; for(var i=0;i<MIS.length;i++){ if(!ok[i] && MIS[i][1]()){ ok[i]=true; ch=true; } } } renderMis(); }
+    /* ---------- terminal ---------- */
+    var P={};
+    function line(p,x){ var d=document.createElement('div'); if(typeof x==='string') d.textContent=x; else { d.textContent=x.t; d.className=x.c; } p.out.appendChild(d); }
+    function banner(p){
+      p.out.innerHTML='';
+      if(p.k==='cmd'){ line(p,'Microsoft Windows [Version 10.0.22631.4460]'); line(p,'(c) Microsoft Corporation. All rights reserved.'); line(p,''); line(p,H('Maslahat: help — buyruqlar ro‘yxati, ↑ — oldingi buyruq.')); line(p,''); }
+      else { line(p,'Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-49-generic x86_64)'); line(p,''); line(p,H('Maslahat: help — buyruqlar ro‘yxati. enp0s3 hozir o‘chiq (DOWN).')); }
+    }
+    ['cmd','bash'].forEach(function(k){
+      var el=W.querySelector('.a09-pane[data-p="'+k+'"]');
+      var p={k:k,el:el,out:el.querySelector('.a09-out'),inp:el.querySelector('input'),pr:el.querySelector('.a09-pr'),scr:el.querySelector('.a09-scr'),h:[],hi:0};
+      P[k]=p;
+      if(k==='cmd') p.pr.textContent='C:\\Windows\\system32>';
+      else p.pr.innerHTML='<span class="a09-u">talaba@ubuntu-vm</span>:<span class="a09-path">~</span>$&nbsp;';
+      p.scr.addEventListener('click',function(){ var s=window.getSelection?String(window.getSelection()):''; if(!s) p.inp.focus({preventScroll:true}); });
+      p.inp.addEventListener('keydown',function(e){
+        if(e.key==='Enter'){
+          e.preventDefault();
+          var v=p.inp.value; p.inp.value='';
+          var d=document.createElement('div'); d.innerHTML=p.pr.innerHTML; d.appendChild(document.createTextNode(v)); p.out.appendChild(d);
+          if(v.trim()){ p.h.push(v); if(k==='bash') bh.push(v); }
+          p.hi=p.h.length;
+          var res;
+          try{ res=(k==='cmd'?runCmd:runBash)(v.trim()); }catch(err){ res=[E('[simulyator] ichki xato: '+err.message)]; }
+          if(res==='CLS') p.out.innerHTML='';
+          else { res.forEach(function(x){ line(p,x); }); if(k==='cmd' && v.trim()) line(p,''); }
+          chk();
+          p.scr.scrollTop=p.scr.scrollHeight;
+        } else if(e.key==='ArrowUp'){ e.preventDefault(); if(p.hi>0){ p.hi--; p.inp.value=p.h[p.hi]; } }
+        else if(e.key==='ArrowDown'){ e.preventDefault(); if(p.hi<p.h.length-1){ p.hi++; p.inp.value=p.h[p.hi]; } else { p.hi=p.h.length; p.inp.value=''; } }
+        else if(e.key==='l' && e.ctrlKey){ e.preventDefault(); p.out.innerHTML=''; }
+      });
+    });
+    var tabs=W.querySelectorAll('.a09-tabs button');
+    Array.prototype.forEach.call(tabs,function(b){ b.addEventListener('click',function(){
+      Array.prototype.forEach.call(tabs,function(x){ x.classList.toggle('on',x===b); });
+      Array.prototype.forEach.call(W.querySelectorAll('.a09-pane'),function(pn){ pn.classList.toggle('on',pn.getAttribute('data-p')===b.getAttribute('data-t')); });
+      P[b.getAttribute('data-t')].inp.focus({preventScroll:true});
+    }); });
+    function reset(){ init(); bh=[]; banner(P.cmd); banner(P.bash); P.cmd.h=[]; P.bash.h=[]; P.cmd.hi=0; P.bash.hi=0; renderMis(); }
+    W.querySelector('.a09-reset').addEventListener('click',reset);
+    reset();
+  })();
+  </script>
+
+  <h3>:ik-kalkulyator: IP kalkulyator: shlyuz to‘g‘ri tarmoqdami?</h3>
+  <p>Statik sozlashdan oldin har doim tekshiring: manzil xostga yaroqlimi va shlyuz shu tarmoqqa tegishlimi. Manzilni <code>IP/prefiks</code> yoki <code>IP maska</code> ko‘rinishida kiriting.</p>
+  <div class="card" id="a09-calc">
+    <style>
+      #a09-calc .a09-f{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      @media (max-width:640px){#a09-calc .a09-f{grid-template-columns:1fr}}
+      #a09-calc label{display:block;font-size:.85rem;color:var(--text-2);margin-bottom:4px}
+      #a09-calc input{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font:15px var(--f-mono)}
+      #a09-calc table{width:100%;border-collapse:collapse;margin-top:12px;font-family:var(--f-mono);font-size:.92rem}
+      #a09-calc td{padding:6px 10px;border-bottom:1px solid var(--line)}
+      #a09-calc td:first-child{color:var(--text-2);width:42%}
+      #a09-calc .a09-v{margin-top:10px;padding:10px 14px;border-radius:12px;font-weight:600}
+      #a09-calc .a09-v.ok{border:1px solid var(--ok);color:var(--ok)}
+      #a09-calc .a09-v.bad{border:1px solid var(--bad);color:var(--bad)}
+      #a09-calc .a09-bits{font-family:var(--f-mono);font-size:.82rem;color:var(--text-2);margin-top:8px;word-break:break-all}
+      #a09-calc .a09-bits b{color:var(--accent)}
+    </style>
+    <div class="a09-f">
+      <div><label for="a09-ci">IP manzil va maska</label><input id="a09-ci" value="192.168.10.25/24" spellcheck="false"></div>
+      <div><label for="a09-cg">Shlyuz (default gateway)</label><input id="a09-cg" value="192.168.10.1" spellcheck="false"></div>
+    </div>
+    <table><tbody class="a09-tb"></tbody></table>
+    <div class="a09-bits"></div>
+    <div class="a09-v"></div>
+  </div>
+  <script>
+  (function(){
+    var W=document.getElementById('a09-calc'); if(!W) return;
+    function ip2n(s){ var p=(s||'').split('.'); if(p.length!==4) return null; var n=0; for(var i=0;i<4;i++){ if(!/^\d{1,3}$/.test(p[i])||+p[i]>255) return null; n=n*256+(+p[i]); } return n; }
+    function n2ip(n){ return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join('.'); }
+    function pm(p){ return p<=0?0:(p>=32?4294967295:((4294967295<<(32-p))>>>0)); }
+    function bits(n){ var s=(n>>>0).toString(2); while(s.length<32) s='0'+s; return s; }
+    function kind(n){ var a=n>>>24, b=(n>>>16)&255; if(a===10||(a===172&&b>=16&&b<=31)||(a===192&&b===168)) return 'xususiy (RFC 1918)'; if(a===169&&b===254) return 'APIPA (link-local) — DHCP ishlamagan!'; if(a===127) return 'loopback'; if(a>=224) return 'multicast/maxsus — xostga berilmaydi'; return 'ommaviy (public)'; }
+    var ci=document.getElementById('a09-ci'), cg=document.getElementById('a09-cg'), tb=W.querySelector('.a09-tb'), v=W.querySelector('.a09-v'), bt=W.querySelector('.a09-bits');
+    function row(k,x){ return '<tr><td>'+k+'</td><td>'+x+'</td></tr>'; }
+    function upd(){
+      var s=ci.value.trim(), m=/^(\S+?)\s*(?:\/\s*(\d{1,2})|\s+(\S+))$/.exec(s), ip, p=-1;
+      if(m){ ip=ip2n(m[1]); if(m[2]!==undefined) p=+m[2]; else { var mn=ip2n(m[3]); if(mn!==null){ for(var i=0;i<=32;i++){ if(pm(i)===mn) p=i; } } } }
+      if(!m||ip===null||p<0||p>32){ tb.innerHTML=''; bt.textContent=''; v.className='a09-v bad'; v.textContent='Manzilni 192.168.10.25/24 yoki 192.168.10.25 255.255.255.0 ko‘rinishida kiriting (maska uzluksiz birlardan iborat bo‘lsin).'; return; }
+      var mk=pm(p), nt=(ip&mk)>>>0, br=(nt|(~mk>>>0))>>>0, hosts=p>=31?(p===31?2:1):Math.pow(2,32-p)-2;
+      tb.innerHTML=row('Maska',n2ip(mk)+'  (/'+p+')')+row('Tarmoq manzili',n2ip(nt))+row('Broadcast',n2ip(br))+row('Xostlar oralig‘i',p>=31?'—':n2ip(nt+1)+' … '+n2ip(br-1))+row('Xostlar soni',hosts)+row('Turi',kind(ip));
+      var b=bits(ip); bt.innerHTML='IP bitlari: <b>'+b.slice(0,p)+'</b>'+b.slice(p)+'  (qalin — tarmoq qismi)';
+      var g=ip2n(cg.value.trim()), msg=[], bad=false;
+      if(p<31 && (ip===nt||ip===br)){ bad=true; msg.push('IP — tarmoq yoki broadcast manzili, xostga berib bo‘lmaydi.'); }
+      if(g===null){ bad=true; msg.push('Shlyuz manzili noto‘g‘ri yozilgan.'); }
+      else if(((g&mk)>>>0)!==nt){ bad=true; msg.push('Shlyuz '+n2ip(g)+' boshqa tarmoqda — kompyuter unga yetib bora olmaydi.'); }
+      else if(g===ip){ bad=true; msg.push('Shlyuz kompyuterning o‘z manzili bilan bir xil.'); }
+      else if(p<31 && (g===nt||g===br)){ bad=true; msg.push('Shlyuz tarmoq yoki broadcast manzili bo‘lishi mumkin emas.'); }
+      v.className='a09-v '+(bad?'bad':'ok');
+      v.textContent=bad?('✗ '+msg.join(' ')):'✓ Sozlama to‘g‘ri: shlyuz shu tarmoqda, manzil xostga yaroqli.';
+    }
+    ci.addEventListener('input',upd); cg.addEventListener('input',upd); upd();
+  })();
+  </script>
+
+  <h3>Sinov ishlari: avval bashorat, keyin tekshiruv</h3>
+  <div class="w-trials" data-title="Natijani oldindan ayting"><script type="application/json">
+  [{"t":"169.254 manzil","task":"<p>Trenajorning cmd yorlig‘ida <code>ipconfig /release</code> bering, keyin <code>ipconfig</code>. Haqiqiy kompyuterda router o‘chiq bo‘lsa, <code>ipconfig /renew</code> dan keyin <code>Autoconfiguration IPv4 Address: 169.254.37.12</code> chiqadi.</p>","predict":{"q":"169.254.37.12 manzili nimani bildiradi?","o":["Router yangi manzil berdi","DHCP server javob bermadi, Windows manzilni o‘zi tanladi","Provayder ommaviy IP berdi","DNS server ishlamayapti"],"a":1},"result":"APIPA manzil: DHCP’dan javob kelmagan","why":"169.254.0.0/16 — link-local oraliq. Kompyuter faqat xuddi shunday manzilli qo‘shnilari bilan gaplasha oladi; shlyuz va DNS yo‘q, Internet ishlamaydi.","more":"Tekshiring: kabel/Wi-Fi ulanishi, routerdagi DHCP yoqilganmi, so‘ng <code>ipconfig /renew</code>."},
+   {"t":"sudo’siz o‘zgartirish","task":"<p>bash yorlig‘ida sudo’siz yozing: <code>ip addr add 10.0.2.77/24 dev enp0s3</code></p>","predict":{"q":"Nima bo‘ladi?","o":["Manzil qo‘shiladi","RTNETLINK answers: Operation not permitted","command not found","Kompyuter qayta yuklanadi"],"a":1},"result":"<code>RTNETLINK answers: Operation not permitted</code>","why":"Tarmoq sozlamasini o‘zgartirish — tizim darajasidagi amal, faqat root (sudo) huquqi bilan. Ko‘rish (<code>ip a</code>) esa hammaga ruxsat.","more":"Windows’da xuddi shunday: oddiy cmd’da <code>netsh … set address</code> «requires elevation» deydi."},
+   {"t":"resolv.conf sirri","task":"<p>bash’da <code>cat /etc/resolv.conf</code> bering.</p>","predict":{"q":"nameserver qatorida qaysi manzil turadi?","o":["10.0.2.3 (VirtualBox DNS)","127.0.0.53","8.8.8.8","Bo‘sh bo‘ladi"],"a":1},"result":"<code>nameserver 127.0.0.53</code>","why":"Ubuntu’da dasturlar DNS so‘rovini mahalliy systemd-resolved xizmatiga (127.0.0.53) yuboradi, u esa haqiqiy serverlarga uzatadi. Haqiqiy serverlarni <code>resolvectl status</code> ko‘rsatadi.","more":"Shuning uchun resolv.conf faylini qo‘lda tahrirlash foydasiz — u avtomatik qayta yoziladi."},
+   {"t":"Shlyuzsiz statik IP","task":"<p>cmd’da: <code>netsh interface ip set address name=\"Ethernet\" static 192.168.10.25 255.255.255.0</code> (shlyuz yozilmagan).</p>","predict":{"q":"Qaysi manzillarga ulanish ishlaydi?","o":["Hech qayerga","Faqat 192.168.10.0/24 tarmog‘idagi qurilmalarga","Faqat Internetga","Hammasiga"],"a":1},"result":"Faqat o‘z tarmog‘idagi qurilmalarga","why":"Shlyuz — boshqa tarmoqlarga chiqish darvozasi. U bo‘lmasa, kompyuter faqat maska bo‘yicha «o‘ziniki» deb hisoblangan manzillarga paket yubora oladi.","more":"Lokal printer yoki laboratoriya serveri ishlashi, lekin Internet ishlamasligi — shlyuz muammosining klassik belgisi."},
+   {"t":"Vaqtinchalik manzil","task":"<p>Ubuntu’da <code>sudo ip addr add 10.0.2.77/24 dev enp0s3</code> bajarildi, <code>ip a</code> da manzil ko‘rindi. Keyin <code>sudo reboot</code>.</p>","predict":{"q":"Qayta yuklangandan keyin 10.0.2.77 bormi?","o":["Ha, saqlanib qoladi","Yo‘q, yo‘qoladi","Faqat Wi-Fi’da qoladi","Avtomatik 10.0.2.78 ga o‘zgaradi"],"a":1},"result":"Yo‘qoladi","why":"<code>ip</code> buyrug‘i yadrodagi joriy holatni o‘zgartiradi, hech qayerga yozmaydi. Doimiy sozlama NetworkManager profilida (nmcli) yoki netplan faylida saqlanadi.","more":"Bu xususiyat foydali ham: masofadagi serverda xato qilsangiz, qayta yuklash eski sozlamani qaytaradi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">Tarmoq administratori ko‘p vaqtini buyruqlar chiqishini o‘qish va tekshirishga sarflaydi. Bu ishlarni avtomatlashtiruvchi kichik Python skriptlari yozamiz. <code>input()</code> ni taklif matnisiz ishlating, chiqish namunadagidek bo‘lsin. Har birida <b>:ik-tekshir: Tekshirish</b> tugmasini bosing.</p>
+
+  <div class="w-py" data-title="1. Prefiks → maska" data-desc="CIDR prefiks (0–32) kiritiladi. Unga mos maskani nuqtali ko‘rinishda chiqaring: 24 → 255.255.255.0." data-stdin="26">
+  <script type="text/plain" class="kod">
+p = int(input())
+# 32 bitli maska: chapda p ta bir, o‘ngda 32-p ta nol
+  </script>
+  <script type="application/json" class="testlar">[{"in":"24","out":"255.255.255.0"},{"in":"16","out":"255.255.0.0"},{"in":"26","out":"255.255.255.192"},{"in":"30","out":"255.255.255.252"},{"in":"8","out":"255.0.0.0"},{"in":"20","out":"255.255.240.0"}]</script>
+  <script type="text/plain" class="yechim">
+p = int(input())
+m = (0xFFFFFFFF << (32 - p)) & 0xFFFFFFFF
+print(".".join(str((m >> s) & 255) for s in (24, 16, 8, 0)))
+  </script></div>
+
+  <div class="w-py" data-title="2. Maska → prefiks" data-desc="Maska kiritiladi. To‘g‘ri bo‘lsa «/N» chiqaring; noto‘g‘ri bo‘lsa (oktet 255 dan katta, 4 ta oktet emas, birlar uzluksiz emas — masalan 255.0.255.0) «Noto‘g‘ri maska»." data-stdin="255.255.255.192">
+  <script type="text/plain" class="kod">
+m = input().strip()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"255.255.255.0","out":"/24"},{"in":"255.255.255.192","out":"/26"},{"in":"255.255.240.0","out":"/20"},{"in":"255.0.255.0","out":"Noto‘g‘ri maska","nom":"birlar uzluksiz emas"},{"in":"255.255.256.0","out":"Noto‘g‘ri maska","nom":"256"},{"in":"255.255.255","out":"Noto‘g‘ri maska","nom":"3 ta oktet"}]</script>
+  <script type="text/plain" class="yechim">
+m = input().strip()
+q = m.split(".")
+ok = len(q) == 4 and all(x.isdigit() and int(x) <= 255 for x in q)
+if ok:
+    b = "".join(format(int(x), "08b") for x in q)
+    ok = "01" not in b
+if ok:
+    print("/" + str(b.count("1")))
+else:
+    print("Noto‘g‘ri maska")
+  </script></div>
+
+  <div class="w-py" data-title="3. Tarmoq, broadcast va xostlar" data-desc="«IP/prefiks» kiritiladi (prefiks 8–30). Chiqaring: Tarmoq, Broadcast, Birinchi xost, Oxirgi xost, Xostlar soni — namunadagidek 5 qator." data-stdin="172.16.5.130/26">
+  <script type="text/plain" class="kod">
+ip, p = input().split("/")
+p = int(p)
+# maslahat: IP ni bitta 32 bitli songa aylantiring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"192.168.10.25/24","out":"Tarmoq: 192.168.10.0/24\nBroadcast: 192.168.10.255\nBirinchi xost: 192.168.10.1\nOxirgi xost: 192.168.10.254\nXostlar soni: 254"},{"in":"172.16.5.130/26","out":"Tarmoq: 172.16.5.128/26\nBroadcast: 172.16.5.191\nBirinchi xost: 172.16.5.129\nOxirgi xost: 172.16.5.190\nXostlar soni: 62"},{"in":"10.20.30.40/16","out":"Tarmoq: 10.20.0.0/16\nBroadcast: 10.20.255.255\nBirinchi xost: 10.20.0.1\nOxirgi xost: 10.20.255.254\nXostlar soni: 65534"},{"in":"10.0.2.15/30","out":"Tarmoq: 10.0.2.12/30\nBroadcast: 10.0.2.15\nBirinchi xost: 10.0.2.13\nOxirgi xost: 10.0.2.14\nXostlar soni: 2"}]</script>
+  <script type="text/plain" class="yechim">
+ip, p = input().split("/")
+p = int(p)
+def son(s):
+    a = [int(x) for x in s.split(".")]
+    return (a[0] << 24) | (a[1] << 16) | (a[2] << 8) | a[3]
+def manzil(n):
+    return ".".join(str((n >> s) & 255) for s in (24, 16, 8, 0))
+mask = (0xFFFFFFFF << (32 - p)) & 0xFFFFFFFF
+tarmoq = son(ip) & mask
+brd = tarmoq | (~mask & 0xFFFFFFFF)
+print(f"Tarmoq: {manzil(tarmoq)}/{p}")
+print(f"Broadcast: {manzil(brd)}")
+print(f"Birinchi xost: {manzil(tarmoq + 1)}")
+print(f"Oxirgi xost: {manzil(brd - 1)}")
+print(f"Xostlar soni: {2 ** (32 - p) - 2}")
+  </script></div>
+
+  <div class="w-py" data-title="4. ipconfig /all tahlilchisi" data-desc="ipconfig /all ning bitta adapter qismi qatorma-qator kiritiladi (kiritish tugaguncha o‘qing). MAC, IPv4, Maska, Shlyuz va DNS (birinchisi) ni chiqaring. «(Preferred)» so‘zini olib tashlang. Qiymat yo‘q yoki bo‘sh bo‘lsa — «yo‘q». APIPA’da kalit «Autoconfiguration IPv4 Address» bo‘ladi." data-stdin="   Physical Address. . . . . . . . . : 3C-52-82-4A-1F-9E\n   DHCP Enabled. . . . . . . . . . . : Yes\n   IPv4 Address. . . . . . . . . . . : 192.168.1.105(Preferred)\n   Subnet Mask . . . . . . . . . . . : 255.255.255.0\n   Default Gateway . . . . . . . . . : 192.168.1.1\n   DNS Servers . . . . . . . . . . . : 192.168.1.1">
+  <script type="text/plain" class="kod">
+qatorlar = []
+while True:
+    try:
+        qatorlar.append(input())
+    except EOFError:
+        break
+# har bir qatorni ":" bo‘yicha ikkiga bo‘ling: kalit va qiymat
+  </script>
+  <script type="application/json" class="testlar">[{"in":"   Physical Address. . . . . . . . . : 3C-52-82-4A-1F-9E\n   DHCP Enabled. . . . . . . . . . . : Yes\n   IPv4 Address. . . . . . . . . . . : 192.168.1.105(Preferred)\n   Subnet Mask . . . . . . . . . . . : 255.255.255.0\n   Default Gateway . . . . . . . . . : 192.168.1.1\n   DNS Servers . . . . . . . . . . . : 192.168.1.1","out":"MAC: 3C-52-82-4A-1F-9E\nIPv4: 192.168.1.105\nMaska: 255.255.255.0\nShlyuz: 192.168.1.1\nDNS: 192.168.1.1","nom":"DHCP"},{"in":"   Description . . . . . . . . . . . : Intel(R) Wi-Fi 6 AX201 160MHz\n   Physical Address. . . . . . . . . : A4-C3-F0-11-22-33\n   DHCP Enabled. . . . . . . . . . . : No\n   Link-local IPv6 Address . . . . . : fe80::1c2d:3e4f:5a6b:7c8d%9(Preferred)\n   IPv4 Address. . . . . . . . . . . : 10.10.4.57(Preferred)\n   Subnet Mask . . . . . . . . . . . : 255.255.252.0\n   Default Gateway . . . . . . . . . : 10.10.4.1\n   DNS Servers . . . . . . . . . . . : 8.8.8.8\n                                       1.1.1.1","out":"MAC: A4-C3-F0-11-22-33\nIPv4: 10.10.4.57\nMaska: 255.255.252.0\nShlyuz: 10.10.4.1\nDNS: 8.8.8.8","nom":"statik, 2 ta DNS, IPv6"},{"in":"   Physical Address. . . . . . . . . : 3C-52-82-4A-1F-9E\n   DHCP Enabled. . . . . . . . . . . : Yes\n   Autoconfiguration IPv4 Address. . : 169.254.37.12(Preferred)\n   Subnet Mask . . . . . . . . . . . : 255.255.0.0\n   Default Gateway . . . . . . . . . :","out":"MAC: 3C-52-82-4A-1F-9E\nIPv4: 169.254.37.12\nMaska: 255.255.0.0\nShlyuz: yo‘q\nDNS: yo‘q","nom":"APIPA"}]</script>
+  <script type="text/plain" class="yechim">
+info = {}
+while True:
+    try:
+        s = input()
+    except EOFError:
+        break
+    if ":" not in s:
+        continue
+    k, v = s.split(":", 1)
+    k = k.replace(".", "").strip()
+    v = v.strip().replace("(Preferred)", "")
+    if k == "Physical Address":
+        info.setdefault("mac", v)
+    elif k.endswith("IPv4 Address"):
+        info.setdefault("ip", v)
+    elif k == "Subnet Mask":
+        info.setdefault("mask", v)
+    elif k == "Default Gateway":
+        info.setdefault("gw", v)
+    elif k == "DNS Servers":
+        info.setdefault("dns", v)
+print("MAC:", info.get("mac") or "yo‘q")
+print("IPv4:", info.get("ip") or "yo‘q")
+print("Maska:", info.get("mask") or "yo‘q")
+print("Shlyuz:", info.get("gw") or "yo‘q")
+print("DNS:", info.get("dns") or "yo‘q")
+  </script></div>
+
+  <div class="w-py" data-title="5. Statik sozlama validatori" data-desc="1-qator: «IP/prefiks», 2-qator: shlyuz. Tekshiruv tartibi: IP tarmoq manzili bo‘lsa «Xato: bu tarmoq manzili»; broadcast bo‘lsa «Xato: bu broadcast manzili»; shlyuz boshqa tarmoqda bo‘lsa «Xato: shlyuz boshqa tarmoqda»; shlyuz IP bilan bir xil bo‘lsa «Xato: IP va shlyuz bir xil»; aks holda «OK»." data-stdin="192.168.10.25/24\n192.168.1.1">
+  <script type="text/plain" class="kod">
+ip, p = input().split("/")
+p = int(p)
+gw = input()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"192.168.10.25/24\n192.168.10.1","out":"OK"},{"in":"192.168.10.0/24\n192.168.10.1","out":"Xato: bu tarmoq manzili"},{"in":"192.168.10.255/24\n192.168.10.1","out":"Xato: bu broadcast manzili"},{"in":"192.168.10.25/24\n192.168.1.1","out":"Xato: shlyuz boshqa tarmoqda"},{"in":"10.0.2.50/24\n10.0.2.50","out":"Xato: IP va shlyuz bir xil"},{"in":"172.16.5.130/26\n172.16.5.129","out":"OK","nom":"/26 ichida"},{"in":"172.16.5.130/26\n172.16.5.65","out":"Xato: shlyuz boshqa tarmoqda","nom":"/26 tashqarisida"}]</script>
+  <script type="text/plain" class="yechim">
+ip, p = input().split("/")
+p = int(p)
+gw = input()
+def son(s):
+    a = [int(x) for x in s.split(".")]
+    return (a[0] << 24) | (a[1] << 16) | (a[2] << 8) | a[3]
+mask = (0xFFFFFFFF << (32 - p)) & 0xFFFFFFFF
+n = son(ip)
+tarmoq = n & mask
+brd = tarmoq | (~mask & 0xFFFFFFFF)
+if n == tarmoq:
+    print("Xato: bu tarmoq manzili")
+elif n == brd:
+    print("Xato: bu broadcast manzili")
+elif son(gw) & mask != tarmoq:
+    print("Xato: shlyuz boshqa tarmoqda")
+elif son(gw) == n:
+    print("Xato: IP va shlyuz bir xil")
+else:
+    print("OK")
+  </script></div>
+
+  <div class="w-py" data-title="6. ip -br a chiqishini o‘qish" data-desc="Avval qatorlar soni n, keyin `ip -br a` ning n ta qatori kiritiladi (nom, holat, manzillar). Har bir interfeys uchun «nom: HOLAT, IPv4 manzillar» chiqaring; IPv4 bir nechta bo‘lsa — «, » bilan; IPv4 yo‘q bo‘lsa — «IPv4 yo‘q». IPv6 (ichida «:» bor) manzillarni tashlab yuboring." data-stdin="3\nlo               UNKNOWN        127.0.0.1/8 ::1/128\nenp0s3           UP             10.0.2.15/24 fe80::a00:27ff:fe5e:3ac1/64\nenp0s8           DOWN">
+  <script type="text/plain" class="kod">
+n = int(input())
+for _ in range(n):
+    qism = input().split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\nlo               UNKNOWN        127.0.0.1/8 ::1/128\nenp0s3           UP             10.0.2.15/24 fe80::a00:27ff:fe5e:3ac1/64\nenp0s8           DOWN","out":"lo: UNKNOWN, 127.0.0.1/8\nenp0s3: UP, 10.0.2.15/24\nenp0s8: DOWN, IPv4 yo‘q"},{"in":"2\nwlp2s0           UP             192.168.1.34/24 192.168.1.77/24 fe80::1/64\ndocker0          DOWN           172.17.0.1/16","out":"wlp2s0: UP, 192.168.1.34/24, 192.168.1.77/24\ndocker0: DOWN, 172.17.0.1/16","nom":"ikki IPv4"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+for _ in range(n):
+    qism = input().split()
+    nom, holat = qism[0], qism[1]
+    v4 = [x for x in qism[2:] if ":" not in x]
+    print(f"{nom}: {holat}, " + (", ".join(v4) if v4 else "IPv4 yo‘q"))
+  </script></div>
+
+  <div class="w-py" data-title="7. Manzil turi" data-desc="IPv4 manzil kiritiladi. Chiqaring: «Loopback» (127.0.0.0/8), «APIPA» (169.254.0.0/16), «Xususiy» (10/8, 172.16/12, 192.168/16) yoki «Ommaviy»." data-stdin="172.20.3.4">
+  <script type="text/plain" class="kod">
+a = [int(x) for x in input().split(".")]
+  </script>
+  <script type="application/json" class="testlar">[{"in":"10.5.1.1","out":"Xususiy"},{"in":"172.20.3.4","out":"Xususiy"},{"in":"172.32.0.1","out":"Ommaviy","nom":"172.32 — oraliqdan tashqarida"},{"in":"172.15.255.1","out":"Ommaviy","nom":"172.15"},{"in":"192.168.0.10","out":"Xususiy"},{"in":"169.254.12.7","out":"APIPA"},{"in":"127.0.0.1","out":"Loopback"},{"in":"8.8.8.8","out":"Ommaviy"}]</script>
+  <script type="text/plain" class="yechim">
+a = [int(x) for x in input().split(".")]
+if a[0] == 127:
+    print("Loopback")
+elif a[0] == 169 and a[1] == 254:
+    print("APIPA")
+elif a[0] == 10 or (a[0] == 172 and 16 <= a[1] <= 31) or (a[0] == 192 and a[1] == 168):
+    print("Xususiy")
+else:
+    print("Ommaviy")
+  </script></div>
+
+  <div class="w-py" data-title="8. netsh buyruqlari generatori" data-desc="1-qator: adapter nomi; 2-qator: dhcp yoki static. static bo‘lsa yana: «IP/prefiks», shlyuz, DNS. Ikkita netsh buyrug‘ini chiqaring (manzil va DNS). Maska nuqtali ko‘rinishda, nom qo‘shtirnoqda." data-stdin="Wi-Fi\nstatic\n192.168.1.50/24\n192.168.1.1\n1.1.1.1">
+  <script type="text/plain" class="kod">
+nom = input()
+rejim = input()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"Ethernet\ndhcp","out":"netsh interface ip set address name=\"Ethernet\" dhcp\nnetsh interface ip set dns name=\"Ethernet\" dhcp"},{"in":"Wi-Fi\nstatic\n192.168.1.50/24\n192.168.1.1\n1.1.1.1","out":"netsh interface ip set address name=\"Wi-Fi\" static 192.168.1.50 255.255.255.0 192.168.1.1\nnetsh interface ip set dns name=\"Wi-Fi\" static 1.1.1.1"},{"in":"Ethernet 2\nstatic\n10.10.4.57/22\n10.10.4.1\n8.8.8.8","out":"netsh interface ip set address name=\"Ethernet 2\" static 10.10.4.57 255.255.252.0 10.10.4.1\nnetsh interface ip set dns name=\"Ethernet 2\" static 8.8.8.8","nom":"nomda bo‘sh joy, /22"}]</script>
+  <script type="text/plain" class="yechim">
+nom = input()
+rejim = input()
+if rejim == "dhcp":
+    print(f'netsh interface ip set address name="{nom}" dhcp')
+    print(f'netsh interface ip set dns name="{nom}" dhcp')
+else:
+    ip, p = input().split("/")
+    gw = input()
+    dns = input()
+    m = (0xFFFFFFFF << (32 - int(p))) & 0xFFFFFFFF
+    maska = ".".join(str((m >> s) & 255) for s in (24, 16, 8, 0))
+    print(f'netsh interface ip set address name="{nom}" static {ip} {maska} {gw}')
+    print(f'netsh interface ip set dns name="{nom}" static {dns}')
+  </script></div>
+
+  <div class="w-match" data-title="9. Windows buyrug‘i ↔ Linux ekvivalenti"><script type="application/json">
+  [["ipconfig /all","ip a"],["netsh interface ip set address … static …","nmcli con mod … ipv4.method manual …"],["netsh interface ip set address … dhcp","nmcli con mod … ipv4.method auto"],["route print","ip route"],["ipconfig /all → DNS Servers","resolvectl status"],["ncpa.cpl","Settings → Network (nm-connection-editor)"]]
+  </script></div>
+
+  <div class="w-order" data-title="10. Ubuntu’da doimiy statik IP: qadamlarni tartiblang" data-desc="Sozlamani o‘zgartirishdan boshlab tekshirishgacha to‘g‘ri tartib."><script type="application/json">
+  ["<code>ip a</code> va <code>ip route</code> natijasini hisobotga yozib olish","<code>nmcli con show</code> bilan profil nomini aniqlash","<code>nmcli con mod \"Wired connection 1\" ipv4.method manual ipv4.addresses 10.0.2.50/24 …</code>","<code>nmcli con up \"Wired connection 1\"</code> bilan faollashtirish","<code>ip a</code>, <code>ip route</code>, <code>resolvectl status</code> bilan tekshirish"]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Belgisi</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td>cmd oddiy rejimda ochilgan</td><td><code>The requested operation requires elevation</code></td><td>«Run as administrator»; Linux’da <code>sudo</code></td></tr>
+    <tr><td>Nomda bo‘sh joy, qo‘shtirnoqsiz: <code>name=Ethernet 2</code></td><td>netsh «2» ni boshqa parametr deb o‘qiydi</td><td><code>name="Ethernet 2"</code></td></tr>
+    <tr><td>Shlyuz boshqa tarmoqda (192.168.10.25/24, GW 192.168.1.1)</td><td>lokal tarmoq ishlaydi, Internet yo‘q</td><td>shlyuz IP bilan bir tarmoqdan bo‘lsin</td></tr>
+    <tr><td>Statik IP berildi, DNS unutildi</td><td>IP bilan ochiladi, nom bilan — yo‘q</td><td><code>netsh … set dns …</code> / <code>ipv4.dns</code></td></tr>
+    <tr><td>Maska noto‘g‘ri: <code>255.255.0.255</code> yoki /24 o‘rniga /16</td><td>qo‘shni tarmoqlar «o‘ziniki» bo‘lib, paketlar shlyuzga bormaydi</td><td>maska — uzluksiz birlar; tarmoq rejasiga mos</td></tr>
+    <tr><td><code>ip addr add</code> bilan sozlab, doimiy deb o‘ylash</td><td>qayta yuklashdan keyin yo‘qoladi</td><td>nmcli yoki netplan</td></tr>
+    <tr><td><code>nmcli con mod</code> dan keyin <code>con up</code> qilinmadi</td><td><code>ip a</code> da eski manzil</td><td><code>nmcli con up "…"</code></td></tr>
+    <tr><td>Boshqa qurilmaning IP sini statik berish</td><td>Windows: «duplicate IP address» ogohlantirishi, ulanish uzilib-ulanadi</td><td>DHCP oralig‘idan tashqaridagi bo‘sh manzil</td></tr>
+  </tbody></table></div>
+  <div class="w-py" data-bug data-title="Bug hunt: prefiks kalkulyatori" data-desc="Dastur prefiks kiritilganda maska va xostlar sonini chiqarishi kerak: 24 → «Maska: 255.255.255.0» va «Xostlar: 254». Kodda 3 ta xato bor — toping va tuzating." data-stdin="24">
+  <script type="text/plain" class="kod">
+p = input()
+mask = (0xFFFFFFFF << (32 - p)) & 0xFFFFFFFF
+hosts = 2 ** 32 - p - 2
+print("Maska:", ".".join(str((mask >> s) & 255) for s in (24, 16, 8)))
+print("Xostlar:", hosts)
+  </script>
+  <script type="application/json" class="testlar">[{"in":"24","out":"Maska: 255.255.255.0\nXostlar: 254"},{"in":"26","out":"Maska: 255.255.255.192\nXostlar: 62"},{"in":"16","out":"Maska: 255.255.0.0\nXostlar: 65534"}]</script>
+  <script type="text/plain" class="yechim">
+p = int(input())
+mask = (0xFFFFFFFF << (32 - p)) & 0xFFFFFFFF
+hosts = 2 ** (32 - p) - 2
+print("Maska:", ".".join(str((mask >> s) & 255) for s in (24, 16, 8, 0)))
+print("Xostlar:", hosts)
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: kompyuter sinfi auditori</h3>
+    <p>Kafedraning kompyuter sinfida o‘qituvchi kompyuterlar sozlamalarini jadvalga yig‘di. Avval soni n, keyin n ta qator kiritiladi: <code>NOM IP/prefiks SHLYUZ</code>. Har bir kompyuter uchun tekshiruv natijasini chiqaring (5-topshiriqdagi tartib va matnlar bilan, faqat «Xato: » so‘zisiz): <code>PC1: OK</code>, <code>PC2: shlyuz boshqa tarmoqda</code>. Keyin <b>IP to‘qnashuvlari</b>ni: bir xil IP bir nechta kompyuterda bo‘lsa — <code>Konflikt: 192.168.5.20 (PC3, PC5)</code> (IP birinchi uchragan tartibda; bo‘lmasa <code>Konfliktlar yo‘q</code>). Oxirida <code>Yaroqli: k/n</code> — o‘z tekshiruvidan «OK» olgan va konfliktda qatnashmagan kompyuterlar soni. <span class="xp">+60 XP</span></p>
+    <div class="w-py" data-title="Sinf auditori" data-stdin="5\nPC1 192.168.5.11/24 192.168.5.1\nPC2 192.168.5.12/24 192.168.1.1\nPC3 192.168.5.20/24 192.168.5.1\nPC4 192.168.5.255/24 192.168.5.1\nPC5 192.168.5.20/24 192.168.5.1" data-rows="16">
+    <script type="text/plain" class="kod">
+n = int(input())
+kompyuterlar = []
+for _ in range(n):
+    nom, manzil, gw = input().split()
+    kompyuterlar.append((nom, manzil, gw))
+# 1) har birini tekshiring  2) to‘qnashuvlarni toping  3) Yaroqli: k/n
+    </script>
+    <script type="application/json" class="testlar">[{"in":"5\nPC1 192.168.5.11/24 192.168.5.1\nPC2 192.168.5.12/24 192.168.1.1\nPC3 192.168.5.20/24 192.168.5.1\nPC4 192.168.5.255/24 192.168.5.1\nPC5 192.168.5.20/24 192.168.5.1","out":"PC1: OK\nPC2: shlyuz boshqa tarmoqda\nPC3: OK\nPC4: bu broadcast manzili\nPC5: OK\nKonflikt: 192.168.5.20 (PC3, PC5)\nYaroqli: 1/5","nom":"aralash holat"},{"in":"3\nA 10.0.2.15/24 10.0.2.2\nB 10.0.2.16/24 10.0.2.2\nC 10.0.2.17/24 10.0.2.2","out":"A: OK\nB: OK\nC: OK\nKonfliktlar yo‘q\nYaroqli: 3/3","nom":"hammasi joyida"},{"in":"6\nK1 172.16.0.10/26 172.16.0.1\nK2 172.16.0.70/26 172.16.0.1\nK3 172.16.0.10/26 172.16.0.1\nK4 172.16.0.0/26 172.16.0.1\nK5 172.16.0.12/26 172.16.0.12\nK6 172.16.0.70/26 172.16.0.65","out":"K1: OK\nK2: shlyuz boshqa tarmoqda\nK3: OK\nK4: bu tarmoq manzili\nK5: IP va shlyuz bir xil\nK6: OK\nKonflikt: 172.16.0.10 (K1, K3)\nKonflikt: 172.16.0.70 (K2, K6)\nYaroqli: 0/6","nom":"/26 va ikki konflikt"}]</script>
+    <script type="text/plain" class="yechim">
+def son(s):
+    a = [int(x) for x in s.split(".")]
+    return (a[0] << 24) | (a[1] << 16) | (a[2] << 8) | a[3]
+
+def tekshir(manzil, gw):
+    ip, p = manzil.split("/")
+    mask = (0xFFFFFFFF << (32 - int(p))) & 0xFFFFFFFF
+    n = son(ip)
+    tarmoq = n & mask
+    brd = tarmoq | (~mask & 0xFFFFFFFF)
+    if n == tarmoq:
+        return "bu tarmoq manzili"
+    if n == brd:
+        return "bu broadcast manzili"
+    if son(gw) & mask != tarmoq:
+        return "shlyuz boshqa tarmoqda"
+    if son(gw) == n:
+        return "IP va shlyuz bir xil"
+    return "OK"
+
+n = int(input())
+kompyuterlar = []
+for _ in range(n):
+    nom, manzil, gw = input().split()
+    kompyuterlar.append((nom, manzil, gw))
+
+natija = {}
+egalari = {}
+for nom, manzil, gw in kompyuterlar:
+    natija[nom] = tekshir(manzil, gw)
+    print(f"{nom}: {natija[nom]}")
+    egalari.setdefault(manzil.split("/")[0], []).append(nom)
+
+konfliktda = set()
+bor = False
+for ip, nomlar in egalari.items():
+    if len(nomlar) > 1:
+        bor = True
+        konfliktda.update(nomlar)
+        print(f"Konflikt: {ip} ({', '.join(nomlar)})")
+if not bor:
+    print("Konfliktlar yo‘q")
+
+k = sum(1 for nom, _, _ in kompyuterlar if natija[nom] == "OK" and nom not in konfliktda)
+print(f"Yaroqli: {k}/{n}")
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="minut"><h4>// 1 DAQIQADA ESLAB QOLING</h4><ol>
+    <li>To‘rt parametr: <b>IP</b>, <b>maska</b> (/prefiks), <b>shlyuz</b> (bir tarmoqda!), <b>DNS</b>.</li>
+    <li>Windows: <code>ipconfig /all</code> — ko‘rish; <code>netsh interface ip set address/dns</code> — o‘zgartirish (administrator).</li>
+    <li>Linux: <code>ip a</code>, <code>ip route</code>, <code>resolvectl status</code> — ko‘rish; <code>nmcli con mod</code> + <code>con up</code> — doimiy o‘zgartirish.</li>
+    <li><code>ip addr add</code> — vaqtinchalik, qayta yuklashda yo‘qoladi.</li>
+    <li><code>169.254.x.x</code> — DHCP javob bermagan; <code>127.0.0.53</code> — Ubuntu’ning mahalliy DNS vositachisi.</li>
+  </ol></div>
+  <div class="hayot">
+    <div><span class="e">:ik-wifi:</span><b>Yotoqxona Wi-Fi</b>«Ulangan, lekin Internet yo‘q» — avval <code>ipconfig</code>: 169.254 bo‘lsa — DHCP, shlyuz bo‘sh bo‘lsa — router.</div>
+    <div><span class="e">:ik-server:</span><b>Kafedra serveri</b>Server va printerga statik IP beriladi, aks holda har kuni manzili o‘zgarib, hamma uni qayta qidiradi.</div>
+    <div><span class="e">:ik-kompyuter:</span><b>VirtualBox</b>NAT rejimida Ubuntu doim <code>10.0.2.15</code>, shlyuz <code>10.0.2.2</code>, DNS <code>10.0.2.3</code> oladi — bugun trenajorda ko‘rganingiz kabi.</div>
+  </div>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"Windows’da adapterning MAC manzilini qaysi buyruq ko‘rsatadi?","o":["ipconfig /all","ipconfig","ipconfig /renew","netsh interface show interface"],"a":0,"e":"Physical Address maydoni faqat /all kalitida chiqadi; getmac ham ko‘rsatadi."},
+   {"q":"IP 10.0.2.50/24, shlyuz 10.0.3.1. Natija qanday bo‘ladi?","o":["Lokal tarmoq ishlaydi, Internet ishlamaydi","Hammasi ishlaydi","Hech narsa ishlamaydi, hatto lokal tarmoq ham","Faqat DNS ishlamaydi"],"a":0,"e":"Shlyuz 10.0.3.0/24 tarmog‘ida — kompyuter unga yetib bora olmaydi, shuning uchun tashqi tarmoqlarga chiqish yo‘q."},
+   {"q":"Ubuntu’da sozlamani DOIMIY o‘zgartiradigan usul qaysi?","o":["nmcli con mod … va nmcli con up …","sudo ip addr add …","sudo ip link set dev enp0s3 up","cat /etc/resolv.conf"],"a":0,"e":"nmcli NetworkManager profiliga yozadi. ip buyrug‘i faqat joriy (vaqtinchalik) holatni o‘zgartiradi."},
+   {"q":"<code>255.255.255.192</code> maskasi qaysi prefiksga teng?","o":["/26","/24","/25","/27"],"a":0,"e":"192 = 11000000 — oxirgi oktetda 2 ta bir: 24 + 2 = 26. Xostlar soni 2⁶ − 2 = 62."},
+   {"q":"Statik IP va DNS qo‘yilgan Windows kompyuterini avtomatik sozlamaga qaytarish uchun nima kerak?","o":["set address … dhcp va set dns … dhcp","faqat ipconfig /renew","faqat ipconfig /flushdns","kompyuterni qayta yuklash"],"a":0,"e":"IP va DNS alohida sozlanadi, ikkalasini ham DHCP’ga qaytarish kerak. Statik adapterda ipconfig /renew xato beradi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Kompyuter tarmoqda ishlashi uchun qaysi to‘rtta parametr kerak va ularning vazifasi nima?</summary><p>IP manzil — qurilma manzili; maska — manzilning tarmoq va xost qismlarini ajratadi; shlyuz — boshqa tarmoqlarga chiqish nuqtasi; DNS — nomlarni IP manzilga aylantiradi.</p></details>
+    <details class="qa"><summary>DHCP va statik sozlamaning farqi nimada? Qachon qaysi biri tanlanadi?</summary><p>DHCP’da parametrlar server tomonidan avtomatik, muddatli beriladi — oddiy foydalanuvchi kompyuterlari uchun qulay. Statikda administrator qo‘lda yozadi — manzili o‘zgarmasligi kerak bo‘lgan server, printer, router, kameralar uchun.</p></details>
+    <details class="qa"><summary>ipconfig /release va /renew nima qiladi?</summary><p>/release — DHCP’dan olingan manzilni qaytarib beradi (adapter IPv4 manzilsiz qoladi); /renew — DHCP serverdan yangi manzil so‘raydi. Statik adapterda ikkalasi ham xato beradi.</p></details>
+    <details class="qa"><summary>169.254.x.x manzili nimani bildiradi va nima qilish kerak?</summary><p>APIPA — DHCP server javob bermaganda Windows o‘zi tanlagan link-local manzil. Kabel/Wi-Fi, router va DHCP xizmatini tekshirib, <code>ipconfig /renew</code> bajarish kerak.</p></details>
+    <details class="qa"><summary>Windows’da netsh bilan statik IP qanday o‘rnatiladi va DHCP’ga qanday qaytariladi?</summary><p><code>netsh interface ip set address name="Ethernet" static IP MASKA SHLYUZ</code> va <code>netsh interface ip set dns name="Ethernet" static DNS</code>; qaytarish — xuddi shu buyruqlar <code>dhcp</code> kaliti bilan. Administrator huquqi kerak.</p></details>
+    <details class="qa"><summary>Linux’da ip va nmcli buyruqlarining farqi nimada?</summary><p><code>ip</code> yadrodagi joriy holatni bevosita o‘zgartiradi va bu o‘zgarish qayta yuklashda yo‘qoladi. <code>nmcli</code> NetworkManager profilini o‘zgartiradi — sozlama saqlanadi va <code>con up</code> bilan qo‘llanadi.</p></details>
+    <details class="qa"><summary>Nega Ubuntu’da /etc/resolv.conf da 127.0.0.53 turadi? Haqiqiy DNS’ni qanday ko‘rish mumkin?</summary><p>Dasturlar so‘rovni mahalliy systemd-resolved xizmatiga yuboradi, u haqiqiy serverlarga uzatadi va javoblarni keshlaydi. Haqiqiy serverlar — <code>resolvectl status</code>.</p></details>
+    <details class="qa"><summary>Shlyuz nima uchun kompyuter bilan bir tarmoqda bo‘lishi kerak?</summary><p>Kompyuter paketni shlyuzga to‘g‘ridan-to‘g‘ri (kanal darajasida) yetkazadi. Shlyuz boshqa tarmoqda bo‘lsa, unga yetish uchun yana shlyuz kerak bo‘ladi — bu mantiqiy tuzoq; Linux bunday marshrutni «Nexthop has invalid gateway» deb rad etadi.</p></details>
+    <details class="qa"><summary>/24, /26 va /16 prefikslarda nechta xost bo‘ladi?</summary><p>2^(32−p) − 2: /24 → 254, /26 → 62, /16 → 65 534 (tarmoq va broadcast manzillari xostga berilmaydi).</p></details>
+    <details class="qa"><summary>hosts fayli nima va u qayerda joylashgan?</summary><p>Nom → IP moslamalari yoziladigan matn fayli; DNS’dan oldin tekshiriladi. Windows: <code>C:\Windows\System32\drivers\etc\hosts</code>, Linux: <code>/etc/hosts</code>. Tahrirlash uchun administrator huquqi kerak.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Foydalanuvchi interfeysi turlari (CLI va GUI)»</b> (6 soat). Bugungi laboratoriya bu mavzuning yorqin misoli: bir xil tarmoq sozlamasini <b>grafik interfeys</b> (Windows’da <code>ncpa.cpl</code> yoki Settings, Ubuntu’da GNOME Settings → Network) va <b>buyruqlar satri</b> (<code>netsh</code>, <code>nmcli</code>) orqali bajarib, ikkala usulni solishtiring.</p>
+  <ol class="num-list">
+    <li>Variantingizdagi sozlamani virtual mashinada avval GUI orqali, so‘ng CLI orqali bajaring; har bir usulga ketgan vaqt va qadamlar sonini yozing.</li>
+    <li>Natijani <code>ipconfig /all</code> yoki <code>ip a</code> + <code>ip route</code> + <code>resolvectl status</code> bilan tasdiqlang (skrinshot).</li>
+    <li>«CLI va GUI» taqqoslash jadvalini tuzing: tezlik, xato qilish ehtimoli, avtomatlashtirish (skript), masofadan boshqarish, yangi boshlovchi uchun qulaylik.</li>
+    <li>Sozlamani boshlang‘ich holatga (DHCP) qaytaring va buni ham tasdiqlang.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Windows: 192.168.20.15/24, shlyuz 192.168.20.1, DNS 8.8.8.8 va 8.8.4.4 (ikkinchisi index=2).",
+   "Ubuntu (nmcli): 10.0.2.60/24, shlyuz 10.0.2.2, DNS 1.1.1.1; so‘ng ipv4.method auto ga qaytarish.",
+   "Windows: 172.16.10.40/26 — maska va xostlar oralig‘ini hisoblab, shlyuz sifatida oraliqning birinchi xostini bering.",
+   "Ubuntu: ip buyrug‘i bilan enp0s3 ga ikkinchi manzil 10.0.2.99/24 qo‘shing, reboot’dan keyin yo‘qolishini isbotlang.",
+   "Windows: hosts fayliga «lab-server» yozuvini qo‘shib, ping lab-server qaysi IP ga murojaat qilishini ko‘rsating, so‘ng yozuvni o‘chiring.",
+   "Ubuntu Server: netplan YAML bilan 192.168.56.10/24 (Host-only adapter) statik manzilini sozlang, netplan try bilan sinang.",
+   "Windows (PowerShell): New-NetIPAddress va Set-DnsClientServerAddress bilan 10.20.0.25/16, shlyuz 10.20.0.1, DNS 1.1.1.1.",
+   "Ubuntu: xost nomini hostnamectl bilan «lab-pc-NN» ga o‘zgartiring (NN — jurnal raqamingiz), /etc/hosts ni moslang.",
+   "Windows: ataylab shlyuzni boshqa tarmoqqa qo‘yib, belgilarini tavsiflang (lokal ping ishlaydi, Internet yo‘q), keyin tuzating.",
+   "Ubuntu: nmcli bilan DNS ni 9.9.9.9 ga almashtiring va resolvectl status hamda cat /etc/resolv.conf farqini tushuntiring.",
+   "Windows va Ubuntu: ikkala tizimda ham MAC, IP, maska, shlyuz, DNS va DHCP holatini bitta jadvalga yig‘ib, farqlarini izohlang.",
+   "Windows: ipconfig /release va /renew bilan DHCP ijarasini yangilang; Lease Obtained/Expires vaqtlari qanday o‘zgarganini ko‘rsating."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Sozlama to‘g‘ri bajarilgan va buyruqlar natijasi bilan tasdiqlangan</td><td>2</td></tr>
+    <tr><td>GUI va CLI usullari ikkalasi ham ko‘rsatilgan (skrinshot + buyruqlar)</td><td>1</td></tr>
+    <tr><td>CLI va GUI taqqoslash jadvali va asosli xulosa</td><td>1</td></tr>
+    <tr><td>Sozlama boshlang‘ich holatga qaytarilgan, hisobot tartibli</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>To‘rt parametr</b>IP, maska, shlyuz, DNS — bittasi xato bo‘lsa, «Internet yo‘q».</div>
+    <div><b>Ko‘rish</b>Windows: ipconfig /all, netsh … show config. Linux: ip a, ip route, resolvectl status.</div>
+    <div><b>O‘zgartirish</b>netsh … set address/dns (administrator); nmcli con mod + con up (doimiy).</div>
+    <div><b>Vaqtinchalik va doimiy</b>ip addr add — reboot’gacha; nmcli/netplan — saqlanadi.</div>
+    <div><b>Shlyuz qoidasi</b>Shlyuz har doim kompyuter bilan bir tarmoqda bo‘ladi.</div>
+    <div><b>Nosozlik belgilari</b>169.254.x.x — DHCP yo‘q; IP bilan ochiladi, nom bilan yo‘q — DNS.</div>
+    <div><b>Maska hisobi</b>/p → 2^(32−p) − 2 ta xost; tarmoq va broadcast manzili xostga berilmaydi.</div>
+    <div><b>CLI va GUI</b>GUI — ko‘rgazmali, CLI — tez, skriptlanadi va masofadan ishlaydi.</div>
+  </div>
+</section>

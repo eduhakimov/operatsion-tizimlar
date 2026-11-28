@@ -1,0 +1,652 @@
+<!--meta
+{
+  "lead": "Kafedraning kompyuter sinfida 20 ta kompyuter bor. Bir hafta ichida kimdir o‘yin o‘rnatib qo‘ydi, kimdir boshqa guruhning kurs ishlarini o‘chirib yubordi, bitta kompyuterda esa parolsiz administrator hisobi topildi. Bugun siz shu sinfning tizim administratorisiz: foydalanuvchilar va guruhlarni yaratasiz, UAC qanday himoya qilishini sinaysiz, lokal xavfsizlik siyosatida parol va bloklash qoidalarini sozlaysiz, papkalarga NTFS ruxsatlarini berasiz. Hammasi — avval simulyatorlarda va Python skriptlarida, keyin virtual mashinada haqiqiy Windows’da.",
+  "goals": [
+    "Windows’da lokal foydalanuvchi va guruhlarni GUI (lusrmgr.msc) va buyruq satri (net user, net localgroup, PowerShell) orqali yarata va boshqara olasiz",
+    "administrator va standart hisob farqini, UAC darajalari va so‘rov turlarini (rozilik, parol, rad etish) amalda tushuntira olasiz",
+    "lokal xavfsizlik siyosatida (secpol.msc, net accounts) parol va hisobni bloklash qoidalarini asosli sozlay olasiz",
+    "NTFS ruxsatlarini (icacls) o‘qiy, bera va samarali ruxsatni (guruhlar, taqiq) hisoblay olasiz",
+    "net user, net localgroup, icacls natijalarini tahlil qiluvchi va siyosatni tekshiruvchi Python skriptlarini yoza olasiz",
+    "kompyuter sinfi uchun xavfsizlik rejasini tuzib, uni hisobot ko‘rinishida rasmiylashtira olasiz"
+  ],
+  "z": "Sinf administratori siz",
+  "pyto": "Bu laboratoriyani albatta <b>virtual mashinada</b> (VirtualBox, Hyper-V) yoki o‘qituvchi bergan o‘quv kompyuterida bajaring. Bloklash siyosatini sinayotganda o‘z administrator hisobingizni bloklab qo‘ymang: sinovni alohida <code>sinov1</code> hisobida o‘tkazing va administrator parolini eslab qoling."
+}
+-->
+<div class="hook"><b class="q">Nega talaba kompyuter sinfida o‘yin o‘rnata oldi?</b><p>Javob oddiy: barcha talabalar bitta umumiy hisob — <code>Student</code> — bilan kirgan va bu hisob <b>Administrators</b> guruhida bo‘lgan. UAC esa «xalaqit bermasin» deb o‘chirib qo‘yilgan. Natijada har qanday dastur (shu jumladan zararli) so‘roqsiz tizimni o‘zgartira oladi. To‘g‘ri sozlangan sinfda har bir talaba <b>standart</b> hisobda ishlaydi, o‘z fayllariga to‘liq, boshqalarnikiga esa umuman kira olmaydi, o‘qituvchi papkasini faqat o‘qiydi, parol kuchli bo‘lishi va 10 marta xato terilsa hisob bloklanishi siyosat bilan majburlanadi. Bugun aynan shuni qurasiz.</p></div>
+
+<section class="sec" data-toc="Laboratoriya haqida" data-sub="Yo‘riqnoma">
+  <h2>Laboratoriya ishi haqida</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Ish maqsadi</h4><p style="margin:0">Windows operatsion tizimida foydalanuvchi hisoblari va guruhlarini boshqarish, UAC mexanizmi, lokal xavfsizlik siyosati (parol va hisobni bloklash qoidalari) hamda NTFS ruxsatlari orqali «eng kam imtiyoz» tamoyilini amalda qo‘llash, sozlamalarni buyruq satri va skriptlar yordamida tekshirish ko‘nikmasini hosil qilish.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">Windows 10/11 <b>Pro</b> yoki Education (Home nashrida <code>lusrmgr.msc</code> va <code>secpol.msc</code> yo‘q — u holda <code>net user</code>, <code>net accounts</code>, PowerShell ishlatiladi) o‘rnatilgan virtual mashina; administrator huquqli hisob; cmd va PowerShell; shu sahifadagi UAC simulyatori, xavfsizlik siyosati muharriri va Python vidjetlari.</p></div>
+  </div>
+  <div class="callout warn"><b>Xavfsizlik texnikasi.</b> Barcha sozlamalarni faqat o‘quv virtual mashinasida yoki o‘qituvchi ruxsat bergan kompyuterda bajaring — universitet va shaxsiy ish kompyuterlarida emas. Ishni boshlashdan oldin VM’ning holatini saqlang (snapshot). Bloklash siyosatini faqat sinov hisobida sinang. Administrator parolini hech qayerga yozib qoldirmang va hisobotga kiritmang; ekran rasmlarida parollar ko‘rinmasin. Ish oxirida yaratilgan sinov hisoblarini o‘chiring yoki snapshot’ga qayting.</div>
+  <h3>Bajarish tartibi</h3>
+  <ol class="num-list">
+    <li>Nazariy eslatma: hisob turlari, guruhlar, SID, UAC darajalari (10 daqiqa).</li>
+    <li>Namunaviy topshiriq 1: foydalanuvchilar va guruhlarni yaratish (GUI va buyruq satri).</li>
+    <li>Namunaviy topshiriq 2: UAC — simulyatorda va VM’da standart/administrator hisoblar bilan sinov.</li>
+    <li>Namunaviy topshiriq 3: lokal xavfsizlik siyosati — parol va bloklash qoidalari.</li>
+    <li>Namunaviy topshiriq 4: NTFS ruxsatlari — «Baholar» va «Topshiriqlar» papkalari.</li>
+    <li>Mustaqil topshiriqlar (7 ta Python skript), Boss level, Mustahkamlash; hisobotni Discord’dagi dars postiga yuborish.</li>
+  </ol>
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Titul: F.I.Sh., guruh, ish nomi, sana, Windows nashri va versiyasi (<code>winver</code>)</li>
+    <li data-pts="2">Yaratilgan foydalanuvchilar va guruhlar jadvali + <code>net user</code>, <code>net localgroup</code> natijalari (ekran rasmi)</li>
+    <li data-pts="1">UAC sinovi jadvali: amal, hisob turi, UAC darajasi, kuzatilgan so‘rov turi</li>
+    <li data-pts="2">Xavfsizlik siyosati: tanlangan qiymatlar va asoslash, <code>net accounts</code> natijasi, bloklash sinovi natijasi</li>
+    <li data-pts="2">NTFS ruxsatlari: <code>icacls</code> natijasi va samarali ruxsatlar jadvali</li>
+    <li data-pts="1">Python topshiriqlari (7/7) va Boss level natijasi</li>
+    <li data-pts="1">Xulosa: kompyuter sinfi uchun xavfsizlik bo‘yicha 5 ta tavsiya</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="8 ta atama"><script type="application/json">
+  [
+   {"t":"Lokal hisob va Microsoft hisobi","d":"Lokal hisob faqat shu kompyuterda mavjud; Microsoft hisobi bulutdagi akkaunt bilan bog‘langan (OneDrive, parolni tiklash)."},
+   {"t":"Administrators va Users guruhlari","d":"Administrators — kompyuter ustidan to‘liq nazorat; Users (standart) — o‘z profili doirasida ishlaydi, tizimni o‘zgartira olmaydi."},
+   {"t":"SID (Security Identifier)","d":"Hisob yoki guruhning noyob identifikatori. Ruxsatlar nomga emas, SID’ga beriladi: <code>S-1-5-32-544</code> — Administrators guruhi."},
+   {"t":"UAC (User Account Control)","d":"Tizimni o‘zgartiruvchi amallardan oldin tasdiq so‘raydigan mexanizm: administratordan — rozilik, standart foydalanuvchidan — administrator paroli."},
+   {"t":"Lokal xavfsizlik siyosati","d":"<code>secpol.msc</code> — parol, hisobni bloklash, audit, foydalanuvchi huquqlari va xavfsizlik parametrlari to‘plami."},
+   {"t":"Hisobni bloklash (account lockout)","d":"Belgilangan sondagi noto‘g‘ri paroldan so‘ng hisobni vaqtincha bloklash — parol tanlash hujumiga qarshi."},
+   {"t":"NTFS ruxsatlari va ACL","d":"Har bir fayl/papkadagi ruxsatlar ro‘yxati: kim (SID) — qanday huquq (o‘qish, yozish, o‘zgartirish, to‘liq) — ruxsat yoki taqiq."},
+   {"t":"icacls","d":"NTFS ruxsatlarini ko‘rish va o‘zgartirish buyrug‘i: <code>icacls D:\\Baholar /grant Talabalar:(OI)(CI)RX</code>."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <div class="table-wrap"><div class="cap">12.1-jadval. Windows’dagi o‘rnatilgan hisoblar va guruhlar</div>
+  <table><thead><tr><th>Nomi</th><th>SID</th><th>Vazifasi</th><th>Tavsiya</th></tr></thead><tbody>
+    <tr><td>Administrator (o‘rnatilgan hisob)</td><td><code>S-1-5-21-…-500</code></td><td>To‘liq huquqli; zamonaviy Windows’da sukut bo‘yicha o‘chirilgan</td><td>O‘chiq qolsin; ishlatilsa — kuchli parol, nomini o‘zgartirish</td></tr>
+    <tr><td>Guest (mehmon)</td><td><code>S-1-5-21-…-501</code></td><td>Parolsiz cheklangan kirish</td><td>O‘chiq qolsin</td></tr>
+    <tr><td>Administrators guruhi</td><td><code>S-1-5-32-544</code></td><td>Tizim ustidan to‘liq nazorat</td><td>A’zolar minimal: 1–2 ta xizmat hisobi</td></tr>
+    <tr><td>Users guruhi</td><td><code>S-1-5-32-545</code></td><td>Standart foydalanuvchilar</td><td>Barcha talabalar shu yerda</td></tr>
+    <tr><td>Guests guruhi</td><td><code>S-1-5-32-546</code></td><td>Mehmonlar</td><td>Bo‘sh qolsin</td></tr>
+    <tr><td>Remote Desktop Users</td><td><code>S-1-5-32-555</code></td><td>Masofaviy ish stoli orqali kirish huquqi</td><td>Faqat kerakli hisoblar</td></tr>
+  </tbody></table></div>
+  <p><code>S-1-5-21-…</code> bilan boshlanadigan SID’lar har bir kompyuterda o‘ziga xos bo‘ladi, oxiridagi RID esa (500, 501, keyin 1000, 1001…) hisobni bildiradi. <code>S-1-5-32-…</code> — barcha Windows kompyuterlarida bir xil «taniqli» (well-known) guruhlar.</p>
+  <div class="table-wrap"><div class="cap">12.2-jadval. UAC darajalari (Boshqaruv paneli → Foydalanuvchi hisoblari → UAC sozlamalari)</div>
+  <table><thead><tr><th>Daraja</th><th>Administrator hisobida</th><th>Standart hisobda</th></tr></thead><tbody>
+    <tr><td>1. Har doim xabar berish</td><td>Dasturlar ham, Windows sozlamalarining o‘zgarishi ham — rozilik so‘rovi, ekran xiralashadi</td><td>Administrator paroli so‘raladi</td></tr>
+    <tr><td>2. Faqat dasturlar o‘zgartirmoqchi bo‘lsa (<b>sukut</b>)</td><td>Dasturlar — rozilik (xira ekran); Windows’ning o‘z sozlamalari — so‘roqsiz</td><td>Administrator paroli so‘raladi</td></tr>
+    <tr><td>3. Xuddi shunday, lekin ekranni xiralashtirmasdan</td><td>Rozilik oynasi oddiy ish stolida (kamroq xavfsiz — boshqa dastur «bosib» yuborishi mumkin)</td><td>Parol so‘raladi, oddiy ish stolida</td></tr>
+    <tr><td>4. Hech qachon xabar bermaslik</td><td>Dasturlar jimgina administrator huquqini oladi</td><td>Administrator huquqi talab qiladigan o‘zgarishlar avtomatik rad etiladi</td></tr>
+  </tbody></table></div>
+  <div class="w-tf" data-title="Isinish: 4 ta fikr"><script type="application/json">
+  [{"s":"Administrators guruhidagi foydalanuvchining dasturlari UAC yoqilganda ham sukut bo‘yicha standart huquq bilan ishga tushadi.","a":true,"e":"Administrator ikki «token» oladi: kundalik standart va so‘rov bilan ko‘tariladigan to‘liq token."},
+   {"s":"Standart foydalanuvchi UAC oynasida «Ha» tugmasini bosib dastur o‘rnata oladi.","a":false,"e":"Standart foydalanuvchiga parol so‘rovi chiqadi: administrator hisobi nomi va paroli kiritilishi kerak."},
+   {"s":"Ruxsatlar foydalanuvchi nomiga emas, uning SID’iga beriladi.","a":true,"e":"Shuning uchun hisob nomini o‘zgartirsangiz, ruxsatlar saqlanib qoladi; o‘chirib qayta yaratsangiz — yo‘qoladi (yangi SID)."},
+   {"s":"Windows Home nashrida secpol.msc mavjud.","a":false,"e":"Home nashrida yo‘q; parol va bloklash siyosatini <code>net accounts</code> bilan o‘zgartirish mumkin."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Xavfsizlik va huquqlar" data-sub="12.1-mavzu">
+  <h2>Operatsion tizim xavfsizligi va foydalanuvchi huquqlari</h2>
+  <p class="lead-p">To‘rtta namunaviy topshiriq: hisoblar, UAC, xavfsizlik siyosati va NTFS ruxsatlari. Har birini avval o‘qing, simulyatorda sinang, keyin virtual mashinada bajaring va natijani hisobotga yozing.</p>
+
+  <h3>Namunaviy topshiriq 1. Foydalanuvchilar va guruhlar</h3>
+  <p><b>Shart:</b> kompyuter sinfi uchun <code>Talabalar</code> va <code>Oqituvchilar</code> guruhlarini, <code>talaba1</code>, <code>talaba2</code> va <code>oqituvchi1</code> hisoblarini yarating. Talabalar faqat standart huquqqa ega bo‘lsin.</p>
+  <ol class="steps">
+    <li><div class="st-title">GUI orqali</div><p><code>Win+R</code> → <code>lusrmgr.msc</code> → «Users» → o‘ng tugma «New User…». Nom, parol, «User must change password at next logon» belgisini qo‘ying (talaba birinchi kirishda o‘z parolini o‘rnatadi). «Groups» → «New Group…» → <code>Talabalar</code>, «Add…» bilan a’zolarni qo‘shing.</p></li>
+    <li><div class="st-title">Buyruq satri orqali (cmd administrator sifatida)</div><p>Parolni buyruqning o‘ziga yozmang — <code>*</code> belgisi parolni yashirin so‘raydi va u buyruqlar tarixida qolmaydi.</p></li>
+    <li><div class="st-title">Tekshirish</div><p><code>net user talaba1</code> va <code>net localgroup Talabalar</code> natijalarini ekran rasmiga oling. <code>whoami /groups</code> — joriy foydalanuvchi qaysi guruhlarda ekanini ko‘rsatadi.</p></li>
+    <li><div class="st-title">PowerShell muqobili</div><p><code>New-LocalUser</code>, <code>Add-LocalGroupMember</code>, <code>Get-LocalGroupMember</code> — skriptlarda ko‘p hisoblarni birdaniga yaratish uchun qulay.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd (administrator) — hisoblar va guruhlar</span></div><pre>C:\&gt; net localgroup Talabalar /add
+The command completed successfully.
+C:\&gt; net localgroup Oqituvchilar /add
+C:\&gt; net user talaba1 * /add /logonpasswordchg:yes
+Type a password for the user:
+Retype the password to confirm:
+The command completed successfully.
+C:\&gt; net localgroup Talabalar talaba1 /add
+C:\&gt; net user talaba1
+User name                    talaba1
+Full Name
+Account active               Yes
+Account expires              Never
+
+Password last set            28.11.2026 10:15:32
+Password expires             09.01.2027 10:15:32
+Password required            Yes
+User may change password     Yes
+
+Last logon                   Never
+
+Local Group Memberships      *Talabalar            *Users
+Global Group memberships     *None
+The command completed successfully.</pre></div>
+  <pre class="code"><span class="code-cap">PowerShell (administrator)</span>$p = Read-Host -AsSecureString <span class="ts">"Parol"</span>
+New-LocalUser -Name <span class="ts">"talaba2"</span> -Password $p -FullName <span class="ts">"Talaba Ikki"</span>
+Add-LocalGroupMember -Group <span class="ts">"Talabalar"</span> -Member <span class="ts">"talaba2"</span>
+Get-LocalGroupMember -Group <span class="ts">"Administrators"</span>   <span class="tc"># kimlar administrator?</span>
+Disable-LocalUser -Name <span class="ts">"Guest"</span>                <span class="tc"># mehmon hisobi o‘chiq bo‘lsin</span></pre>
+
+  <h3>Namunaviy topshiriq 2. UAC qanday himoya qiladi</h3>
+  <p><b>Shart:</b> bir xil amallarni administrator va standart hisobda, turli UAC darajalarida bajarib, qanday so‘rov chiqishini jadvalga yozing. Avval simulyatorda bashorat qiling, keyin VM’da tekshiring.</p>
+  <div class="card" id="a12-uac">
+    <style>
+      #a12-uac .a12u-g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+      @media (max-width:720px){#a12-uac .a12u-g{grid-template-columns:1fr}}
+      #a12-uac select{width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font:inherit}
+      #a12-uac .a12u-scr{margin-top:12px;border-radius:14px;padding:18px;min-height:150px;display:flex;align-items:center;justify-content:center;transition:.3s;border:1px solid var(--line)}
+      #a12-uac .a12u-scr.dim{background:rgba(0,0,0,.55)}
+      #a12-uac .a12u-box{max-width:430px;width:100%;border-radius:12px;background:var(--surface);color:var(--text);box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden}
+      #a12-uac .a12u-hd{padding:10px 14px;font-weight:700;color:#fff}
+      #a12-uac .a12u-bd{padding:12px 14px;font-size:.92rem}
+      #a12-uac .a12u-bd input{width:100%;margin:4px 0;padding:6px 8px;border-radius:6px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text)}
+      #a12-uac .a12u-why{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:.9rem}
+    </style>
+    <h4 style="margin-top:0">:ik-qalqon: UAC simulyatori</h4>
+    <div class="a12u-g">
+      <label>Hisob turi<select class="a12u-h"><option value="a">Administrator (Administrators guruhi)</option><option value="s">Standart foydalanuvchi (Users)</option></select></label>
+      <label>UAC darajasi<select class="a12u-d"><option value="1">1. Har doim xabar berish</option><option value="2" selected>2. Sukut: faqat dasturlar o‘zgartirsa</option><option value="3">3. Xiralashtirmasdan</option><option value="4">4. Hech qachon xabar bermaslik</option></select></label>
+      <label>Amal<select class="a12u-a">
+        <option value="setup">Dastur o‘rnatish (setup.exe)</option>
+        <option value="hosts">hosts faylini tahrirlash (System32\drivers\etc)</option>
+        <option value="pf">Program Files papkasiga fayl ko‘chirish</option>
+        <option value="time">Tizim vaqtini o‘zgartirish (Windows sozlamasi)</option>
+        <option value="tz">Vaqt zonasini o‘zgartirish</option>
+        <option value="docs">O‘z «Hujjatlar» papkasiga yozish</option>
+        <option value="user">Boshqa foydalanuvchi yaratish</option>
+        <option value="hkcu">O‘z fon rasmini o‘zgartirish</option>
+      </select></label>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn sm primary a12u-go" type="button">:ik-ijro: Amalni bajarish</button></div>
+    <div class="a12u-scr"><span style="color:var(--muted)">Ish stoli...</span></div>
+    <div class="a12u-why">Hisob, daraja va amalni tanlab, «Amalni bajarish»ni bosing.</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a12-uac'); if(!w) return;
+    var CAT={setup:'C',hosts:'C',pf:'C',time:'B',tz:'A',docs:'A',user:'B',hkcu:'A'};
+    var NOM={setup:'Dastur o‘rnatish',hosts:'hosts faylini tahrirlash',pf:'Program Files’ga yozish',time:'Tizim vaqtini o‘zgartirish',tz:'Vaqt zonasini o‘zgartirish',docs:'O‘z hujjatlariga yozish',user:'Yangi foydalanuvchi yaratish',hkcu:'Fon rasmini o‘zgartirish'};
+    function qaror(h,d,c){
+      if(c==='A') return 'none';
+      if(h==='a'){ if(d===4) return 'silent'; if(c==='B') return d===1?'consent-dim':'silent'; return d===3?'consent':'consent-dim'; }
+      if(d===4) return 'deny'; return d===3?'cred':'cred-dim';
+    }
+    var scr=w.querySelector('.a12u-scr'), why=w.querySelector('.a12u-why');
+    w.querySelector('.a12u-go').addEventListener('click',function(){
+      var h=w.querySelector('.a12u-h').value, d=+w.querySelector('.a12u-d').value, a=w.querySelector('.a12u-a').value, c=CAT[a], r=qaror(h,d,c);
+      scr.className='a12u-scr'+(r.indexOf('dim')>=0?' dim':'');
+      var box=function(col,title,body){ return '<div class="a12u-box"><div class="a12u-hd" style="background:'+col+'">'+title+'</div><div class="a12u-bd">'+body+'</div></div>'; };
+      if(r==='none'){ scr.innerHTML='<span>:ik-ok: '+NOM[a]+' — bajarildi, hech qanday so‘rovsiz.</span>'; why.innerHTML='<b>Nega?</b> Bu amal faqat foydalanuvchining o‘z profili yoki standart foydalanuvchiga ham berilgan huquq doirasida (masalan, vaqt zonasini o‘zgartirish huquqi Users guruhida ham bor). Administrator huquqi talab qilinmaydi.'; }
+      else if(r==='silent'){ scr.innerHTML='<span>:ik-ogoh: '+NOM[a]+' — jimgina administrator huquqi bilan bajarildi.</span>'; why.innerHTML= d===4?'<b>Xavfli!</b> UAC «hech qachon» darajasida administrator hisobidagi har qanday dastur — zararli ham — so‘roqsiz to‘liq huquq oladi.':'<b>Nega so‘roqsiz?</b> Sukut darajasida Windows’ning o‘z imzolangan sozlash vositalari (avtomatik ko‘tariladigan) administrator hisobida tasdiqsiz ishlaydi. «Har doim xabar berish» darajasida bu ham so‘rov bilan bo‘ladi.'; }
+      else if(r.indexOf('consent')===0){ scr.innerHTML=box('#2563EB','Foydalanuvchi hisoblarini boshqarish','Ushbu ilovaga qurilmangizga o‘zgartirish kiritishga ruxsat berasizmi?<br><b>'+NOM[a]+'</b><br><br><button class="btn sm primary" type="button">Ha</button> <button class="btn sm" type="button">Yo‘q</button>'); why.innerHTML='<b>Rozilik so‘rovi (consent prompt).</b> Siz administratorsiz — parol shart emas, faqat «Ha» bosish kifoya. '+(r==='consent-dim'?'Ekran xiralashgan: bu «xavfsiz ish stoli» — boshqa dasturlar bu oynaga tugma bosish signalini yubora olmaydi.':'Ekran xiralashmagan — 3-darajada oyna oddiy ish stolida chiqadi, bu kamroq xavfsiz.'); }
+      else if(r.indexOf('cred')===0){ scr.innerHTML=box('#B45309','Foydalanuvchi hisoblarini boshqarish','Davom etish uchun administrator nomi va parolini kiriting.<br><b>'+NOM[a]+'</b><input placeholder="Foydalanuvchi nomi" disabled><input placeholder="Parol" disabled><button class="btn sm primary" type="button">Ha</button> <button class="btn sm" type="button">Yo‘q</button>'); why.innerHTML='<b>Parol so‘rovi (credential prompt).</b> Standart foydalanuvchi o‘zi ruxsat bera olmaydi — administrator kelib parolini kiritishi kerak. Kompyuter sinfida aynan shu talabalarni dastur o‘rnatishdan to‘xtatadi.'; }
+      else { scr.innerHTML='<span>:ik-taqiq: '+NOM[a]+' — rad etildi (Access is denied).</span>'; why.innerHTML='<b>Avtomatik rad etish.</b> UAC «hech qachon xabar bermaslik» darajasida standart foydalanuvchining administrator huquqi talab qiladigan so‘rovlari hatto parol so‘ralmasdan rad etiladi.'; }
+    });
+  })();
+  </script>
+  <div class="w-trials" data-title="Bashorat qiling, keyin VM’da tekshiring"><script type="application/json">
+  [{"t":"Standart hisob va vaqt zonasi","task":"<p><code>talaba1</code> sifatida kiring va Sozlamalar → Vaqt va til → Vaqt zonasini o‘zgartiring.</p>","predict":{"q":"Nima bo‘ladi?","o":["Parol so‘raladi","Rad etiladi","So‘roqsiz o‘zgaradi","Kompyuter qayta yuklanadi"],"a":2},"result":"So‘roqsiz o‘zgaradi","why":"«Vaqt zonasini o‘zgartirish» huquqi (SeTimeZonePrivilege) sukut bo‘yicha Users guruhiga ham berilgan: talaba boshqa shaharga borsa, soatni to‘g‘rilay olishi kerak.","more":"Tizim vaqtining o‘zini o‘zgartirish huquqi (SeSystemtimePrivilege) esa faqat administratorlarda — chunki u jurnallar va sertifikatlar tekshiruviga ta’sir qiladi."},
+   {"t":"Administrator va hosts fayli","task":"<p>Administrator hisobida Bloknotni oddiy ochib, <code>C:\\Windows\\System32\\drivers\\etc\\hosts</code> faylini saqlashga urining.</p>","predict":{"q":"Natija?","o":["Saqlanadi","«Access is denied» — Bloknot administrator sifatida ishga tushirilmagan","UAC oynasi chiqadi va saqlanadi","Fayl o‘chib ketadi"],"a":1},"result":"Saqlanmaydi: ruxsat yo‘q","why":"Administrator hisobida ham dastur standart token bilan ishlaydi. Bloknot o‘zi ko‘tarilishni so‘ramaydi. Uni «Run as administrator» bilan ochish kerak — shunda UAC so‘rovi chiqadi.","more":"Bu «eng kam imtiyoz»ning ishi: hatto administrator ham tasodifan tizim faylini buzmaydi."},
+   {"t":"Eski dastur Program Files’ga yozmoqchi","task":"<p>Eski (UAC’ni bilmaydigan) 32-bitli dastur o‘z sozlamalarini <code>C:\\Program Files (x86)\\EskiDastur\\config.ini</code> ga yozadi, standart foydalanuvchi ishlatmoqda.</p>","predict":{"q":"Nima bo‘ladi?","o":["Xato bilan to‘xtaydi","Yozuv jimgina foydalanuvchining VirtualStore papkasiga yo‘naltiriladi","Fayl Program Files’ga yoziladi","UAC parol so‘raydi"],"a":1},"result":"VirtualStore’ga yo‘naltiriladi","why":"UAC fayl va reyestr virtualizatsiyasi eski dasturlar buzilmasligi uchun yozuvni <code>%LOCALAPPDATA%\\VirtualStore</code> ga yo‘naltiradi.","more":"Bu faqat manifestsiz 32-bitli eski dasturlarga taalluqli; zamonaviy dasturlar sozlamalarni AppData’da saqlaydi."}]
+  </script></div>
+
+  <h3>Namunaviy topshiriq 3. Lokal xavfsizlik siyosati</h3>
+  <p><b>Shart:</b> kompyuter sinfi uchun parol va hisobni bloklash siyosatini sozlang: kuchli parollar majbur bo‘lsin, parol tanlash hujumi bloklansin, lekin talabalar ham ortiqcha qiynalmasin.</p>
+  <ol class="steps">
+    <li><div class="st-title">Siyosatni ochish</div><p><code>Win+R</code> → <code>secpol.msc</code> → Account Policies → <b>Password Policy</b> va <b>Account Lockout Policy</b>. Home nashrida: <code>net accounts</code>.</p></li>
+    <li><div class="st-title">Joriy holatni yozib oling</div><p><code>net accounts</code> natijasini hisobotga qo‘ying (pastdagi namunaga qarang).</p></li>
+    <li><div class="st-title">Qiymatlarni tanlang va asoslang</div><p>Quyidagi muharrirda sinab ko‘ring: u tanlovingizni tavsiyalar bilan solishtiradi va tayyor <code>net accounts</code> buyrug‘ini yasaydi.</p></li>
+    <li><div class="st-title">Qo‘llash va tekshirish</div><p>Buyruqni administrator cmd’da bajaring, <code>gpupdate /force</code>, so‘ng <code>sinov1</code> hisobiga ataylab noto‘g‘ri parol bilan kirib, bloklanishini kuzating. Event Viewer → Security’da 4625 va 4740 hodisalarini toping.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd — net accounts (namunaviy chiqish)</span></div><pre>C:\&gt; net accounts
+Force user logoff how long after time expires?:       Never
+Minimum password age (days):                          0
+Maximum password age (days):                          42
+Minimum password length:                              0
+Length of password history maintained:                None
+Lockout threshold:                                    10
+Lockout duration (minutes):                           10
+Lockout observation window (minutes):                 10
+Computer role:                                        WORKSTATION
+The command completed successfully.</pre></div>
+  <p>E’tibor bering: minimal uzunlik 0 — ya’ni bo‘sh parol ham qabul qilinadi (Microsoft hisobi bo‘lmagan lokal hisoblar uchun). Yangi Windows 11 versiyalarida bloklash bo‘sag‘asi sukut bo‘yicha 10 ta urinish qilib belgilangan; eski tizimlarda u 0 (hech qachon bloklamaslik) bo‘lishi mumkin.</p>
+
+  <div class="card" id="a12-sp">
+    <style>
+      #a12-sp .a12s-t{width:100%;border-collapse:collapse;font-size:.9rem}
+      #a12-sp .a12s-t td{border-bottom:1px solid var(--line);padding:6px 4px;vertical-align:middle}
+      #a12-sp .a12s-t td:nth-child(2){width:120px}
+      #a12-sp input[type=number]{width:90px;padding:4px 6px;border-radius:6px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font:inherit}
+      #a12-sp .a12s-st{font-size:.82rem;width:44%}
+      #a12-sp .a12s-st.ok{color:var(--ok)} #a12-sp .a12s-st.bad{color:var(--bad)} #a12-sp .a12s-st.warn{color:var(--warn)}
+      #a12-sp .a12s-cmd{margin-top:10px;font-family:var(--f-mono);font-size:.85rem;background:var(--code-bg);color:#D6E2F5;border-radius:10px;padding:10px;white-space:pre-wrap;word-break:break-all}
+      #a12-sp .a12s-sc{font-weight:700}
+    </style>
+    <h4 style="margin-top:0">:ik-sozlama: Lokal xavfsizlik siyosati — <span class="a12s-sc">0 / 9</span></h4>
+    <table class="a12s-t"><tbody>
+      <tr><td>Enforce password history (eslab qolinadigan parollar)</td><td><input type="number" min="0" max="24" value="0" data-k="hist"></td><td class="a12s-st" data-s="hist"></td></tr>
+      <tr><td>Maximum password age (kun, 0 = muddatsiz)</td><td><input type="number" min="0" max="999" value="42" data-k="max"></td><td class="a12s-st" data-s="max"></td></tr>
+      <tr><td>Minimum password age (kun)</td><td><input type="number" min="0" max="998" value="0" data-k="min"></td><td class="a12s-st" data-s="min"></td></tr>
+      <tr><td>Minimum password length</td><td><input type="number" min="0" max="20" value="0" data-k="len"></td><td class="a12s-st" data-s="len"></td></tr>
+      <tr><td>Password must meet complexity requirements (1 = yoqilgan)</td><td><input type="number" min="0" max="1" value="0" data-k="cx"></td><td class="a12s-st" data-s="cx"></td></tr>
+      <tr><td>Store passwords using reversible encryption (1 = yoqilgan)</td><td><input type="number" min="0" max="1" value="0" data-k="rev"></td><td class="a12s-st" data-s="rev"></td></tr>
+      <tr><td>Account lockout threshold (urinishlar, 0 = hech qachon)</td><td><input type="number" min="0" max="999" value="0" data-k="thr"></td><td class="a12s-st" data-s="thr"></td></tr>
+      <tr><td>Account lockout duration (daqiqa)</td><td><input type="number" min="0" max="99999" value="30" data-k="dur"></td><td class="a12s-st" data-s="dur"></td></tr>
+      <tr><td>Reset account lockout counter after (daqiqa)</td><td><input type="number" min="1" max="99999" value="30" data-k="win"></td><td class="a12s-st" data-s="win"></td></tr>
+    </tbody></table>
+    <div class="a12s-cmd"></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a12-sp'); if(!w) return;
+    function v(k){ return parseInt(w.querySelector('[data-k='+k+']').value,10)||0; }
+    function set(k,cls,txt){ var e=w.querySelector('[data-s='+k+']'); e.className='a12s-st '+cls; e.textContent=txt; return cls==='ok'?1:0; }
+    function upd(){
+      var s=0, h=v('hist'), mx=v('max'), mn=v('min'), ln=v('len'), cx=v('cx'), rv=v('rev'), t=v('thr'), d=v('dur'), r=v('win');
+      s+= h>=10?set('hist','ok','✓ eski parollarni qaytarib bo‘lmaydi (tavsiya: 24)'):set('hist','warn','! talaba ikki parolni navbatlab ishlatishi mumkin');
+      s+= (mx===0||mx>=180)?set('max','ok','✓ tez-tez majburiy almashtirish shart emas (NIST yondashuvi); parol sizsa — darhol almashtiriladi'):(mx<30?set('max','bad','✗ juda tez-tez: odamlar «Parol1», «Parol2»… ga o‘tadi'):set('max','warn','! ruxsat etiladi, lekin zamonaviy tavsiyalar davriy almashtirishni talab qilmaydi'));
+      s+= (h>0&&mn>=1)||h===0?set('min','ok','✓ tarixni chetlab o‘tib bo‘lmaydi'):set('min','bad','✗ tarix bor, lekin minimal muddat 0: parolni 10 marta ketma-ket almashtirib, eskisiga qaytish mumkin');
+      s+= ln>=12?set('len','ok','✓ uzunlik — eng kuchli omil (Microsoft bazaviy sozlamasi: 14)'):(ln>=8?set('len','warn','! 8–11 — minimal; 12+ tavsiya etiladi'):set('len','bad','✗ juda qisqa yoki bo‘sh parolga ruxsat bor'));
+      s+= cx===1?set('cx','ok','✓ 4 toifadan kamida 3 tasi (katta, kichik, raqam, belgi) majburiy'):set('cx','warn','! «qwertyuiop12» kabi parollar qabul qilinadi');
+      s+= rv===0?set('rev','ok','✓ o‘chiq — parollar faqat xesh ko‘rinishida'):set('rev','bad','✗ parolni ochish mumkin bo‘lgan shaklda saqlash — deyarli ochiq matn!');
+      s+= (t>=3&&t<=10)?set('thr','ok','✓ tanlash hujumini to‘xtatadi, talabani ham ortiqcha qiynamaydi'):(t===0?set('thr','bad','✗ hech qachon bloklanmaydi — cheksiz parol tanlash mumkin'):(t<3?set('thr','warn','! juda qattiq: xato terish ham bloklaydi, qasddan bloklash (DoS) oson'):set('thr','warn','! juda yumshoq')));
+      s+= (t===0)?set('dur','warn','— bloklash o‘chiq bo‘lgani uchun ahamiyatsiz'):(d===0?set('dur','warn','! 0 = administrator qo‘lda ochmaguncha bloklangan — sinfda noqulay'):(d>=15?set('dur','ok','✓ tanlash hujumini sezilarli sekinlashtiradi'):set('dur','warn','! qisqa: hujumchi kutib, davom ettiradi')));
+      s+= (r>d&&d>0)?set('win','bad','✗ Windows talabi: bu qiymat bloklash davomiyligidan katta bo‘lolmaydi'):(r>=1?set('win','ok','✓ xatolar hisoblagichi shu muddatdan keyin nolga tushadi'):set('win','bad','✗ kamida 1 daqiqa'));
+      w.querySelector('.a12s-sc').textContent=s+' / 9';
+      w.querySelector('.a12s-cmd').textContent='REM administrator cmd:\nnet accounts /uniquepw:'+h+' /maxpwage:'+(mx===0?'UNLIMITED':mx)+' /minpwage:'+mn+' /minpwlen:'+ln+' /lockoutthreshold:'+t+(t>0?' /lockoutduration:'+d+' /lockoutwindow:'+r:'')+'\nREM Murakkablik va «reversible encryption» net accounts bilan o‘zgarmaydi: secpol.msc (yoki secedit) orqali sozlanadi.';
+    }
+    w.querySelectorAll('input').forEach(function(i){ i.addEventListener('input',upd); }); upd();
+  })();
+  </script>
+
+  <h3>Namunaviy topshiriq 4. NTFS ruxsatlari</h3>
+  <p><b>Shart:</b> <code>D:\Sinf</code> ichida ikki papka: <code>Baholar</code> — o‘qituvchilar o‘zgartiradi, talabalar faqat o‘qiydi; <code>Topshiriqlar</code> — talabalar fayl yuklay oladi, lekin bir-birining faylini o‘chira olmaydi.</p>
+  <ol class="steps">
+    <li><div class="st-title">Merosni to‘xtatish</div><p>Ota papkadan kelgan ruxsatlarni (masalan, «Users: o‘qish») olib tashlash: <code>icacls D:\Sinf\Baholar /inheritance:r</code>, so‘ng zarurlarini aniq bering.</p></li>
+    <li><div class="st-title">Ruxsatlarni berish</div><p>Administratorlar va SYSTEM — to‘liq (F); o‘qituvchilar — o‘zgartirish (M); talabalar — o‘qish va bajarish (RX). <code>(OI)(CI)</code> — ruxsat ichki fayllar va papkalarga meros qilib o‘tadi.</p></li>
+    <li><div class="st-title">«Topshiriqlar» uchun nozik sozlash</div><p>Talabalarga papkaga yozish (fayl yaratish) huquqi, lekin o‘chirish yo‘q; fayl yaratgan talaba <b>CREATOR OWNER</b> sifatida faqat o‘z fayliga to‘liq huquq oladi.</p></li>
+    <li><div class="st-title">Tekshirish</div><p>Papka xususiyatlari → Security → Advanced → <b>Effective Access</b> yorlig‘ida <code>talaba1</code> ni tanlab, samarali ruxsatlarni ko‘ring; <code>talaba1</code> sifatida kirib, sinab ko‘ring.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd (administrator) — icacls</span></div><pre>C:\&gt; icacls D:\Sinf\Baholar /inheritance:r /grant Administrators:(OI)(CI)F SYSTEM:(OI)(CI)F Oqituvchilar:(OI)(CI)M Talabalar:(OI)(CI)RX
+processed file: D:\Sinf\Baholar
+Successfully processed 1 files; Failed processing 0 files
+
+C:\&gt; icacls D:\Sinf\Baholar
+D:\Sinf\Baholar BUILTIN\Administrators:(OI)(CI)(F)
+                NT AUTHORITY\SYSTEM:(OI)(CI)(F)
+                DESKTOP-OT12\Oqituvchilar:(OI)(CI)(M)
+                DESKTOP-OT12\Talabalar:(OI)(CI)(RX)
+
+Successfully processed 1 files; Failed processing 0 files</pre></div>
+  <div class="table-wrap"><div class="cap">12.3-jadval. icacls belgilari</div>
+  <table><thead><tr><th>Belgi</th><th>Ma’nosi</th><th>Belgi</th><th>Ma’nosi</th></tr></thead><tbody>
+    <tr><td><code>F</code></td><td>To‘liq nazorat (ruxsatlarni o‘zgartirish ham)</td><td><code>(OI)</code></td><td>Object inherit — ichki fayllarga meros</td></tr>
+    <tr><td><code>M</code></td><td>O‘zgartirish (o‘qish, yozish, o‘chirish)</td><td><code>(CI)</code></td><td>Container inherit — ichki papkalarga meros</td></tr>
+    <tr><td><code>RX</code></td><td>O‘qish va bajarish</td><td><code>(IO)</code></td><td>Inherit only — faqat ichkilarga, papkaning o‘ziga emas</td></tr>
+    <tr><td><code>R</code></td><td>Faqat o‘qish</td><td><code>(I)</code></td><td>Ota papkadan meros qilib olingan yozuv</td></tr>
+    <tr><td><code>W</code></td><td>Faqat yozish</td><td><code>(DENY)</code></td><td>Taqiqlovchi yozuv</td></tr>
+  </tbody></table></div>
+  <div class="callout info"><span class="ct">Samarali ruxsat qoidalari</span><p>(1) Foydalanuvchining o‘ziga va u a’zo bo‘lgan barcha guruhlarga berilgan ruxsatlar <b>qo‘shiladi</b> (birlashma). (2) Aniq ko‘rsatilgan <b>taqiq</b> (Deny) ruxsatdan ustun turadi. (3) Tarmoq orqali kirilganda: umumiy papka (share) ruxsati va NTFS ruxsati — <b>ikkalasining eng cheklovchisi</b> amal qiladi. To‘liq tartibi: aniq taqiq → aniq ruxsat → meros taqiq → meros ruxsat; mashqlarimizda soddalashtirilgan «taqiq ustun» qoidasidan foydalanamiz.</p></div>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">Administratorning kundalik ishi — buyruqlar natijasini o‘qish va siyosatni tekshirish. Yetti topshiriqda shunday skriptlarni yozasiz. <code>input()</code> ni taklif matnisiz ishlating, har birida <b>Tekshirish</b> tugmasi bilan testlardan o‘tkazing.</p>
+
+  <div class="w-py" data-title="1. Parol siyosati (Windows murakkabligi)" data-desc="Birinchi qatorda login, ikkinchisida minimal uzunlik, uchinchisida yangi parol. Tekshirish tartibi: (1) uzunlik < minimal → «RAD: qisqa»; (2) login (3+ belgi bo‘lsa) parol ichida bor (katta-kichik harf farqsiz) → «RAD: login bor»; (3) 4 toifadan (katta harf, kichik harf, raqam, boshqa belgi) 3 tadan kam → «RAD: murakkablik»; aks holda «QABUL»." data-stdin="talaba1\n12\nQovun-Metro-77">
+  <script type="text/plain" class="kod">
+login = input()
+minlen = int(input())
+parol = input()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"talaba1\n12\nQovun-Metro-77","out":"QABUL"},{"in":"talaba1\n12\nAzIz2006!","out":"RAD: qisqa"},{"in":"aziz\n8\nmyAZIZ2026!","out":"RAD: login bor","nom":"login katta harfda"},{"in":"aziz\n8\nqovunmetro2026","out":"RAD: murakkablik","nom":"2 toifa"},{"in":"ab\n6\nab12CD","out":"QABUL","nom":"login 2 belgi — tekshirilmaydi"},{"in":"vali\n10\nandijon_shahri","out":"RAD: murakkablik","nom":"kichik + belgi"}]</script>
+  <script type="text/plain" class="yechim">
+login = input()
+minlen = int(input())
+parol = input()
+toifa = 0
+if any(c.isupper() for c in parol): toifa += 1
+if any(c.islower() for c in parol): toifa += 1
+if any(c.isdigit() for c in parol): toifa += 1
+if any(not c.isalnum() for c in parol): toifa += 1
+if len(parol) < minlen:
+    print("RAD: qisqa")
+elif len(login) >= 3 and login.lower() in parol.lower():
+    print("RAD: login bor")
+elif toifa < 3:
+    print("RAD: murakkablik")
+else:
+    print("QABUL")
+  </script></div>
+
+  <div class="w-py" data-title="2. Hisobni bloklash simulyatsiyasi" data-desc="Birinchi qatorda T D R (bo‘sag‘a, bloklash davomiyligi, hisoblagichni nollash oynasi — daqiqalarda, T ≥ 1). Keyin hodisalar soni k va k qator «vaqt natija» (vaqt — daqiqa, o‘smaydigan emas; natija OK yoki FAIL). Qoidalar: bloklangan bo‘lsa va vaqt < tugash vaqti → «vaqt: BLOKLANGAN»; bloklash tugagan bo‘lsa — hisoblagich 0. Hisoblagich > 0 va oxirgi xatodan beri R yoki ko‘proq daqiqa o‘tgan bo‘lsa — hisoblagich 0. OK → «vaqt: KIRISH» (hisoblagich 0). FAIL → hisoblagich +1; T ga yetsa «vaqt: BLOKLANDI (tugash gacha)», aks holda «vaqt: XATO (n/T)»." data-stdin="3 15 10\n6\n0 FAIL\n1 FAIL\n2 FAIL\n5 OK\n17 OK\n18 FAIL">
+  <script type="text/plain" class="kod">
+T, D, R = map(int, input().split())
+k = int(input())
+hisob = 0
+oxirgi_xato = None
+blok_tugash = None
+for _ in range(k):
+    v, natija = input().split()
+    v = int(v)
+    # qoidalarni qo‘llang
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3 15 10\n6\n0 FAIL\n1 FAIL\n2 FAIL\n5 OK\n17 OK\n18 FAIL","out":"0: XATO (1/3)\n1: XATO (2/3)\n2: BLOKLANDI (17 gacha)\n5: BLOKLANGAN\n17: KIRISH\n18: XATO (1/3)","nom":"bloklash va ochilish"},{"in":"3 30 10\n5\n0 FAIL\n4 FAIL\n15 FAIL\n16 FAIL\n17 FAIL","out":"0: XATO (1/3)\n4: XATO (2/3)\n15: XATO (1/3)\n16: XATO (2/3)\n17: BLOKLANDI (47 gacha)","nom":"oyna o‘tib hisoblagich nollandi"},{"in":"2 10 10\n5\n0 FAIL\n1 OK\n2 FAIL\n3 FAIL\n13 FAIL","out":"0: XATO (1/2)\n1: KIRISH\n2: XATO (1/2)\n3: BLOKLANDI (13 gacha)\n13: XATO (1/2)","nom":"OK nollaydi; aynan tugash vaqtida"}]</script>
+  <script type="text/plain" class="yechim">
+T, D, R = map(int, input().split())
+k = int(input())
+hisob = 0
+oxirgi_xato = None
+blok_tugash = None
+for _ in range(k):
+    v, natija = input().split()
+    v = int(v)
+    if blok_tugash is not None:
+        if v < blok_tugash:
+            print(f"{v}: BLOKLANGAN")
+            continue
+        blok_tugash = None
+        hisob = 0
+    if hisob > 0 and v - oxirgi_xato >= R:
+        hisob = 0
+    if natija == "OK":
+        hisob = 0
+        print(f"{v}: KIRISH")
+    else:
+        hisob += 1
+        oxirgi_xato = v
+        if hisob >= T:
+            blok_tugash = v + D
+            print(f"{v}: BLOKLANDI ({blok_tugash} gacha)")
+        else:
+            print(f"{v}: XATO ({hisob}/{T})")
+  </script></div>
+
+  <div class="w-py" data-title="3. net user natijasini tahlil qilish" data-desc="Kirishda net user natijasi (oxirgi qator — «The command completed successfully.»). Kalit va qiymat kamida 2 ta bo‘sh joy bilan ajratilgan. Chiqaring: «Foydalanuvchi: …», «Faol: Ha/Yo‘q», «Parol talab qilinadi: Ha/Yo‘q», «Guruhlar: …» (Local Group Memberships’dagi * bilan boshlanuvchi nomlar, vergul va bo‘sh joy bilan; davom qatorlari ham hisobga olinsin). So‘ng: Administrators guruhi bo‘lsa — «OGOH: administrator huquqi», parol talab qilinmasa — «OGOH: parolsiz kirish mumkin»." data-stdin="User name                    talaba7\nAccount active               Yes\nPassword required            No\nLocal Group Memberships      *Administrators       *Users\n                             *Remote Desktop Users\nGlobal Group memberships     *None\nThe command completed successfully.">
+  <script type="text/plain" class="kod">
+import re
+satrlar = []
+while True:
+    s = input()
+    if s.startswith("The command completed"):
+        break
+    satrlar.append(s)
+# tahlil qiling
+  </script>
+  <script type="application/json" class="testlar">[{"in":"User name                    talaba7\nAccount active               Yes\nPassword required            No\nLocal Group Memberships      *Administrators       *Users\n                             *Remote Desktop Users\nGlobal Group memberships     *None\nThe command completed successfully.","out":"Foydalanuvchi: talaba7\nFaol: Ha\nParol talab qilinadi: Yo‘q\nGuruhlar: Administrators, Users, Remote Desktop Users\nOGOH: administrator huquqi\nOGOH: parolsiz kirish mumkin","nom":"xavfli hisob"},{"in":"User name                    talaba1\nFull Name\nAccount active               Yes\nAccount expires              Never\n\nPassword required            Yes\nUser may change password     Yes\n\nLocal Group Memberships      *Talabalar            *Users\nGlobal Group memberships     *None\nThe command completed successfully.","out":"Foydalanuvchi: talaba1\nFaol: Ha\nParol talab qilinadi: Ha\nGuruhlar: Talabalar, Users","nom":"to‘g‘ri hisob"},{"in":"User name                    Guest\nAccount active               No\nPassword required            No\nLocal Group Memberships      *Guests\nGlobal Group memberships     *None\nThe command completed successfully.","out":"Foydalanuvchi: Guest\nFaol: Yo‘q\nParol talab qilinadi: Yo‘q\nGuruhlar: Guests\nOGOH: parolsiz kirish mumkin","nom":"mehmon"}]</script>
+  <script type="text/plain" class="yechim">
+import re
+satrlar = []
+while True:
+    s = input()
+    if s.startswith("The command completed"):
+        break
+    satrlar.append(s)
+d = {}
+guruhlar = []
+oxirgi = None
+for s in satrlar:
+    if s.strip() == "":
+        continue
+    if s[0] == " " and oxirgi == "Local Group Memberships":
+        guruhlar += [g.strip() for g in s.split("*") if g.strip()]
+        continue
+    qism = re.split(r"\s{2,}", s.strip(), maxsplit=1)
+    kalit = qism[0]
+    qiymat = qism[1] if len(qism) > 1 else ""
+    d[kalit] = qiymat
+    oxirgi = kalit
+    if kalit == "Local Group Memberships":
+        guruhlar += [g.strip() for g in qiymat.split("*") if g.strip()]
+ha = {"Yes": "Ha", "No": "Yo‘q"}
+print("Foydalanuvchi:", d["User name"])
+print("Faol:", ha[d["Account active"]])
+print("Parol talab qilinadi:", ha[d["Password required"]])
+print("Guruhlar:", ", ".join(guruhlar))
+if "Administrators" in guruhlar:
+    print("OGOH: administrator huquqi")
+if d["Password required"] == "No":
+    print("OGOH: parolsiz kirish mumkin")
+  </script></div>
+
+  <div class="w-py" data-title="4. Kim administrator?" data-desc="Birinchi qatorda ruxsat etilgan administratorlar (vergul bilan, katta-kichik harf farqsiz). Keyin net localgroup Administrators natijasi: a’zolar «-----» chiziqli qatordan keyin va «The command completed successfully.» dan oldin. A’zo nomida domen/kompyuter nomi bo‘lishi mumkin (DESKTOP-OT\aziz) — faqat oxirgi qism solishtiriladi. Chiqaring: «A’zolar soni: n», so‘ng har bir ortiqcha a’zo uchun «Ortiqcha: to‘liq_nom» yoki birorta ham bo‘lmasa «Hammasi joyida»." data-stdin="Administrator,itadmin\nAlias name     Administrators\nComment        Administrators have complete and unrestricted access to the computer/domain\n\nMembers\n\n-------------------------------------------------------------------------------\nAdministrator\nDESKTOP-OT12\ITAdmin\nDESKTOP-OT12\talaba7\nThe command completed successfully.">
+  <script type="text/plain" class="kod">
+ruxsat = input().lower().split(",")
+satrlar = []
+while True:
+    s = input()
+    if s.startswith("The command completed"):
+        break
+    satrlar.append(s)
+  </script>
+  <script type="application/json" class="testlar">[{"in":"Administrator,itadmin\nAlias name     Administrators\nComment        Administrators have complete and unrestricted access to the computer/domain\n\nMembers\n\n-------------------------------------------------------------------------------\nAdministrator\nDESKTOP-OT12\\ITAdmin\nDESKTOP-OT12\\talaba7\nThe command completed successfully.","out":"A’zolar soni: 3\nOrtiqcha: DESKTOP-OT12\\talaba7"},{"in":"itadmin\nAlias name     Administrators\n\nMembers\n\n-------------------------------------------------------------------------------\nDESKTOP-OT12\\itadmin\nThe command completed successfully.","out":"A’zolar soni: 1\nHammasi joyida"},{"in":"administrator\nAlias name     Administrators\nMembers\n-------------------------------------------------------------------------------\nAdministrator\nStudent\nKAFEDRA\\Domain Admins\nDESKTOP-OT12\\guest\nThe command completed successfully.","out":"A’zolar soni: 4\nOrtiqcha: Student\nOrtiqcha: KAFEDRA\\Domain Admins\nOrtiqcha: DESKTOP-OT12\\guest"}]</script>
+  <script type="text/plain" class="yechim">
+ruxsat = input().lower().split(",")
+satrlar = []
+while True:
+    s = input()
+    if s.startswith("The command completed"):
+        break
+    satrlar.append(s)
+i = next(n for n, s in enumerate(satrlar) if s.startswith("-----"))
+azolar = [s.strip() for s in satrlar[i + 1:] if s.strip()]
+print("A’zolar soni:", len(azolar))
+ortiqcha = [a for a in azolar if a.split("\\")[-1].lower() not in ruxsat]
+for a in ortiqcha:
+    print("Ortiqcha:", a)
+if not ortiqcha:
+    print("Hammasi joyida")
+  </script></div>
+
+  <div class="w-py" data-title="5. Samarali NTFS ruxsati" data-desc="Birinchi qatorda foydalanuvchi va uning guruhlari: «aziz Users Talabalar». Keyin n va n ta ACL yozuvi: «ALLOW|DENY subyekt huquqlar». Huquqlar harflari: R (o‘qish), W (yozish), X (bajarish), D (o‘chirish), F = RWXD. Everyone — hammaga taalluqli. Samarali ruxsat = foydalanuvchi, uning guruhlari va Everyone’ga berilgan ALLOW’lar birlashmasi minus DENY’lar birlashmasi. Natijani RWXD tartibida chiqaring, hech narsa bo‘lmasa «-»." data-stdin="aziz Users Talabalar\n3\nALLOW Users R\nALLOW Talabalar RXW\nDENY Talabalar W">
+  <script type="text/plain" class="kod">
+qator = input().split()
+foyd = qator[0]
+kimlar = set(qator) | {"Everyone"}
+n = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"aziz Users Talabalar\n3\nALLOW Users R\nALLOW Talabalar RXW\nDENY Talabalar W","out":"RX"},{"in":"dilnoza Users Oqituvchilar\n2\nALLOW Oqituvchilar F\nALLOW Everyone R","out":"RWXD","nom":"F"},{"in":"mehmon Guests\n2\nALLOW Users RX\nDENY Everyone W","out":"-","nom":"hech narsa"},{"in":"aziz Users Talabalar\n4\nALLOW aziz F\nDENY Users D\nALLOW Everyone R\nDENY Oqituvchilar RWXD","out":"RWX","nom":"shaxsiy F, guruh D taqiq"}]</script>
+  <script type="text/plain" class="yechim">
+qator = input().split()
+foyd = qator[0]
+kimlar = set(qator) | {"Everyone"}
+n = int(input())
+ruxsat, taqiq = set(), set()
+for _ in range(n):
+    tur, sub, h = input().split()
+    if sub not in kimlar:
+        continue
+    harflar = set("RWXD") if "F" in h else set(h)
+    (ruxsat if tur == "ALLOW" else taqiq).update(harflar)
+natija = "".join(c for c in "RWXD" if c in ruxsat and c not in taqiq)
+print(natija if natija else "-")
+  </script></div>
+
+  <div class="w-py" data-title="6. icacls natijasini tarjima qilish" data-desc="n va n ta qator «subyekt:(bayroqlar)(huquq)», masalan «BUILTIN\Administrators:(OI)(CI)(F)». Har bir qator uchun chiqaring: «Nom: [TAQIQ: ]Huquq; meros: …». Nom — oxirgi \ dan keyingi qism. Huquqlar: F → To‘liq nazorat, M → O‘zgartirish, RX → O‘qish va bajarish, R → O‘qish, W → Yozish. (DENY) bo‘lsa — «TAQIQ: » prefiksi. Meros: (OI) → fayllar, (CI) → papkalar (shu tartibda, vergul bilan), hech biri bo‘lmasa «yo‘q». (I) bor bo‘lsa — oxiriga « (meros qilib olingan)»." data-stdin="3\nBUILTIN\Administrators:(OI)(CI)(F)\nDESKTOP-OT12\Talabalar:(OI)(CI)(RX)\nDESKTOP-OT12\talaba7:(DENY)(W)">
+  <script type="text/plain" class="kod">
+HUQUQ = {"F": "To‘liq nazorat", "M": "O‘zgartirish", "RX": "O‘qish va bajarish", "R": "O‘qish", "W": "Yozish"}
+n = int(input())
+for _ in range(n):
+    s = input()
+    # subyekt va qavslar ichidagi belgilarni ajrating
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\nBUILTIN\\Administrators:(OI)(CI)(F)\nDESKTOP-OT12\\Talabalar:(OI)(CI)(RX)\nDESKTOP-OT12\\talaba7:(DENY)(W)","out":"Administrators: To‘liq nazorat; meros: fayllar, papkalar\nTalabalar: O‘qish va bajarish; meros: fayllar, papkalar\ntalaba7: TAQIQ: Yozish; meros: yo‘q"},{"in":"2\nNT AUTHORITY\\SYSTEM:(I)(OI)(CI)(F)\nCREATOR OWNER:(OI)(CI)(IO)(M)","out":"SYSTEM: To‘liq nazorat; meros: fayllar, papkalar (meros qilib olingan)\nCREATOR OWNER: O‘zgartirish; meros: fayllar, papkalar","nom":"(I) va (IO)"},{"in":"1\nEveryone:(CI)(R)","out":"Everyone: O‘qish; meros: papkalar"}]</script>
+  <script type="text/plain" class="yechim">
+import re
+HUQUQ = {"F": "To‘liq nazorat", "M": "O‘zgartirish", "RX": "O‘qish va bajarish", "R": "O‘qish", "W": "Yozish"}
+n = int(input())
+for _ in range(n):
+    s = input()
+    i = s.index(":(")
+    sub, qism = s[:i], s[i + 1:]
+    belgilar = re.findall(r"\(([A-Z]+)\)", qism)
+    nom = sub.split("\\")[-1]
+    huquq = next(b for b in belgilar if b in HUQUQ)
+    meros = []
+    if "OI" in belgilar: meros.append("fayllar")
+    if "CI" in belgilar: meros.append("papkalar")
+    satr = nom + ": " + ("TAQIQ: " if "DENY" in belgilar else "") + HUQUQ[huquq]
+    satr += "; meros: " + (", ".join(meros) if meros else "yo‘q")
+    if "I" in belgilar:
+        satr += " (meros qilib olingan)"
+    print(satr)
+  </script></div>
+
+  <div class="w-py" data-title="7. UAC qarori" data-desc="Uch qator: hisob turi (admin yoki standart), UAC darajasi (1–4, 12.2-jadval), amal toifasi: A — administrator huquqi kerak emas, B — Windows’ning o‘z sozlamasi (avtomatik ko‘tariladigan), C — dastur/administrator huquqi talab qiladigan amal. Chiqish: «SO‘ROVSIZ», «ROZILIK (xira ekran)», «ROZILIK (oddiy ekran)», «PAROL (xira ekran)», «PAROL (oddiy ekran)» yoki «RAD ETILDI». Qoidalar simulyatordagidek: admin — 4-darajada hamma narsa so‘rovsiz; B faqat 1-darajada so‘raladi; 3-daraja — oddiy ekran. Standart — B va C: 1–2 → parol (xira), 3 → parol (oddiy), 4 → rad." data-stdin="standart\n2\nC">
+  <script type="text/plain" class="kod">
+hisob = input()
+daraja = int(input())
+toifa = input()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"standart\n2\nC","out":"PAROL (xira ekran)"},{"in":"admin\n2\nC","out":"ROZILIK (xira ekran)"},{"in":"admin\n2\nB","out":"SO‘ROVSIZ"},{"in":"admin\n1\nB","out":"ROZILIK (xira ekran)"},{"in":"admin\n3\nC","out":"ROZILIK (oddiy ekran)"},{"in":"admin\n4\nC","out":"SO‘ROVSIZ"},{"in":"standart\n4\nB","out":"RAD ETILDI"},{"in":"standart\n3\nB","out":"PAROL (oddiy ekran)"},{"in":"standart\n1\nA","out":"SO‘ROVSIZ"}]</script>
+  <script type="text/plain" class="yechim">
+hisob = input()
+daraja = int(input())
+toifa = input()
+if toifa == "A":
+    print("SO‘ROVSIZ")
+elif hisob == "admin":
+    if daraja == 4 or (toifa == "B" and daraja != 1):
+        print("SO‘ROVSIZ")
+    elif daraja == 3:
+        print("ROZILIK (oddiy ekran)")
+    else:
+        print("ROZILIK (xira ekran)")
+else:
+    if daraja == 4:
+        print("RAD ETILDI")
+    elif daraja == 3:
+        print("PAROL (oddiy ekran)")
+    else:
+        print("PAROL (xira ekran)")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td>Barcha talabalar uchun bitta umumiy hisob</td><td>Kim nima qilganini aniqlab bo‘lmaydi, fayllar aralashadi</td><td>Har bir talabaga alohida hisob yoki domen hisobi</td></tr>
+    <tr><td>Talabalar hisobini Administrators’ga qo‘shish</td><td>Dastur o‘rnatish, zararli dasturlar uchun ochiq eshik</td><td>Faqat Users (standart) guruhi</td></tr>
+    <tr><td><code>net user aziz Parol123 /add</code> — parolni buyruqqa yozish</td><td>Parol buyruqlar tarixida, ekran rasmida, skriptda qoladi</td><td><code>net user aziz * /add</code> — parol yashirin so‘raladi</td></tr>
+    <tr><td>O‘z administrator hisobida bloklashni sinash</td><td>Kompyuterga kira olmay qolish</td><td>Alohida <code>sinov1</code> hisobi, VM snapshot</td></tr>
+    <tr><td>Bloklashni 1–2 urinishga qo‘yish</td><td>Xato terish ham bloklaydi; begona odam ataylab hisoblarni bloklay oladi (DoS)</td><td>3–10 urinish</td></tr>
+    <tr><td>«Reset counter after» > «Lockout duration»</td><td>Windows bunday qiymatni qabul qilmaydi</td><td>Reset ≤ duration</td></tr>
+    <tr><td>Talabalarga Deny bilan «Everyone» ni taqiqlash</td><td>Everyone ichida administratorlar ham bor — hamma bloklanadi</td><td>Taqiqni aniq guruhga bering, iloji bo‘lsa «ruxsat bermaslik» bilan cheklang</td></tr>
+    <tr><td>Merosni to‘xtatib, Administrators va SYSTEM’ni qo‘shmaslik</td><td>Zaxira nusxa xizmati va administrator papkaga kira olmaydi</td><td>Doim Administrators:F va SYSTEM:F qoldiring</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: tarmoq papkasiga kirish huquqi</h3>
+    <p>Kafedra serveridagi <code>Kurs_ishlari</code> papkasi tarmoqqa umumiy (share) qilib ochilgan. Foydalanuvchining samarali huquqi <b>lokal</b> kirishda — faqat NTFS bo‘yicha, <b>tarmoq orqali</b> kirishda esa share va NTFS samarali huquqlarining <b>kesishmasi</b>. <span class="xp">+60 XP</span></p>
+    <p><b>Kirish:</b> 1-qator — foydalanuvchi va guruhlari. Keyin <code>s</code> va <code>s</code> ta share yozuvi «ALLOW|DENY subyekt Read|Change|Full» (Read = RX, Change = RWXD, Full = RWXD). Keyin <code>n</code> va <code>n</code> ta NTFS yozuvi (5-topshiriqdagi format). Everyone — hammaga taalluqli; ikkala qatlamda ham taqiq ustun. <b>Chiqish:</b> ikki qator: <code>Lokal: …</code> va <code>Tarmoq: …</code> (RWXD tartibida, bo‘sh bo‘lsa «-»).</p>
+    <div class="w-py" data-title="Share + NTFS" data-stdin="aziz Users Talabalar\n2\nALLOW Everyone Read\nALLOW Talabalar Change\n2\nALLOW Talabalar RX\nALLOW aziz W" data-rows="16">
+    <script type="text/plain" class="kod">
+def samarali(kimlar, yozuvlar):
+    # yozuvlar: [(tur, subyekt, harflar_toplami)]
+    pass
+
+qator = input().split()
+kimlar = set(qator) | {"Everyone"}
+# share yozuvlarini o‘qing (Read/Change/Full -> harflar), keyin NTFS
+    </script>
+    <script type="application/json" class="testlar">[{"in":"aziz Users Talabalar\n2\nALLOW Everyone Read\nALLOW Talabalar Change\n2\nALLOW Talabalar RX\nALLOW aziz W","out":"Lokal: RWX\nTarmoq: RWX","nom":"asosiy"},{"in":"aziz Users Talabalar\n1\nALLOW Everyone Read\n1\nALLOW Talabalar F","out":"Lokal: RWXD\nTarmoq: RX","nom":"share cheklaydi"},{"in":"dilnoza Users Oqituvchilar\n2\nALLOW Everyone Full\nDENY Oqituvchilar Change\n1\nALLOW Oqituvchilar F","out":"Lokal: RWXD\nTarmoq: -","nom":"share taqiq"},{"in":"mehmon Guests\n1\nALLOW Everyone Full\n2\nALLOW Users RX\nDENY Guests R","out":"Lokal: -\nTarmoq: -","nom":"NTFS’da ruxsat yo‘q"},{"in":"aziz Users Talabalar\n2\nALLOW Users Change\nDENY aziz Read\n2\nALLOW Users RWX\nALLOW Everyone D","out":"Lokal: RWXD\nTarmoq: WD","nom":"share’da Read taqiqlangan"}]</script>
+    <script type="text/plain" class="yechim">
+SHARE = {"Read": set("RX"), "Change": set("RWXD"), "Full": set("RWXD")}
+
+def samarali(kimlar, yozuvlar):
+    ruxsat, taqiq = set(), set()
+    for tur, sub, harflar in yozuvlar:
+        if sub in kimlar:
+            (ruxsat if tur == "ALLOW" else taqiq).update(harflar)
+    return ruxsat - taqiq
+
+def korinish(t):
+    s = "".join(c for c in "RWXD" if c in t)
+    return s if s else "-"
+
+qator = input().split()
+kimlar = set(qator) | {"Everyone"}
+share = []
+for _ in range(int(input())):
+    tur, sub, h = input().split()
+    share.append((tur, sub, SHARE[h]))
+ntfs = []
+for _ in range(int(input())):
+    tur, sub, h = input().split()
+    ntfs.append((tur, sub, set("RWXD") if "F" in h else set(h)))
+lokal = samarali(kimlar, ntfs)
+tarmoq = lokal & samarali(kimlar, share)
+print("Lokal:", korinish(lokal))
+print("Tarmoq:", korinish(tarmoq))
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"Standart foydalanuvchi dastur o‘rnatmoqchi bo‘lsa, sukut UAC darajasida nima chiqadi?","o":["Administrator nomi va paroli so‘raladi","Faqat «Ha» tugmasi","Hech narsa — o‘rnatiladi","Kompyuter bloklanadi"],"a":0,"e":"Standart foydalanuvchiga credential prompt chiqadi."},
+   {"q":"Parolni buyruq tarixida qoldirmasdan foydalanuvchi yaratish buyrug‘i?","o":["<code>net user talaba1 * /add</code>","<code>net user talaba1 Parol123 /add</code>","<code>net add talaba1</code>","<code>user /new talaba1</code>"],"a":0,"e":"* belgisi parolni yashirin kiritishni so‘raydi."},
+   {"q":"Bloklash bo‘sag‘asi 0 bo‘lsa nima bo‘ladi?","o":["Hisob hech qachon bloklanmaydi","Birinchi xatoda bloklanadi","Parol talab qilinmaydi","Hisob o‘chiriladi"],"a":0,"e":"0 — bloklash o‘chirilgan; cheksiz parol tanlash mumkin."},
+   {"q":"Foydalanuvchi Users guruhi orqali R, Talabalar guruhi orqali W oladi, Talabalar’ga W taqiqlangan. Samarali ruxsat?","o":["R","RW","W","Hech narsa"],"a":0,"e":"Ruxsatlar birlashadi (RW), taqiq W ni olib tashlaydi → R."},
+   {"q":"Tarmoq papkasida share ruxsati Read, NTFS ruxsati Modify. Tarmoq orqali samarali huquq?","o":["Read","Modify","Full Control","Hech narsa"],"a":0,"e":"Ikkalasining eng cheklovchisi amal qiladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Administrator va standart hisob farqi nimada? Nega kundalik ish standart hisobda bajariladi?</summary><p>Administrator tizimni o‘zgartira oladi (dastur o‘rnatish, sozlamalar, boshqa foydalanuvchilar), standart hisob — faqat o‘z profili doirasida. Standart hisobda zararli dastur ham cheklangan huquq bilan ishlaydi.</p></details>
+    <details class="qa"><summary>UAC’ning to‘rt darajasini va ularning farqini ayting.</summary><p>1 — har doim xabar berish; 2 — faqat dasturlar o‘zgartirganda (sukut); 3 — xuddi shunday, lekin xavfsiz ish stolisiz; 4 — hech qachon (admin uchun so‘roqsiz, standart uchun avtomatik rad).</p></details>
+    <details class="qa"><summary>Rozilik so‘rovi va parol so‘rovi qachon chiqadi?</summary><p>Rozilik (consent) — administrator hisobida, faqat «Ha» bosiladi. Parol (credential) — standart hisobda, administrator nomi va paroli kiritiladi.</p></details>
+    <details class="qa"><summary>SID nima va nima uchun ruxsatlar SID’ga beriladi?</summary><p>Hisob yoki guruhning noyob identifikatori. Nom o‘zgarsa ham ruxsatlar saqlanadi; hisob o‘chirib qayta yaratilsa — yangi SID, eski ruxsatlar ishlamaydi.</p></details>
+    <details class="qa"><summary>Parol siyosatining asosiy parametrlarini sanang.</summary><p>Parollar tarixi, maksimal va minimal amal qilish muddati, minimal uzunlik, murakkablik talabi, qaytariladigan shifrlashda saqlash (o‘chiq bo‘lishi kerak).</p></details>
+    <details class="qa"><summary>Hisobni bloklash siyosatining uch parametri qanday bog‘liq?</summary><p>Bo‘sag‘a (nechta xato), davomiylik (qancha bloklanadi), hisoblagichni nollash oynasi (xatolar qancha vaqtdan keyin unutiladi); oyna davomiylikdan katta bo‘lolmaydi.</p></details>
+    <details class="qa"><summary>icacls’dagi (OI), (CI), (I) va F, M, RX belgilari nimani bildiradi?</summary><p>(OI) — fayllarga meros, (CI) — papkalarga meros, (I) — meros qilib olingan yozuv; F — to‘liq nazorat, M — o‘zgartirish, RX — o‘qish va bajarish.</p></details>
+    <details class="qa"><summary>Samarali NTFS ruxsati qanday hisoblanadi?</summary><p>Foydalanuvchi va uning guruhlariga berilgan ruxsatlar birlashtiriladi, taqiqlar ustun turadi; tarmoqda share va NTFS ruxsatlarining eng cheklovchisi olinadi.</p></details>
+    <details class="qa"><summary>Kompyuter sinfi uchun 5 ta asosiy xavfsizlik tavsiyasini ayting.</summary><p>Alohida standart hisoblar; Administrators’da minimal a’zo; UAC sukut darajasida; parol uzunligi 12+ va bloklash 3–10 urinish; papkalarga eng kam zarur NTFS ruxsatlari; Guest o‘chiq; yangilanishlar yoqilgan.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Xavfsizlik va ruxsatlar»</b> (6 soat). Variantingizdagi tashkilot uchun Windows kompyuterlari xavfsizlik rejasini tuzing: foydalanuvchilar va guruhlar ro‘yxati, ruxsatlar matritsasi (papkalar × guruhlar), parol va bloklash siyosati qiymatlari (asoslash bilan), UAC darajasi va buni amalga oshiradigan buyruqlar skripti (<code>.cmd</code> yoki PowerShell). Skriptni VM’da sinab, natijalarni ilova qiling.</p>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Kafedra kompyuter sinfi: 20 talaba, 3 o‘qituvchi, 1 laborant.",
+   "Dekanat: dekan, 2 ta uslubchi, kotiba; «Buyruqlar» va «Talabalar_ro‘yxati» papkalari.",
+   "Kutubxona: o‘quvchilar uchun ochiq kompyuterlar (mehmon rejimi) va kutubxonachi.",
+   "Kichik ofis (IT-startap): 5 dasturchi, 1 dizayner, 1 buxgalter; «Moliya» papkasi faqat buxgalter va direktorga.",
+   "Maktab informatika xonasi: o‘quvchilar, o‘qituvchi, direktor o‘rinbosari.",
+   "Oilaviy kompyuter: ota-ona (administrator), 2 farzand (standart), mehmon.",
+   "Klinika qabulxonasi: registrator, 3 shifokor, administrator; bemor kartalari papkasi.",
+   "Internet-kafe: 10 kompyuter, mijozlar hisobi, administrator; sessiya oxirida tozalash.",
+   "Bank filiali operatsion zali: operatorlar, kassir, filial boshlig‘i, auditor (faqat o‘qish).",
+   "Universitet imtihon markazi: imtihon topshiruvchilar (cheklangan), nazoratchi, texnik xodim.",
+   "Gazeta tahririyati: jurnalistlar, muharrirlar, bosh muharrir; «Nashrga_tayyor» papkasi.",
+   "Avtoservis ofisi: ustalar (faqat buyurtmalar), menejer, buxgalter."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Foydalanuvchilar, guruhlar va ruxsatlar matritsasi «eng kam imtiyoz»ga mos</td><td>2</td></tr>
+    <tr><td>Parol, bloklash va UAC siyosati asoslangan</td><td>1</td></tr>
+    <tr><td>Skript VM’da ishlaydi, natijalar (net user, icacls) ilova qilingan</td><td>1</td></tr>
+    <tr><td>Hisobot tartibli, parollar va maxfiy ma’lumotlar oshkor qilinmagan</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Alohida hisoblar</b>Har bir foydalanuvchiga o‘z hisobi — javobgarlik va maxfiylik shundan boshlanadi.</div>
+    <div><b>Standart huquq</b>Kundalik ish — Users guruhida; Administrators’da minimal a’zolar.</div>
+    <div><b>UAC</b>Administratorga — rozilik, standartga — parol so‘rovi; o‘chirish — jimgina to‘liq huquq.</div>
+    <div><b>Parol siyosati</b>Uzunlik 12+, murakkablik, tarix + minimal muddat; davriy majburiy almashtirish shart emas.</div>
+    <div><b>Bloklash</b>3–10 urinish, davomiylik ≥ 15 daqiqa, oyna ≤ davomiylik.</div>
+    <div><b>NTFS</b>Ruxsatlar birlashadi, taqiq ustun; tarmoqda share va NTFS kesishmasi.</div>
+    <div><b>Buyruqlar</b>net user, net localgroup, net accounts, icacls, whoami, PowerShell *-Local*.</div>
+  </div>
+</section>

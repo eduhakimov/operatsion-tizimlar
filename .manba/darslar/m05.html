@@ -1,0 +1,713 @@
+<!--meta
+{
+  "lead": "Telefoningizda Telegram, Spotify, Instagram va o‘yin bir vaqtda ochiq, protsessor yadrolari esa bor-yo‘g‘i bir nechta. Shunga qaramay musiqa uzilmaydi, xabar o‘z vaqtida keladi. Buni <b>rejalashtiruvchi (scheduler)</b> ta’minlaydi — u har millisekundda «hozir kim ishlaydi?» degan savolga javob beradi. Bu darsda FCFS, SJF, Round Robin va ko‘p darajali navbatlarni Gantt diagrammasida jonli kuzatasiz va ularning simulyatorini Python’da o‘zingiz yozasiz.",
+  "goals": [
+    "rejalashtirish turlarini (uzoq, o‘rta, qisqa muddatli) va dispetcher vazifasini tushuntira olasiz",
+    "preemptiv va nopreemptiv rejalashtirishni farqlay olasiz",
+    "kutish (WT), aylanish (TAT) va javob (RT) vaqtlarini formula bo‘yicha hisoblay olasiz",
+    "FCFS, SJF, SRTF va Round Robin uchun Gantt diagrammasini qo‘lda chiza olasiz",
+    "kvant hajmining Round Robin samaradorligiga ta’sirini baholay olasiz",
+    "ko‘p darajali navbat va qayta aloqali ko‘p darajali navbat (MLFQ) qoidalarini qo‘llay olasiz",
+    "rejalashtirish simulyatorini Python’da yoza olasiz"
+  ],
+  "z": "Chorrahada adolat",
+  "pyto": "Kompyuter shahrida protsessor — bitta chorraha, jarayonlar — mashinalar. Svetofor (scheduler) qaysi mashinani o‘tkazishini hal qiladi. Har bir algoritmni avval qog‘ozda, keyin Gantt simulyatorida tekshiring: <b>WT = TAT − BT</b> formulasi esingizda bo‘lsa, hech qachon adashmaysiz."
+}
+-->
+<div class="hook"><b class="q">Nega 40 ta ilova ochiq bo‘lsa ham musiqa uzilmaydi?</b><p>Bitta protsessor yadrosi bir lahzada faqat <b>bitta</b> ishni bajaradi. Lekin operatsion tizim yadroni shunchalik tez almashtiradiki (har bir necha millisekundda), biz hammasi bir vaqtda ishlayapti deb o‘ylaymiz. Kimga qancha vaqt berish, kimni kutdirish, kimni navbatsiz o‘tkazish — bu <b>rejalashtiruvchi</b>ning ishi. Uni yomon yozsangiz, telefon «qotadi», yaxshi yozsangiz — 40 ta ilova ham silliq ishlaydi.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <p class="lead-p">Avval atamaning ma’nosini o‘zingiz eslab ko‘ring, keyin kartani bosib tekshiring.</p>
+  <div class="w-flip" data-title="10 ta asosiy atama"><script type="application/json">
+  [
+   {"t":"Rejalashtiruvchi (scheduler)","d":"Tayyor jarayonlar navbatidan keyingi bajariladigan jarayonni tanlovchi OT qismi."},
+   {"t":"Dispetcher (dispatcher)","d":"Tanlangan jarayonga protsessorni amalda beruvchi modul: kontekstni almashtiradi, foydalanuvchi rejimiga o‘tkazadi va dasturni davom ettiradi."},
+   {"t":"CPU burst","d":"Jarayon protsessorda uzluksiz hisoblash bilan band bo‘lgan davr (keyin u odatda I/O kutishga o‘tadi)."},
+   {"t":"Preemptiv (siqib chiqaruvchi)","d":"OT ishlayotgan jarayonni majburan to‘xtatib, protsessorni boshqasiga bera oladigan rejalashtirish."},
+   {"t":"Nopreemptiv","d":"Jarayon protsessorni o‘zi bo‘shatmaguncha (tugaguncha yoki I/O kutguncha) uni hech kim to‘xtatmaydi."},
+   {"t":"Kelish vaqti (AT)","d":"Arrival Time — jarayon tayyor navbatga kelgan vaqt."},
+   {"t":"Bajarilish vaqti (BT)","d":"Burst Time — jarayonga kerak bo‘lgan sof protsessor vaqti."},
+   {"t":"Aylanish vaqti (TAT)","d":"Turnaround Time = tugash vaqti − kelish vaqti (CT − AT)."},
+   {"t":"Kutish vaqti (WT)","d":"Waiting Time = TAT − BT: jarayon tayyor navbatda bekor turgan jami vaqt."},
+   {"t":"Kvant (time quantum)","d":"Round Robin’da jarayonga bir martada beriladigan vaqt bo‘lagi (odatda 10–100 ms)."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Scheduler tushunchasi" data-sub="5.1-mavzu">
+  <h2>Jarayonlarni rejalashtirish va scheduler tushunchasi</h2>
+  <p class="lead-p">3-ma’ruzada jarayon holatlarini ko‘rdingiz: yangi → tayyor → bajarilmoqda → kutish → tugagan. «Tayyor» holatdagi jarayonlar ko‘p, protsessor esa bitta. Ulardan qaysi birini «bajarilmoqda» holatiga o‘tkazishni hal qilish — <b>rejalashtirish</b> (scheduling).</p>
+
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Protsessorni rejalashtirish</strong> (CPU scheduling) — tayyor jarayonlar navbatidan protsessorni oladigan jarayonni tanlash qoidalari majmui. Bu qoidalarni amalga oshiruvchi OT moduli <strong>rejalashtiruvchi</strong> (scheduler), tanlangan jarayonni ishga tushiruvchi modul esa <strong>dispetcher</strong> deb ataladi.</p></div>
+
+  <h3>CPU va I/O navbatma-navbat: burst sikli</h3>
+  <p>Deyarli har qanday dastur ikki holatni almashtirib yashaydi: protsessorda hisoblaydi (<b>CPU burst</b>), keyin diskdan, tarmoqdan yoki klaviaturadan ma’lumot kutadi (<b>I/O burst</b>). Telegram xabar yozayotganingizni kutadi (uzoq I/O, qisqa CPU), video montaj dasturi esa daqiqalab hisoblaydi (uzoq CPU). Birinchisi <b>I/O’ga bog‘liq</b> (I/O-bound), ikkinchisi <b>CPU’ga bog‘liq</b> (CPU-bound) jarayon deyiladi. Yaxshi rejalashtiruvchi bu ikki turni aralashtirib, protsessorni ham, qurilmalarni ham band qilib turadi.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 680 150" role="img" aria-label="CPU va I/O burst sikli">
+      <g font-family="Ubuntu Mono, monospace" font-size="13">
+        <rect x="10" y="40" width="110" height="40" rx="8" fill="#FB923C" opacity=".85"/><text x="65" y="65" text-anchor="middle" fill="#0F172A">CPU burst</text>
+        <rect x="125" y="40" width="70" height="40" rx="8" fill="#60A5FA" opacity=".85"/><text x="160" y="65" text-anchor="middle" fill="#0F172A">I/O</text>
+        <rect x="200" y="40" width="40" height="40" rx="8" fill="#FB923C" opacity=".85"/><text x="220" y="65" text-anchor="middle" fill="#0F172A">CPU</text>
+        <rect x="245" y="40" width="150" height="40" rx="8" fill="#60A5FA" opacity=".85"/><text x="320" y="65" text-anchor="middle" fill="#0F172A">I/O (diskdan o‘qish)</text>
+        <rect x="400" y="40" width="60" height="40" rx="8" fill="#FB923C" opacity=".85"/><text x="430" y="65" text-anchor="middle" fill="#0F172A">CPU</text>
+        <rect x="465" y="40" width="100" height="40" rx="8" fill="#60A5FA" opacity=".85"/><text x="515" y="65" text-anchor="middle" fill="#0F172A">I/O (tarmoq)</text>
+        <rect x="570" y="40" width="100" height="40" rx="8" fill="#FB923C" opacity=".85"/><text x="620" y="65" text-anchor="middle" fill="#0F172A">CPU burst</text>
+        <line x1="10" y1="105" x2="670" y2="105" stroke="#7885A0" stroke-width="2" marker-end="url(#m05ar)"/>
+        <defs><marker id="m05ar" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7885A0"/></marker></defs>
+        <text x="340" y="128" text-anchor="middle" fill="#7885A0">vaqt →  jarayon hayoti: CPU va I/O davrlari navbatma-navbat</text>
+        <text x="340" y="24" text-anchor="middle" fill="#7885A0">I/O davrida protsessor bo‘sh — uni boshqa jarayonga berish kerak!</text>
+      </g>
+    </svg>
+    <figcaption><b>5.1-rasm.</b> Jarayon hayoti — CPU va I/O davrlarining almashinuvi</figcaption>
+  </figure>
+
+  <h3>Uch xil rejalashtiruvchi</h3>
+  <div class="table-wrap"><div class="cap">5.1-jadval. Rejalashtiruvchilar turlari</div>
+  <table><thead><tr><th>Turi</th><th>Nima qiladi</th><th>Qanchalik tez-tez</th><th>Shahar o‘xshatishi</th></tr></thead><tbody>
+    <tr><td><b>Uzoq muddatli</b> (long-term, job scheduler)</td><td>Qaysi vazifalar tizimga qabul qilinishini hal qiladi, bir vaqtdagi jarayonlar sonini (multiprogrammalash darajasini) boshqaradi</td><td>Kam (soniyalar, daqiqalar); paketli tizimlarda</td><td>Shaharga kirish postlari</td></tr>
+    <tr><td><b>O‘rta muddatli</b> (medium-term)</td><td>Xotira tanqis bo‘lganda jarayonni vaqtincha diskka chiqaradi (swap out) va keyin qaytaradi</td><td>O‘rtacha</td><td>Mashinani vaqtincha jarima maydonchasiga olib qo‘yish</td></tr>
+    <tr><td><b>Qisqa muddatli</b> (short-term, CPU scheduler)</td><td>Tayyor navbatdan keyingi jarayonni tanlaydi</td><td>Juda tez-tez (millisekundlar)</td><td>Chorrahadagi svetofor</td></tr>
+  </tbody></table></div>
+  <p>Bugungi darsning qahramoni — <b>qisqa muddatli rejalashtiruvchi</b>. U juda tez-tez ishlagani uchun o‘zi ham tez bo‘lishi shart: agar tanlashga 1 ms, bajarishga 10 ms ketsa, protsessor vaqtining taxminan 9% i «boshqaruv»ga sarflanadi.</p>
+
+  <h3>Dispetcher va kontekst almashinuvi</h3>
+  <p>Rejalashtiruvchi «kim?» degan savolga javob beradi, <b>dispetcher</b> esa buni bajaradi: eski jarayonning registrlarini PCB’ga saqlaydi, yangisinikini yuklaydi, foydalanuvchi rejimiga o‘tadi va dasturni to‘xtagan joyidan davom ettiradi. Bunga ketgan vaqt <b>dispetcherlash kechikishi</b> (dispatch latency) deyiladi. U foydali ish emas, shuning uchun kontekst almashinuvlari soni ham algoritmni baholash mezonlaridan biri.</p>
+
+  <h3>Preemptiv va nopreemptiv rejalashtirish</h3>
+  <p>Rejalashtirish qarori to‘rt holatda qabul qilinadi: (1) jarayon I/O kutishga o‘tganda, (2) taymer uzilishi kelganda, (3) I/O tugab jarayon tayyor bo‘lganda, (4) jarayon tugaganda. Agar qaror faqat 1 va 4-holatlarda qabul qilinsa — rejalashtirish <b>nopreemptiv</b> (jarayon protsessorni ixtiyoriy bo‘shatadi). Agar 2 va 3-holatlarda ham OT aralashsa — <b>preemptiv</b>. Zamonaviy Windows, Linux, macOS, Android — barchasi preemptiv: aks holda bitta «osilib qolgan» dastur butun tizimni qotirib qo‘yardi (Windows 3.1 va klassik Mac OS’dagi kooperativ ko‘p vazifalilik aynan shunday muammoga ega edi).</p>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">Nopreemptiv</h4><p style="margin:0">Mashina chorrahaga kirdimi — to‘liq o‘tib ketmaguncha boshqalar kutadi. Sodda, kontekst almashinuvi kam, lekin bitta sekin «yuk mashinasi» hammani ushlab turadi.</p></div>
+    <div class="card"><h4 style="margin-top:0">Preemptiv</h4><p style="margin:0">Svetofor har 30 soniyada yo‘nalishni almashtiradi. Adolatli va interaktiv, lekin almashinuvlar ko‘p va umumiy ma’lumotlarni himoyalash (sinxronizatsiya) kerak bo‘ladi.</p></div>
+  </div>
+
+  <h3>Algoritmlarni baholash mezonlari</h3>
+  <div class="table-wrap"><div class="cap">5.2-jadval. Rejalashtirish mezonlari va formulalar</div>
+  <table><thead><tr><th>Mezon</th><th>Ma’nosi</th><th>Maqsad</th></tr></thead><tbody>
+    <tr><td>Protsessor bandligi (CPU utilization)</td><td>Protsessor foydali ish bilan band bo‘lgan vaqt ulushi</td><td>maksimal</td></tr>
+    <tr><td>O‘tkazuvchanlik (throughput)</td><td>Vaqt birligida tugagan jarayonlar soni</td><td>maksimal</td></tr>
+    <tr><td>Aylanish vaqti (turnaround)</td><td><code>TAT = CT − AT</code></td><td>minimal</td></tr>
+    <tr><td>Kutish vaqti (waiting)</td><td><code>WT = TAT − BT</code></td><td>minimal</td></tr>
+    <tr><td>Javob vaqti (response)</td><td><code>RT = birinchi marta protsessor olgan vaqt − AT</code></td><td>minimal (interaktiv tizimlar uchun eng muhimi)</td></tr>
+  </tbody></table></div>
+  <div class="callout tip"><span class="ct">Eslab qolish usuli</span><p>Navbatdagi hayot kabi: siz bankka soat 10:00 da keldingiz (AT), kassir sizga 5 daqiqa vaqt sarfladi (BT), 10:25 da chiqdingiz (CT). Bankda jami <b>25 daqiqa</b> bo‘ldingiz (TAT), shundan <b>20 daqiqa</b> bekor kutdingiz (WT = 25 − 5). Kassir sizga birinchi marta 10:12 da gapirgan bo‘lsa, javob vaqti — <b>12 daqiqa</b> (RT).</p></div>
+
+  <p>Formulalarni kichik dastur bilan tekshirib ko‘ring. Jadvaldagi har bir jarayon uchun tugash vaqti (CT) ma’lum — qolganini Python hisoblaydi:</p>
+  <div class="w-py" data-title="Mezonlar kalkulyatori" data-desc="CT qiymatlarini o‘zgartirib ko‘ring. WT manfiy chiqsa — CT noto‘g‘ri berilgan (jarayon kelmasdan tugay olmaydi).">
+  <script type="text/plain" class="kod">
+# nom, kelish (AT), bajarilish (BT), tugash (CT)
+jarayonlar = [
+    ("Telegram", 0, 5, 5),
+    ("Spotify",  1, 3, 8),
+    ("Chrome",   2, 8, 16),
+]
+jami_wt = 0
+for nom, at, bt, ct in jarayonlar:
+    tat = ct - at
+    wt = tat - bt
+    jami_wt += wt
+    print(f"{nom:9} TAT={tat:2}  WT={wt:2}")
+print("O‘rtacha WT =", round(jami_wt / len(jarayonlar), 2))
+  </script></div>
+
+  <div class="w-tf" data-title="Tez tekshiruv: 5.1-mavzu"><script type="application/json">
+  [{"s":"Qisqa muddatli rejalashtiruvchi uzoq muddatlisiga qaraganda ancha tez-tez ishlaydi.","a":true,"e":"U har bir taymer uzilishi, I/O tugashi va jarayon tugashida ishga tushadi — millisekundlar oralig‘ida."},
+   {"s":"Dispetcher qaysi jarayon ishlashini tanlaydi.","a":false,"e":"Tanlash — rejalashtiruvchining ishi. Dispetcher tanlangan jarayonga protsessorni amalda beradi (kontekstni almashtiradi)."},
+   {"s":"WT = TAT − BT formulasi har qanday algoritm uchun to‘g‘ri.","a":true,"e":"Jarayon tizimda bo‘lgan vaqt (TAT) = ishlagan vaqt (BT) + kutgan vaqt (WT). I/O’ni hisobga olmagan modelda bu doim to‘g‘ri."},
+   {"s":"Nopreemptiv rejalashtirishda taymer uzilishi kelganda ham jarayon almashtiriladi.","a":false,"e":"Nopreemptiv rejalashtirishda jarayon protsessorni faqat o‘zi bo‘shatadi (tugasa yoki I/O kutsa)."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="FCFS, SJF, RR" data-sub="5.2-mavzu">
+  <h2>FCFS, SJF va Round Robin algoritmlari</h2>
+  <p class="lead-p">Uchta klassik algoritmni bitta misolda solishtiramiz. Beshta jarayon — beshta ilova — tayyor navbatga deyarli bir vaqtda kelmoqda:</p>
+  <div class="table-wrap"><div class="cap">5.3-jadval. Asosiy misol (vaqt — shartli birlikda, masalan ms)</div>
+  <table><thead><tr><th>Jarayon</th><th>Ilova</th><th>AT</th><th>BT</th></tr></thead><tbody>
+    <tr><td>P1</td><td>Telegram</td><td>0</td><td>5</td></tr>
+    <tr><td>P2</td><td>Spotify</td><td>1</td><td>3</td></tr>
+    <tr><td>P3</td><td>Chrome</td><td>2</td><td>8</td></tr>
+    <tr><td>P4</td><td>Word</td><td>3</td><td>6</td></tr>
+    <tr><td>P5</td><td>Kalkulyator</td><td>4</td><td>2</td></tr>
+  </tbody></table></div>
+
+  <h3>1. FCFS — birinchi kelgan birinchi xizmat oladi</h3>
+  <p><b>FCFS</b> (First-Come, First-Served) — eng sodda, nopreemptiv algoritm: tayyor navbat oddiy FIFO navbat, kim oldin kelsa, o‘sha oldin ishlaydi. Xuddi poliklinikadagi «jonli navbat» kabi.</p>
+  <pre class="code"><span class="code-cap">FCFS Gantt diagrammasi</span>| P1 (0–5) | P2 (5–8) | P3 (8–16) | P4 (16–22) | P5 (22–24) |
+WT: P1=0  P2=5−1=4  P3=8−2=6  P4=16−3=13  P5=22−4=18   →  o‘rtacha WT = 41/5 = <b>8.2</b></pre>
+  <p>Ko‘rinib turibdiki, eng qisqa ish — Kalkulyator (2 birlik) — 18 birlik kutdi! Bu FCFS ning asosiy kamchiligi: <b>konvoy effekti</b> (convoy effect) — uzun jarayon orqasida qisqalar «karvon» bo‘lib qatorlashadi.</p>
+  <div class="callout warn"><span class="ct">Konvoy effekti — klassik misol</span><p>Uchta jarayon bir vaqtda keladi: P1 = 24, P2 = 3, P3 = 3. Tartib P1, P2, P3 bo‘lsa: WT = (0 + 24 + 27)/3 = <b>17</b>. Tartib P2, P3, P1 bo‘lsa: WT = (6 + 0 + 3)/3 = <b>3</b>. Bir xil ish, bir xil protsessor — kutish 5 barobardan ko‘proq farq qiladi! Navbatdagi bitta katta yuk mashinasi butun ko‘chani to‘xtatib qo‘ydi.</p></div>
+
+  <h3>2. SJF — eng qisqa ish birinchi</h3>
+  <p><b>SJF</b> (Shortest Job First) protsessor bo‘shaganda navbatdagilardan <b>BT eng kichigini</b> tanlaydi. Nopreemptiv variantda tanlangan jarayon oxirigacha ishlaydi.</p>
+  <pre class="code"><span class="code-cap">SJF (nopreemptiv)</span>t=0 da faqat P1 bor → P1 (0–5). t=5 da navbatda P2(3), P3(8), P4(6), P5(2) → eng qisqasi P5.
+| P1 (0–5) | P5 (5–7) | P2 (7–10) | P4 (10–16) | P3 (16–24) |
+WT: P1=0  P2=6  P3=14  P4=7  P5=1   →  o‘rtacha WT = 28/5 = <b>5.6</b></pre>
+  <p>Isbotlangan fakt: bir vaqtda kelgan jarayonlar to‘plami uchun SJF <b>o‘rtacha kutish vaqtini minimal</b> qiladi (qisqa ishni oldinga qo‘yish uning kutishini kamaytiradi, uzunnikini esa kamroq oshiradi). Lekin ikki muammo bor:</p>
+  <ul class="checklist">
+    <li><b>Kelajakni bilish kerak.</b> OT jarayonga qancha protsessor vaqti kerakligini oldindan bilmaydi. Shuning uchun keyingi burst oldingilari asosida <b>bashorat qilinadi</b> — eksponensial o‘rtacha: <code>τ(n+1) = α·t(n) + (1 − α)·τ(n)</code>, bu yerda <code>t(n)</code> — oxirgi haqiqiy burst, <code>τ(n)</code> — oldingi bashorat, odatda <code>α = 1/2</code>.</li>
+    <li><b>Ochlik (starvation).</b> Qisqa ishlar to‘xtovsiz kelib tursa, uzun ish hech qachon navbatga chiqmasligi mumkin. Yechim — <b>qarish</b> (aging): kutgan sari jarayonning ustuvorligi asta-sekin oshiriladi.</li>
+  </ul>
+  <p><b>SRTF</b> (Shortest Remaining Time First) — SJF ning preemptiv varianti: yangi jarayon kelganda uning BT si ishlayotgan jarayonning <b>qolgan vaqti</b>dan kichik bo‘lsa, u protsessorni tortib oladi. Bizning misolda: <code>P1(0–1) P2(1–4) P5(4–6) P1(6–10) P4(10–16) P3(16–24)</code>, o‘rtacha WT = <b>5.2</b> — eng yaxshi natija.</p>
+
+  <h3>3. Round Robin — navbatma-navbat, kvant bilan</h3>
+  <p><b>Round Robin (RR)</b> — interaktiv tizimlar uchun yaratilgan preemptiv algoritm. Har bir jarayon <b>kvant</b> (q) qadar ishlaydi; tugamasa, navbat oxiriga qaytadi. Xuddi bolalar «kim oldin» o‘yinida to‘pni bir-biriga uzatgani kabi — hech kim uzoq kutib qolmaydi.</p>
+  <pre class="code"><span class="code-cap">RR, q = 2</span>| P1 0–2 | P2 2–4 | P3 4–6 | P1 6–8 | P4 8–10 | P5 10–12 | P2 12–13 | P3 13–15 | P1 15–16 | P4 16–18 | P3 18–20 | P4 20–22 | P3 22–24 |
+o‘rtacha WT = <b>10.6</b>, lekin o‘rtacha javob vaqti RT = <b>2.8</b> (FCFS da 8.2 edi!)</pre>
+  <div class="callout info"><span class="ct">Muhim kelishuv</span><p>Kvant tugagan paytda yangi jarayon ham kelsa, <b>avval yangi kelgan</b> navbatga qo‘yiladi, keyin kvanti tugagan jarayon. Masalalarda shu qoidani bir xil qo‘llang — aks holda javoblar farq qiladi.</p></div>
+  <p><b>Kvantni qanday tanlash kerak?</b> Kvant juda katta bo‘lsa (barcha burstlardan katta), RR oddiy FCFS ga aylanadi. Juda kichik bo‘lsa, protsessor vaqtining katta qismi kontekst almashinuviga ketadi. Amaliy qoida: CPU burstlarning taxminan <b>80% i kvantdan qisqa</b> bo‘lsin. Zamonaviy tizimlarda kvant odatda 10–100 ms, kontekst almashinuvi esa mikrosekundlar oladi.</p>
+
+  <div class="table-wrap"><div class="cap">5.4-jadval. Asosiy misol bo‘yicha natijalar</div>
+  <table><thead><tr><th>Algoritm</th><th>O‘rtacha WT</th><th>O‘rtacha TAT</th><th>O‘rtacha RT</th><th>Xulosa</th></tr></thead><tbody>
+    <tr><td>FCFS</td><td>8.2</td><td>13.0</td><td>8.2</td><td>sodda, lekin konvoy effekti</td></tr>
+    <tr><td>SJF</td><td>5.6</td><td>10.4</td><td>5.6</td><td>WT bo‘yicha yaxshi, ochlik xavfi</td></tr>
+    <tr><td>SRTF</td><td>5.2</td><td>10.0</td><td>4.2</td><td>WT bo‘yicha eng yaxshi, ko‘p almashinuv</td></tr>
+    <tr><td>RR (q = 2)</td><td>10.6</td><td>15.4</td><td>2.8</td><td>eng tez javob — interaktivlik uchun</td></tr>
+    <tr><td>RR (q = 4)</td><td>10.8</td><td>15.6</td><td>5.4</td><td>kvant oshsa, FCFS ga yaqinlashadi</td></tr>
+  </tbody></table></div>
+
+  <h3>Laboratoriya: jonli Gantt simulyatori</h3>
+  <p>Endi o‘zingiz tajriba qiling. Jadvaldagi qiymatlarni o‘zgartiring, algoritmni tanlang va <b>Ijro</b> ni bosing: Gantt diagrammasi vaqt birligi bo‘yicha to‘ladi, pastda tayyor navbat ko‘rinib turadi. Oxirida natijalar jadvali va o‘rtacha qiymatlar chiqadi. <b>Hammasini solishtirish</b> tugmasi beshta algoritmni bir vaqtda hisoblab, ustunli diagramma chizadi.</p>
+  <div class="card" id="m05-gantt">
+    <style>
+      #m05-gantt .g-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+      #m05-gantt select,#m05-gantt input{font:13.5px var(--f-mono);padding:5px 7px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text)}
+      #m05-gantt table{font-size:.88rem}
+      #m05-gantt td input{width:64px}
+      #m05-gantt td input.nm{width:110px}
+      #m05-gantt .g-bar{position:relative;height:46px;border-radius:10px;border:1px solid var(--line-2);background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(120,133,160,.10) 22px 23px);overflow:hidden;margin-top:8px}
+      #m05-gantt .g-bar span{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font:700 12px var(--f-mono);color:#0F172A;border-right:2px solid rgba(15,23,42,.55);overflow:hidden;white-space:nowrap;transition:width .2s}
+      #m05-gantt .g-bar span.idle{background:repeating-linear-gradient(45deg,rgba(120,133,160,.25) 0 5px,transparent 5px 10px);color:var(--muted)}
+      #m05-gantt .g-ax{position:relative;height:18px;font:11px var(--f-mono);color:var(--muted)}
+      #m05-gantt .g-ax i{position:absolute;transform:translateX(-50%);font-style:normal}
+      #m05-gantt .g-st{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font:13px var(--f-mono)}
+      #m05-gantt .g-q{display:flex;gap:6px;flex-wrap:wrap;min-height:30px;align-items:center}
+      #m05-gantt .chip{display:inline-block;padding:3px 10px;border-radius:999px;font:700 12px var(--f-mono);color:#0F172A}
+      #m05-gantt .g-cpu{font:700 15px var(--f-mono);padding:6px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line)}
+      #m05-gantt .g-res{margin-top:10px}
+      #m05-gantt .g-cmp{margin-top:12px}
+      #m05-gantt .g-cmp .rw{display:grid;grid-template-columns:90px 1fr 60px;gap:8px;align-items:center;font:12.5px var(--f-mono);margin:4px 0}
+      #m05-gantt .g-cmp .bx{height:14px;border-radius:7px;background:var(--surface-2);overflow:hidden}
+      #m05-gantt .g-cmp .bx b{display:block;height:100%;border-radius:7px}
+      #m05-gantt .g-note{font-size:.9rem;margin-top:8px;color:var(--text-2)}
+    </style>
+    <h4 style="margin-top:0">:ik-grafik: Gantt simulyatori — «Protsessor chorrahasi»</h4>
+    <div class="g-top">
+      <label>Algoritm: <select class="g-alg">
+        <option value="FCFS">FCFS</option><option value="SJF">SJF (nopreemptiv)</option><option value="SRTF">SRTF (preemptiv SJF)</option><option value="RR" selected>Round Robin</option><option value="PRI">Ustuvorlik (nopreemptiv)</option>
+      </select></label>
+      <label class="g-ql">kvant q = <input class="g-qv" type="number" min="1" max="20" value="2" style="width:60px"></label>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Nom</th><th>AT</th><th>BT</th><th>Ustuvorlik</th><th></th></tr></thead><tbody class="g-tb"></tbody></table></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap">
+      <button class="btn sm g-add" type="button">+ Jarayon</button>
+      <button class="btn sm g-rnd" type="button">Tasodifiy</button>
+      <button class="btn sm g-def" type="button">Asosiy misol</button>
+      <button class="btn sm g-cvy" type="button">Konvoy misoli</button>
+    </div>
+    <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn sm primary g-play" type="button">:ik-ijro: Ijro</button>
+      <button class="btn sm g-step" type="button">Qadam +1</button>
+      <button class="btn sm g-now" type="button">Darhol natija</button>
+      <button class="btn sm g-all" type="button">Hammasini solishtirish</button>
+    </div>
+    <div class="g-bar"></div>
+    <div class="g-ax"></div>
+    <div class="g-st"><span class="g-cpu">CPU: —</span><span>t = <b class="g-t">0</b></span><span>Tayyor navbat:</span><span class="g-q"></span></div>
+    <div class="g-res"></div>
+    <div class="g-cmp"></div>
+  </div>
+  <script>
+  (function(){
+    var W=document.getElementById('m05-gantt'); if(!W) return;
+    var $=function(s){return W.querySelector(s);};
+    var COL=['#FB923C','#4ADE80','#60A5FA','#F472B6','#FACC15','#A78BFA','#2DD4BF','#F87171'];
+    var DEF=[['Telegram',0,5,2],['Spotify',1,3,1],['Chrome',2,8,4],['Word',3,6,3],['Kalkulyator',4,2,5]];
+    var CVY=[['Render',0,24,3],['Telegram',0,3,1],['Spotify',0,3,2]];
+    var rows=[], sim=null, t=0, timer=null;
+    function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+    function load(d){ rows=d.map(function(r){return r.slice();}); draw(); reset(); }
+    function draw(){
+      var h=''; rows.forEach(function(r,i){
+        h+='<tr><td><span class="chip" style="background:'+COL[i%8]+'">P'+(i+1)+'</span> <input class="nm" data-i="'+i+'" data-k="0" value="'+esc(r[0])+'"></td>'+
+           '<td><input type="number" min="0" max="40" data-i="'+i+'" data-k="1" value="'+r[1]+'"></td>'+
+           '<td><input type="number" min="1" max="20" data-i="'+i+'" data-k="2" value="'+r[2]+'"></td>'+
+           '<td><input type="number" min="1" max="9" data-i="'+i+'" data-k="3" value="'+r[3]+'"></td>'+
+           '<td><button class="btn sm g-del" type="button" data-i="'+i+'">✕</button></td></tr>';
+      });
+      $('.g-tb').innerHTML=h;
+    }
+    W.addEventListener('input',function(e){ var el=e.target; if(!el.hasAttribute('data-k')) return; var i=+el.getAttribute('data-i'), k=+el.getAttribute('data-k');
+      if(k===0) rows[i][0]=el.value.slice(0,14)||('P'+(i+1)); else { var v=parseInt(el.value,10); if(isNaN(v)) return; rows[i][k]=Math.max(k===1?0:1,Math.min(k===1?40:(k===2?20:9),v)); } reset(); });
+    W.addEventListener('click',function(e){ var b=e.target.closest('.g-del'); if(!b) return; if(rows.length<=1) return; rows.splice(+b.getAttribute('data-i'),1); draw(); reset(); });
+    function simulate(P,alg,q){
+      var n=P.length, rem=P.map(function(p){return p[2];}), arrived=[], first=[], ct=[], Q=[], tl=[], qs=[], cur=-1, used=0, done=0, tt=0;
+      for(var i=0;i<n;i++){arrived.push(false);first.push(-1);ct.push(-1);}
+      var ord=P.map(function(p,i){return i;}).sort(function(a,b){return P[a][1]-P[b][1]||a-b;});
+      function admit(x){ ord.forEach(function(i){ if(!arrived[i]&&P[i][1]<=x){arrived[i]=true;Q.push(i);} }); }
+      function pick(key){ var bi=0; for(var j=1;j<Q.length;j++){ var a=Q[j], b=Q[bi]; var ka=key(a), kb=key(b); if(ka<kb||(ka===kb&&(P[a][1]<P[b][1]||(P[a][1]===P[b][1]&&a<b)))) bi=j; } return Q.splice(bi,1)[0]; }
+      admit(0);
+      while(done<n&&tt<500){
+        if(alg==='SRTF'){ if(cur!==-1){Q.push(cur);cur=-1;} if(Q.length) cur=pick(function(i){return rem[i];}); }
+        else if(cur===-1&&Q.length){
+          if(alg==='FCFS'||alg==='RR') cur=Q.shift();
+          else if(alg==='SJF') cur=pick(function(i){return P[i][2];});
+          else cur=pick(function(i){return P[i][3];});
+          used=0;
+        }
+        tl.push(cur); qs.push(Q.slice());
+        if(cur!==-1){ if(first[cur]<0) first[cur]=tt; rem[cur]--; used++; }
+        tt++; admit(tt);
+        if(cur!==-1){ if(rem[cur]===0){ ct[cur]=tt; done++; cur=-1; } else if(alg==='RR'&&used>=q){ Q.push(cur); cur=-1; } }
+      }
+      var sw=0, last=-2; tl.forEach(function(x){ if(x!==-1&&x!==last&&last!==-2&&last!==-1) sw++; if(x!==-1) last=x; });
+      var res=P.map(function(p,i){ var tat=ct[i]-p[1]; return {ct:ct[i],tat:tat,wt:tat-p[2],rt:first[i]-p[1]}; });
+      var avg=function(k){ return res.reduce(function(s,r){return s+r[k];},0)/n; };
+      return {tl:tl,qs:qs,res:res,T:tl.length,sw:sw,awt:avg('wt'),atat:avg('tat'),art:avg('rt')};
+    }
+    function alg(){ return $('.g-alg').value; }
+    function q(){ var v=parseInt($('.g-qv').value,10); return isNaN(v)||v<1?2:Math.min(20,v); }
+    function reset(){ stop(); sim=simulate(rows,alg(),q()); t=0; render(); $('.g-res').innerHTML=''; $('.g-ql').style.display=alg()==='RR'?'':'none'; }
+    function stop(){ if(timer){clearInterval(timer);timer=null;} }
+    function slices(upto){ var s=[], i; for(i=0;i<upto;i++){ var x=sim.tl[i]; if(s.length&&s[s.length-1].p===x) s[s.length-1].e=i+1; else s.push({p:x,b:i,e:i+1}); } return s; }
+    function render(){
+      var T=sim.T, bar=$('.g-bar'), h='';
+      slices(t).forEach(function(s){ var l=s.b/T*100, w=(s.e-s.b)/T*100;
+        if(s.p===-1) h+='<span class="idle" style="left:'+l+'%;width:'+w+'%">bo‘sh</span>';
+        else h+='<span style="left:'+l+'%;width:'+w+'%;background:'+COL[s.p%8]+'" title="'+esc(rows[s.p][0])+' '+s.b+'–'+s.e+'">P'+(s.p+1)+'</span>'; });
+      bar.innerHTML=h;
+      var ax='', stp=T>30?5:(T>15?2:1); for(var i=0;i<=T;i+=stp) ax+='<i style="left:'+(i/T*100)+'%">'+i+'</i>'; if(T%stp) ax+='<i style="left:100%">'+T+'</i>'; $('.g-ax').innerHTML=ax;
+      $('.g-t').textContent=t;
+      var c=t<T?sim.tl[t]:null, qq=t<T?sim.qs[t]:[];
+      $('.g-cpu').innerHTML=t>=T?'CPU: :ik-ok: hammasi tugadi':(c===-1?'CPU: bo‘sh (hech kim kelmagan)':'CPU: <span class="chip" style="background:'+COL[c%8]+'">P'+(c+1)+'</span> '+esc(rows[c][0]));
+      $('.g-q').innerHTML=qq.length?qq.map(function(i){return '<span class="chip" style="background:'+COL[i%8]+'">P'+(i+1)+'</span>';}).join(' '):'<span style="color:var(--muted)">bo‘sh</span>';
+      if(t>=T) table();
+    }
+    function table(){
+      var h='<div class="table-wrap"><table><thead><tr><th>Jarayon</th><th>AT</th><th>BT</th><th>CT</th><th>TAT = CT − AT</th><th>WT = TAT − BT</th><th>RT</th></tr></thead><tbody>';
+      sim.res.forEach(function(r,i){ h+='<tr><td><span class="chip" style="background:'+COL[i%8]+'">P'+(i+1)+'</span> '+esc(rows[i][0])+'</td><td>'+rows[i][1]+'</td><td>'+rows[i][2]+'</td><td>'+r.ct+'</td><td>'+r.tat+'</td><td>'+r.wt+'</td><td>'+r.rt+'</td></tr>'; });
+      h+='</tbody></table></div><div class="g-note"><b>O‘rtacha:</b> WT = '+sim.awt.toFixed(2)+' · TAT = '+sim.atat.toFixed(2)+' · RT = '+sim.art.toFixed(2)+' · kontekst almashinuvlari: '+sim.sw+'</div>';
+      $('.g-res').innerHTML=h;
+    }
+    function play(){ if(timer){stop();return;} if(t>=sim.T){t=0;$('.g-res').innerHTML='';} timer=setInterval(function(){ t++; render(); if(t>=sim.T) stop(); },320); }
+    $('.g-play').addEventListener('click',play);
+    $('.g-step').addEventListener('click',function(){ stop(); if(t<sim.T){t++;render();} });
+    $('.g-now').addEventListener('click',function(){ stop(); t=sim.T; render(); });
+    $('.g-alg').addEventListener('change',reset); $('.g-qv').addEventListener('input',reset);
+    $('.g-add').addEventListener('click',function(){ if(rows.length>=8) return; rows.push(['Ilova'+(rows.length+1),rows.length,3,rows.length+1]); draw(); reset(); });
+    $('.g-def').addEventListener('click',function(){ load(DEF); });
+    $('.g-cvy').addEventListener('click',function(){ $('.g-alg').value='FCFS'; load(CVY); });
+    $('.g-rnd').addEventListener('click',function(){ var n=4+Math.floor(Math.random()*3), names=['Telegram','Instagram','Chrome','Spotify','PUBG','Word','Zoom','Payme'], d=[];
+      for(var i=0;i<n;i++) d.push([names[i],Math.floor(Math.random()*8),1+Math.floor(Math.random()*9),1+Math.floor(Math.random()*5)]); load(d); });
+    $('.g-all').addEventListener('click',function(){
+      var A=[['FCFS','FCFS'],['SJF','SJF'],['SRTF','SRTF'],['RR','RR q='+q()],['PRI','Ustuvorlik']], R=A.map(function(a){ return [a[1],simulate(rows,a[0],q())]; });
+      var mx=Math.max.apply(null,R.map(function(r){return Math.max(r[1].awt,r[1].art);}))||1, best=R.slice().sort(function(a,b){return a[1].awt-b[1].awt;})[0][0], bestR=R.slice().sort(function(a,b){return a[1].art-b[1].art;})[0][0];
+      var h='<b>O‘rtacha kutish (WT) — to‘q rang, o‘rtacha javob (RT) — och rang</b>';
+      R.forEach(function(r){ h+='<div class="rw"><span>'+r[0]+'</span><div><div class="bx"><b style="width:'+(r[1].awt/mx*100)+'%;background:var(--accent)"></b></div><div class="bx" style="margin-top:3px"><b style="width:'+(r[1].art/mx*100)+'%;background:var(--info);opacity:.6"></b></div></div><span>'+r[1].awt.toFixed(2)+' / '+r[1].art.toFixed(2)+'</span></div>'; });
+      h+='<div class="g-note">:ik-kubok: WT bo‘yicha eng yaxshi: <b>'+best+'</b>; javob vaqti bo‘yicha: <b>'+bestR+'</b>. Kvantni o‘zgartirib, RR qatori qanday siljishini kuzating.</div>';
+      $('.g-cmp').innerHTML=h;
+      if(window.KG&&KG.setScore) KG.setScore('m05-gantt',1,1,'Gantt simulyatori');
+    });
+    load(DEF);
+  })();
+  </script>
+
+  <div class="w-trials" data-title="Bashorat qiling, keyin simulyatorda tekshiring"><script type="application/json">
+  [{"t":"Kvant juda katta","task":"<p>Simulyatorda «Asosiy misol» ni yuklang, Round Robin’ni tanlab, <code>q = 20</code> qo‘ying.</p>","predict":{"q":"Gantt diagrammasi qaysi algoritmnikiga o‘xshab qoladi?","o":["SJF","FCFS","SRTF","Hech biriga"],"a":1},"result":"FCFS bilan bir xil: P1, P2, P3, P4, P5 — o‘rtacha WT = 8.2","why":"Barcha BT qiymatlari kvantdan kichik — hech kim kvantini tugatmaydi, demak navbat oddiy FIFO bo‘lib ishlaydi."},
+   {"t":"Konvoy","task":"<p>«Konvoy misoli» tugmasini bosing (FCFS). So‘ng algoritmni SJF ga almashtiring.</p>","predict":{"q":"O‘rtacha WT qanchaga kamayadi?","o":["17 → 3","17 → 15","17 → 0","o‘zgarmaydi"],"a":0},"result":"FCFS: 17.00, SJF: 3.00","why":"Uzun jarayon oxirga o‘tdi, ikki qisqa jarayon kutmay ishladi. Bu konvoy effektini yo‘qotishning eng sodda yo‘li."},
+   {"t":"Kvant 1","task":"<p>Asosiy misolda RR ni <code>q = 1</code> bilan ishga tushiring va kontekst almashinuvlari sonini q = 4 holati bilan solishtiring.</p>","predict":{"q":"q = 1 da almashinuvlar qanday bo‘ladi?","o":["Ancha ko‘payadi","Kamayadi","O‘zgarmaydi","Nolga teng bo‘ladi"],"a":0},"result":"q = 1 da almashinuvlar soni q = 4 dagidan bir necha barobar ko‘p","why":"Har bir birlikdan keyin jarayon almashadi. Haqiqiy tizimda har almashinuv vaqt oladi — kichik kvant ortiqcha xarajat beradi."},
+   {"t":"SRTF va javob vaqti","task":"<p>Asosiy misolni SRTF bilan hisoblang va P1 ning RT va WT qiymatlariga qarang.</p>","predict":{"q":"P1 (Telegram) uchun nima to‘g‘ri?","o":["RT = 0, lekin WT = 5","RT = 5, WT = 0","RT = WT = 0","RT = WT = 5"],"a":0},"result":"P1: RT = 0 (darhol boshladi), WT = 5 (P2 va P5 uni siqib chiqardi)","why":"Preemptiv algoritmda jarayon darhol boshlashi, lekin keyinroq to‘xtatilib, jami ko‘p kutishi mumkin. RT va WT — turli mezonlar."}]
+  </script></div>
+
+  <div class="w-quiz" data-title="Algoritmni tanlang"><script type="application/json">
+  [{"q":"Qaysi algoritm konvoy effektiga eng ko‘p duchor bo‘ladi?","o":["FCFS","Round Robin","SRTF","SJF"],"a":0,"e":"FCFS’da uzun jarayon ortidagi barcha qisqa jarayonlar kutib qoladi."},
+   {"q":"Interaktiv tizimda (telefon, desktop) javob vaqti eng muhim. Qaysi algoritm asos qilib olinadi?","o":["Round Robin (yoki uning asosidagi navbatlar)","FCFS","Nopreemptiv SJF","Faqat uzoq muddatli rejalashtirish"],"a":0,"e":"RR har bir jarayonga tez-tez protsessor beradi — foydalanuvchi uzilishni sezmaydi."},
+   {"q":"SJF ni amalda aniq qo‘llashning asosiy to‘sig‘i nima?","o":["Keyingi CPU burst uzunligini oldindan bilib bo‘lmaydi","Uni dasturlash juda qiyin","U preemptiv bo‘la olmaydi","U faqat bitta jarayon bilan ishlaydi"],"a":0,"e":"Shuning uchun burst eksponensial o‘rtacha bilan bashorat qilinadi."},
+   {"q":"RR da kvant barcha BT lardan katta bo‘lsa nima bo‘ladi?","o":["Algoritm FCFS kabi ishlaydi","Algoritm SJF kabi ishlaydi","Deadlock yuz beradi","Hech bir jarayon tugamaydi"],"a":0,"e":"Hech kim kvantini tugatmaydi — navbat oddiy FIFO bo‘lib qoladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p darajali navbatlar" data-sub="5.3-mavzu">
+  <h2>Ko‘p darajali navbatlar va ularning afzalliklari</h2>
+  <p class="lead-p">Haqiqiy tizimda jarayonlar har xil: tizim xizmatlari, foydalanuvchi bilan muloqot qiluvchi ilovalar, fonda ishlaydigan zaxira nusxalash. Ularning hammasiga bitta navbat va bitta qoida adolatsiz. Yechim — <b>bir nechta navbat</b>.</p>
+
+  <h3>Ko‘p darajali navbat (Multilevel Queue)</h3>
+  <p>Tayyor navbat bir nechta alohida navbatlarga bo‘linadi. Har bir jarayon <b>doimiy ravishda</b> bitta navbatga biriktiriladi (turiga, xotira hajmiga, ustuvorligiga qarab) va har navbatning o‘z algoritmi bo‘ladi. Masalan, interaktiv jarayonlar navbati — RR, fon jarayonlari navbati — FCFS. Navbatlar orasida ham rejalashtirish kerak:</p>
+  <ul class="checklist">
+    <li><b>Qat’iy ustuvorlik</b>: yuqori navbat bo‘sh bo‘lmaguncha pastdagilar ishlamaydi (pastdagilar ochlikka uchrashi mumkin).</li>
+    <li><b>Vaqtni bo‘lish</b>: masalan, protsessor vaqtining 80% i interaktiv navbatga (RR), 20% i fon navbatiga (FCFS).</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 680 230" role="img" aria-label="Ko‘p darajali navbat">
+      <g font-family="Nunito Sans, sans-serif" font-size="13">
+        <text x="20" y="18" fill="#7885A0">yuqori ustuvorlik ↑</text>
+        <rect x="20" y="28" width="470" height="34" rx="8" fill="#F87171" opacity=".25" stroke="#F87171"/><text x="34" y="50" fill="currentColor">Tizim jarayonlari (drayverlar, xizmatlar)</text><text x="480" y="50" text-anchor="end" fill="#7885A0">RR</text>
+        <rect x="20" y="70" width="470" height="34" rx="8" fill="#FB923C" opacity=".25" stroke="#FB923C"/><text x="34" y="92" fill="currentColor">Interaktiv jarayonlar (Telegram, brauzer)</text><text x="480" y="92" text-anchor="end" fill="#7885A0">RR, q kichik</text>
+        <rect x="20" y="112" width="470" height="34" rx="8" fill="#FACC15" opacity=".25" stroke="#FACC15"/><text x="34" y="134" fill="currentColor">Interaktiv tahrirlash (Word, IDE)</text><text x="480" y="134" text-anchor="end" fill="#7885A0">RR</text>
+        <rect x="20" y="154" width="470" height="34" rx="8" fill="#4ADE80" opacity=".25" stroke="#4ADE80"/><text x="34" y="176" fill="currentColor">Paketli / fon jarayonlari (zaxira nusxa, yangilanish)</text><text x="480" y="176" text-anchor="end" fill="#7885A0">FCFS</text>
+        <text x="20" y="214" fill="#7885A0">past ustuvorlik ↓</text>
+        <rect x="560" y="80" width="100" height="70" rx="12" fill="#60A5FA" opacity=".25" stroke="#60A5FA"/><text x="610" y="120" text-anchor="middle" fill="currentColor" font-weight="700">CPU</text>
+        <path d="M495 45 C530 45 530 100 556 108" stroke="#7885A0" fill="none"/><path d="M495 87 L556 112" stroke="#7885A0" fill="none"/><path d="M495 129 L556 118" stroke="#7885A0" fill="none"/><path d="M495 171 C530 171 530 128 556 124" stroke="#7885A0" fill="none"/>
+      </g>
+    </svg>
+    <figcaption><b>5.2-rasm.</b> Ko‘p darajali navbat: har navbatning o‘z algoritmi, navbatlar orasida esa ustuvorlik</figcaption>
+  </figure>
+
+  <h3>Qayta aloqali ko‘p darajali navbat (MLFQ)</h3>
+  <p>Oddiy ko‘p darajali navbatda jarayon turini oldindan bilish kerak. <b>MLFQ</b> (Multilevel Feedback Queue) esa jarayonni <b>xulq-atvoriga qarab</b> navbatlar orasida ko‘chiradi — u SJF ni bashoratsiz «taqlid qiladi». Uni 1962-yilda Fernando Korbato CTSS tizimi uchun taklif qilgan (keyinchalik Tyuring mukofoti olgan).</p>
+  <ol class="num-list">
+    <li>Ustuvorligi yuqori navbatdagi jarayon pastdagisidan oldin ishlaydi; bir navbat ichida — RR.</li>
+    <li>Yangi jarayon <b>eng yuqori</b> navbatga qo‘yiladi (avvaliga hammaga «qisqa ish» deb ishoniladi).</li>
+    <li>Jarayon kvantini to‘liq ishlatib qo‘ysa — demak u CPU’ga bog‘liq, <b>bir pog‘ona pastga</b> tushiriladi.</li>
+    <li>Kvant tugashidan oldin I/O uchun protsessorni bo‘shatsa — interaktiv, <b>o‘z navbatida qoladi</b>.</li>
+    <li>Ochlikka qarshi: har S vaqtda barcha jarayonlar yana eng yuqori navbatga ko‘tariladi (<b>priority boost</b>).</li>
+  </ol>
+  <div class="callout warn"><span class="ct">Aldash mumkinmi?</span><p>4-qoidaning zaif joyi bor: ayyor dastur kvant tugashiga bir lahza qolganda ataylab kichik I/O qilib, doim yuqori navbatda qolishi mumkin. Shuning uchun zamonaviy MLFQ’da (OSTEP darsligidagi yakuniy qoidada) jarayonning bir darajadagi <b>umumiy sarflagan vaqti</b> hisoblanadi: limitni tugatsa, necha marta I/O qilganidan qat’i nazar pastga tushadi.</p></div>
+
+  <p>Quyidagi simulyatorda uchta navbat bor: <b>Q0</b> (RR, q = 4), <b>Q1</b> (RR, q = 8), <b>Q2</b> (FCFS). Interaktiv ilovalar (3 birlik ishlab, I/O kutadi) yuqorida qolishini, uzun hisob-kitoblar esa pastga «cho‘kishini» kuzating. Priority boost’ni yoqib-o‘chirib solishtiring.</p>
+  <div class="card" id="m05-mlfq">
+    <style>
+      #m05-mlfq .mq{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;margin:6px 0}
+      #m05-mlfq .mq .lb{font:700 12.5px var(--f-mono)}
+      #m05-mlfq .mq .ln{min-height:34px;border-radius:10px;border:1px dashed var(--line-2);padding:4px 6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+      #m05-mlfq .chip{display:inline-block;padding:3px 10px;border-radius:999px;font:700 12px var(--f-mono);color:#0F172A}
+      #m05-mlfq .chip.run{outline:3px solid var(--text);outline-offset:1px}
+      #m05-mlfq .gl{display:flex;height:22px;border-radius:6px;overflow:hidden;border:1px solid var(--line);margin-top:10px}
+      #m05-mlfq .gl i{flex:1;min-width:2px}
+      #m05-mlfq .inf{font:13px var(--f-mono);margin-top:8px;display:flex;gap:16px;flex-wrap:wrap}
+      #m05-mlfq .lg{font-size:.88rem;margin-top:8px;color:var(--text-2)}
+    </style>
+    <h4 style="margin-top:0">:ik-takror: MLFQ simulyatori</h4>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">
+      <button class="btn sm primary f-play" type="button">:ik-ijro: Ijro</button>
+      <button class="btn sm f-step" type="button">Qadam +1</button>
+      <button class="btn sm f-reset" type="button">Qaytadan</button>
+      <label style="font-size:.9rem"><input type="checkbox" class="f-boost"> Priority boost (har 30 birlikda)</label>
+    </div>
+    <div class="mq"><span class="lb">Q0 · RR q=4</span><div class="ln f-q0"></div></div>
+    <div class="mq"><span class="lb">Q1 · RR q=8</span><div class="ln f-q1"></div></div>
+    <div class="mq"><span class="lb">Q2 · FCFS</span><div class="ln f-q2"></div></div>
+    <div class="mq"><span class="lb">I/O kutmoqda</span><div class="ln f-io"></div></div>
+    <div class="gl f-gl"></div>
+    <div class="inf"><span>t = <b class="f-t">0</b></span><span class="f-run">CPU: —</span></div>
+    <div class="lg f-lg"></div>
+  </div>
+  <script>
+  (function(){
+    var W=document.getElementById('m05-mlfq'); if(!W) return;
+    var $=function(s){return W.querySelector(s);};
+    var QT=[4,8,1e9], COL={A:'#FB923C',B:'#4ADE80',C:'#60A5FA',D:'#F472B6'};
+    var J0=[{id:'A',nm:'Telegram (interaktiv)',need:12,io:true,arr:0},{id:'B',nm:'Video render',need:30,io:false,arr:0},{id:'C',nm:'Kalkulyator (interaktiv)',need:9,io:true,arr:2},{id:'D',nm:'Arxivlash (zip)',need:24,io:false,arr:5}];
+    var J, Q, t, run, used, gl, timer, done;
+    function reset(){ stop(); J=J0.map(function(j){return {id:j.id,nm:j.nm,need:j.need,io:j.io,arr:j.arr,lvl:0,burst:3,wait:0,st:'new',fin:-1};}); Q=[[],[],[]]; t=0; run=null; used=0; gl=[]; done=0; arrive(); render(); }
+    function arrive(){ J.forEach(function(j){ if(j.st==='new'&&j.arr<=t){ j.st='rdy'; Q[0].push(j); } }); }
+    function top(){ for(var l=0;l<3;l++) if(Q[l].length) return l; return -1; }
+    function step(){
+      if(done===J.length) return;
+      if($('.f-boost').checked&&t>0&&t%30===0){ J.forEach(function(j){ if(j.st==='rdy'||j===run){ if(j!==run){ Q[j.lvl].splice(Q[j.lvl].indexOf(j),1); Q[0].push(j);} j.lvl=0; } if(j.st==='io') j.lvl=0; }); used=0; }
+      if(run&&top()!==-1&&top()<run.lvl){ Q[run.lvl].push(run); run=null; }
+      if(!run){ var l=top(); if(l>=0){ run=Q[l].shift(); used=0; } }
+      gl.push(run?run.id:'-');
+      if(run){ run.need--; used++; if(run.io) run.burst--; }
+      J.forEach(function(j){ if(j.st==='io'){ j.wait--; if(j.wait<=0){ j.st='rdy'; j.burst=3; Q[j.lvl].push(j); } } });
+      t++; arrive();
+      if(run){
+        if(run.need<=0){ run.st='fin'; run.fin=t; done++; run=null; }
+        else if(run.io&&run.burst<=0){ run.st='io'; run.wait=4; run=null; }
+        else if(used>=QT[run.lvl]){ run.lvl=Math.min(2,run.lvl+1); Q[run.lvl].push(run); run=null; }
+      }
+      render();
+      if(done===J.length){ stop(); var lg=$('.f-lg'); lg.innerHTML+=' <b>Hammasi tugadi.</b> Interaktiv ilovalar tez tugaganiga e’tibor bering.'; if(window.KG&&KG.setScore) KG.setScore('m05-mlfq',1,1,'MLFQ simulyatori'); }
+    }
+    function chip(j){ return '<span class="chip'+(j===run?' run':'')+'" style="background:'+COL[j.id]+'" title="'+j.nm+'">'+j.id+' ('+j.need+')</span>'; }
+    function render(){
+      for(var l=0;l<3;l++){ var arr=Q[l].slice(); if(run&&run.lvl===l) arr.unshift(run); $('.f-q'+l).innerHTML=arr.map(chip).join(''); }
+      $('.f-io').innerHTML=J.filter(function(j){return j.st==='io';}).map(function(j){return '<span class="chip" style="background:'+COL[j.id]+';opacity:.6">'+j.id+' ('+j.wait+')</span>';}).join('');
+      $('.f-gl').innerHTML=gl.map(function(x){return '<i style="background:'+(x==='-'?'transparent':COL[x])+'" title="'+x+'"></i>';}).join('');
+      $('.f-t').textContent=t; $('.f-run').innerHTML='CPU: '+(run?chip(run)+' '+run.nm:'—');
+      $('.f-lg').innerHTML=J.map(function(j){return '<span class="chip" style="background:'+COL[j.id]+'">'+j.id+'</span> '+j.nm+(j.fin>=0?' — tugadi t='+j.fin:'');}).join(' &nbsp; ');
+    }
+    function stop(){ if(timer){clearInterval(timer);timer=null;} }
+    $('.f-play').addEventListener('click',function(){ if(timer){stop();return;} if(done===J.length) reset(); timer=setInterval(step,220); });
+    $('.f-step').addEventListener('click',function(){ stop(); step(); });
+    $('.f-reset').addEventListener('click',reset);
+    reset();
+  })();
+  </script>
+
+  <h3>Afzalliklari va real tizimlar</h3>
+  <div class="grid c2">
+    <div class="feature"><div class="ic">1</div><h4>Moslashuvchanlik</h4><p>Har xil turdagi jarayonga har xil algoritm: interaktivga — RR, fonga — FCFS.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Tez javob</h4><p>Qisqa va interaktiv ishlar yuqori navbatda tez bajariladi — foydalanuvchi «qotish»ni sezmaydi.</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Bashoratsiz SJF</h4><p>MLFQ burst uzunligini bilmasdan, xulq-atvorga qarab qisqa ishlarni oldinga chiqaradi.</p></div>
+    <div class="feature"><div class="ic">4</div><h4>Ochlikka qarshi</h4><p>Priority boost va qarish (aging) uzun jarayonlarni ham oxir-oqibat bajaradi.</p></div>
+  </div>
+  <div class="table-wrap"><div class="cap">5.5-jadval. Zamonaviy OT’larda rejalashtirish</div>
+  <table><thead><tr><th>OT</th><th>Rejalashtirish g‘oyasi</th></tr></thead><tbody>
+    <tr><td>Windows</td><td>32 ta ustuvorlik darajasi (0–31; 16–31 — real vaqt sinfi), har darajada RR; faol oynadagi va I/O’dan uyg‘ongan oqimlarga vaqtinchalik ustuvorlik qo‘shiladi — MLFQ g‘oyasining amaliy ko‘rinishi</td></tr>
+    <tr><td>Linux</td><td>Oddiy jarayonlar uchun «adolatli» rejalashtiruvchi: 2.6.23 versiyadan CFS, 6.6 versiyadan EEVDF; <code>nice</code> qiymati (−20…19) ulushni o‘zgartiradi. Real vaqt sinflari (SCHED_FIFO, SCHED_RR) alohida, yuqoriroq ustuvorlikda</td></tr>
+    <tr><td>macOS / iOS</td><td>Ko‘p darajali ustuvorlik + xizmat sifati sinflari (QoS): foydalanuvchi interfeysi oqimlari fon vazifalaridan oldin</td></tr>
+    <tr><td>Android</td><td>Linux yadrosi + ilovalarni guruhlash: ekrandagi (foreground) ilova fondagilardan ko‘proq protsessor ulushi oladi</td></tr>
+  </tbody></table></div>
+  <div class="callout info"><span class="ct">Bilasizmi?</span><p>Linux’da jarayon ustuvorligini o‘zingiz pasaytirishingiz mumkin: <code>nice -n 10 python hisob.py</code>. Windows’da esa Task Manager → Details → jarayonga o‘ng tugma → «Set priority». Bularni 14-laboratoriya ishida (Task Manager) amalda ko‘rasiz.</p></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td>WT ni «boshlanish vaqti − AT» deb hisoblash (preemptiv algoritmda)</td><td>Jarayon bir necha marta to‘xtatilgan bo‘lsa, kutish kam chiqadi</td><td><code>WT = CT − AT − BT</code> — har doim ishlaydi</td></tr>
+    <tr><td>TAT da AT ni ayirmaslik</td><td>Kech kelgan jarayonlar «ko‘p kutgan» bo‘lib chiqadi</td><td><code>TAT = CT − AT</code></td></tr>
+    <tr><td>SJF da hali kelmagan jarayonni tanlash</td><td>t = 0 da BT = 2 li, lekin AT = 4 li jarayon «ishlab ketadi»</td><td>Faqat <b>navbatda turgan</b> (AT ≤ t) jarayonlar orasidan tanlang</td></tr>
+    <tr><td>RR da yangi kelgan va kvanti tugagan jarayon tartibini adashtirish</td><td>Gantt diagrammasi va natijalar farq qiladi</td><td>Kelishuv: avval yangi kelgan, keyin kvanti tugagan</td></tr>
+    <tr><td>Protsessor bo‘sh turgan vaqtni (idle) tashlab ketish</td><td>CT qiymatlari siljiydi</td><td>Hech kim kelmagan bo‘lsa, Gantt’da «bo‘sh» bo‘lagini chizing</td></tr>
+    <tr><td>«SJF har doim eng yaxshi» deb o‘ylash</td><td>Interaktiv tizimda javob vaqti yomonlashadi, uzun ishlar ochlikka uchraydi</td><td>Mezonni aniqlang: WT, RT yoki adolat</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Kod topshiriqlari" data-sub="Amaliyot">
+  <h2>Kod topshiriqlari: rejalashtirish simulyatori</h2>
+  <p class="lead-p">Endi simulyatorni o‘zingiz yozasiz. Kiritish formati hamma topshiriqda bir xil: birinchi qatorda jarayonlar soni <code>n</code> (RR da <code>n q</code>), keyin <code>n</code> ta qatorda <code>nom AT BT</code>. <code>input()</code> ni taklif matnisiz yozing va <b>Tekshirish</b> tugmasini bosing.</p>
+
+  <div class="w-py" data-title="1. FCFS kalkulyatori" data-desc="Jarayonlarni AT bo‘yicha (teng bo‘lsa — kiritish tartibida) navbatma-navbat bajaring. Protsessor bo‘sh qolsa, vaqtni keyingi jarayon kelishiga suring. Har jarayon uchun kiritish tartibida «P1 WT=0 TAT=5», oxirida «AVG WT=8.20 TAT=13.00» (2 xona aniqlikda) chiqaring." data-stdin="5\nP1 0 5\nP2 1 3\nP3 2 8\nP4 3 6\nP5 4 2">
+  <script type="text/plain" class="kod">
+n = int(input())
+jarayonlar = []
+for i in range(n):
+    nom, at, bt = input().split()
+    jarayonlar.append((nom, int(at), int(bt)))
+# FCFS: AT bo‘yicha saralang va vaqtni yurgizing
+  </script>
+  <script type="application/json" class="testlar">[{"in":"5\nP1 0 5\nP2 1 3\nP3 2 8\nP4 3 6\nP5 4 2","out":"P1 WT=0 TAT=5\nP2 WT=4 TAT=7\nP3 WT=6 TAT=14\nP4 WT=13 TAT=19\nP5 WT=18 TAT=20\nAVG WT=8.20 TAT=13.00","nom":"asosiy misol"},{"in":"3\nA 0 24\nB 0 3\nC 0 3","out":"A WT=0 TAT=24\nB WT=24 TAT=27\nC WT=27 TAT=30\nAVG WT=17.00 TAT=27.00","nom":"konvoy"},{"in":"3\nX 4 2\nY 0 3\nZ 10 1","out":"X WT=0 TAT=2\nY WT=0 TAT=3\nZ WT=0 TAT=1\nAVG WT=0.00 TAT=2.00","nom":"tartibsiz kelish va bo‘sh vaqt"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+jarayonlar = []
+for i in range(n):
+    nom, at, bt = input().split()
+    jarayonlar.append((nom, int(at), int(bt)))
+tartib = sorted(range(n), key=lambda i: (jarayonlar[i][1], i))
+t = 0
+natija = {}
+for i in tartib:
+    nom, at, bt = jarayonlar[i]
+    if t < at:
+        t = at
+    t += bt
+    tat = t - at
+    natija[i] = (tat - bt, tat)
+jw = jt = 0
+for i in range(n):
+    wt, tat = natija[i]
+    jw += wt
+    jt += tat
+    print(f"{jarayonlar[i][0]} WT={wt} TAT={tat}")
+print(f"AVG WT={jw / n:.2f} TAT={jt / n:.2f}")
+  </script></div>
+
+  <div class="w-py" data-title="2. SJF (nopreemptiv)" data-desc="Protsessor bo‘shaganda navbatda turganlar (AT ≤ t) orasidan BT eng kichigini tanlang; BT teng bo‘lsa — AT kichigi, u ham teng bo‘lsa — kiritish tartibi. Navbat bo‘sh bo‘lsa, vaqtni eng yaqin kelishga suring. Chiqish formati 1-topshiriqdagidek." data-stdin="5\nP1 0 5\nP2 1 3\nP3 2 8\nP4 3 6\nP5 4 2">
+  <script type="text/plain" class="kod">
+n = int(input())
+jarayonlar = []
+for i in range(n):
+    nom, at, bt = input().split()
+    jarayonlar.append((nom, int(at), int(bt)))
+# maslahat: qolganlar ro‘yxatini saqlang va har safar min(..., key=...) bilan tanlang
+  </script>
+  <script type="application/json" class="testlar">[{"in":"5\nP1 0 5\nP2 1 3\nP3 2 8\nP4 3 6\nP5 4 2","out":"P1 WT=0 TAT=5\nP2 WT=6 TAT=9\nP3 WT=14 TAT=22\nP4 WT=7 TAT=13\nP5 WT=1 TAT=3\nAVG WT=5.60 TAT=10.40","nom":"asosiy misol"},{"in":"3\nA 0 24\nB 0 3\nC 0 3","out":"A WT=6 TAT=30\nB WT=0 TAT=3\nC WT=3 TAT=6\nAVG WT=3.00 TAT=13.00","nom":"konvoy yo‘qoladi"},{"in":"4\nK 3 4\nL 0 2\nM 9 1\nN 3 1","out":"K WT=1 TAT=5\nL WT=0 TAT=2\nM WT=0 TAT=1\nN WT=0 TAT=1\nAVG WT=0.25 TAT=2.25","nom":"bo‘sh vaqt bilan"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+jarayonlar = []
+for i in range(n):
+    nom, at, bt = input().split()
+    jarayonlar.append((nom, int(at), int(bt)))
+qolgan = list(range(n))
+t = 0
+natija = {}
+while qolgan:
+    tayyor = [i for i in qolgan if jarayonlar[i][1] <= t]
+    if not tayyor:
+        t = min(jarayonlar[i][1] for i in qolgan)
+        continue
+    i = min(tayyor, key=lambda k: (jarayonlar[k][2], jarayonlar[k][1], k))
+    qolgan.remove(i)
+    nom, at, bt = jarayonlar[i]
+    t += bt
+    natija[i] = (t - at - bt, t - at)
+jw = jt = 0
+for i in range(n):
+    wt, tat = natija[i]
+    jw += wt
+    jt += tat
+    print(f"{jarayonlar[i][0]} WT={wt} TAT={tat}")
+print(f"AVG WT={jw / n:.2f} TAT={jt / n:.2f}")
+  </script></div>
+
+  <div class="boss">
+    <h3>Boss level: Round Robin va matnli Gantt diagrammasi</h3>
+    <p>Birinchi qatorda <code>n q</code>, keyin <code>nom AT BT</code> qatorlari. Round Robin’ni simulyatsiya qiling va <b>birinchi qatorda</b> Gantt diagrammasini <code>P1[0-2] P2[2-4] …</code> ko‘rinishida chiqaring (bo‘sh vaqt — <code>IDLE[a-b]</code>, bir jarayonning ketma-ket bo‘laklari birlashtiriladi). <b>Ikkinchi qatorda</b> <code>AVG WT=… TAT=…</code>. Kelishuv: kvant tugagan paytda kelgan jarayonlar navbatga kvanti tugagan jarayondan <b>oldin</b> qo‘shiladi. <span class="xp">+60 XP</span></p>
+    <div class="w-py" data-title="Round Robin simulyatori" data-stdin="5 2\nP1 0 5\nP2 1 3\nP3 2 8\nP4 3 6\nP5 4 2" data-rows="18">
+    <script type="text/plain" class="kod">
+from collections import deque
+n, q = map(int, input().split())
+jarayonlar = []
+for i in range(n):
+    nom, at, bt = input().split()
+    jarayonlar.append((nom, int(at), int(bt)))
+# navbat = deque(); bo‘laklar = []  ->  [nom, boshi, oxiri]
+    </script>
+    <script type="application/json" class="testlar">[{"in":"5 2\nP1 0 5\nP2 1 3\nP3 2 8\nP4 3 6\nP5 4 2","out":"P1[0-2] P2[2-4] P3[4-6] P1[6-8] P4[8-10] P5[10-12] P2[12-13] P3[13-15] P1[15-16] P4[16-18] P3[18-20] P4[20-22] P3[22-24]\nAVG WT=10.60 TAT=15.40","nom":"asosiy misol, q=2"},{"in":"5 4\nP1 0 5\nP2 1 3\nP3 2 8\nP4 3 6\nP5 4 2","out":"P1[0-4] P2[4-7] P3[7-11] P4[11-15] P5[15-17] P1[17-18] P3[18-22] P4[22-24]\nAVG WT=10.80 TAT=15.60","nom":"q=4"},{"in":"2 3\nA 0 7\nB 20 2","out":"A[0-7] IDLE[7-20] B[20-22]\nAVG WT=0.00 TAT=4.50","nom":"yolg‘iz jarayon birlashadi va bo‘sh vaqt"},{"in":"3 10\nA 0 24\nB 0 3\nC 0 3","out":"A[0-10] B[10-13] C[13-16] A[16-30]\nAVG WT=9.67 TAT=19.67","nom":"q=10"}]</script>
+    <script type="text/plain" class="yechim">
+from collections import deque
+n, q = map(int, input().split())
+jarayonlar = []
+for i in range(n):
+    nom, at, bt = input().split()
+    jarayonlar.append((nom, int(at), int(bt)))
+tartib = sorted(range(n), key=lambda i: (jarayonlar[i][1], i))
+qoldiq = [p[2] for p in jarayonlar]
+tugash = [0] * n
+navbat = deque()
+bolaklar = []
+t = 0
+k = 0
+tugadi = 0
+
+def qosh(nom, a, b):
+    if bolaklar and bolaklar[-1][0] == nom and bolaklar[-1][2] == a:
+        bolaklar[-1][2] = b
+    else:
+        bolaklar.append([nom, a, b])
+
+def kelganlar():
+    global k
+    while k < n and jarayonlar[tartib[k]][1] <= t:
+        navbat.append(tartib[k])
+        k += 1
+
+kelganlar()
+while tugadi < n:
+    if not navbat:
+        keyingi = jarayonlar[tartib[k]][1]
+        qosh("IDLE", t, keyingi)
+        t = keyingi
+        kelganlar()
+        continue
+    i = navbat.popleft()
+    r = min(q, qoldiq[i])
+    qosh(jarayonlar[i][0], t, t + r)
+    t += r
+    qoldiq[i] -= r
+    kelganlar()
+    if qoldiq[i] > 0:
+        navbat.append(i)
+    else:
+        tugash[i] = t
+        tugadi += 1
+print(" ".join(f"{a}[{b}-{c}]" for a, b, c in bolaklar))
+jw = sum(tugash[i] - jarayonlar[i][1] - jarayonlar[i][2] for i in range(n))
+jt = sum(tugash[i] - jarayonlar[i][1] for i in range(n))
+print(f"AVG WT={jw / n:.2f} TAT={jt / n:.2f}")
+    </script></div>
+  </div>
+
+  <div class="w-py" data-title="3. Burst bashorati (eksponensial o‘rtacha)" data-desc="Birinchi qatorda alfa (masalan 0.5) va boshlang‘ich bashorat tau0, ikkinchi qatorda haqiqiy burstlar probel bilan. Har bir haqiqiy burstdan keyingi yangi bashoratni tau = alfa*t + (1 - alfa)*tau formulasi bo‘yicha hisoblang va bitta qatorda 2 xona aniqlikda probel bilan chiqaring." data-stdin="0.5 10\n6 4 6 4 13 13 13">
+  <script type="text/plain" class="kod">
+alfa, tau = map(float, input().split())
+burstlar = list(map(int, input().split()))
+  </script>
+  <script type="application/json" class="testlar">[{"in":"0.5 10\n6 4 6 4 13 13 13","out":"8.00 6.00 6.00 5.00 9.00 11.00 12.00","nom":"darslikdagi klassik misol"},{"in":"1 5\n3 7","out":"3.00 7.00","nom":"alfa = 1: faqat oxirgi burst"},{"in":"0 5\n3 7","out":"5.00 5.00","nom":"alfa = 0: tarix o‘zgarmaydi"}]</script>
+  <script type="text/plain" class="yechim">
+alfa, tau = map(float, input().split())
+burstlar = list(map(int, input().split()))
+natija = []
+for t in burstlar:
+    tau = alfa * t + (1 - alfa) * tau
+    natija.append(f"{tau:.2f}")
+print(" ".join(natija))
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="minut"><h4>// 1 DAQIQADA ESLAB QOLING</h4><ol>
+    <li>Rejalashtiruvchi <b>tanlaydi</b>, dispetcher <b>ishga tushiradi</b> (kontekst almashinuvi).</li>
+    <li><code>TAT = CT − AT</code>, <code>WT = TAT − BT</code>, <code>RT = birinchi start − AT</code>.</li>
+    <li>FCFS — sodda, konvoy effekti; SJF — minimal o‘rtacha WT, lekin bashorat va ochlik muammosi.</li>
+    <li>SRTF — preemptiv SJF; RR — kvant bilan navbat, eng yaxshi javob vaqti.</li>
+    <li>Kvant katta → FCFS; kvant kichik → ko‘p kontekst almashinuvi.</li>
+    <li>MLFQ: yangi jarayon yuqorida, kvantni to‘liq ishlatsa — pastga, boost — ochlikka qarshi.</li>
+  </ol></div>
+  <div class="hayot">
+    <div><span class="e">:ik-odamlar:</span><b>Bank va poliklinika navbati</b>«Jonli navbat» — FCFS; «faqat 1 ta hujjat bo‘lsa, shu oynaga» — SJF g‘oyasi.</div>
+    <div><span class="e">:ik-mashina:</span><b>Chorraha svetofori</b>Har yo‘nalishga navbatma-navbat 30 soniya — Round Robin, kvant = 30 s.</div>
+    <div><span class="e">:ik-telefon:</span><b>Smartfon</b>Ekrandagi ilova fondagi yangilanishdan ustun — ko‘p darajali navbat.</div>
+  </div>
+  <div class="w-match" data-title="Algoritm va uning xususiyati"><script type="application/json">
+  [["FCFS","Konvoy effekti"],["SJF","Bir vaqtda kelganlar uchun minimal o‘rtacha WT"],["SRTF","Qolgan vaqti eng kichik jarayon protsessorni tortib oladi"],["Round Robin","Kvant bo‘yicha navbatma-navbat"],["MLFQ","Jarayon xulq-atvoriga qarab navbatlar orasida ko‘chadi"],["Aging","Kutgan sari ustuvorlik oshadi"]]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Yakuniy test" data-sub="Nazorat">
+  <h2>Yakuniy test</h2>
+  <div class="w-quiz" data-title="5-ma’ruza bo‘yicha yakuniy test"><script type="application/json">
+  [{"q":"Jarayon AT = 2, BT = 4, CT = 11. Uning kutish vaqti (WT) nechaga teng?","o":["5","9","7","4"],"a":0,"e":"TAT = 11 − 2 = 9; WT = 9 − 4 = 5."},
+   {"q":"Tayyor navbatdan keyingi jarayonni tanlovchi modul qanday ataladi?","o":["Qisqa muddatli rejalashtiruvchi","Uzoq muddatli rejalashtiruvchi","Dispetcher","Qurilma drayveri"],"a":0,"e":"Dispetcher esa tanlangan jarayonni ishga tushiradi."},
+   {"q":"P1 = 24, P2 = 3, P3 = 3 bir vaqtda keldi. FCFS (shu tartibda) bo‘yicha o‘rtacha WT?","o":["17","3","10","27"],"a":0,"e":"(0 + 24 + 27)/3 = 17 — konvoy effekti."},
+   {"q":"Qaysi algoritm preemptiv?","o":["SRTF","FCFS","Nopreemptiv SJF","Nopreemptiv ustuvorlik"],"a":0,"e":"SRTF yangi qisqa jarayon kelganda ishlayotganini to‘xtatadi."},
+   {"q":"Round Robin’da kvant juda kichik qilinsa, asosiy salbiy oqibat nima?","o":["Kontekst almashinuvlari ko‘payib, protsessor vaqti isrof bo‘ladi","Algoritm FCFS ga aylanadi","Ochlik paydo bo‘ladi","Javob vaqti oshadi"],"a":0,"e":"Har bir almashinuv foydasiz vaqt oladi."},
+   {"q":"SJF da uzun jarayon hech qachon bajarilmay qolishi qanday ataladi va qanday hal qilinadi?","o":["Ochlik (starvation); qarish (aging) bilan","Deadlock; jarayonni o‘chirish bilan","Konvoy effekti; RR bilan","Thrashing; xotira qo‘shish bilan"],"a":0,"e":"Aging — kutgan jarayonning ustuvorligini asta-sekin oshirish."},
+   {"q":"Eksponensial o‘rtacha: α = 0.5, oldingi bashorat τ = 10, haqiqiy burst t = 6. Yangi bashorat?","o":["8","6","10","16"],"a":0,"e":"0.5·6 + 0.5·10 = 8."},
+   {"q":"MLFQ da jarayon kvantini to‘liq ishlatib qo‘ysa nima bo‘ladi?","o":["Bir pog‘ona pastroq navbatga tushiriladi","Eng yuqori navbatga ko‘tariladi","Tizimdan chiqariladi","O‘z navbatida qoladi"],"a":0,"e":"Bu uning CPU’ga bog‘liq (uzun) ekanini bildiradi."},
+   {"q":"Interaktiv foydalanuvchi uchun eng muhim mezon qaysi?","o":["Javob vaqti (response time)","O‘tkazuvchanlik","Protsessor bandligi","Aylanish vaqti"],"a":0,"e":"Foydalanuvchi tugmani bosganda tizim qanchalik tez «javob berishi» muhim."},
+   {"q":"Ko‘p darajali navbat (MLQ) ning MLFQ dan asosiy farqi nimada?","o":["MLQ da jarayon doimiy bitta navbatga biriktiriladi, MLFQ da navbatlar orasida ko‘chadi","MLQ da faqat bitta navbat bor","MLFQ nopreemptiv","MLQ faqat Linux’da ishlatiladi"],"a":0,"e":"«Feedback» — xulq-atvorga qarab ko‘chirish degani."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Rejalashtiruvchi va dispetcherning farqi nimada?</summary><p>Rejalashtiruvchi tayyor navbatdan keyingi jarayonni <b>tanlaydi</b>; dispetcher esa uni ishga tushiradi: kontekstni almashtiradi, foydalanuvchi rejimiga o‘tkazadi va dasturni davom ettiradi.</p></details>
+    <details class="qa"><summary>Uzoq, o‘rta va qisqa muddatli rejalashtiruvchilar nima qiladi?</summary><p>Uzoq muddatli — tizimga qaysi vazifalar qabul qilinishini; o‘rta muddatli — jarayonlarni vaqtincha diskka chiqarish/qaytarishni (swapping); qisqa muddatli — protsessorni keyingi qaysi jarayon olishini hal qiladi.</p></details>
+    <details class="qa"><summary>Preemptiv va nopreemptiv rejalashtirishni misol bilan farqlang.</summary><p>Nopreemptivda jarayon protsessorni faqat o‘zi bo‘shatadi (FCFS, nopreemptiv SJF). Preemptivda OT taymer yoki yangi jarayon kelishi bilan uni to‘xtata oladi (RR, SRTF).</p></details>
+    <details class="qa"><summary>TAT, WT va RT qanday hisoblanadi?</summary><p>TAT = CT − AT; WT = TAT − BT; RT = jarayon birinchi marta protsessor olgan vaqt − AT.</p></details>
+    <details class="qa"><summary>Konvoy effekti nima? Qaysi algoritmda uchraydi?</summary><p>Uzun jarayon orqasida qisqa jarayonlarning uzoq kutib qolishi. FCFS’ga xos.</p></details>
+    <details class="qa"><summary>Nega SJF ni aniq amalga oshirib bo‘lmaydi va OT qanday yo‘l tutadi?</summary><p>Keyingi burst uzunligi oldindan noma’lum. OT uni oldingi burstlar asosida eksponensial o‘rtacha bilan bashorat qiladi: τ(n+1) = α·t(n) + (1−α)·τ(n).</p></details>
+    <details class="qa"><summary>Round Robin’da kvant tanlashning ahamiyati nimada?</summary><p>Katta kvant RR ni FCFS ga aylantiradi (javob vaqti yomonlashadi), kichik kvant kontekst almashinuvlarini ko‘paytiradi. Amaliy qoida: burstlarning taxminan 80% i kvantdan qisqa bo‘lsin.</p></details>
+    <details class="qa"><summary>MLFQ ning asosiy qoidalarini ayting.</summary><p>Yuqori navbat ustun; yangi jarayon eng yuqoriga; kvantni to‘liq ishlatsa — pastga; vaqtidan oldin I/O qilsa — o‘rnida; davriy priority boost ochlikning oldini oladi.</p></details>
+    <details class="qa"><summary>Ochlik (starvation) nima va aging qanday yordam beradi?</summary><p>Past ustuvorlikdagi jarayon cheksiz kutib qolishi. Aging kutish davomida ustuvorlikni asta-sekin oshirib, uni oxir-oqibat bajarilishini kafolatlaydi.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«CPU resurslarini boshqarish (Scheduling)»</b> (6 soat).</p>
+  <ol class="num-list">
+    <li>Variantingizdagi jarayonlar uchun FCFS, SJF, SRTF va RR (variantdagi kvant bilan) Gantt diagrammalarini <b>qo‘lda</b> chizing va har biri uchun o‘rtacha WT, TAT, RT ni hisoblang.</li>
+    <li>Natijalarni darsdagi Gantt simulyatori va o‘zingiz yozgan Python dasturi bilan tekshiring; farq chiqsa, sababini yozing.</li>
+    <li>Qaysi algoritm sizning variantingiz uchun eng mos ekanini (qaysi mezon bo‘yicha) 5–7 gapda asoslang.</li>
+    <li>Qo‘shimcha (ixtiyoriy): Linux’da <code>nice</code>, Windows’da Task Manager orqali jarayon ustuvorligini o‘zgartirib, natijani ekran rasmi bilan ko‘rsating.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq (nom AT BT)"><script type="application/json">
+  ["P1 0 7, P2 2 4, P3 4 1, P4 5 4; RR q = 2","P1 0 6, P2 1 8, P3 2 7, P4 3 3; RR q = 3","P1 0 5, P2 0 3, P3 2 8, P4 6 2, P5 8 4; RR q = 2","P1 0 10, P2 1 1, P3 2 2, P4 3 1, P5 4 5; RR q = 2","P1 0 4, P2 1 5, P3 2 2, P4 3 1, P5 4 6; RR q = 3","P1 3 6, P2 0 2, P3 4 4, P4 8 3, P5 9 1; RR q = 2","P1 0 8, P2 1 4, P3 2 9, P4 3 5; RR q = 4","P1 0 3, P2 2 6, P3 4 4, P4 6 5, P5 8 2; RR q = 2","P1 0 12, P2 3 2, P3 5 6, P4 7 1; RR q = 3","P1 1 5, P2 2 3, P3 3 1, P4 4 2, P5 5 3; RR q = 1","P1 0 9, P2 0 2, P3 0 5, P4 10 3, P5 12 2; RR q = 4","P1 0 6, P2 2 2, P3 3 8, P4 5 3, P5 6 4, P6 7 1; RR q = 3"]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>To‘rtta Gantt diagrammasi to‘g‘ri chizilgan (bo‘sh vaqtlar ham)</td><td>2</td></tr>
+    <tr><td>WT, TAT, RT hisoblari va o‘rtacha qiymatlar to‘g‘ri</td><td>1</td></tr>
+    <tr><td>Natijalar simulyator / Python dasturi bilan tekshirilgan</td><td>1</td></tr>
+    <tr><td>Algoritm tanlovi mezon bo‘yicha asoslangan</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Rejalashtirish</b>Tayyor jarayonlardan protsessorni kim olishini hal qilish; dispetcher uni bajaradi.</div>
+    <div><b>Mezonlar</b>CPU bandligi, o‘tkazuvchanlik, TAT, WT, RT — har tizimga o‘z ustuvor mezoni.</div>
+    <div><b>Formulalar</b>TAT = CT − AT, WT = TAT − BT, RT = birinchi start − AT.</div>
+    <div><b>FCFS</b>Eng sodda, nopreemptiv; konvoy effekti tufayli o‘rtacha kutish katta bo‘lishi mumkin.</div>
+    <div><b>SJF / SRTF</b>O‘rtacha kutish bo‘yicha eng yaxshi; burst bashorati va ochlik muammosi bor.</div>
+    <div><b>Round Robin</b>Kvant bilan navbatma-navbat; eng yaxshi javob vaqti; kvant tanlash muhim.</div>
+    <div><b>MLQ / MLFQ</b>Bir nechta navbat: interaktivlar yuqorida, uzunlar pastda; boost ochlikka qarshi.</div>
+    <div><b>Real OT</b>Windows — 32 ustuvorlik darajasi, Linux — CFS/EEVDF va nice qiymatlari.</div>
+  </div>
+</section>

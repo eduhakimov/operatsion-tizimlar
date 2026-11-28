@@ -1,0 +1,826 @@
+<!--meta
+{
+  "lead": "Telegram’da do‘stingiz yozayotganda «yozmoqda…» yozuvi paydo bo‘ladi, o‘yinda raqibingiz harakati bir zumda ekraningizda ko‘rinadi — bularning ortida ikki jarayon o‘rtasidagi <b>socket</b> ulanishi turadi. Bugun haqiqiy TCP server va mijozni Python’da yozishni ko‘rasiz, ulanish qanday o‘rnatilishi va yopilishini animatsiyada kuzatasiz, so‘ng eng muhim qism — <b>protokol mantiqini</b> (xabarlarni ajratish, so‘rov-javob, chat serveri) brauzerda dasturlab, avtomatik testlardan o‘tkazasiz.",
+  "goals": [
+    "socket API ning asosiy chaqiruvlarini (socket, bind, listen, accept, connect, send/recv, close) server va mijoz tomonida to‘g‘ri tartibda qo‘llay olasiz",
+    "TCP ulanishining o‘rnatilishi (3 tomonlama qo‘l siqish) va yopilishini holatlar (LISTEN, ESTABLISHED, TIME_WAIT…) orqali tushuntira olasiz",
+    "TCP bayt oqimi ekanini va xabarlarni ajratish (framing) zarurligini isbotlab, uzunlik prefiksi usulini dasturlay olasiz",
+    "matnli so‘rov-javob protokoli va HTTP so‘rovini qayta ishlovchi dastur yoza olasiz",
+    "ko‘p mijozli chat serverining holatlar mashinasini xotiradagi navbatlar ustida modellashtira olasiz",
+    "ss/netstat natijasidan ulanishlar holatini tahlil qila olasiz"
+  ],
+  "z": "Ikki jarayon — bitta suhbat",
+  "pyto": "Eslatma: brauzerdagi Python’da haqiqiy tarmoq socketlari yo‘q — brauzer xavfsizlik sababli sahifaga xom TCP ulanish ochishga ruxsat bermaydi. Shuning uchun haqiqiy server/mijoz kodini kompyuteringizda ikki terminalda ishga tushirasiz, bu sahifada esa <b>protokol mantiqini</b> yozasiz. Mantiq aynan bir xil: <code>recv()</code> o‘rniga satrlar ro‘yxati keladi, xolos."
+}
+-->
+<div class="hook"><b class="q">Nega server ba’zan «salomqalaysan» degan bitta xabar oladi?</b><p>Talaba birinchi chat dasturini yozdi: mijoz ketma-ket «salom» va «qalaysan» yubordi, server esa ekranga <code>salomqalaysan</code> deb chiqardi. Boshqa safar «sal» va «omqalaysan» bo‘lib keldi. Xato kodda emas — TCP ning tabiatida: u <b>xabarlarni emas, baytlar oqimini</b> yetkazadi. Xabar qayerda boshlanib, qayerda tugashini dasturchi o‘zi belgilashi kerak. Bugun aynan shu «ko‘rinmas» qoidani o‘rganamiz va o‘z protokolimizni quramiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="8 ta atama"><script type="application/json">
+  [
+   {"t":"Socket","d":"Tarmoq orqali aloqa uchun OT beradigan «uchi» (endpoint). Dastur uchun u fayl deskriptoriga o‘xshash obyekt: unga yoziladi va undan o‘qiladi."},
+   {"t":"IP-manzil va port","d":"IP — kompyuterni, port (0–65535) — undagi jarayonni (xizmatni) aniqlaydi. 22 — SSH, 80 — HTTP, 443 — HTTPS."},
+   {"t":"TCP","d":"Ulanishga asoslangan, ishonchli, tartibni saqlovchi <b>bayt oqimi</b> protokoli. Yo‘qolgan paket qayta yuboriladi."},
+   {"t":"UDP","d":"Ulanishsiz, kafolatsiz datagram protokoli: tez, lekin paket yo‘qolishi yoki tartib buzilishi mumkin. Xabar chegaralari saqlanadi."},
+   {"t":"Server va mijoz","d":"Server — ma’lum portda kutib turuvchi (listen/accept) jarayon. Mijoz — ulanishni boshlovchi (connect) jarayon."},
+   {"t":"3 tomonlama qo‘l siqish","d":"TCP ulanishini o‘rnatish: SYN → SYN+ACK → ACK. Shundan keyin ikkala tomon ESTABLISHED holatida."},
+   {"t":"Freyming (framing)","d":"Bayt oqimida xabar chegaralarini belgilash usuli: ajratuvchi belgi (\\n), uzunlik prefiksi (5:salom) yoki qat’iy uzunlik."},
+   {"t":"Protokol","d":"Ikki tomon kelishgan xabar formati va qoidalari: qanday so‘rov yuboriladi, qanday javob keladi, xatoda nima qilinadi."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Laboratoriya ishi haqida" data-sub="Kirish">
+  <h2>Laboratoriya ishi haqida</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Ishning maqsadi</h4><p>TCP/IP socket interfeysi yordamida mijoz-server ilovalarini yaratish, ulanish hayot siklini (o‘rnatish, ma’lumot almashish, yopish) tahlil qilish hamda bayt oqimi ustida xabarlarni ajratish, so‘rov-javob protokoli va ko‘p mijozli chat serveri mantiqini dasturlash ko‘nikmalarini shakllantirish.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Jihozlar va dasturlar</h4><ul><li>Kompyuter (Windows, Linux yoki 4-laboratoriyadagi Ubuntu VM)</li><li>Python 3.10+ (<code>socket</code>, <code>threading</code> standart modullari)</li><li>Ikki terminal oynasi (server va mijoz uchun)</li><li><code>ss</code> yoki <code>netstat</code> (10-laboratoriya), ixtiyoriy — Wireshark</li><li>Shu sahifadagi Python muhiti (protokol topshiriqlari)</li></ul></div>
+  </div>
+  <h3>Bajarish tartibi</h3>
+  <ol class="steps">
+    <li><div class="st-title">Nazariy eslatma</div><p>Socket chaqiruvlari tartibi, TCP va UDP farqi, portlar.</p></li>
+    <li><div class="st-title">Namunaviy topshiriq 1: echo server</div><p>Haqiqiy server va mijozni kompyuteringizda ishga tushiring, <code>ss</code> bilan ulanishni ko‘ring.</p></li>
+    <li><div class="st-title">Qo‘l siqish animatsiyasi</div><p>Har bir API chaqiruvi qaysi TCP paketini va holatni keltirib chiqarishini kuzating.</p></li>
+    <li><div class="st-title">Namunaviy topshiriq 2–3</div><p>Bayt oqimi muammosi va ko‘p mijozli server.</p></li>
+    <li><div class="st-title">Mustaqil topshiriqlar 1–7 va Boss</div><p>Protokol mantiqi: har biri Tekshirish tugmasidan o‘tsin.</p></li>
+    <li><div class="st-title">Hisobot</div><p>Quyidagi talablar bo‘yicha rasmiylashtiring va Discord’dagi dars postiga yuboring.</p></li>
+  </ol>
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Titul, ish maqsadi, server va mijoz uchun socket chaqiruvlari ketma-ketligi sxemasi</li>
+    <li data-pts="1">Echo server va mijozning ishlashi: ikki terminal ekran rasmi va <code>ss -tanp</code> natijasi</li>
+    <li data-pts="1">TCP ulanishining o‘rnatilishi va yopilishi: holatlar jadvali (o‘z so‘zlaringiz bilan)</li>
+    <li data-pts="1">Mustaqil topshiriqlar va Boss kodi, testlar natijasi</li>
+    <li data-pts="1">Xulosa: framing nima uchun kerak, qaysi usulni qachon tanlash kerak</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <p>Socket — OT yadrosi beradigan interfeys (1980-yillarda BSD Unix’da paydo bo‘lgan, shuning uchun «Berkeley sockets» deyiladi). Dastur tizim chaqiruvlari orqali yadrodan socket so‘raydi, yadro esa TCP/IP stekini, buferlarni va qayta yuborishlarni o‘zi boshqaradi.</p>
+  <div class="table-wrap"><div class="cap">16.1-jadval. Socket API: server va mijoz</div>
+  <table><thead><tr><th>Chaqiruv (Python)</th><th>Kim</th><th>Vazifasi</th></tr></thead><tbody>
+    <tr><td><code>socket(AF_INET, SOCK_STREAM)</code></td><td>ikkalasi</td><td>TCP socket yaratish (yadro fayl deskriptori beradi)</td></tr>
+    <tr><td><code>bind((ip, port))</code></td><td>server</td><td>Socketni manzil va portga bog‘lash</td></tr>
+    <tr><td><code>listen(n)</code></td><td>server</td><td>Tinglash rejimi; <code>n</code> — kutayotgan ulanishlar navbati</td></tr>
+    <tr><td><code>accept()</code></td><td>server</td><td>Navbatdagi ulanishni olish — <b>yangi socket</b> va mijoz manzilini qaytaradi; ulanish bo‘lmasa bloklanadi</td></tr>
+    <tr><td><code>connect((ip, port))</code></td><td>mijoz</td><td>Serverga ulanish (3 tomonlama qo‘l siqishni boshlaydi)</td></tr>
+    <tr><td><code>send / sendall(bayt)</code></td><td>ikkalasi</td><td>Ma’lumot yuborish; <code>send</code> qismini yuborishi mumkin, <code>sendall</code> hammasini</td></tr>
+    <tr><td><code>recv(n)</code></td><td>ikkalasi</td><td>Ko‘pi bilan <code>n</code> bayt o‘qish; <code>b''</code> — qarshi tomon ulanishni yopdi</td></tr>
+    <tr><td><code>close()</code></td><td>ikkalasi</td><td>Ulanishni yopish (FIN yuboriladi)</td></tr>
+  </tbody></table></div>
+  <figure class="fig">
+    <svg viewBox="0 0 660 250" role="img" aria-label="Server va mijoz chaqiruvlari ketma-ketligi">
+      <defs><marker id="a16ar" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#EA580C"/></marker></defs>
+      <g font-family="Ubuntu Mono, monospace" font-size="14" text-anchor="middle">
+        <text x="120" y="22" font-weight="700" style="fill:var(--text)">SERVER</text>
+        <text x="540" y="22" font-weight="700" style="fill:var(--text)">MIJOZ</text>
+        <rect x="60" y="34" width="120" height="26" rx="8" fill="#2563EB" fill-opacity=".18" stroke="#2563EB"/><text x="120" y="52" style="fill:var(--text)">socket()</text>
+        <rect x="60" y="68" width="120" height="26" rx="8" fill="#2563EB" fill-opacity=".18" stroke="#2563EB"/><text x="120" y="86" style="fill:var(--text)">bind()</text>
+        <rect x="60" y="102" width="120" height="26" rx="8" fill="#2563EB" fill-opacity=".18" stroke="#2563EB"/><text x="120" y="120" style="fill:var(--text)">listen()</text>
+        <rect x="60" y="136" width="120" height="26" rx="8" fill="#EA580C" fill-opacity=".18" stroke="#EA580C"/><text x="120" y="154" style="fill:var(--text)">accept()</text>
+        <rect x="60" y="176" width="120" height="26" rx="8" fill="#16A34A" fill-opacity=".18" stroke="#16A34A"/><text x="120" y="194" style="fill:var(--text)">recv()/send()</text>
+        <rect x="60" y="214" width="120" height="26" rx="8" fill="#64748B" fill-opacity=".2" stroke="#64748B"/><text x="120" y="232" style="fill:var(--text)">close()</text>
+        <rect x="480" y="102" width="120" height="26" rx="8" fill="#2563EB" fill-opacity=".18" stroke="#2563EB"/><text x="540" y="120" style="fill:var(--text)">socket()</text>
+        <rect x="480" y="136" width="120" height="26" rx="8" fill="#EA580C" fill-opacity=".18" stroke="#EA580C"/><text x="540" y="154" style="fill:var(--text)">connect()</text>
+        <rect x="480" y="176" width="120" height="26" rx="8" fill="#16A34A" fill-opacity=".18" stroke="#16A34A"/><text x="540" y="194" style="fill:var(--text)">send()/recv()</text>
+        <rect x="480" y="214" width="120" height="26" rx="8" fill="#64748B" fill-opacity=".2" stroke="#64748B"/><text x="540" y="232" style="fill:var(--text)">close()</text>
+        <line x1="478" y1="149" x2="184" y2="149" stroke="#EA580C" stroke-width="2" marker-end="url(#a16ar)"/>
+        <text x="330" y="142" font-size="12" style="fill:var(--text-2)">SYN, SYN+ACK, ACK</text>
+        <line x1="478" y1="185" x2="184" y2="185" stroke="#16A34A" stroke-width="2" marker-end="url(#a16ar)"/>
+        <line x1="182" y1="195" x2="476" y2="195" stroke="#16A34A" stroke-width="2" marker-end="url(#a16ar)"/>
+        <text x="330" y="178" font-size="12" style="fill:var(--text-2)">so‘rov / javob (baytlar)</text>
+      </g>
+    </svg>
+    <figcaption><b>16.1-rasm.</b> TCP server va mijozdagi socket chaqiruvlari tartibi</figcaption>
+  </figure>
+  <div class="table-wrap"><div class="cap">16.2-jadval. TCP va UDP</div>
+  <table><thead><tr><th>Mezon</th><th>TCP (SOCK_STREAM)</th><th>UDP (SOCK_DGRAM)</th></tr></thead><tbody>
+    <tr><td>Ulanish</td><td>Bor (qo‘l siqish)</td><td>Yo‘q</td></tr>
+    <tr><td>Ishonchlilik va tartib</td><td>Kafolatlanadi</td><td>Kafolat yo‘q</td></tr>
+    <tr><td>Xabar chegaralari</td><td><b>Saqlanmaydi</b> — bayt oqimi</td><td>Saqlanadi — har datagram alohida</td></tr>
+    <tr><td>Qo‘llanilishi</td><td>Veb, SSH, pochta, chat, fayl uzatish</td><td>DNS, video qo‘ng‘iroq, onlayn o‘yinlar, striming</td></tr>
+  </tbody></table></div>
+  <p><b>Portlar:</b> 0–1023 — tanilgan (well-known) portlar, Linux’da ularni bog‘lash uchun odatda root huquqi kerak; 1024–49151 — ro‘yxatga olingan; 49152–65535 — dinamik (vaqtinchalik). Mijozning porti odatda OT tomonidan avtomatik tanlanadigan <b>vaqtinchalik port</b> bo‘ladi. Ulanish to‘rtlik bilan aniqlanadi: (mijoz IP, mijoz port, server IP, server port) — shu sababli bitta server porti minglab mijozga xizmat qila oladi.</p>
+  <div class="w-tf" data-title="Isinish: 4 ta fikr"><script type="application/json">
+  [{"s":"accept() tinglayotgan socketning o‘zini emas, mijoz bilan aloqa uchun yangi socketni qaytaradi.","a":true,"e":"Tinglovchi socket yangi ulanishlarni kutishda davom etadi, har bir mijoz o‘z socketiga ega."},
+   {"s":"TCP orqali ikki marta send() qilingan ikkita xabar har doim ikkita alohida recv() bilan keladi.","a":false,"e":"TCP — bayt oqimi: xabarlar birlashib yoki bo‘linib kelishi mumkin."},
+   {"s":"recv() bo‘sh bayt (b'') qaytarsa, qarshi tomon ulanishni yopgan.","a":true,"e":"Bu — oqim oxiri (EOF) belgisi."},
+   {"s":"Mijoz ham albatta bind() chaqirishi shart.","a":false,"e":"Mijoz odatda bind qilmaydi: connect() paytida OT vaqtinchalik port tanlaydi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Socket dasturlash" data-sub="16.1-ish">
+  <h2>TCP/IP orqali socket dasturlash (client-server)</h2>
+  <p class="lead-p">Avval haqiqiy kodni kompyuteringizda ishga tushiramiz, keyin parda ortiga — TCP paketlariga qaraymiz va nihoyat protokol muammolarini hal qilamiz.</p>
+
+  <h3>Namunaviy topshiriq 1. Echo server: «katta harf bilan qaytar»</h3>
+  <p><b>Shart:</b> server 5000-portda tinglaydi, mijozdan kelgan matnni katta harflarga o‘tkazib qaytaradi. Mijoz uchta xabar yuborib, javoblarni chiqaradi.</p>
+  <ol class="steps">
+    <li><div class="st-title">Server faylini yarating</div><p><code>server.py</code> — quyidagi kod. <code>SO_REUSEADDR</code> server qayta ishga tushirilganda «Address already in use» xatosidan saqlaydi.</p></li>
+    <li><div class="st-title">Birinchi terminalda serverni ishga tushiring</div><p><code>python3 server.py</code> (Windows’da <code>python server.py</code>). Server <code>accept()</code> da kutib qoladi — bu normal.</p></li>
+    <li><div class="st-title">Ikkinchi terminalda mijozni ishga tushiring</div><p><code>python3 client.py</code>. Ikkala oynadagi chiqishni solishtiring.</p></li>
+    <li><div class="st-title">Ulanishni OT ko‘zi bilan ko‘ring</div><p>Mijoz ishlab turganda uchinchi terminalda <code>ss -tanp | grep 5000</code> (Windows: <code>netstat -ano | findstr 5000</code>).</p></li>
+  </ol>
+  <div class="grid c2">
+    <pre class="code"><span class="code-cap">server.py</span><span class="tk">import</span> socket
+
+HOST, PORT = <span class="ts">"0.0.0.0"</span>, <span class="tn">5000</span>
+<span class="tk">with</span> socket.socket(socket.AF_INET, socket.SOCK_STREAM) <span class="tk">as</span> srv:
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, <span class="tn">1</span>)
+    srv.bind((HOST, PORT))
+    srv.listen(<span class="tn">5</span>)
+    <span class="tb">print</span>(<span class="ts">f"Server {PORT}-portda tinglayapti..."</span>)
+    <span class="tk">while</span> <span class="tk">True</span>:
+        conn, addr = srv.accept()   <span class="tc"># mijoz kelguncha kutadi</span>
+        <span class="tk">with</span> conn:
+            <span class="tb">print</span>(<span class="ts">"Ulandi:"</span>, addr)
+            <span class="tk">while</span> <span class="tk">True</span>:
+                data = conn.recv(<span class="tn">1024</span>)  <span class="tc"># baytlar</span>
+                <span class="tk">if</span> <span class="tk">not</span> data:        <span class="tc"># b'' -> mijoz yopdi</span>
+                    <span class="tk">break</span>
+                <span class="tb">print</span>(<span class="ts">"Keldi:"</span>, data.decode())
+                conn.sendall(data.upper())
+            <span class="tb">print</span>(<span class="ts">"Uzildi:"</span>, addr)</pre>
+    <pre class="code"><span class="code-cap">client.py</span><span class="tk">import</span> socket
+
+<span class="tk">with</span> socket.create_connection((<span class="ts">"127.0.0.1"</span>, <span class="tn">5000</span>)) <span class="tk">as</span> s:
+    <span class="tk">for</span> matn <span class="tk">in</span> [<span class="ts">"salom"</span>, <span class="ts">"andijon"</span>, <span class="ts">"oxirgi xabar"</span>]:
+        s.sendall(matn.encode())   <span class="tc"># str -> bytes</span>
+        javob = s.recv(<span class="tn">1024</span>)
+        <span class="tb">print</span>(<span class="ts">"Server javobi:"</span>, javob.decode())
+<span class="tc"># with tugadi -> close() -> FIN</span></pre>
+  </div>
+  <div class="grid c2">
+    <div class="term"><div class="tbar"><i></i><i></i><i></i><span>1-terminal — server</span></div><pre>$ python3 server.py
+Server 5000-portda tinglayapti...
+Ulandi: ('127.0.0.1', 53814)
+Keldi: salom
+Keldi: andijon
+Keldi: oxirgi xabar
+Uzildi: ('127.0.0.1', 53814)</pre></div>
+    <div class="term"><div class="tbar"><i></i><i></i><i></i><span>2-terminal — mijoz</span></div><pre>$ python3 client.py
+Server javobi: SALOM
+Server javobi: ANDIJON
+Server javobi: OXIRGI XABAR
+$</pre></div>
+  </div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>3-terminal — ss -tanp | grep 5000 (mijoz ishlayotgan paytda)</span></div><pre>State   Recv-Q Send-Q  Local Address:Port   Peer Address:Port  Process
+LISTEN  0      5             0.0.0.0:5000        0.0.0.0:*      users:(("python3",pid=4120,fd=3))
+ESTAB   0      0           127.0.0.1:5000      127.0.0.1:53814  users:(("python3",pid=4120,fd=4))
+ESTAB   0      0           127.0.0.1:53814     127.0.0.1:5000   users:(("python3",pid=4188,fd=3))</pre></div>
+  <p>Uchta qatorni o‘qing: server jarayonida <b>ikkita</b> socket bor — LISTEN (fd=3, tinglovchi) va ESTAB (fd=4, <code>accept()</code> qaytargan). Mijozning porti 53814 — OT avtomatik tanlagan vaqtinchalik port. Mijoz tugagach, uning tomonida bir muddat <code>TIME-WAIT</code> qatori ko‘rinadi.</p>
+  <div class="callout warn"><span class="ct">Muhim</span><p>Bu echo mijoz «bitta send — bitta recv» deb hisoblaydi. Kichik xabarlar va mahalliy tarmoqda bu deyarli har doim ishlaydi, lekin <b>kafolatlanmagan</b>: katta yoki tez-tez yuborilgan xabarlar birlashib yoki bo‘linib kelishi mumkin. 2-namunaviy topshiriqda buni ko‘rsatamiz.</p></div>
+
+  <h3>Laboratoriya: socket chaqiruvlari va TCP paketlari</h3>
+  <p>Ssenariyni tanlang va «Qadam» tugmasini bosing. Chap ustun — mijoz, o‘ng ustun — server. Har bir qadamda qaysi API chaqiruvi qaysi paketni yuborishini va holat qanday o‘zgarishini kuzating.</p>
+  <div class="card" id="a16-hs">
+    <style>
+      #a16-hs .a16-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+      #a16-hs .a16-bar button.on{background:var(--accent);color:#fff;border-color:transparent}
+      #a16-hs .a16-hd{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px;text-align:center;font-weight:800;margin-bottom:6px}
+      #a16-hs .a16-st{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:999px;font:700 .82rem var(--f-mono);background:var(--surface-2);border:1px solid var(--line-2)}
+      #a16-hs .a16-st.est{background:rgba(52,211,153,.15);border-color:var(--ok);color:var(--ok)}
+      #a16-hs .a16-seq{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px}
+      #a16-hs .a16-r{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px;align-items:center;padding:6px 4px;border-bottom:1px dashed var(--line);animation:a16in .35s}
+      @keyframes a16in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+      #a16-hs .a16-api{font:600 .85rem var(--f-mono);color:var(--info)}
+      #a16-hs .a16-ar{position:relative;text-align:center;font:700 .82rem var(--f-mono);padding-bottom:6px}
+      #a16-hs .a16-ar:after{content:"";position:absolute;left:4%;right:4%;bottom:0;height:2px;background:var(--accent)}
+      #a16-hs .a16-ar.r:before{content:"▶";position:absolute;right:0;bottom:-8px;color:var(--accent);font-size:.8rem}
+      #a16-hs .a16-ar.l:before{content:"◀";position:absolute;left:0;bottom:-8px;color:var(--accent);font-size:.8rem}
+      #a16-hs .a16-ar.n:after{display:none}
+      #a16-hs .a16-ar.bad{color:var(--bad)}#a16-hs .a16-ar.bad:after{background:var(--bad)}
+      #a16-hs .a16-note{margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--surface-2);min-height:2.6em}
+      #a16-hs .a16-small{font-size:.8rem;color:var(--text-2)}
+    </style>
+    <div class="a16-bar">
+      <button class="btn sm on" type="button" data-s="ok">Oddiy seans (echo)</button>
+      <button class="btn sm" type="button" data-s="ref">Port yopiq (server ishlamayapti)</button>
+    </div>
+    <div class="a16-hd"><div>:ik-noutbuk: Mijoz<br><span class="a16-st a16-c">CLOSED</span></div><div>Tarmoq</div><div>:ik-server: Server<br><span class="a16-st a16-s">CLOSED</span></div></div>
+    <div class="a16-seq"></div>
+    <div class="a16-bar" style="margin-top:10px">
+      <button class="btn sm primary a16-q" type="button">▶ Qadam</button>
+      <button class="btn sm a16-all" type="button">Hammasi</button>
+      <button class="btn sm a16-rs" type="button">↺ Qaytadan</button>
+    </div>
+    <div class="a16-note">«Qadam» tugmasini bosing.</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a16-hs'); if(!w) return;
+    // [mijoz API, yo‘nalish (r: mijoz->server, l: server->mijoz, n: yo‘q), paket, server API, mijoz holati, server holati, izoh]
+    var S={
+      ok:[
+        ['','n','','socket() → bind(5000) → listen()','CLOSED','LISTEN','Server tinglashni boshladi. Hali hech qanday paket yuborilmadi — listen() faqat yadroga «shu portga kelgan ulanishlarni qabul qil» deydi.'],
+        ['connect()','r','SYN seq=1000','','SYN_SENT','LISTEN','connect() yadroga ulanish so‘rovini beradi: SYN paketi yuboriladi, mijoz javob kutadi.'],
+        ['','l','SYN+ACK seq=5000 ack=1001','(yadro o‘zi javob beradi)','SYN_SENT','SYN_RCVD','Server yadrosi SYN ni qabul qilib, o‘z SYN i va tasdiq (ACK) yubordi. accept() hali qaytmagan!'],
+        ['connect() qaytdi','r','ACK ack=5001','accept() → yangi socket','ESTABLISHED','ESTABLISHED','Qo‘l siqish tugadi. Mijozda connect() qaytdi, serverda accept() yangi socket (fd=4) qaytardi.'],
+        ['sendall(b"salom")','r','DATA 5 bayt seq=1001','recv() → b"salom"','ESTABLISHED','ESTABLISHED','Ma’lumot yuborildi. Yadro buferga oldi va tasdiqlaydi; ilova recv() orqali baytlarni oladi.'],
+        ['recv() → b"SALOM"','l','DATA 5 bayt + ACK','sendall(b"SALOM")','ESTABLISHED','ESTABLISHED','Server javobi. Har bir yo‘nalishdagi baytlar alohida tartib raqamlari (seq) bilan hisoblanadi.'],
+        ['close()','r','FIN','','FIN_WAIT_1','ESTABLISHED','Mijoz ulanishni yopdi: FIN yuborildi — «mendan boshqa ma’lumot yo‘q».'],
+        ['','l','ACK','recv() → b""','FIN_WAIT_2','CLOSE_WAIT','Server FIN ni tasdiqladi. Server ilovasida recv() bo‘sh bayt qaytardi — tsikldan chiqish vaqti.'],
+        ['','l','FIN','close()','FIN_WAIT_2','LAST_ACK','Server ham yopdi va o‘z FIN ini yubordi.'],
+        ['','r','ACK','','TIME_WAIT','CLOSED','Mijoz oxirgi tasdiqni yubordi va TIME_WAIT ga o‘tdi: kechikkan paketlar yangi ulanishni chalkashtirmasligi uchun bir muddat (2×MSL) kutadi.'],
+        ['(2×MSL o‘tdi)','n','','','CLOSED','CLOSED','Ulanish to‘liq yopildi. Yopishda 4 ta paket: FIN, ACK, FIN, ACK.']
+      ],
+      ref:[
+        ['','n','','(server ishga tushmagan)','CLOSED','CLOSED','5000-portda hech kim tinglamayapti.'],
+        ['connect()','r','SYN seq=1000','','SYN_SENT','CLOSED','Mijoz odatdagidek SYN yubordi.'],
+        ['','l','RST','(yadro: bu portda socket yo‘q)','CLOSED','CLOSED','Server kompyuterining yadrosi RST (reset) bilan javob berdi.'],
+        ['ConnectionRefusedError','n','','','CLOSED','CLOSED','Python’da: ConnectionRefusedError: [Errno 111] Connection refused (Windows’da WinError 10061). Agar javob umuman kelmasa (firewall paketni tashlab yuborsa) — TimeoutError.']
+      ]
+    };
+    var s='ok', i=0, sq=w.querySelector('.a16-seq'), nt=w.querySelector('.a16-note'), cs=w.querySelector('.a16-c'), ss=w.querySelector('.a16-s');
+    function st(el,v){ el.textContent=v; el.className='a16-st '+(el===cs?'a16-c':'a16-s')+(v==='ESTABLISHED'?' est':''); }
+    function reset(){ i=0; sq.innerHTML=''; st(cs,'CLOSED'); st(ss,'CLOSED'); nt.textContent='«Qadam» tugmasini bosing.'; }
+    function step(){
+      var L=S[s]; if(i>=L.length) return; var r=L[i++];
+      var d=document.createElement('div'); d.className='a16-r';
+      d.innerHTML='<div class="a16-api">'+r[0]+'<div class="a16-small">'+r[4]+'</div></div><div class="a16-ar '+r[1]+(r[2]==='RST'?' bad':'')+'">'+r[2]+'</div><div class="a16-api" style="text-align:right">'+r[3]+'<div class="a16-small">'+r[5]+'</div></div>';
+      sq.appendChild(d); sq.scrollTop=sq.scrollHeight; st(cs,r[4]); st(ss,r[5]); nt.textContent=i+'/'+L.length+'. '+r[6];
+    }
+    w.querySelector('.a16-q').addEventListener('click',step);
+    w.querySelector('.a16-all').addEventListener('click',function(){ while(i<S[s].length) step(); });
+    w.querySelector('.a16-rs').addEventListener('click',reset);
+    w.querySelectorAll('[data-s]').forEach(function(b){ b.addEventListener('click',function(){ w.querySelectorAll('[data-s]').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); s=b.getAttribute('data-s'); reset(); }); });
+    reset();
+  })();
+  </script>
+
+  <h3>Namunaviy topshiriq 2. TCP — bu oqim: muammoni ko‘ramiz</h3>
+  <p>Brauzerda socket yo‘q, lekin TCP ning xatti-harakatini aniq modellashtirish mumkin: yuborilgan xabarlar bitta bayt oqimiga qo‘shiladi, <code>recv()</code> esa uni <b>ixtiyoriy</b> joydan bo‘lib beradi.</p>
+  <ol class="steps">
+    <li><div class="st-title">Oqimni hosil qiling</div><p>Uchta xabar birlashtiriladi — TCP chegaralarni saqlamaydi.</p></li>
+    <li><div class="st-title">Tarmoqni modellashtiring</div><p>Oqim tasodifiy uzunlikdagi bo‘laklarga bo‘linadi — xuddi turli <code>recv()</code> chaqiruvlari kabi.</p></li>
+    <li><div class="st-title">Sodda yondashuv qanday buziladi</div><p>Har bir bo‘lakni «xabar» deb hisoblash noto‘g‘ri natija beradi.</p></li>
+    <li><div class="st-title">Uzunlik prefiksi bilan tuzating</div><p>Har bir xabar oldiga uzunlik yoziladi: <code>5:salom</code>. Qabul qiluvchi buferda yig‘ib, to‘liq xabarlarni ajratadi.</p></li>
+  </ol>
+  <div class="w-py" data-title="Bayt oqimi va freyming" data-desc="Ishga tushiring. random.seed(7) ni boshqa songa o‘zgartirib, bo‘laklar har gal boshqacha bo‘lishini, freyming esa har doim to‘g‘ri ishlashini ko‘ring.">
+  <script type="text/plain" class="kod">
+import random
+random.seed(7)
+
+xabarlar = ["salom", "qalaysan", "darsga boramizmi?"]
+
+def tarmoq(oqim):
+    """Oqimni tasodifiy bo‘laklarga bo‘ladi (recv() natijalari)."""
+    bolaklar, i = [], 0
+    while i < len(oqim):
+        k = random.randint(2, 9)
+        bolaklar.append(oqim[i:i + k])
+        i += k
+    return bolaklar
+
+print("1) Sodda yondashuv: har recv() = bitta xabar")
+for b in tarmoq("".join(xabarlar)):
+    print("   Xabar?", repr(b))
+
+print("\n2) Uzunlik prefiksi bilan")
+oqim = "".join(f"{len(x)}:{x}" for x in xabarlar)
+print("   Oqim:", oqim)
+bufer = ""
+for b in tarmoq(oqim):
+    bufer += b
+    while ":" in bufer:
+        i = bufer.index(":")
+        n = int(bufer[:i])
+        if len(bufer) < i + 1 + n:
+            break                      # xabar hali to‘liq kelmagan
+        print("   Xabar:", bufer[i + 1:i + 1 + n])
+        bufer = bufer[i + 1 + n:]
+  </script></div>
+  <div class="table-wrap"><div class="cap">16.3-jadval. Freyming usullari</div>
+  <table><thead><tr><th>Usul</th><th>Misol</th><th>Afzalligi</th><th>Qayerda</th></tr></thead><tbody>
+    <tr><td>Ajratuvchi belgi</td><td><code>salom\nqalaysan\n</code></td><td>Sodda, terminalda o‘qiladi</td><td>SMTP, Redis protokoli, ko‘plab matnli protokollar</td></tr>
+    <tr><td>Uzunlik prefiksi</td><td><code>5:salom8:qalaysan</code></td><td>Har qanday bayt (hatto \n) yuborish mumkin; o‘qish oson</td><td>Ko‘plab ikkilik protokollar, netstring</td></tr>
+    <tr><td>Sarlavha + uzunlik</td><td><code>Content-Length: 11</code> + bo‘sh qator + tana</td><td>Moslashuvchan</td><td>HTTP/1.1</td></tr>
+    <tr><td>Qat’iy uzunlik</td><td>har xabar 64 bayt</td><td>Juda sodda</td><td>Ayrim sanoat protokollari</td></tr>
+  </tbody></table></div>
+  <div class="callout info"><span class="ct">Baytlar va belgilar</span><p>Uzunlik <b>baytlarda</b> o‘lchanadi. UTF-8 da lotin harflari 1 bayt, lekin o‘zbekcha <code>‘</code> belgisi 3 bayt: <code>len("o‘qish")</code> = 6, <code>len("o‘qish".encode())</code> = 8. Haqiqiy socketda <code>send</code> va <code>recv</code> faqat <code>bytes</code> bilan ishlaydi.</p></div>
+
+  <h3>Namunaviy topshiriq 3. Ko‘p mijozli server</h3>
+  <p>1-namunadagi server bir vaqtda faqat bitta mijozga xizmat qiladi: ikkinchi mijoz <code>accept()</code> navbatida kutib qoladi. Yechim — har bir mijoz uchun alohida oqim (3-ma’ruza), yoki bitta oqimda <code>select</code>/<code>asyncio</code> bilan ko‘p socketni kuzatish.</p>
+  <pre class="code"><span class="code-cap">chat_server.py — har mijozga alohida oqim</span><span class="tk">import</span> socket, threading
+
+mijozlar = []                     <span class="tc"># umumiy ro‘yxat</span>
+qulf = threading.Lock()           <span class="tc"># poyga holatidan himoya (6-ma’ruza)</span>
+
+<span class="tk">def</span> <span class="tb">xizmat</span>(conn, addr):
+    <span class="tk">with</span> qulf: mijozlar.append(conn)
+    f = conn.makefile(<span class="ts">"r"</span>, encoding=<span class="ts">"utf-8"</span>)   <span class="tc"># freyming: har qator = xabar</span>
+    <span class="tk">for</span> qator <span class="tk">in</span> f:
+        xabar = <span class="ts">f"{addr[1]}: {qator}"</span>.encode()
+        <span class="tk">with</span> qulf:
+            <span class="tk">for</span> c <span class="tk">in</span> mijozlar:
+                <span class="tk">if</span> c <span class="tk">is</span> <span class="tk">not</span> conn: c.sendall(xabar)
+    <span class="tk">with</span> qulf: mijozlar.remove(conn)
+    conn.close()
+
+srv = socket.create_server((<span class="ts">"0.0.0.0"</span>, <span class="tn">5001</span>))
+<span class="tk">while</span> <span class="tk">True</span>:
+    conn, addr = srv.accept()
+    threading.Thread(target=xizmat, args=(conn, addr), daemon=<span class="tk">True</span>).start()</pre>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — ikki mijoz nc (netcat) orqali ulangan</span></div><pre>$ nc 127.0.0.1 5001          # 1-mijoz
+salom hammaga
+53990: men ham shu yerdaman
+
+$ nc 127.0.0.1 5001          # 2-mijoz
+53982: salom hammaga
+men ham shu yerdaman</pre></div>
+  <p>E’tibor bering: bu serverda <b>umumiy holat</b> (mijozlar ro‘yxati) bor, shuning uchun qulf ishlatildi. Mustaqil topshiriqlarda shu holatlar mashinasini xotiradagi navbatlar ustida, sinxronizatsiyasiz va deterministik tarzda modellashtirasiz — keyin uni haqiqiy serverga ko‘chirish oson.</p>
+
+  <h3>Sinov ishlari: avval bashorat, keyin tekshiruv</h3>
+  <div class="w-trials" data-title="Natijani oldindan ayting"><script type="application/json">
+  [{"t":"str yuborish","task":"<pre class=\"code\">s.sendall(\"salom\")</pre>","predict":{"q":"Python 3 da nima bo‘ladi?","o":["Xabar yuboriladi","TypeError: a bytes-like object is required","Bo‘sh xabar yuboriladi","UnicodeError"],"a":1},"result":"<b>TypeError</b>: a bytes-like object is required, not 'str'","why":"Socket faqat baytlar bilan ishlaydi.","more":"<code>s.sendall(\"salom\".encode())</code> yoki <code>b\"salom\"</code>."},
+   {"t":"Portni ikki marta band qilish","task":"<p>5000-portda server ishlab turibdi. Ikkinchi terminalda xuddi shu serverni yana ishga tushirasiz.</p>","predict":{"q":"Nima bo‘ladi?","o":["Ikkalasi ham ishlaydi","OSError: Address already in use","Birinchi server to‘xtaydi","Ikkinchisi 5001-portni oladi"],"a":1},"result":"<b>OSError</b>: [Errno 98] Address already in use","why":"Bitta manzil:port ga odatda faqat bitta tinglovchi socket bog‘lanadi.","more":"Boshqa port tanlang yoki birinchi serverni to‘xtating. SO_REUSEADDR asosan TIME_WAIT holatidagi eski ulanishlar bilan bog‘liq xatoni oldini oladi."},
+   {"t":"Server yo‘q","task":"<pre class=\"code\">socket.create_connection((\"127.0.0.1\", 5999))</pre><p>5999-portda hech narsa ishlamayapti.</p>","predict":{"q":"Natija?","o":["Kutib qoladi","ConnectionRefusedError","b'' qaytaradi","Hech narsa bo‘lmaydi"],"a":1},"result":"<b>ConnectionRefusedError</b>","why":"Yadro SYN ga RST bilan javob beradi — animatsiyadagi «Port yopiq» ssenariysi.","more":"Masofadagi serverda firewall paketni tashlab yuborsa, xato kech keladi — timeout."},
+   {"t":"recv() va katta xabar","task":"<p>Mijoz 100 000 baytli faylni bitta <code>sendall()</code> bilan yubordi. Server <code>data = conn.recv(100000)</code> bir marta chaqirdi.</p>","predict":{"q":"data uzunligi qancha bo‘ladi?","o":["Har doim 100 000","100 000 dan kam bo‘lishi mumkin","Har doim 1024","0"],"a":1},"result":"Ko‘pincha 100 000 dan <b>kam</b> (masalan, 65 483)","why":"recv(n) — «ko‘pi bilan n bayt». Qolgani keyingi recv() larda keladi.","more":"Shuning uchun kerakli uzunlik yig‘ilguncha recv() ni siklda chaqirish kerak — bu freymingning asosi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">Oson → qiyin tartibida 7 ta topshiriq. Har biri haqiqiy serverning bir qismi: <code>recv()</code> o‘rniga <code>input()</code> dan satrlar keladi, <code>send()</code> o‘rniga <code>print()</code>. <code>input()</code> ni taklif matnisiz yozing.</p>
+
+  <div class="w-py" data-title="1. Uzunlik prefiksi bilan kodlash" data-desc="Birinchi qatorda n, keyin n ta xabar. Har bir xabarni «uzunlik:xabar» ko‘rinishida chiqaring (uzunlik — UTF-8 baytlarda!). Oxirida «Jami bayt: X» — barcha kodlangan freymlarning baytlardagi umumiy uzunligi." data-stdin="2\nsalom\ndunyo">
+  <script type="text/plain" class="kod">
+n = int(input())
+jami = 0
+for _ in range(n):
+    xabar = input()
+    # davom ettiring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"2\nsalom\ndunyo","out":"5:salom\n5:dunyo\nJami bayt: 14","nom":"lotin harflari"},{"in":"2\no‘qish\nAssalomu alaykum","out":"8:o‘qish\n16:Assalomu alaykum\nJami bayt: 29","nom":"o‘ belgisi 3 bayt"},{"in":"1\nPING","out":"4:PING\nJami bayt: 6"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+jami = 0
+for _ in range(n):
+    xabar = input()
+    freym = f"{len(xabar.encode('utf-8'))}:{xabar}"
+    print(freym)
+    jami += len(freym.encode('utf-8'))
+print("Jami bayt:", jami)
+  </script></div>
+
+  <div class="w-py" data-title="2. Oqimdan xabarlarni ajratish" data-desc="Birinchi qatorda n, keyin n ta bo‘lak (recv() natijalari, faqat lotin harflari). Bo‘laklarni buferga qo‘shib boring va har bir to‘liq «uzunlik:xabar» freymi uchun «Xabar: …» chiqaring. Oxirida «Qoldiq: X bayt» — buferda qolgan tugallanmagan qism uzunligi." data-stdin="3\n5:sal\nom3:ab\nc11:hello world4:">
+  <script type="text/plain" class="kod">
+n = int(input())
+bufer = ""
+for _ in range(n):
+    bufer += input()
+    # buferdan to‘liq freymlarni ajrating
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\n5:sal\nom3:ab\nc11:hello world4:","out":"Xabar: salom\nXabar: abc\nXabar: hello world\nQoldiq: 2 bayt","nom":"bo‘lingan xabarlar"},{"in":"1\n4:PING4:PONG3:BYE","out":"Xabar: PING\nXabar: PONG\nXabar: BYE\nQoldiq: 0 bayt","nom":"birlashgan xabarlar"},{"in":"3\n1\n0:0123456789\n2:ok","out":"Xabar: 0123456789\nXabar: ok\nQoldiq: 0 bayt","nom":"uzunlik ham bo‘lingan"},{"in":"2\n8:qal\naysa","out":"Qoldiq: 9 bayt","nom":"hali to‘liq emas"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+bufer = ""
+for _ in range(n):
+    bufer += input()
+    while True:
+        i = bufer.find(":")
+        if i == -1:
+            break
+        uz = int(bufer[:i])
+        if len(bufer) < i + 1 + uz:
+            break
+        print("Xabar:", bufer[i + 1:i + 1 + uz])
+        bufer = bufer[i + 1 + uz:]
+print(f"Qoldiq: {len(bufer)} bayt")
+  </script></div>
+
+  <div class="w-py" data-title="3. So‘rov-javob protokoli" data-desc="Har qatorda bitta buyruq (buyruq so‘zi katta-kichik harfga sezgir emas). PING → PONG; ECHO matn → matn (matnsiz bo‘lsa «ERR argument kerak»); ADD a b → yig‘indi (aynan ikkita butun son bo‘lmasa «ERR noto‘g‘ri argument»); UPPER matn → katta harflarda; QUIT → «BYE» va to‘xtash; boshqa → «ERR noma’lum buyruq: BUYRUQ» (buyruq katta harflarda)." data-stdin="PING\nECHO salom dunyo\nADD 2 40\nQUIT">
+  <script type="text/plain" class="kod">
+while True:
+    qator = input()
+    qism = qator.split(" ", 1)
+    buyruq = qism[0].upper()
+    # davom ettiring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"PING\nECHO salom dunyo\nADD 2 40\nQUIT","out":"PONG\nsalom dunyo\n42\nBYE","nom":"asosiy buyruqlar"},{"in":"ping\nUPPER uzum market\nadd 5 x\nFOO bar\nQUIT\nPING","out":"PONG\nUZUM MARKET\nERR noto‘g‘ri argument\nERR noma’lum buyruq: FOO\nBYE","nom":"xatolar va QUIT dan keyingi qator"},{"in":"ECHO\nADD 1\nADD -3 3\nADD 1 2 3\nquit","out":"ERR argument kerak\nERR noto‘g‘ri argument\n0\nERR noto‘g‘ri argument\nBYE","nom":"chegaraviy holatlar"}]</script>
+  <script type="text/plain" class="yechim">
+while True:
+    qator = input()
+    qism = qator.split(" ", 1)
+    buyruq = qism[0].upper()
+    arg = qism[1] if len(qism) > 1 else ""
+    if buyruq == "PING":
+        print("PONG")
+    elif buyruq == "ECHO":
+        print(arg if arg else "ERR argument kerak")
+    elif buyruq == "ADD":
+        s = arg.split()
+        try:
+            if len(s) != 2:
+                raise ValueError
+            print(int(s[0]) + int(s[1]))
+        except ValueError:
+            print("ERR noto‘g‘ri argument")
+    elif buyruq == "UPPER":
+        print(arg.upper() if arg else "ERR argument kerak")
+    elif buyruq == "QUIT":
+        print("BYE")
+        break
+    else:
+        print("ERR noma’lum buyruq:", buyruq)
+  </script></div>
+
+  <div class="w-py" data-title="4. Mini HTTP server mantiqi" data-desc="Birinchi qator — so‘rov qatori (METOD YO‘L VERSIYA), keyin sarlavhalar, bo‘sh qator yoki kirish oxiri bilan tugaydi. Tekshiruv tartibi: so‘rov qatori 3 qismdan iborat bo‘lmasa — 400 «Noto‘g‘ri so‘rov»; Host sarlavhasi yo‘q (nomi registrga sezgir emas) — 400 «Host kerak»; yo‘l / → «Bosh sahifa», /talabalar → «Talabalar ro‘yxati», boshqasi — 404 «Topilmadi»; metod GET emas — 405 «Ruxsat yo‘q». Javob: holat qatori, Content-Length (tana baytlari), Content-Type, bo‘sh qator, tana." data-stdin="GET / HTTP/1.1\nHost: localhost\n">
+  <script type="text/plain" class="kod">
+sorov = input().split()
+sarlavhalar = {}
+while True:
+    try:
+        q = input()
+    except EOFError:
+        break
+    if q == "":
+        break
+    nom, qiymat = q.split(":", 1)
+    sarlavhalar[nom.strip().lower()] = qiymat.strip()
+
+def javob(kod, matn, tana):
+    print(f"HTTP/1.1 {kod} {matn}")
+    print("Content-Length:", len(tana.encode("utf-8")))
+    print("Content-Type: text/plain; charset=utf-8")
+    print()
+    print(tana)
+
+# shu yerdan davom ettiring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"GET / HTTP/1.1\nHost: localhost\n","out":"HTTP/1.1 200 OK\nContent-Length: 11\nContent-Type: text/plain; charset=utf-8\n\nBosh sahifa","nom":"GET /"},{"in":"GET /talabalar HTTP/1.1\nHost: adu.uz\nUser-Agent: curl/8.5\n","out":"HTTP/1.1 200 OK\nContent-Length: 20\nContent-Type: text/plain; charset=utf-8\n\nTalabalar ro‘yxati","nom":"o‘ belgili tana"},{"in":"POST /talabalar HTTP/1.1\nhost: adu.uz\n","out":"HTTP/1.1 405 Method Not Allowed\nContent-Length: 13\nContent-Type: text/plain; charset=utf-8\n\nRuxsat yo‘q","nom":"POST"},{"in":"GET /admin HTTP/1.1\nHost: adu.uz\n","out":"HTTP/1.1 404 Not Found\nContent-Length: 9\nContent-Type: text/plain; charset=utf-8\n\nTopilmadi","nom":"404"},{"in":"GET / HTTP/1.1\nAccept: */*\n","out":"HTTP/1.1 400 Bad Request\nContent-Length: 10\nContent-Type: text/plain; charset=utf-8\n\nHost kerak","nom":"Host yo‘q"},{"in":"SALOM\nHost: x\n","out":"HTTP/1.1 400 Bad Request\nContent-Length: 22\nContent-Type: text/plain; charset=utf-8\n\nNoto‘g‘ri so‘rov","nom":"buzuq so‘rov qatori"}]</script>
+  <script type="text/plain" class="yechim">
+sorov = input().split()
+sarlavhalar = {}
+while True:
+    try:
+        q = input()
+    except EOFError:
+        break
+    if q == "":
+        break
+    nom, qiymat = q.split(":", 1)
+    sarlavhalar[nom.strip().lower()] = qiymat.strip()
+
+def javob(kod, matn, tana):
+    print(f"HTTP/1.1 {kod} {matn}")
+    print("Content-Length:", len(tana.encode("utf-8")))
+    print("Content-Type: text/plain; charset=utf-8")
+    print()
+    print(tana)
+
+sahifalar = {"/": "Bosh sahifa", "/talabalar": "Talabalar ro‘yxati"}
+if len(sorov) != 3:
+    javob(400, "Bad Request", "Noto‘g‘ri so‘rov")
+elif "host" not in sarlavhalar:
+    javob(400, "Bad Request", "Host kerak")
+elif sorov[1] not in sahifalar:
+    javob(404, "Not Found", "Topilmadi")
+elif sorov[0] != "GET":
+    javob(405, "Method Not Allowed", "Ruxsat yo‘q")
+else:
+    javob(200, "OK", sahifalar[sorov[1]])
+  </script></div>
+
+  <div class="w-py" data-title="5. TCP mijoz holatlar mashinasi" data-desc="Bitta qatorda probel bilan ajratilgan hodisalar: connect, synack, rst, close, ack, fin, timeout. Mijoz CLOSED holatidan boshlaydi. Har bir o‘tishni «ESKI -> YANGI» ko‘rinishida chiqaring. Holatda kutilmagan hodisa kelsa — «XATO: HOLAT holatida hodisa kutilmagan» va to‘xtang. Oxirida «Yakuniy holat: …»." data-stdin="connect synack close ack fin timeout">
+  <script type="text/plain" class="kod">
+otish = {
+    ("CLOSED", "connect"): "SYN_SENT",
+    ("SYN_SENT", "synack"): "ESTABLISHED",
+    # qolgan o‘tishlarni animatsiya bo‘yicha qo‘shing:
+    # SYN_SENT+rst, ESTABLISHED+close, ESTABLISHED+fin, FIN_WAIT_1+ack,
+    # FIN_WAIT_2+fin, TIME_WAIT+timeout, CLOSE_WAIT+close, LAST_ACK+ack
+}
+holat = "CLOSED"
+for h in input().split():
+    pass  # davom ettiring
+print("Yakuniy holat:", holat)
+  </script>
+  <script type="application/json" class="testlar">[{"in":"connect synack close ack fin timeout","out":"CLOSED -> SYN_SENT\nSYN_SENT -> ESTABLISHED\nESTABLISHED -> FIN_WAIT_1\nFIN_WAIT_1 -> FIN_WAIT_2\nFIN_WAIT_2 -> TIME_WAIT\nTIME_WAIT -> CLOSED\nYakuniy holat: CLOSED","nom":"faol yopish"},{"in":"connect rst","out":"CLOSED -> SYN_SENT\nSYN_SENT -> CLOSED\nYakuniy holat: CLOSED","nom":"port yopiq"},{"in":"connect synack fin close ack","out":"CLOSED -> SYN_SENT\nSYN_SENT -> ESTABLISHED\nESTABLISHED -> CLOSE_WAIT\nCLOSE_WAIT -> LAST_ACK\nLAST_ACK -> CLOSED\nYakuniy holat: CLOSED","nom":"passiv yopish"},{"in":"connect fin synack","out":"CLOSED -> SYN_SENT\nXATO: SYN_SENT holatida fin kutilmagan\nYakuniy holat: SYN_SENT","nom":"noto‘g‘ri hodisa"}]</script>
+  <script type="text/plain" class="yechim">
+otish = {
+    ("CLOSED", "connect"): "SYN_SENT",
+    ("SYN_SENT", "synack"): "ESTABLISHED",
+    ("SYN_SENT", "rst"): "CLOSED",
+    ("ESTABLISHED", "close"): "FIN_WAIT_1",
+    ("ESTABLISHED", "fin"): "CLOSE_WAIT",
+    ("FIN_WAIT_1", "ack"): "FIN_WAIT_2",
+    ("FIN_WAIT_2", "fin"): "TIME_WAIT",
+    ("TIME_WAIT", "timeout"): "CLOSED",
+    ("CLOSE_WAIT", "close"): "LAST_ACK",
+    ("LAST_ACK", "ack"): "CLOSED",
+}
+holat = "CLOSED"
+for h in input().split():
+    yangi = otish.get((holat, h))
+    if yangi is None:
+        print(f"XATO: {holat} holatida {h} kutilmagan")
+        break
+    print(holat, "->", yangi)
+    holat = yangi
+print("Yakuniy holat:", holat)
+  </script></div>
+
+  <div class="w-py" data-title="6. Xonali chat: navbatlar ustida" data-desc="Birinchi qatorda n, keyin n ta hodisa: «JOIN user xona», «SAY user matn», «LEAVE user». Har foydalanuvchining kiruvchi navbati (inbox) bor. JOIN: xonadagi boshqalarga «* user xonaga kirdi» (avval boshqa xonada bo‘lsa, eski xonadagilarga «* user chiqdi»). SAY: xonadagi boshqalarga «[xona] user: matn»; xonada bo‘lmasa — o‘ziga «! avval xonaga kiring». LEAVE: xonadagi boshqalarga «* user chiqdi». Oxirida birinchi uchragan tartibda: «user (k): x1 | x2» yoki «user (0): -»." data-stdin="5\nJOIN ali 101\nJOIN vali 101\nSAY ali salom\nSAY guli hey\nLEAVE vali">
+  <script type="text/plain" class="kod">
+from collections import deque
+
+xona = {}      # user -> xona nomi
+inbox = {}     # user -> deque
+
+def yetkaz(kimga, xabar):
+    inbox[kimga].append(xabar)
+
+n = int(input())
+for _ in range(n):
+    qism = input().split(" ", 2)
+    # davom ettiring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"5\nJOIN ali 101\nJOIN vali 101\nSAY ali salom\nSAY guli hey\nLEAVE vali","out":"ali (2): * vali xonaga kirdi | * vali chiqdi\nvali (1): [101] ali: salom\nguli (1): ! avval xonaga kiring","nom":"asosiy"},{"in":"6\nJOIN a lab\nJOIN b lab\nJOIN c kino\nJOIN b kino\nSAY b bugun film bor\nSAY a yolg‘izman","out":"a (2): * b xonaga kirdi | * b chiqdi\nb (0): -\nc (2): * b xonaga kirdi | [kino] b: bugun film bor","nom":"xona almashtirish"},{"in":"3\nSAY x salom\nLEAVE x\nJOIN x 1","out":"x (1): ! avval xonaga kiring","nom":"bo‘sh xona"}]</script>
+  <script type="text/plain" class="yechim">
+from collections import deque
+
+xona = {}
+inbox = {}
+
+def yetkaz(kimga, xabar):
+    inbox[kimga].append(xabar)
+
+def boshqalar(user, x):
+    return [u for u in xona if xona[u] == x and u != user]
+
+n = int(input())
+for _ in range(n):
+    qism = input().split(" ", 2)
+    cmd, user = qism[0], qism[1]
+    if user not in inbox:
+        inbox[user] = deque()
+    if cmd == "JOIN":
+        if user in xona:
+            for u in boshqalar(user, xona[user]):
+                yetkaz(u, f"* {user} chiqdi")
+        xona[user] = qism[2]
+        for u in boshqalar(user, qism[2]):
+            yetkaz(u, f"* {user} xonaga kirdi")
+    elif cmd == "SAY":
+        if user not in xona:
+            yetkaz(user, "! avval xonaga kiring")
+        else:
+            for u in boshqalar(user, xona[user]):
+                yetkaz(u, f"[{xona[user]}] {user}: {qism[2]}")
+    elif cmd == "LEAVE":
+        if user in xona:
+            for u in boshqalar(user, xona[user]):
+                yetkaz(u, f"* {user} chiqdi")
+            del xona[user]
+for user, q in inbox.items():
+    print(f"{user} ({len(q)}): " + (" | ".join(q) if q else "-"))
+  </script></div>
+
+  <div class="w-py" data-title="7. ss natijasini tahlil qilish" data-desc="Birinchi qatorda n, keyin n ta qator: «HOLAT lokal_manzil:port qarshi_manzil:port». Chiqaring: «Tinglayotgan portlar: 22, 80» (LISTEN qatorlaridagi lokal portlar, o‘sish tartibida, takrorsiz; bo‘lmasa «yo‘q»); keyin har bir holat soni holat nomi bo‘yicha alifbo tartibida «HOLAT: k»; oxirida ESTAB ulanishlari eng ko‘p bo‘lgan qarshi IP: «Eng faol mijoz: IP (k ulanish)» (teng bo‘lsa — alifbo bo‘yicha kichigi; ESTAB bo‘lmasa — «Eng faol mijoz: yo‘q»)." data-stdin="5\nLISTEN 0.0.0.0:22 0.0.0.0:*\nLISTEN 0.0.0.0:80 0.0.0.0:*\nESTAB 192.168.1.10:22 10.0.0.5:51544\nESTAB 192.168.1.10:80 10.0.0.5:51600\nTIME-WAIT 192.168.1.10:80 10.0.0.9:50122">
+  <script type="text/plain" class="kod">
+n = int(input())
+for _ in range(n):
+    holat, lokal, qarshi = input().split()
+    ip, port = lokal.rsplit(":", 1)
+    # davom ettiring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"5\nLISTEN 0.0.0.0:22 0.0.0.0:*\nLISTEN 0.0.0.0:80 0.0.0.0:*\nESTAB 192.168.1.10:22 10.0.0.5:51544\nESTAB 192.168.1.10:80 10.0.0.5:51600\nTIME-WAIT 192.168.1.10:80 10.0.0.9:50122","out":"Tinglayotgan portlar: 22, 80\nESTAB: 2\nLISTEN: 2\nTIME-WAIT: 1\nEng faol mijoz: 10.0.0.5 (2 ulanish)","nom":"oddiy server"},{"in":"6\nLISTEN 0.0.0.0:5000 0.0.0.0:*\nLISTEN 127.0.0.1:631 0.0.0.0:*\nLISTEN 0.0.0.0:5000 0.0.0.0:*\nESTAB 127.0.0.1:5000 127.0.0.1:53814\nESTAB 10.0.0.2:5000 10.0.0.30:40001\nSYN-RECV 10.0.0.2:5000 10.0.0.31:40100","out":"Tinglayotgan portlar: 631, 5000\nESTAB: 2\nLISTEN: 3\nSYN-RECV: 1\nEng faol mijoz: 10.0.0.30 (1 ulanish)","nom":"son tartibi va teng holat"},{"in":"2\nTIME-WAIT 10.0.0.2:443 10.0.0.7:50000\nCLOSE-WAIT 10.0.0.2:443 10.0.0.8:50001","out":"Tinglayotgan portlar: yo‘q\nCLOSE-WAIT: 1\nTIME-WAIT: 1\nEng faol mijoz: yo‘q","nom":"tinglovchisiz"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+portlar = set()
+holatlar = {}
+mijoz = {}
+for _ in range(n):
+    holat, lokal, qarshi = input().split()
+    ip, port = lokal.rsplit(":", 1)
+    holatlar[holat] = holatlar.get(holat, 0) + 1
+    if holat == "LISTEN":
+        portlar.add(int(port))
+    if holat == "ESTAB":
+        qip = qarshi.rsplit(":", 1)[0]
+        mijoz[qip] = mijoz.get(qip, 0) + 1
+print("Tinglayotgan portlar:", ", ".join(map(str, sorted(portlar))) if portlar else "yo‘q")
+for h in sorted(holatlar):
+    print(f"{h}: {holatlar[h]}")
+if mijoz:
+    eng = sorted(mijoz.items(), key=lambda p: (-p[1], p[0]))[0]
+    print(f"Eng faol mijoz: {eng[0]} ({eng[1]} ulanish)")
+else:
+    print("Eng faol mijoz: yo‘q")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td>«Bitta recv() = bitta xabar» deb hisoblash</td><td>Xabarlar birlashadi yoki bo‘linadi, protokol buziladi</td><td>Freyming: ajratuvchi yoki uzunlik prefiksi + buferda yig‘ish</td></tr>
+    <tr><td><code>send(matn)</code> — str yuborish</td><td>TypeError</td><td><code>sendall(matn.encode())</code></td></tr>
+    <tr><td><code>send()</code> natijasini tekshirmaslik</td><td>Xabarning bir qismi yuborilmay qoladi</td><td><code>sendall()</code> ishlating</td></tr>
+    <tr><td>Uzunlikni belgilarda hisoblash</td><td>O‘zbekcha ‘ yoki kirill harflarida uzunlik mos kelmaydi</td><td><code>len(matn.encode("utf-8"))</code></td></tr>
+    <tr><td>Serverni <code>127.0.0.1</code> ga bog‘lash va boshqa kompyuterdan ulanishga urinish</td><td>Tashqaridan ulanib bo‘lmaydi</td><td>Barcha interfeyslar uchun <code>0.0.0.0</code> (va firewall’da portni oching)</td></tr>
+    <tr><td><code>recv()</code> dan <code>b''</code> kelganini tekshirmaslik</td><td>Cheksiz sikl, 100% CPU</td><td><code>if not data: break</code></td></tr>
+    <tr><td>Socketni yopmaslik</td><td>Fayl deskriptorlari tugaydi, CLOSE_WAIT lar to‘planadi</td><td><code>with socket… as s:</code> yoki <code>finally: s.close()</code></td></tr>
+  </tbody></table></div>
+  <div class="w-py" data-bug data-title="Bug hunt: netstring dekoderi" data-desc="Netstring formati: «uzunlik:matn,» (oxirida vergul). Bitta qatorda bir nechta netstring keladi; har bir matnni alohida qatorda chiqaring, vergul joyida bo‘lmasa «XATO: vergul yo‘q» va to‘xtang. Dasturda 3 ta xato bor." data-stdin="5:salom,3:abc,">
+  <script type="text/plain" class="kod">
+s = input()
+i = 0
+while i < len(s):
+    j = s.find(":", i)
+    uz = int(s[i:j])
+    soz = s[j:j + uz]
+    if s[j + uz] != ",":
+        print("XATO: vergul yo‘q")
+        break
+    print(soz)
+    i = j + uz
+  </script>
+  <script type="application/json" class="testlar">[{"in":"5:salom,3:abc,","out":"salom\nabc"},{"in":"11:hello world,2:ok,","out":"hello world\nok"},{"in":"4:PING,4:PONG","out":"PING\nXATO: vergul yo‘q","nom":"oxirgi vergul yo‘q"},{"in":"3:abcd,","out":"XATO: vergul yo‘q","nom":"uzunlik noto‘g‘ri"}]</script>
+  <script type="text/plain" class="yechim">
+s = input()
+i = 0
+while i < len(s):
+    j = s.find(":", i)
+    uz = int(s[i:j])
+    soz = s[j + 1:j + 1 + uz]
+    if j + 1 + uz >= len(s) or s[j + 1 + uz] != ",":
+        print("XATO: vergul yo‘q")
+        break
+    print(soz)
+    i = j + 2 + uz
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: mini-Telegram serveri</h3>
+    <p>Bir nechta mijoz bitta serverga ulangan. Server har bir mijoz uchun alohida <b>bufer</b> yuritadi (bo‘laklar «uzunlik:yuklama» freymlari, faqat lotin harflari). Birinchi qatorda n, keyin n ta qator: <code>mijoz_id bo‘lak</code>. To‘liq freym yig‘ilganda yuklama buyruq sifatida bajariladi:</p>
+    <ul>
+      <li><code>NICK nom</code>: mijozda nik bor bo‘lsa — o‘ziga <code>ERR nick bor</code>; nom band — <code>ERR band: nom</code>; aks holda o‘ziga <code>OK nom</code>, nikli boshqa mijozlarga <code>* nom qo‘shildi</code>.</li>
+      <li><code>MSG matn</code>: niksiz mijozga — <code>ERR avval NICK</code>; aks holda nikli boshqa mijozlarga <code>nom: matn</code>.</li>
+      <li><code>QUIT</code>: o‘ziga <code>BYE</code>; nik bo‘lsa, nikli boshqalarga <code>* nom chiqdi</code>. Shundan keyin bu mijozning barcha keyingi ma’lumotlari (hatto shu bo‘lakning qolgani ham) e’tiborsiz qoldiriladi.</li>
+      <li>Boshqa yuklama — o‘ziga <code>ERR noma’lum</code>.</li>
+    </ul>
+    <p>Oxirida mijozlar birinchi uchragan tartibida: <code>id: x1 | x2 | …</code> yoki <code>id: -</code>. <span class="xp">+60 XP</span></p>
+    <div class="w-py" data-title="Mini-Telegram serveri" data-rows="18" data-stdin="7\nc1 8:NICK ali\nc2 9:NICK vali\nc1 9:MSG sa\nc1 lom\nc3 8:MSG test\nc3 9:NICK vali\nc2 4:QUIT">
+    <script type="text/plain" class="kod">
+from collections import deque
+
+bufer = {}     # id -> to‘planmagan baytlar
+nik = {}       # id -> nik
+inbox = {}     # id -> deque
+uzildi = set()
+
+def ishlov(cid, yuklama):
+    pass  # buyruqlarni shu yerda bajaring
+
+n = int(input())
+for _ in range(n):
+    cid, bolak = input().split(" ", 1)
+    # bufer, freymlarni ajratish, ishlov(...)
+
+for cid, q in inbox.items():
+    print(f"{cid}: " + (" | ".join(q) if q else "-"))
+    </script>
+    <script type="application/json" class="testlar">[{"in":"7\nc1 8:NICK ali\nc2 9:NICK vali\nc1 9:MSG sa\nc1 lom\nc3 8:MSG test\nc3 9:NICK vali\nc2 4:QUIT","out":"c1: OK ali | * vali qo‘shildi | * vali chiqdi\nc2: OK vali | ali: salom | BYE\nc3: ERR avval NICK | ERR band: vali","nom":"asosiy ssenariy"},{"in":"6\na 8:NICK bob6:MSG hi1\nb 8:NICK ann\na 0:MSG salom!\nb 5:HELLO\na 4:QUIT8:NICK zed\na 8:NICK zed","out":"a: OK bob | * ann qo‘shildi | BYE\nb: OK ann | bob: salom! | ERR noma’lum | * bob chiqdi","nom":"birlashgan freymlar va QUIT"},{"in":"4\nx 8:NICK max\nx 8:NICK mix\ny 4:QUIT\nz 6:MSG yo","out":"x: OK max | ERR nick bor\ny: BYE\nz: ERR avval NICK","nom":"chegaraviy holatlar"}]</script>
+    <script type="text/plain" class="yechim">
+from collections import deque
+
+bufer = {}
+nik = {}
+inbox = {}
+uzildi = set()
+
+def nikli_boshqalar(cid):
+    return [c for c in inbox if c != cid and c in nik and c not in uzildi]
+
+def ishlov(cid, yuklama):
+    q = yuklama.split(" ", 1)
+    cmd = q[0]
+    if cmd == "NICK":
+        nom = q[1]
+        if cid in nik:
+            inbox[cid].append("ERR nick bor")
+        elif nom in nik.values():
+            inbox[cid].append(f"ERR band: {nom}")
+        else:
+            nik[cid] = nom
+            inbox[cid].append(f"OK {nom}")
+            for c in nikli_boshqalar(cid):
+                inbox[c].append(f"* {nom} qo‘shildi")
+    elif cmd == "MSG":
+        if cid not in nik:
+            inbox[cid].append("ERR avval NICK")
+        else:
+            for c in nikli_boshqalar(cid):
+                inbox[c].append(f"{nik[cid]}: {q[1]}")
+    elif cmd == "QUIT":
+        inbox[cid].append("BYE")
+        if cid in nik:
+            for c in nikli_boshqalar(cid):
+                inbox[c].append(f"* {nik[cid]} chiqdi")
+            del nik[cid]
+        uzildi.add(cid)
+    else:
+        inbox[cid].append("ERR noma’lum")
+
+n = int(input())
+for _ in range(n):
+    cid, bolak = input().split(" ", 1)
+    if cid not in inbox:
+        inbox[cid] = deque()
+        bufer[cid] = ""
+    if cid in uzildi:
+        continue
+    bufer[cid] += bolak
+    while cid not in uzildi:
+        b = bufer[cid]
+        i = b.find(":")
+        if i == -1:
+            break
+        uz = int(b[:i])
+        if len(b) < i + 1 + uz:
+            break
+        bufer[cid] = b[i + 1 + uz:]
+        ishlov(cid, b[i + 1:i + 1 + uz])
+
+for cid, q in inbox.items():
+    print(f"{cid}: " + (" | ".join(q) if q else "-"))
+    </script></div>
+    <p><b>Haqiqiy serverga ko‘chirish:</b> <code>input()</code> o‘rniga har bir mijoz socketidan <code>recv()</code>, <code>inbox[c].append(x)</code> o‘rniga <code>sock.sendall(freym(x))</code> yoziladi; holat (bufer, nik) xuddi shunday qoladi.</p>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"Serverda chaqiruvlarning to‘g‘ri tartibi qaysi?","o":["socket → bind → listen → accept → recv/send → close","socket → connect → listen → accept","bind → socket → accept → listen","socket → accept → bind → listen"],"a":0,"e":"Mijozda esa: socket → connect → send/recv → close."},
+   {"q":"Qo‘l siqishning to‘g‘ri ketma-ketligi?","o":["SYN → SYN+ACK → ACK","SYN → ACK → FIN","ACK → SYN → SYN+ACK","FIN → ACK → SYN"],"a":0,"e":"Shundan so‘ng ikkala tomon ESTABLISHED."},
+   {"q":"Faol yopuvchi tomon (birinchi close() chaqirgan) qaysi holatda bir muddat kutadi?","o":["TIME_WAIT","CLOSE_WAIT","LAST_ACK","SYN_RCVD"],"a":0,"e":"Kechikkan paketlar yangi ulanishni chalkashtirmasligi uchun."},
+   {"q":"«5:salom3:abc» oqimidan nechta to‘liq xabar ajraladi va qoldiq qancha?","o":["2 ta xabar, qoldiq 0","1 ta xabar, qoldiq 5","2 ta xabar, qoldiq 1","Ajratib bo‘lmaydi"],"a":0,"e":"salom va abc — ikkalasi to‘liq."},
+   {"q":"UDP ning TCP dan farqi qaysi?","o":["Xabar (datagram) chegaralari saqlanadi, lekin yetkazish kafolatlanmaydi","Ulanish o‘rnatadi va tartibni kafolatlaydi","Faqat lokal tarmoqda ishlaydi","Port ishlatmaydi"],"a":0,"e":"UDP — ulanishsiz, kafolatsiz, lekin datagramlar alohida."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Socket nima va u OT bilan qanday bog‘liq?</summary><p>Tarmoq aloqasi uchun OT yadrosi beradigan uch nuqta (endpoint). Dastur tizim chaqiruvlari orqali u bilan ishlaydi; TCP/IP steki, buferlar, qayta yuborish yadroda bajariladi. Unix’da socket fayl deskriptori bilan ifodalanadi.</p></details>
+    <details class="qa"><summary>Server va mijozdagi socket chaqiruvlari ketma-ketligini ayting.</summary><p>Server: socket → bind → listen → accept → recv/send → close. Mijoz: socket → connect → send/recv → close.</p></details>
+    <details class="qa"><summary>accept() nima qaytaradi va nega yangi socket kerak?</summary><p>(yangi_socket, mijoz_manzili). Tinglovchi socket yangi ulanishlarni kutishda davom etadi, har bir mijoz bilan alohida socket orqali gaplashiladi.</p></details>
+    <details class="qa"><summary>3 tomonlama qo‘l siqish va ulanishni yopish jarayonini holatlar bilan tushuntiring.</summary><p>SYN (mijoz SYN_SENT) → SYN+ACK (server SYN_RCVD) → ACK (ikkalasi ESTABLISHED). Yopish: FIN → ACK → FIN → ACK; faol yopuvchi FIN_WAIT_1 → FIN_WAIT_2 → TIME_WAIT → CLOSED, passiv yopuvchi CLOSE_WAIT → LAST_ACK → CLOSED.</p></details>
+    <details class="qa"><summary>Nima uchun TCP da freyming kerak? Usullarini ayting.</summary><p>TCP xabar chegaralarini saqlamaydi — bayt oqimi. Usullar: ajratuvchi belgi (\n), uzunlik prefiksi, sarlavha + Content-Length (HTTP), qat’iy uzunlik.</p></details>
+    <details class="qa"><summary>ConnectionRefusedError va timeout farqi nimada?</summary><p>Refused — masofadagi yadro RST bilan javob berdi (portda hech kim tinglamayapti). Timeout — umuman javob yo‘q (firewall paketni tashlab yubormoqda yoki xost mavjud emas).</p></details>
+    <details class="qa"><summary>Ko‘p mijozli serverni qanday qurish mumkin?</summary><p>Har mijozga alohida oqim (threading) yoki jarayon; yoki bitta oqimda select/poll/epoll, asyncio bilan ko‘p socketni kuzatish. Umumiy holat bo‘lsa — sinxronizatsiya (qulf).</p></details>
+    <details class="qa"><summary>ss -tanp natijasidagi LISTEN, ESTAB va TIME-WAIT qatorlari nimani bildiradi?</summary><p>LISTEN — tinglovchi socket (server), ESTAB — faol ulanish, TIME-WAIT — faol yopilgan va kutish davridagi ulanish. Process ustuni qaysi jarayon va fd ekanini ko‘rsatadi.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Distribyutilangan OT’lar (kirish)»</b> (6 soat). Taqsimlangan tizimning asosi — tarmoq orqali xabar almashuvchi jarayonlar. Variantingiz bo‘yicha <b>haqiqiy</b> socket ilovasini (server va mijoz) kompyuteringizda yozing, protokolini hujjatlashtiring va ishlashini ikki (yoki undan ko‘p) terminalda ko‘rsating.</p>
+  <ol class="num-list">
+    <li>Protokol tavsifi: xabar formati, freyming usuli, buyruqlar va xato javoblari jadvali.</li>
+    <li>Kod: server (ko‘p mijozli — threading yoki asyncio) va mijoz; socketlar to‘g‘ri yopilsin.</li>
+    <li>Sinov: kamida 3 ta ssenariy (oddiy, xato, ulanish uzilishi) ekran rasmlari va <code>ss</code>/<code>netstat</code> natijasi.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Kalkulyator serveri: ADD/SUB/MUL/DIV buyruqlari, nolga bo‘lish xatosi, qatorli freyming.",
+   "Fayl uzatish: mijoz faylni uzunlik prefiksi bilan yuboradi, server saqlaydi va SHA-256 yig‘indisini qaytaradi.",
+   "Guruh chati: NICK, MSG, LIST (onlayn foydalanuvchilar), QUIT; threading bilan.",
+   "Viktorina serveri: savol yuboradi, javobni tekshiradi, ballarni hisoblaydi; bir nechta o‘yinchi.",
+   "Kalit-qiymat ombori (mini-Redis): SET, GET, DEL, KEYS; ma’lumotlar xotirada.",
+   "Valyuta kursi xizmati: mijoz valyuta kodini yuboradi, server kursni qaytaradi; noma’lum kod — xato.",
+   "Talabalar davomati: o‘qituvchi mijozi guruhni ochadi, talabalar mijozi «keldim» yuboradi, server ro‘yxat yuritadi.",
+   "UDP va TCP taqqoslash: bir xil echo xizmatini ikkala protokolda yozib, 1000 ta xabar yuborish vaqtini o‘lchang.",
+   "Mini HTTP server: socket ustida GET / va /vaqt sahifalari, 404; brauzer bilan sinov.",
+   "Ping-pong o‘lchovchi: mijoz 100 marta PING yuboradi, o‘rtacha javob vaqtini (RTT) hisoblaydi.",
+   "Navbat xizmati (mini message broker): PUBLISH kanal xabar, SUBSCRIBE kanal; obunachilarga tarqatish.",
+   "asyncio chat serveri: threading o‘rniga asyncio.start_server bilan; 3 mijozda sinov."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Server va mijoz haqiqiy tarmoqda ishlaydi, protokol to‘g‘ri bajariladi</td><td>2</td></tr>
+    <tr><td>Freyming to‘g‘ri tanlangan va amalga oshirilgan, xatolar qayta ishlanadi</td><td>1</td></tr>
+    <tr><td>Protokol hujjati (xabar formati, buyruqlar, xato kodlari jadvali)</td><td>1</td></tr>
+    <tr><td>Sinov ssenariylari, ss/netstat natijasi va xulosa</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Socket</b>OT yadrosi beradigan tarmoq «uchi»; Unix’da — fayl deskriptori.</div>
+    <div><b>Tartib</b>Server: socket → bind → listen → accept; mijoz: socket → connect. Keyin send/recv, oxirida close.</div>
+    <div><b>Qo‘l siqish</b>SYN → SYN+ACK → ACK; yopish: FIN/ACK ikki marta, faol yopuvchi TIME_WAIT da kutadi.</div>
+    <div><b>Bayt oqimi</b>TCP xabar chegaralarini saqlamaydi — freyming shart: \n, uzunlik prefiksi, Content-Length.</div>
+    <div><b>Baytlar</b>send/recv faqat bytes; uzunlik — UTF-8 baytlarda.</div>
+    <div><b>Protokol</b>Buyruqlar, javoblar va xatolar aniq kelishilgan bo‘lishi kerak — bu protokol mantiqi.</div>
+    <div><b>Ko‘p mijoz</b>Oqimlar yoki select/asyncio; umumiy holat — qulf bilan himoya.</div>
+    <div><b>Diagnostika</b>ss/netstat: LISTEN, ESTAB, TIME-WAIT; ConnectionRefused — RST, timeout — javob yo‘q.</div>
+  </div>
+</section>

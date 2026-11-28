@@ -1,0 +1,759 @@
+<!--meta
+{
+  "lead": "Kursning so‘nggi laboratoriyasi — haqiqiy tizim administratori kunining eng mas’uliyatli ishi: <b>eski tizimni yangisiga ko‘chirish</b>. Inventarizatsiya qilamiz, moslikni tekshiramiz, ma’lumotni nazorat yig‘indisi bilan ko‘chiramiz, <b>rollback rejasi</b>ni yozamiz va <b>migratsiya rejalashtiruvchisi</b>da «cutover kechasi»ni o‘ynab ko‘ramiz. Oxirida butun kurs ko‘nikmalarini birlashtiruvchi yakuniy loyiha sizni kutadi.",
+  "goals": [
+    "eski (legacy) tizimni almashtirish zaruratini EOL, xavfsizlik va moslik nuqtai nazaridan asoslay olasiz",
+    "Linux va Windows’da xizmatlar, paketlar, foydalanuvchilar va ma’lumotlar inventarizatsiyasini o‘tkaza olasiz",
+    "moslik matritsasini tuzib, har bir ilova uchun strategiya (yangilash, almashtirish, virtualizatsiya, konteyner) tanlay olasiz",
+    "ma’lumotni rsync/robocopy bilan ko‘chirib, sha256 manifest yordamida yaxlitligini isbotlay olasiz",
+    "Go/No-Go mezonlari, migratsiya oynasi va rollback rejasini tuzib, cutover’ni boshqara olasiz",
+    "Python’da inventar tahlilchisi, manifest solishtiruvchi, bog‘liqliklar tartiblovchi va rollback qaror mashinasini yoza olasiz",
+    "kurs davomida egallangan ko‘nikmalarni yakuniy loyihada birlashtira olasiz"
+  ],
+  "z": "Rejasiz migratsiya — halokat",
+  "pyto": "Migratsiyaning oltin qoidasi: <b>orqaga qaytish yo‘li sinab ko‘rilmagan bo‘lsa, oldinga qadam qo‘ymang</b>. Zaxira bor-u, undan tiklab ko‘rilmagan bo‘lsa — demak zaxira yo‘q. Snapshot, tiklash sinovi va aniq rollback mezonlari — sizning xavfsizlik kamaringiz."
+}
+-->
+<div class="hook"><b class="q">Kollej serveri 2018-yildan beri «tegilmasin, ishlayapti» degan qog‘oz bilan turibdi. Uni qanday qilib bir kechada, hech narsa yo‘qotmay yangilash mumkin?</b><p>Tasavvur qiling: baholar sayti eski PHP’da, baza eski MySQL’da, umumiy hujjatlar 250 GB, har kecha Python 2 skripti zaxira oladi. OT’ning qo‘llab-quvvatlash muddati allaqachon tugagan — xavfsizlik yamoqlari kelmaydi. Direktor «dushanba kuni hammasi yangi serverda ishlasin» dedi. Shoshilib «hammasini ko‘chirib tashlaymiz» desangiz — dushanba ertalab o‘qituvchilar «????» ko‘rinishidagi baholarni ko‘radi. Bugun buni professional tarzda: reja, tekshiruv va zaxira yo‘li bilan qilishni o‘rganamiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="10 ta atama"><script type="application/json">
+  [
+   {"t":"Eski (legacy) tizim","d":"Hali ishlayotgan, lekin eskirgan texnologiyadagi tizim: qo‘llab-quvvatlanmaydigan OT, eski kutubxonalar, hujjatsiz skriptlar. Uni o‘chirish xavfli, qoldirish — undan ham xavfli."},
+   {"t":"EOL (End of Life)","d":"Ishlab chiqaruvchi mahsulotni qo‘llab-quvvatlashni to‘xtatgan sana: xavfsizlik yangilanishlari chiqmaydi. Masalan, Windows 7 — 2020-yil 14-yanvar, Windows 10 — 2025-yil 14-oktabr."},
+   {"t":"Migratsiya","d":"Ilovalar, ma’lumotlar va sozlamalarni eski platformadan yangisiga rejali ko‘chirish jarayoni."},
+   {"t":"Inventarizatsiya","d":"Eski tizimda NIMA borligini to‘liq ro‘yxatga olish: OT versiyasi, paketlar, xizmatlar, portlar, cron vazifalari, foydalanuvchilar, ma’lumot hajmi, bog‘liqliklar."},
+   {"t":"Moslik matritsasi","d":"Har bir ilova/komponent uchun: hozirgi versiya, yangi OT’da ishlaydimi, nima qilish kerak (yangilash, almashtirish, VM, konteyner)."},
+   {"t":"In-place va side-by-side","d":"In-place — OT’ni joyida yangilash (do-release-upgrade, Windows Setup). Side-by-side — yangi tizimni yonida toza o‘rnatib, ma’lumotni ko‘chirish (xavfsizroq, rollback oson)."},
+   {"t":"Cutover","d":"Foydalanuvchilar eski tizimdan yangisiga o‘tkaziladigan aniq vaqt oralig‘i (migratsiya oynasi), odatda tun yoki dam olish kuni."},
+   {"t":"Rollback rejasi","d":"Muammo chiqsa, eski holatga qanday, qancha vaqtda va qaysi mezon bo‘yicha qaytish rejasi: snapshot, zaxira, DNS’ni qaytarish."},
+   {"t":"RPO va RTO","d":"RPO — qancha ma’lumot yo‘qotishga rozimiz (masalan, oxirgi 1 soat). RTO — tizim qancha vaqtda tiklanishi kerak (masalan, 2 soat)."},
+   {"t":"Smoke test","d":"Cutover’dan keyingi tezkor asosiy tekshiruvlar: tizimga kirish, asosiy amal (baho qo‘yish), hisobot. O‘tmasa — rollback."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ish tartibi" data-sub="Laboratoriya">
+  <h2>Laboratoriya ishi haqida</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Ish maqsadi</h4><p style="margin:0">Eski operatsion tizimda ishlayotgan xizmat va ma’lumotlarni yangi OT’ga xavfsiz ko‘chirish amaliyotini o‘zlashtirish: inventarizatsiya, moslik tahlili, migratsiya strategiyasini tanlash, ma’lumotni yaxlitligini tekshirib ko‘chirish, cutover va rollback rejasini tuzish hamda natijani hujjatlashtirish; kurs davomida olingan bilimlarni yakuniy loyihada birlashtirish.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">VirtualBox (4-laboratoriya) va ikki VM: «eski» — Ubuntu 20.04 (yoki o‘qituvchi bergan obraz), «yangi» — Ubuntu 24.04 LTS. Paketlar: <code>rsync</code>, <code>coreutils</code> (sha256sum), <code>openssh-server</code> (11-laboratoriya). Windows qismi uchun: PowerShell, <code>robocopy</code>; ixtiyoriy — Sysinternals Disk2vhd (P2V), Windows ADK’dagi USMT. Python 3.</p></div>
+  </div>
+  <h3>Bajarish tartibi</h3>
+  <ol class="num-list">
+    <li>Nazariy eslatma: strategiyalar va migratsiya bosqichlari (10 daqiqa).</li>
+    <li>«Eski» VM’da inventarizatsiya buyruqlarini bajarib, natijalarni faylga saqlang (15 daqiqa).</li>
+    <li>Moslik matritsasini to‘ldiring va migratsiya rejalashtiruvchisida rejani tuzib, cutover kechasini simulyatsiya qiling (20 daqiqa).</li>
+    <li>«Eski» VM’dan «yangi» VM’ga ma’lumotni rsync bilan ko‘chiring va sha256 manifest bilan tekshiring; ko‘chirishdan oldin snapshot oling (25 daqiqa).</li>
+    <li>Python’dagi mustaqil topshiriqlar va Boss level — rollback qaror mashinasini bajaring.</li>
+    <li>Yakuniy loyiha rejasini tuzing va hisobotni Discord’dagi dars postiga yuboring.</li>
+  </ol>
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Titul; «eski» tizim inventarizatsiyasi: OT versiyasi, xizmatlar, ochiq portlar, cron, disk hajmi (jadval yoki fayl)</li>
+    <li data-pts="1">Moslik matritsasi: kamida 5 ta komponent va har biri uchun strategiya</li>
+    <li data-pts="1">Snapshot olingani, rsync buyrug‘i va <code>sha256sum -c</code> natijasi «OK» (ekran rasmlari)</li>
+    <li data-pts="1">Cutover rejasi: vaqt jadvali, Go/No-Go va rollback mezonlari, smoke testlar ro‘yxati; rejalashtiruvchidagi yakuniy ball</li>
+    <li data-pts="1">Xulosa: qaysi xavf eng katta bo‘ldi va uni qanday kamaytirdingiz (5–7 gap)</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <p>Eski tizimni almashtirishga uchta sabab undaydi: <b>xavfsizlik</b> (EOL’dan keyin teshiklar yopilmaydi — 12-ma’ruza), <b>moslik</b> (yangi qurilma drayverlari, yangi dasturlar eski OT’ni qo‘llamaydi — 11-ma’ruza) va <b>qo‘llab-quvvatlash</b> (eski tizimni biladigan mutaxassis topilmaydi). Lekin migratsiyaning o‘zi ham xavf: ma’lumot yo‘qolishi, ishlamay qolish (downtime), unutilgan bog‘liqliklar.</p>
+  <div class="table-wrap"><div class="cap">21.1-jadval. Migratsiya strategiyalari</div>
+  <table><thead><tr><th>Strategiya</th><th>Mazmuni</th><th>Qachon mos</th><th>Xavf</th></tr></thead><tbody>
+    <tr><td>In-place yangilash</td><td>OT joyida yangilanadi (Ubuntu: <code>do-release-upgrade</code>, LTS’dan keyingi LTS’ga bittadan)</td><td>tizim toza, ilovalar yangi versiyaga mos</td><td>o‘rtada uzilsa — ishlamaydigan tizim; rollback faqat snapshot/zaxiradan</td></tr>
+    <tr><td>Side-by-side (toza o‘rnatish + ko‘chirish)</td><td>yangi server yonida tayyorlanadi, ma’lumot ko‘chiriladi, so‘ng o‘tiladi</td><td>ko‘p hollarda eng xavfsiz yo‘l</td><td>ikki tizim vaqtincha parallel; ma’lumot sinxronligi</td></tr>
+    <tr><td>Rehost (P2V)</td><td>eski jismoniy server butunligicha virtual mashinaga aylantiriladi</td><td>eski ilovani o‘zgartirib bo‘lmaydi, lekin apparat eskirgan</td><td>eski OT xavfsizlik muammolari saqlanib qoladi — VM’ni tarmoqdan ajrating</td></tr>
+    <tr><td>Konteynerlash</td><td>ilova muhiti bilan obrazga joylanadi (19-laboratoriya)</td><td>xizmatlar, veb-ilovalar</td><td>ma’lumot volume’larini to‘g‘ri rejalash kerak</td></tr>
+    <tr><td>Almashtirish (replace)</td><td>eski dastur o‘rniga yangi mahsulot yoki bulut xizmati</td><td>eski dastur umuman qo‘llab-quvvatlanmaydi</td><td>ma’lumot formatlarini konvertatsiya qilish, foydalanuvchilarni o‘qitish</td></tr>
+    <tr><td>Iste’foga chiqarish (retire)</td><td>keraksiz tizim o‘chiriladi, ma’lumot arxivlanadi</td><td>hech kim foydalanmaydigan xizmat</td><td>«hech kim»ga ishonch hosil qiling — avval loglarni ko‘ring</td></tr>
+  </tbody></table></div>
+  <figure class="fig">
+    <svg viewBox="0 0 760 200" role="img" aria-label="Migratsiya bosqichlari va rollback yo‘li">
+      <defs><marker id="a21ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#EA580C"/></marker><marker id="a21rb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#DC2626"/></marker></defs>
+      <g font-family="Ubuntu Mono, monospace" font-size="12" text-anchor="middle">
+        <rect x="8" y="60" width="84" height="46" rx="10" fill="rgba(96,165,250,.15)" stroke="#60A5FA"/><text x="50" y="80" fill="#1E40AF">1. Inven-</text><text x="50" y="96" fill="#1E40AF">tarizatsiya</text>
+        <rect x="102" y="60" width="84" height="46" rx="10" fill="rgba(96,165,250,.15)" stroke="#60A5FA"/><text x="144" y="80" fill="#1E40AF">2. Moslik</text><text x="144" y="96" fill="#1E40AF">tahlili</text>
+        <rect x="196" y="60" width="84" height="46" rx="10" fill="rgba(96,165,250,.15)" stroke="#60A5FA"/><text x="238" y="80" fill="#1E40AF">3. Reja,</text><text x="238" y="96" fill="#1E40AF">RPO/RTO</text>
+        <rect x="290" y="60" width="84" height="46" rx="10" fill="rgba(52,211,153,.16)" stroke="#34D399"/><text x="332" y="80" fill="#047857">4. Zaxira +</text><text x="332" y="96" fill="#047857">tiklash sinovi</text>
+        <rect x="384" y="60" width="84" height="46" rx="10" fill="rgba(52,211,153,.16)" stroke="#34D399"/><text x="426" y="88" fill="#047857">5. Pilot</text>
+        <rect x="478" y="60" width="84" height="46" rx="10" fill="rgba(251,146,60,.18)" stroke="#FB923C"/><text x="520" y="88" fill="#9A3412">6. Cutover</text>
+        <rect x="572" y="60" width="84" height="46" rx="10" fill="rgba(251,146,60,.18)" stroke="#FB923C"/><text x="614" y="80" fill="#9A3412">7. Smoke</text><text x="614" y="96" fill="#9A3412">test, Go?</text>
+        <rect x="666" y="60" width="86" height="46" rx="10" fill="rgba(52,211,153,.22)" stroke="#059669"/><text x="709" y="80" fill="#047857">8. Yopish,</text><text x="709" y="96" fill="#047857">hujjat</text>
+        <path d="M92 83H98M186 83H192M280 83H286M374 83H380M468 83H474M562 83H568M656 83H662" stroke="#EA580C" stroke-width="2" marker-end="url(#a21ar)"/>
+        <path d="M614 106 C614 170 332 170 332 112" stroke="#DC2626" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#a21rb)"/>
+        <text x="470" y="180" fill="#DC2626">No-Go → ROLLBACK: snapshot/zaxiradan eski holatga</text>
+        <text x="380" y="36" fill="#475569">tayyorgarlik (haftalar) ............................ cutover (bir kecha)</text>
+      </g>
+    </svg>
+    <figcaption><b>21.1-rasm.</b> Migratsiya bosqichlari: vaqtning asosiy qismi tayyorgarlikka ketadi; rollback yo‘li 4-bosqichda yaratiladi</figcaption>
+  </figure>
+  <div class="w-match" data-title="Vaziyat va strategiya"><script type="application/json">
+  [["16-bitli eski hisob dasturi, ishlab chiqaruvchisi yopilgan","Rehost: eski OT bilan alohida VM, tarmoqdan ajratilgan"],
+   ["Ubuntu 22.04 serverdagi standart nginx sayti","In-place: do-release-upgrade bilan 24.04 ga"],
+   ["Flask’dagi kafedra sayti, har xil serverlarda ishlashi kerak","Konteynerlash: Dockerfile + compose"],
+   ["O‘z-o‘zidan yozilgan pochta serveri, 3 kishi ishlatadi","Almashtirish: tayyor korporativ pochta xizmati"],
+   ["2015-yilgi konferensiya sayti, 2 yildan beri hech kim kirmagan","Retire: arxivlab, o‘chirish"],
+   ["Muhim baholar bazasi va 250 GB hujjat","Side-by-side: yangi server + tekshirilgan ko‘chirish"]]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Migratsiya amaliyoti" data-sub="21.1-mavzu">
+  <h2>Eski tizim migratsiya amaliyoti</h2>
+  <p class="lead-p">Ish senariysi: «eski» server — Ubuntu 20.04 (standart qo‘llab-quvvatlash 2025-yil may oyida tugagan), unda PHP’dagi baholar sayti, MySQL bazasi, Samba orqali umumiy hujjatlar va Python 2 zaxira skripti. Maqsad — Ubuntu 24.04 LTS dagi yangi server. To‘rt namunaviy topshiriqdan so‘ng rejalashtiruvchida butun cutover’ni o‘ynab ko‘ramiz.</p>
+
+  <h3>Namunaviy topshiriq 1. Inventarizatsiya: eski tizimda nima bor?</h3>
+  <ol class="steps">
+    <li><div class="st-title">OT va apparat</div><p><code>cat /etc/os-release</code>, <code>uname -r</code>, <code>lscpu</code>, <code>free -h</code>, <code>lsblk</code>, <code>df -h</code> — versiya, yadro, resurslar va disk bandligi (7-, 8-laboratoriyalar).</p></li>
+    <li><div class="st-title">Dasturlar va xizmatlar</div><p><code>dpkg -l</code> — o‘rnatilgan paketlar; <code>systemctl list-units --type=service --state=running</code> — ishlayotgan xizmatlar; <code>ss -tulpn</code> — qaysi jarayon qaysi portni tinglayapti (10-laboratoriya).</p></li>
+    <li><div class="st-title">Yashirin bog‘liqliklar</div><p><code>crontab -l</code> (har bir foydalanuvchi uchun) va <code>/etc/cron.*</code> — tungi skriptlar; <code>/etc/fstab</code> — ulangan disklar; <code>/etc/hosts</code> — qo‘lda yozilgan manzillar. Aynan shular migratsiyada eng ko‘p «unutiladi».</p></li>
+    <li><div class="st-title">Foydalanuvchilar va huquqlar</div><p><code>getent passwd</code>, <code>getent group</code>, Samba foydalanuvchilari (<code>pdbedit -L</code>), muhim kataloglarning ACL’lari: <code>getfacl -R /srv/hujjatlar &gt; acl.txt</code> (18-laboratoriya).</p></li>
+    <li><div class="st-title">Hammasini faylga</div><p>Natijalarni <code>inventar/</code> katalogiga saqlang — bu hujjat yangi tizimni tekshirishda «etalon» bo‘ladi.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — eski server</span></div><pre>admin@eski:~$ mkdir inventar &amp;&amp; cd inventar
+admin@eski:~/inventar$ cat /etc/os-release | grep PRETTY
+PRETTY_NAME="Ubuntu 20.04.6 LTS"
+admin@eski:~/inventar$ dpkg -l &gt; paketlar.txt; grep -c '^ii' paketlar.txt
+1187
+admin@eski:~/inventar$ systemctl list-units --type=service --state=running --no-legend &gt; xizmatlar.txt
+admin@eski:~/inventar$ sudo ss -tulpn &gt; portlar.txt
+admin@eski:~/inventar$ for u in $(cut -d: -f1 /etc/passwd); do sudo crontab -l -u $u 2&gt;/dev/null | sed "s/^/$u: /"; done &gt; cron.txt
+admin@eski:~/inventar$ du -sh /srv/hujjatlar /var/lib/mysql
+251G    /srv/hujjatlar
+3.2G    /var/lib/mysql</pre></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>PowerShell — Windows kompyuter inventarizatsiyasi</span></div><pre>PS C:\&gt; Get-ComputerInfo | Select-Object OsName, OsVersion, OsArchitecture, CsTotalPhysicalMemory
+PS C:\&gt; winget list &gt; dasturlar.txt
+PS C:\&gt; Get-Service | Where-Object Status -eq 'Running' | Export-Csv xizmatlar.csv
+PS C:\&gt; Get-Printer | Select-Object Name, DriverName
+PS C:\&gt; Get-Volume | Select-Object DriveLetter, FileSystem, SizeRemaining, Size</pre></div>
+
+  <h3>Namunaviy topshiriq 2. Moslik matritsasi</h3>
+  <div class="table-wrap"><div class="cap">21.2-jadval. Namuna: baholar serveri uchun moslik matritsasi</div>
+  <table><thead><tr><th>Komponent</th><th>Eski tizimda</th><th>Yangi OT’da (Ubuntu 24.04)</th><th>Muammo</th><th>Harakat</th></tr></thead><tbody>
+    <tr><td>Baholar sayti</td><td>PHP 5.6 (alohida ombordan)</td><td>PHP 8.3</td><td><code>mysql_*</code> funksiyalari PHP 7.0 dan beri yo‘q</td><td>kodni <code>mysqli</code>/PDO ga o‘tkazish, sinov serverda tekshirish</td></tr>
+    <tr><td>Ma’lumotlar bazasi</td><td>MySQL 5.7</td><td>MySQL 8.0</td><td>standart kodirovka, autentifikatsiya plagini, zaxiralangan so‘zlar</td><td><code>mysqldump</code> → sinov bazaga import → saytni sinash</td></tr>
+    <tr><td>Zaxira skripti</td><td>Python 2.7</td><td>Python 2 omborda yo‘q</td><td>print, unicode, kutubxonalar</td><td>Python 3 ga ko‘chirish (<code>2to3</code> yordamida boshlash)</td></tr>
+    <tr><td>Umumiy hujjatlar</td><td>Samba 4.x, ext4</td><td>Samba 4.x, ext4</td><td>foydalanuvchi parollari ko‘chmaydi</td><td>foydalanuvchilarni qayta yaratish, ACL’ni tiklash</td></tr>
+    <tr><td>Printer</td><td>CUPS + eski drayver</td><td>CUPS (IPP Everywhere)</td><td>eski PPD drayveri yo‘q bo‘lishi mumkin</td><td>drayversiz (driverless) rejimni sinash</td></tr>
+  </tbody></table></div>
+  <div class="callout info"><span class="ct">Windows’da moslik qoidalari</span><p>64-bitli Windows 32-bitli dasturlarni <b>WoW64</b> qatlami orqali ishga tushiradi, lekin <b>16-bitli</b> (DOS va Windows 3.x davri) dasturlar 64-bitli Windows’da umuman ishlamaydi — ular uchun eski OT’li virtual mashina yoki DOSBox kerak. Windows 11 esa TPM 2.0, Secure Boot va qo‘llab-quvvatlanadigan protsessor talab qiladi — eski kompyuterlarning bir qismi unga yangilanmaydi (3-laboratoriya).</p></div>
+
+  <h3>Migratsiya rejalashtiruvchisi va cutover simulyatori</h3>
+  <p>Chap tomonda — 8 bosqichdagi 16 ta tayyorgarlik bandi (har birining vazni bor, <b>K</b> belgilisi — kritik). Bajarilgan deb hisoblaganlaringizni belgilang: ball va tayyorlik holati darhol yangilanadi. So‘ng «Cutover kechasini boshlash» tugmasini bosing — simulyator tun bo‘yi bo‘ladigan hodisalarni rejangizga qarab o‘ynaydi. Avval ataylab kamroq band belgilab ko‘ring, keyin rejani to‘liq qiling.</p>
+  <div class="card" id="a21-mp">
+    <style>
+      #a21-mp .a21-g{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
+      @media (max-width:820px){#a21-mp .a21-g{grid-template-columns:1fr}}
+      #a21-mp .a21-ph{margin:8px 0 4px;font:700 .8rem var(--f-mono);color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
+      #a21-mp label.a21-it{display:flex;gap:8px;align-items:flex-start;padding:5px 8px;border-radius:8px;cursor:pointer;font-size:.92rem}
+      #a21-mp label.a21-it:hover{background:var(--surface-2)}
+      #a21-mp label.a21-it input{margin-top:3px;accent-color:var(--accent-2)}
+      #a21-mp .a21-w{margin-left:auto;font:12px var(--f-mono);color:var(--muted);white-space:nowrap}
+      #a21-mp .a21-k{font:700 11px var(--f-mono);color:#fff;background:var(--bad);border-radius:5px;padding:0 5px;margin-left:4px}
+      #a21-mp .a21-meter{height:14px;border-radius:8px;background:var(--surface-2);overflow:hidden;margin:6px 0}
+      #a21-mp .a21-meter i{display:block;height:100%;width:0;transition:width .3s,background .3s}
+      #a21-mp .a21-ver{font:700 1.15rem var(--f-display)}
+      #a21-mp .a21-risk{font-size:.88rem;color:var(--text-2);min-height:40px}
+      #a21-mp .a21-log{margin-top:10px;background:#05080F;color:#D1FAE5;border-radius:12px;padding:10px 12px;font:13px/1.55 var(--f-mono);height:300px;overflow:auto;white-space:pre-wrap}
+      #a21-mp .a21-log .ok{color:#86EFAC}#a21-mp .a21-log .bad{color:#FCA5A5}#a21-mp .a21-log .warn{color:#FDE68A}#a21-mp .a21-log .t{color:#93C5FD}
+    </style>
+    <h4 style="margin-top:0">:ik-royxat: Migratsiya rejalashtiruvchisi</h4>
+    <div class="a21-g">
+      <div class="a21-list"></div>
+      <div>
+        <div>Tayyorlik bali: <b class="a21-sc">0%</b></div>
+        <div class="a21-meter"><i></i></div>
+        <div class="a21-ver">—</div>
+        <div class="a21-risk"></div>
+        <div class="row" style="margin-top:8px"><button class="btn sm primary a21-go" type="button">:ik-oy: Cutover kechasini boshlash</button><button class="btn sm a21-all" type="button">Hammasini belgilash</button><button class="btn sm a21-clr" type="button">↻ Tozalash</button></div>
+        <div class="a21-log">Rejani tuzing va cutover’ni boshlang…</div>
+      </div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a21-mp'); if(!w) return;
+    var B=[
+      ['Inventarizatsiya','svc','Xizmatlar va ochiq portlar ro‘yxati (systemctl, ss -tulpn)',2,0],
+      ['Inventarizatsiya','cron','cron vazifalari va tungi skriptlar topildi',2,0],
+      ['Inventarizatsiya','perm','Foydalanuvchilar, guruhlar, Samba va ACL eksport qilindi',1,0],
+      ['Moslik','php','Sayt kodi PHP 8.3 da sinov serverda tekshirildi',3,1],
+      ['Moslik','db','MySQL 5.7 dump MySQL 8.0 sinov bazasiga import qilinib sinaldi',3,1],
+      ['Moslik','py2','Python 2 zaxira skripti Python 3 ga ko‘chirildi',2,0],
+      ['Reja','notice','Migratsiya oynasi kelishildi, foydalanuvchilar ogohlantirildi',1,0],
+      ['Reja','criteria','Go/No-Go va rollback mezonlari yozib qo‘yildi',2,1],
+      ['Zaxira','backup','To‘liq zaxira olindi VA undan tiklash sinab ko‘rildi',3,1],
+      ['Zaxira','snapshot','Eski server snapshot / disk obrazi olindi',2,1],
+      ['Pilot','pilot','2 ta o‘qituvchi bilan pilot sinov o‘tkazildi',2,0],
+      ['Cutover','dns','DNS TTL oldindan 300 soniyaga tushirildi',1,0],
+      ['Cutover','data','rsync + sha256 manifest bilan ko‘chirishni tekshirish rejasi',3,1],
+      ['Cutover','smoke','Smoke testlar ro‘yxati: kirish, baho qo‘yish, hisobot',2,0],
+      ['Yopish','keep','Eski server 30 kun «faqat o‘qish» rejimida saqlanadi',1,0],
+      ['Yopish','docs','Yangi tizim hujjatlashtirildi, parollar seyfda',1,0]
+    ];
+    var EV=[
+      ['22:00','notice','Foydalanuvchilar oldindan ogohlantirilgan — hech kim ish o‘rtasida qolmadi.','3 o‘qituvchi aynan shu payt baho kiritayotgan edi — ularning so‘nggi yozuvlari yo‘qoldi.',1],
+      ['22:10','snapshot','Eski serverdan snapshot olindi — qaytish nuqtasi tayyor.','Snapshot yo‘q: agar muammo chiqsa, eski holatga qaytish nuqtasi yo‘q!',1],
+      ['22:20','backup','Zaxiradan tiklash oldindan sinalgan — zaxira ishonchli.','Zaxira tekshirilganda ma’lum bo‘ldi: zaxira skripti 3 oy oldin to‘xtab qolgan ekan.',1],
+      ['23:30','data','251 GB ko‘chirildi, sha256sum -c: barcha fayllar OK.','Tekshiruv rejasi yo‘q edi: tarmoq uzilishida 12 ta fayl yarim ko‘chgani hech kimga ma’lum emas.',2],
+      ['00:40','db','Baza MySQL 8.0 ga import qilindi, kodirovka oldindan sinalgan.','Baza importidan keyin o‘zbekcha harflar «????» bo‘lib qoldi — kodirovka sinalmagan.',2],
+      ['01:20','php','Baholar sayti PHP 8.3 da ochildi.','Oq ekran: kod mysql_connect() ishlatadi — bu funksiya PHP 7.0 dan beri yo‘q.',2],
+      ['01:50','svc','Barcha xizmatlar yangi serverda ishlayapti.','Printer serveri (CUPS) ro‘yxatda yo‘q edi — ko‘chirilmay qoldi.',1],
+      ['02:10','perm','Samba huquqlari va ACL tiklandi.','Huquqlar ko‘chirilmadi: hamma foydalanuvchi buxgalteriya papkasini ko‘ryapti!',1],
+      ['02:30','dns','DNS yangilandi — 5 daqiqada hamma yangi serverda.','DNS TTL 1 kun edi — kompyuterlarning yarmi ertagacha eski serverga ulanadi.',1],
+      ['02:50','pilot','Pilotda topilgan xatolar oldindan tuzatilgan edi.','Pilot bo‘lmagan: foydalanuvchilar yangi interfeysni birinchi marta dushanba ko‘radi.',1],
+      ['03:00','smoke','Smoke testlar o‘tdi: kirish, baho qo‘yish, hisobot.','Smoke test ro‘yxati yo‘q — xatolarni dushanba kuni talabalar topadi.',1]
+    ];
+    var POST=[
+      ['Keyingi kecha','cron','Tungi zaxira yangi serverda ishladi.','cron vazifasi ko‘chirilmagan — 2 hafta zaxira olinmadi.',1],
+      ['Keyingi kecha','py2','Zaxira skripti Python 3 da ishladi.','Zaxira skripti: «python: command not found» — Python 2 yo‘q.',1],
+      ['1 haftadan so‘ng','keep','Eski serverdan unutilgan bitta hisobot faylini olish mumkin bo‘ldi.','Eski server o‘chirib yuborilgan — unutilgan hisobot fayli butunlay yo‘qoldi.',1],
+      ['1 oydan so‘ng','docs','Yangi admin hujjat va parollar asosida 10 daqiqada ishni davom ettirdi.','Hujjat yo‘q: yangi admin root parolini topa olmadi.',1]
+    ];
+    var list=w.querySelector('.a21-list'), lg=w.querySelector('.a21-log'), prev='';
+    B.forEach(function(b,i){ if(b[0]!==prev){ var h=document.createElement('div'); h.className='a21-ph'; h.textContent=b[0]; list.appendChild(h); prev=b[0]; }
+      var l=document.createElement('label'); l.className='a21-it'; l.innerHTML='<input type="checkbox" data-i="'+i+'"><span>'+b[2]+(b[4]?'<span class="a21-k">K</span>':'')+'</span><span class="a21-w">'+b[3]+' b</span>'; list.appendChild(l); });
+    function done(id){ for(var i=0;i<B.length;i++){ if(B[i][1]===id) return w.querySelector('input[data-i="'+i+'"]').checked; } return false; }
+    function upd(){
+      var tot=0, got=0, krit=[];
+      B.forEach(function(b,i){ tot+=b[3]; if(w.querySelector('input[data-i="'+i+'"]').checked) got+=b[3]; else if(b[4]) krit.push(b[2]); });
+      var sc=Math.round(got*100/tot); w.querySelector('.a21-sc').textContent=sc+'%';
+      var m=w.querySelector('.a21-meter i'); m.style.width=sc+'%'; m.style.background=(krit.length||sc<80)?(sc<50?'var(--bad)':'var(--warn)'):'var(--ok)';
+      var v=w.querySelector('.a21-ver'), r=w.querySelector('.a21-risk');
+      if(krit.length){ v.innerHTML='<span style="color:var(--bad)">NO-GO</span>'; r.innerHTML='Bajarilmagan kritik bandlar: '+krit.length+' ta — '+krit.join('; ')+'.'; }
+      else if(sc<80){ v.innerHTML='<span style="color:var(--warn)">NO-GO</span>'; r.textContent='Kritik bandlar bajarilgan, lekin ball 80% dan past — xavf hali katta.'; }
+      else { v.innerHTML='<span style="color:var(--ok)">GO</span>'; r.textContent='Reja tayyor: kritik bandlar bajarilgan va ball 80% dan yuqori.'; }
+    }
+    function line(t,cls){ var s=document.createElement('span'); if(cls) s.className=cls; s.textContent=t+'\n'; lg.appendChild(s); }
+    var runId=0;
+    function run(){
+      var my=++runId;
+      lg.innerHTML=''; var fatal=[], minor=0, q=[];
+      line('=== Shanba, 22:00 — cutover boshlandi ===','t');
+      EV.forEach(function(e){ q.push(e); });
+      var i=0;
+      function step(){
+        if(my!==runId) return;
+        if(i<q.length){ var e=q[i++], ok=done(e[1]);
+          line(e[0]+'  '+(ok?'✓ ':'✗ ')+(ok?e[2]:e[3]), ok?'ok':(e[4]===2?'bad':'warn'));
+          if(!ok){ if(e[4]===2) fatal.push(e[0]); else minor++; }
+          lg.scrollTop=lg.scrollHeight; setTimeout(step,420); return; }
+        finish();
+      }
+      function finish(){
+        var canRB=done('snapshot')&&done('backup'), quick=done('criteria');
+        line('');
+        if(fatal.length){
+          line('03:30  Kritik nosozlik: '+fatal.length+' ta. Rollback haqida qaror…','t');
+          if(!quick) line('03:30  ✗ Rollback mezonlari yozilmagan — 2 soat bahs, vaqt ketdi.','warn');
+          if(canRB && quick){ line('03:45  ✓ ROLLBACK: snapshot va tekshirilgan zaxiradan eski server 40 daqiqada tiklandi.','ok'); line('NATIJA: SAQLAB QOLINDI — dushanba eski tizim ishlaydi, ma’lumot yo‘qolmadi. Xatolarni tuzatib, keyingi hafta qayta urinish.','ok'); }
+          else if(canRB){ line('05:50  ROLLBACK kechikib boshlandi — dushanba 08:00 gacha zo‘rg‘a ulgurildi.','warn'); line('NATIJA: QISMAN MUVAFFAQIYATSIZ — ma’lumot saqlandi, lekin ertalab 2 soat tizim ishlamadi.','warn'); }
+          else { line('04:00  ✗ Qaytish nuqtasi yo‘q: snapshot yoki ishonchli zaxira mavjud emas.','bad'); line('NATIJA: HALOKAT — na eski, na yangi tizim ishlaydi. Ma’lumotlarning bir qismi yo‘qoldi.','bad'); }
+          return;
+        }
+        line('03:15  Go qarori: yangi tizim ishga tushirildi.','ok');
+        POST.forEach(function(e){ var ok=done(e[1]); line(e[0]+'  '+(ok?'✓ ':'✗ ')+(ok?e[2]:e[3]), ok?'ok':'warn'); if(!ok) minor++; });
+        line('');
+        line(minor?('NATIJA: MUVAFFAQIYAT, lekin '+minor+' ta muammo bilan. Har biri — rejadagi tushib qolgan band.'):'NATIJA: TO‘LIQ MUVAFFAQIYAT — foydalanuvchilar dushanba kuni farqni faqat tezlikda sezishdi.', minor?'warn':'ok');
+        lg.scrollTop=lg.scrollHeight;
+      }
+      step();
+    }
+    list.addEventListener('change',upd);
+    w.querySelector('.a21-go').addEventListener('click',run);
+    w.querySelector('.a21-all').addEventListener('click',function(){ w.querySelectorAll('.a21-list input').forEach(function(c){c.checked=true;}); upd(); });
+    w.querySelector('.a21-clr').addEventListener('click',function(){ runId++; w.querySelectorAll('.a21-list input').forEach(function(c){c.checked=false;}); upd(); lg.textContent='Rejani tuzing va cutover’ni boshlang…'; });
+    upd();
+  })();
+  </script>
+
+  <h3>Namunaviy topshiriq 3. Ma’lumotni ko‘chirish va yaxlitligini isbotlash</h3>
+  <ol class="steps">
+    <li><div class="st-title">Avval snapshot</div><p>VirtualBox’da: <code>VBoxManage snapshot "eski" take "migratsiya-oldi"</code>. Jismoniy serverda — to‘liq disk obrazi yoki tiklash sinalgan zaxira.</p></li>
+    <li><div class="st-title">Manifest (nazorat yig‘indilari)</div><p>Eski serverda har bir faylning SHA-256 xeshini yozib oling: <code>cd /srv/hujjatlar &amp;&amp; find . -type f -exec sha256sum {} + &gt; ~/manifest.txt</code>.</p></li>
+    <li><div class="st-title">Sinov ko‘chirish (dry run)</div><p><code>rsync -aAXH --dry-run --itemize-changes</code> — hech narsa yozmasdan nima ko‘chishini ko‘rsatadi. <code>-a</code> huquq va vaqtlarni, <code>-A</code> ACL’ni, <code>-X</code> kengaytirilgan atributlarni, <code>-H</code> qattiq havolalarni saqlaydi.</p></li>
+    <li><div class="st-title">Asosiy ko‘chirish va yakuniy sinxron</div><p>Birinchi rsync kunduzi (uzoq), cutover kechasi esa xizmat to‘xtatilgach yana bir marta — faqat o‘zgargan fayllar ko‘chadi, oyna qisqaradi.</p></li>
+    <li><div class="st-title">Tekshiruv</div><p>Yangi serverda: <code>cd /srv/hujjatlar &amp;&amp; sha256sum -c --quiet ~/manifest.txt</code> — hech narsa chiqmasa, barcha fayllar bir xil.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — ko‘chirish</span></div><pre>admin@eski:~$ sudo systemctl stop smbd apache2 mysql        # cutover: yozishni to‘xtatish
+admin@eski:~$ sudo rsync -aAXH --delete --info=progress2 /srv/hujjatlar/ admin@yangi:/srv/hujjatlar/
+admin@eski:~$ scp ~/manifest.txt admin@yangi:~
+admin@yangi:~$ cd /srv/hujjatlar &amp;&amp; sha256sum -c --quiet ~/manifest.txt &amp;&amp; echo "HAMMASI OK"
+HAMMASI OK</pre></div>
+  <div class="callout warn"><span class="ct">Diqqat: --delete va /MIR</span><p>rsync’dagi <code>--delete</code> va Windows’dagi <code>robocopy /MIR</code> manbada yo‘q fayllarni <b>manzildan o‘chiradi</b>. Manba va manzilni adashtirsangiz — yangi serverdagi emas, eski serverdagi ma’lumot o‘chadi! Har doim avval <code>--dry-run</code> (robocopy’da <code>/L</code>) bilan sinang. Windows misoli: <code>robocopy D:\Hujjatlar \\yangi\Hujjatlar /E /COPY:DAT /R:2 /W:5 /LOG:ko‘chirish.log</code>.</p></div>
+
+  <h3>Namunaviy topshiriq 4. Cutover rejasi va rollback</h3>
+  <div class="table-wrap"><div class="cap">21.3-jadval. Cutover kechasi rejasi (namuna)</div>
+  <table><thead><tr><th>Vaqt</th><th>Qadam</th><th>Mas’ul</th><th>Muvaffaqiyat mezoni</th></tr></thead><tbody>
+    <tr><td>21:30</td><td>Go/No-Go uchrashuvi: tayyorgarlik ro‘yxati</td><td>loyiha rahbari</td><td>barcha kritik bandlar bajarilgan</td></tr>
+    <tr><td>22:00</td><td>Xizmatlarni to‘xtatish, snapshot, yakuniy zaxira</td><td>admin</td><td>snapshot ro‘yxatda, zaxira hajmi to‘g‘ri</td></tr>
+    <tr><td>22:30</td><td>Yakuniy rsync, sha256 tekshiruvi</td><td>admin</td><td><code>sha256sum -c</code> — 0 xato</td></tr>
+    <tr><td>23:30</td><td>Baza: mysqldump → import, sayt sozlamalari</td><td>dasturchi</td><td>jadvallar soni va qatorlar soni mos</td></tr>
+    <tr><td>01:00</td><td>DNS’ni yangi serverga yo‘naltirish</td><td>tarmoq admini</td><td><code>nslookup</code> yangi IP’ni ko‘rsatadi</td></tr>
+    <tr><td>01:30</td><td>Smoke testlar</td><td>2 ta o‘qituvchi</td><td>kirish, baho qo‘yish, hisobot — hammasi ishlaydi</td></tr>
+    <tr><td>03:00</td><td><b>Qaror nuqtasi</b>: Go yoki Rollback</td><td>loyiha rahbari</td><td>mezonlar bo‘yicha, bahssiz</td></tr>
+  </tbody></table></div>
+  <ul>
+    <li><b>Rollback mezonlari</b> (oldindan yoziladi!): smoke testdan biri o‘tmasa; 15 daqiqa davomida xatolar 5% dan oshsa; 03:00 gacha baza importi tugamasa.</li>
+    <li><b>Rollback qadamlari</b>: DNS’ni eski IP’ga qaytarish → eski serverda xizmatlarni yoqish (u o‘chirilmagan, faqat to‘xtatilgan) → kerak bo‘lsa <code>VBoxManage snapshot "eski" restore "migratsiya-oldi"</code> (VM o‘chiq holatda) → foydalanuvchilarga xabar.</li>
+    <li><b>RPO/RTO</b>: cutover paytida yozish to‘xtatilgani uchun RPO ≈ 0; rollback 1 soat ichida (RTO).</li>
+  </ul>
+  <div class="w-order" data-title="Cutover qadamlarini tartiblang"><script type="application/json">
+  ["Go/No-Go uchrashuvi: kritik bandlarni tekshirish",
+   "Foydalanuvchilarni ogohlantirish va xizmatlarni to‘xtatish",
+   "Snapshot va yakuniy zaxira olish",
+   "Yakuniy rsync va sha256 manifest tekshiruvi",
+   "Bazani import qilish va ilovani sozlash",
+   "DNS’ni yangi serverga yo‘naltirish",
+   "Smoke testlar",
+   "Qaror: Go (yangi tizim) yoki Rollback (eski tizim)"]
+  </script></div>
+
+  <h3>Namunaviy topshiriq 5 (ixtiyoriy). In-place yangilash: Ubuntu 20.04 → 22.04 → 24.04</h3>
+  <p>Ubuntu LTS versiyalari bir-birining ustidan <b>bittadan</b> yangilanadi: 20.04 → 22.04 → 24.04 (bitta sakrash bilan emas). Har bosqichdan oldin snapshot oling.</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — sinov VM</span></div><pre>$ VBoxManage snapshot "sinov" take "20.04-toza"      # xost kompyuterda
+$ sudo apt update &amp;&amp; sudo apt full-upgrade -y     # joriy versiyani oxirigacha yangilash
+$ sudo do-release-upgrade                          # 22.04 ga; so‘ng qayta yuklab, yana bir marta — 24.04 ga
+$ lsb_release -d &amp;&amp; uname -r                       # natijani tekshirish
+$ systemctl --failed                               # ishga tushmagan xizmatlar bormi?</pre></div>
+
+  <h3>Sinov ishlari: avval bashorat, keyin tekshiruv</h3>
+  <div class="w-trials" data-title="Natijani oldindan ayting"><script type="application/json">
+  [{"t":"16-bitli dastur","task":"<p>Buxgalteriya 1995-yilgi 16-bitli dasturdan foydalanadi. Kompyuter Windows 11 (64-bit) ga yangilandi.</p>","predict":{"q":"Dastur ishlaydimi?","o":["Ha, WoW64 orqali","Yo‘q — 64-bitli Windows 16-bitli dasturlarni bajarmaydi","Ha, moslik rejimida","Faqat administrator huquqi bilan"],"a":1},"result":"Ishlamaydi","why":"WoW64 faqat 32-bitli dasturlar uchun. 16-bitli dasturlarni bajaruvchi NTVDM faqat 32-bitli Windows’da bo‘lgan.","more":"Yechim: eski OT bilan alohida VM (tarmoqdan ajratilgan), DOSBox yoki dasturni almashtirish."},
+   {"t":"Zaxira bor, lekin…","task":"<p>Admin har kecha zaxira oladi, lekin undan hech qachon tiklab ko‘rmagan. Migratsiyada baza buzildi.</p>","predict":{"q":"Zaxiraga ishonsa bo‘ladimi?","o":["Ha, zaxira bor ekan — hammasi joyida","Noma’lum — tiklash sinalmagan zaxira kafolat emas","Ha, agar fayl hajmi katta bo‘lsa","Faqat bulutda saqlangan bo‘lsa"],"a":1},"result":"Kafolat yo‘q","why":"Zaxira skripti xato bilan ishlagan, fayl bo‘sh yoki shifrlash kaliti yo‘qolgan bo‘lishi mumkin. Buni faqat tiklash sinovi ko‘rsatadi.","more":"Qoida: «tiklab ko‘rilmagan zaxira — zaxira emas»."},
+   {"t":"rsync va slash","task":"<pre class=\"code\">rsync -a /srv/hujjatlar admin@yangi:/srv/hujjatlar/</pre>","predict":{"q":"Fayllar qayerga tushadi?","o":["/srv/hujjatlar/ ichiga to‘g‘ridan-to‘g‘ri","/srv/hujjatlar/hujjatlar/ ichiga","Xato beradi","Faqat bo‘sh kataloglar ko‘chadi"],"a":1},"result":"<code>/srv/hujjatlar/hujjatlar/…</code>","why":"Manba oxirida <code>/</code> bo‘lmasa, rsync katalogning o‘zini ko‘chiradi. <code>/srv/hujjatlar/</code> deb yozilsa — uning ichidagilarni.","more":"Shuning uchun har doim avval <code>--dry-run</code>."},
+   {"t":"DNS TTL","task":"<p>Sayt domenining DNS yozuvida TTL = 86400 soniya. Cutover kechasi IP yangi serverga o‘zgartirildi.</p>","predict":{"q":"Foydalanuvchilar qachon yangi serverga o‘tadi?","o":["Darhol hammasi","Ba’zilari 24 soatgacha eski IP’ga murojaat qiladi","Hech qachon","Faqat brauzerni yangilaganda"],"a":1},"result":"Keshlangan yozuv 24 soatgacha saqlanadi","why":"Kompyuter va DNS serverlar yozuvni TTL davomida keshlaydi (9–10-laboratoriyalar).","more":"Bir necha kun oldin TTL’ni 300 soniyaga tushiring, cutover’dan keyin qaytaring."},
+   {"t":"Ubuntu 20.04 → 24.04","task":"<pre class=\"code\">sudo do-release-upgrade</pre><p>Ubuntu 20.04 da bajarildi.</p>","predict":{"q":"Qaysi versiya taklif qilinadi?","o":["24.04 LTS","22.04 LTS","23.10","Hech qaysi"],"a":1},"result":"22.04 LTS","why":"LTS’dan LTS’ga yangilash ketma-ket: avval keyingi LTS. 24.04 ga ikkinchi qadamda o‘tiladi.","more":"Har qadamdan keyin <code>systemctl --failed</code> va ilovalarni tekshiring."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">Migratsiya muhandisining «asboblar qutisi»ni Python’da yozamiz. Ko‘p qatorli kiritish <code>END</code> bilan tugaydi; <code>input()</code> taklif matnisiz.</p>
+
+  <div class="w-py" data-title="1. EOL nazoratchisi" data-desc="1-qator: bugungi sana (YYYY-MM-DD). Keyin «tizim;YYYY-MM-DD» (qo‘llab-quvvatlash tugash sanasi, END gacha). Har biri uchun: sana o‘tgan yoki bugun bo‘lsa — «tizim: muddati tugagan (N kun oldin)»; 180 kun yoki kamroq qolgan bo‘lsa — «tizim: N kun qoldi, rejalashtiring!»; aks holda — «tizim: N kun qoldi». Oxirida «Shoshilinch: K ta» (tugagan + 180 kungacha qolganlar)." data-stdin="2026-11-28\nWindows 7;2020-01-14\nWindows 10;2025-10-14\nKafedra-OS 2;2027-03-01\nKafedra-OS 3;2031-04-30\nEND">
+  <script type="text/plain" class="kod">
+from datetime import date
+bugun = date.fromisoformat(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"2026-11-28\nWindows 7;2020-01-14\nWindows 10;2025-10-14\nKafedra-OS 2;2027-03-01\nKafedra-OS 3;2031-04-30\nEND","out":"Windows 7: muddati tugagan (2510 kun oldin)\nWindows 10: muddati tugagan (410 kun oldin)\nKafedra-OS 2: 93 kun qoldi, rejalashtiring!\nKafedra-OS 3: 1614 kun qoldi\nShoshilinch: 3 ta"},{"in":"2025-01-01\nCentOS 7;2024-06-30\nX;2025-01-01\nY;2025-06-30\nZ;2025-06-29\nEND","out":"CentOS 7: muddati tugagan (185 kun oldin)\nX: muddati tugagan (0 kun oldin)\nY: 180 kun qoldi, rejalashtiring!\nZ: 179 kun qoldi, rejalashtiring!\nShoshilinch: 4 ta","nom":"chegaralar 0 va 180"},{"in":"2026-01-01\nYangi;2030-01-01\nEND","out":"Yangi: 1461 kun qoldi\nShoshilinch: 0 ta"}]</script>
+  <script type="text/plain" class="yechim">
+from datetime import date
+bugun = date.fromisoformat(input())
+shosh = 0
+while True:
+    s = input()
+    if s == "END":
+        break
+    nom, sana = s.split(";")
+    farq = (date.fromisoformat(sana) - bugun).days
+    if farq <= 0:
+        print(f"{nom}: muddati tugagan ({-farq} kun oldin)")
+        shosh += 1
+    elif farq <= 180:
+        print(f"{nom}: {farq} kun qoldi, rejalashtiring!")
+        shosh += 1
+    else:
+        print(f"{nom}: {farq} kun qoldi")
+print(f"Shoshilinch: {shosh} ta")
+  </script></div>
+
+  <div class="w-py" data-title="2. dpkg inventar tahlilchisi" data-desc="1-qator: vergul bilan ajratilgan eskirgan paket prefikslari. Keyin dpkg -l qatorlari «holat paket versiya arxitektura» (END gacha). Chiqaring: «O‘rnatilgan: N» (holat ii), «Qoldiq konfiguratsiya (rc): K», so‘ng nomi biror prefiks bilan boshlanuvchi ii-paketlar: «Eskirgan: paket (versiya), …» kiritilish tartibida yoki «Eskirgan: yo‘q»." data-stdin="python2,php5,openssl1.0\nii  bash  5.0-6ubuntu1  amd64\nii  python2.7  2.7.18-1  amd64\nrc  php5-cli  5.6.40  amd64\nii  php5.6-mysql  5.6.40  amd64\nii  nginx  1.18.0  amd64\nEND">
+  <script type="text/plain" class="kod">
+prefikslar = input().split(",")
+while True:
+    s = input()
+    if s == "END":
+        break
+    holat, paket, versiya, arx = s.split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"python2,php5,openssl1.0\nii  bash  5.0-6ubuntu1  amd64\nii  python2.7  2.7.18-1  amd64\nrc  php5-cli  5.6.40  amd64\nii  php5.6-mysql  5.6.40  amd64\nii  nginx  1.18.0  amd64\nEND","out":"O‘rnatilgan: 4\nQoldiq konfiguratsiya (rc): 1\nEskirgan: python2.7 (2.7.18-1), php5.6-mysql (5.6.40)"},{"in":"python2\nii  python3  3.12.3  amd64\nii  vim  9.1  amd64\nEND","out":"O‘rnatilgan: 2\nQoldiq konfiguratsiya (rc): 0\nEskirgan: yo‘q"},{"in":"libssl1.0,mysql-server-5\nrc  libssl1.0.0  1.0.2  amd64\nii  mysql-server-5.7  5.7.42  amd64\nii  libssl1.1  1.1.1  amd64\nEND","out":"O‘rnatilgan: 2\nQoldiq konfiguratsiya (rc): 1\nEskirgan: mysql-server-5.7 (5.7.42)","nom":"rc paket eskirgan sanalmaydi"}]</script>
+  <script type="text/plain" class="yechim">
+prefikslar = input().split(",")
+ornatilgan = 0
+rc = 0
+eski = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    holat, paket, versiya, arx = s.split()
+    if holat == "ii":
+        ornatilgan += 1
+        if any(paket.startswith(p) for p in prefikslar):
+            eski.append(f"{paket} ({versiya})")
+    elif holat == "rc":
+        rc += 1
+print("O‘rnatilgan:", ornatilgan)
+print("Qoldiq konfiguratsiya (rc):", rc)
+print("Eskirgan: " + (", ".join(eski) if eski else "yo‘q"))
+  </script></div>
+
+  <div class="w-py" data-title="3. Windows moslik matritsasi" data-desc="Maqsad — 64-bitli Windows 11. Har qatorda «ilova bitlik muhit» (END gacha): bitlik 16/32/64, muhit — py2, py3 yoki «-». Qoidalar (tartib bilan): 16 → «ishlamaydi: VM yoki almashtirish»; py2 → «ishlamaydi: Python 3 ga ko‘chirish»; 32 → «ishlaydi (WoW64)»; 64 → «ishlaydi». Format: «ilova: holat». Oxirida «Tayyor: a/b» (ishlaydiganlar soni / jami)." data-stdin="1C 32 -\nBuxDOS 16 -\nzaxira 64 py2\nbrauzer 64 -\nEND">
+  <script type="text/plain" class="kod">
+while True:
+    s = input()
+    if s == "END":
+        break
+    ilova, bit, muhit = s.split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"1C 32 -\nBuxDOS 16 -\nzaxira 64 py2\nbrauzer 64 -\nEND","out":"1C: ishlaydi (WoW64)\nBuxDOS: ishlamaydi: VM yoki almashtirish\nzaxira: ishlamaydi: Python 3 ga ko‘chirish\nbrauzer: ishlaydi\nTayyor: 2/4"},{"in":"eski 16 py2\nhisob 32 py3\nEND","out":"eski: ishlamaydi: VM yoki almashtirish\nhisob: ishlaydi (WoW64)\nTayyor: 1/2","nom":"16 bit birinchi tekshiriladi"}]</script>
+  <script type="text/plain" class="yechim">
+jami = 0
+tayyor = 0
+while True:
+    s = input()
+    if s == "END":
+        break
+    ilova, bit, muhit = s.split()
+    jami += 1
+    if bit == "16":
+        h = "ishlamaydi: VM yoki almashtirish"
+    elif muhit == "py2":
+        h = "ishlamaydi: Python 3 ga ko‘chirish"
+    elif bit == "32":
+        h = "ishlaydi (WoW64)"
+    else:
+        h = "ishlaydi"
+    if h.startswith("ishlaydi"):
+        tayyor += 1
+    print(f"{ilova}: {h}")
+print(f"Tayyor: {tayyor}/{jami}")
+  </script></div>
+
+  <div class="w-py" data-title="4. sha256 manifestlarini solishtirish" data-desc="Eski server manifesti «xesh yo‘l» qatorlari, «---», yangi server manifesti, END. Chiqaring (har guruh ichida yo‘l bo‘yicha alifbo tartibida): avval «Yo‘q: yo‘l» (eskida bor, yangida yo‘q), keyin «O‘zgargan: yo‘l» (xesh farq qiladi), keyin «Ortiqcha: yo‘l» (faqat yangida). Muammo bo‘lmasa — «OK: N ta fayl mos», aks holda oxirida «Muammolar: K»." data-stdin="a1 ./baho.xlsx\nb2 ./jadval.pdf\nc3 ./buyruq.docx\n---\na1 ./baho.xlsx\nff ./jadval.pdf\nd4 ./tmp.log\nEND">
+  <script type="text/plain" class="kod">
+def oqi():
+    m = {}
+    while True:
+        s = input()
+        if s in ("---", "END"):
+            return m
+        xesh, yol = s.split(maxsplit=1)
+        m[yol] = xesh
+
+eski = oqi()
+yangi = oqi()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"a1 ./baho.xlsx\nb2 ./jadval.pdf\nc3 ./buyruq.docx\n---\na1 ./baho.xlsx\nff ./jadval.pdf\nd4 ./tmp.log\nEND","out":"Yo‘q: ./buyruq.docx\nO‘zgargan: ./jadval.pdf\nOrtiqcha: ./tmp.log\nMuammolar: 3"},{"in":"a1 ./x\nb2 ./y\n---\nb2 ./y\na1 ./x\nEND","out":"OK: 2 ta fayl mos","nom":"tartibi boshqa, lekin mos"},{"in":"a1 ./b\na2 ./a\na3 ./c\n---\na3 ./c\nEND","out":"Yo‘q: ./a\nYo‘q: ./b\nMuammolar: 2","nom":"alifbo tartibi"}]</script>
+  <script type="text/plain" class="yechim">
+def oqi():
+    m = {}
+    while True:
+        s = input()
+        if s in ("---", "END"):
+            return m
+        xesh, yol = s.split(maxsplit=1)
+        m[yol] = xesh
+
+eski = oqi()
+yangi = oqi()
+yoq = sorted(y for y in eski if y not in yangi)
+ozg = sorted(y for y in eski if y in yangi and eski[y] != yangi[y])
+ort = sorted(y for y in yangi if y not in eski)
+for y in yoq:
+    print("Yo‘q:", y)
+for y in ozg:
+    print("O‘zgargan:", y)
+for y in ort:
+    print("Ortiqcha:", y)
+k = len(yoq) + len(ozg) + len(ort)
+if k == 0:
+    print(f"OK: {len(eski)} ta fayl mos")
+else:
+    print("Muammolar:", k)
+  </script></div>
+
+  <div class="w-py" data-title="5. Migratsiya oynasi kalkulyatori" data-desc="To‘rt qator: ma’lumot hajmi (GB), tezlik (MB/s), oyna (soat), rollback vaqti (soat). 1 GB = 1024 MB. Ko‘chirish = GB·1024/tezlik/3600 soat; zaxira bilan = ko‘chirish × 1.2; jami = zaxira bilan + rollback. Chiqaring (2 xona): «Ko‘chirish: X soat», «Zaxira bilan: Y soat», «Jami: Z soat» va «Oyna yetadi» yoki «Oyna yetmaydi: kamida W soat kerak» (W — Z ni yuqoriga yaxlitlash)." data-stdin="251\n110\n8\n1.5">
+  <script type="text/plain" class="kod">
+gb = float(input())
+tezlik = float(input())
+oyna = float(input())
+rollback = float(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"251\n110\n8\n1.5","out":"Ko‘chirish: 0.65 soat\nZaxira bilan: 0.78 soat\nJami: 2.28 soat\nOyna yetadi"},{"in":"2000\n50\n8\n2","out":"Ko‘chirish: 11.38 soat\nZaxira bilan: 13.65 soat\nJami: 15.65 soat\nOyna yetmaydi: kamida 16 soat kerak"},{"in":"300\n100\n2\n1","out":"Ko‘chirish: 0.85 soat\nZaxira bilan: 1.02 soat\nJami: 2.02 soat\nOyna yetmaydi: kamida 3 soat kerak","nom":"ozgina oshib ketadi"}]</script>
+  <script type="text/plain" class="yechim">
+import math
+gb = float(input())
+tezlik = float(input())
+oyna = float(input())
+rollback = float(input())
+kochirish = gb * 1024 / tezlik / 3600
+zaxira = kochirish * 1.2
+jami = zaxira + rollback
+print(f"Ko‘chirish: {kochirish:.2f} soat")
+print(f"Zaxira bilan: {zaxira:.2f} soat")
+print(f"Jami: {jami:.2f} soat")
+if jami <= oyna:
+    print("Oyna yetadi")
+else:
+    print(f"Oyna yetmaydi: kamida {math.ceil(jami)} soat kerak")
+  </script></div>
+
+  <div class="w-py" data-title="6. Xizmatlarni ko‘chirish tartibi (bog‘liqliklar)" data-desc="Har qatorda «xizmat: bog‘liqlik1 bog‘liqlik2 …» (bog‘liqlik bo‘lmasligi ham mumkin, END gacha). Xizmat o‘zi bog‘liq bo‘lganlardan keyin ko‘chirilishi kerak. Bir vaqtda bir nechta tayyor bo‘lsa — alifbo bo‘yicha birinchisi. Tartibni «1. nom» ko‘rinishida chiqaring. Sikl bo‘lsa — faqat «Sikl bor: tartib tuzib bo‘lmaydi»." data-stdin="sayt: baza dns\nbaza: disk\ndisk:\ndns:\nzaxira: baza disk\nEND">
+  <script type="text/plain" class="kod">
+boglik = {}
+while True:
+    s = input()
+    if s == "END":
+        break
+    nom, qolgan = s.split(":")
+    boglik[nom.strip()] = qolgan.split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"sayt: baza dns\nbaza: disk\ndisk:\ndns:\nzaxira: baza disk\nEND","out":"1. disk\n2. baza\n3. dns\n4. sayt\n5. zaxira"},{"in":"a: b\nb: c\nc: a\nEND","out":"Sikl bor: tartib tuzib bo‘lmaydi"},{"in":"web: api\napi: db kesh\nkesh:\ndb:\nEND","out":"1. db\n2. kesh\n3. api\n4. web","nom":"zanjir"}]</script>
+  <script type="text/plain" class="yechim">
+boglik = {}
+while True:
+    s = input()
+    if s == "END":
+        break
+    nom, qolgan = s.split(":")
+    boglik[nom.strip()] = qolgan.split()
+for deps in list(boglik.values()):
+    for d in deps:
+        boglik.setdefault(d, [])
+qoldi = {n: set(d) for n, d in boglik.items()}
+tartib = []
+while qoldi:
+    tayyor = sorted(n for n in qoldi if not qoldi[n])
+    if not tayyor:
+        break
+    n = tayyor[0]
+    tartib.append(n)
+    del qoldi[n]
+    for d in qoldi.values():
+        d.discard(n)
+if qoldi:
+    print("Sikl bor: tartib tuzib bo‘lmaydi")
+else:
+    for i, n in enumerate(tartib, 1):
+        print(f"{i}. {n}")
+  </script></div>
+
+  <div class="w-py" data-title="7. Go/No-Go: tayyorlik ro‘yxati bali" data-desc="Har qatorda «belgi vazn [!] matn» (END gacha): belgi + bajarilgan, - bajarilmagan; «!» — kritik band. Ball = bajarilganlar vazni / jami vazn × 100 (butungacha yaxlitlang). Chiqaring «Ball: N%». Bajarilmagan kritik band bo‘lsa: «NO-GO: kritik bandlar bajarilmagan» va har biri «- matn». Aks holda ball ≥ 80 bo‘lsa «GO», bo‘lmasa «NO-GO: ball 80% dan past»." data-stdin="+ 3 ! Zaxiradan tiklash sinaldi\n+ 2 ! Snapshot olindi\n- 1 Foydalanuvchilar ogohlantirildi\n+ 3 ! sha256 tekshiruv rejasi\n+ 2 Smoke testlar\nEND">
+  <script type="text/plain" class="kod">
+while True:
+    s = input()
+    if s == "END":
+        break
+    qism = s.split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"+ 3 ! Zaxiradan tiklash sinaldi\n+ 2 ! Snapshot olindi\n- 1 Foydalanuvchilar ogohlantirildi\n+ 3 ! sha256 tekshiruv rejasi\n+ 2 Smoke testlar\nEND","out":"Ball: 91%\nGO"},{"in":"+ 3 ! Zaxira\n- 2 ! Snapshot olindi\n+ 5 Smoke testlar\n- 3 ! Rollback mezonlari\nEND","out":"Ball: 62%\nNO-GO: kritik bandlar bajarilmagan\n- Snapshot olindi\n- Rollback mezonlari"},{"in":"+ 1 ! Zaxira\n- 2 Pilot\n- 1 DNS TTL\nEND","out":"Ball: 25%\nNO-GO: ball 80% dan past","nom":"kritiklar bajarilgan, ball past"}]</script>
+  <script type="text/plain" class="yechim">
+jami = 0
+bajar = 0
+krit = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    q = s.split()
+    belgi, vazn = q[0], int(q[1])
+    kritik = len(q) > 2 and q[2] == "!"
+    matn = " ".join(q[3:] if kritik else q[2:])
+    jami += vazn
+    if belgi == "+":
+        bajar += vazn
+    elif kritik:
+        krit.append(matn)
+ball = round(bajar * 100 / jami)
+print(f"Ball: {ball}%")
+if krit:
+    print("NO-GO: kritik bandlar bajarilmagan")
+    for m in krit:
+        print("-", m)
+elif ball >= 80:
+    print("GO")
+else:
+    print("NO-GO: ball 80% dan past")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td>Inventarizatsiyasiz «hammasini ko‘chiramiz»</td><td>cron, printer, qo‘lda yozilgan hosts unutiladi</td><td>avval to‘liq inventar va uni yangi tizimda tekshirish</td></tr>
+    <tr><td>Tiklash sinalmagan zaxira</td><td>kerak bo‘lganda zaxira bo‘sh yoki buzuq chiqadi</td><td>zaxiradan sinov serverga tiklab ko‘rish</td></tr>
+    <tr><td>Rollback mezonlari yozilmagan</td><td>tun bo‘yi bahs, qaror kechikadi</td><td>oldindan raqamli mezonlar: «smoke test o‘tmasa — rollback»</td></tr>
+    <tr><td>Eski serverni darhol o‘chirish</td><td>unutilgan fayl yoki sozlama butunlay yo‘qoladi</td><td>30 kun «faqat o‘qish» rejimida saqlash</td></tr>
+    <tr><td>Ko‘chirish paytida foydalanuvchilar yozishda davom etadi</td><td>oxirgi o‘zgarishlar yangi tizimga tushmaydi</td><td>cutover’da xizmatlarni to‘xtatib, yakuniy rsync</td></tr>
+    <tr><td>rsync’da manba/manzil adashgan + <code>--delete</code></td><td>eski ma’lumot o‘chadi</td><td>avval <code>--dry-run</code>, snapshot</td></tr>
+    <tr><td>Ubuntu’da LTS «sakrab» yangilash</td><td>qo‘llab-quvvatlanmaydigan yo‘l, buzilgan paketlar</td><td>20.04 → 22.04 → 24.04 ketma-ket</td></tr>
+  </tbody></table></div>
+  <div class="w-py" data-bug data-title="Bug hunt: ko‘chirish tekshiruvchisi" data-desc="Ikki qator: eski serverdagi fayllar soni va yangi serverdagi fayllar soni, so‘ng ko‘chirishda xato bergan fayllar soni. Barcha fayllar ko‘chgan (sonlar teng) va xato 0 bo‘lsa — «OK», aks holda «ROLLBACK». Dasturda 3 ta xato bor." data-stdin="1200\n1200\n0">
+  <script type="text/plain" class="kod">
+eski = input()
+yangi = input()
+xato = int(input())
+if eski == yangi or xato = 0:
+    print("OK")
+else:
+    print("ROLLBACK")
+  </script>
+  <script type="application/json" class="testlar">[{"in":"1200\n1200\n0","out":"OK"},{"in":"1200\n1199\n0","out":"ROLLBACK","nom":"bitta fayl yetishmaydi"},{"in":"1200\n1200\n3","out":"ROLLBACK","nom":"xatolar bor"},{"in":"0100\n100\n0","out":"OK","nom":"bosh nol"}]</script>
+  <script type="text/plain" class="yechim">
+eski = int(input())
+yangi = int(input())
+xato = int(input())
+if eski == yangi and xato == 0:
+    print("OK")
+else:
+    print("ROLLBACK")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: cutover monitori va rollback qaror mashinasi</h3>
+    <p>Cutover’dan keyin har daqiqada monitoring ko‘rsatkichlari keladi. Avtomatik qaror qabul qiluvchi dastur yozing — xuddi zamonaviy «canary» va «blue-green» joylashtirish tizimlaridagi kabi. <span class="xp">+70 XP</span></p>
+    <ul>
+      <li>1-qator: <code>xato_chegara_% javob_chegara_ms ketma_ket</code>, masalan <code>5 800 3</code>.</li>
+      <li>Keyin har daqiqa uchun: <code>daqiqa xato_% javob_ms smoke</code>, bu yerda smoke — <code>ok</code> yoki <code>fail</code> (END gacha).</li>
+      <li>Har daqiqa uchun bitta qator: hamma narsa me’yorda bo‘lsa <code>daqiqa M: OK</code>; xato% &gt; chegara va/yoki javob &gt; chegara bo‘lsa <code>daqiqa M: OGOH (xato X%, javob Y ms)</code> — faqat oshgan ko‘rsatkichlar, shu tartibda, vergul bilan.</li>
+      <li>smoke = fail bo‘lsa — shu daqiqa uchun qator chiqmaydi, darhol <code>ROLLBACK (daqiqa M): smoke test muvaffaqiyatsiz</code>.</li>
+      <li>OGOH holati <code>ketma_ket</code> daqiqa uzluksiz davom etsa — o‘sha daqiqa qatoridan keyin <code>ROLLBACK (daqiqa M): K daqiqa ketma-ket chegaradan oshdi</code>. OK daqiqa hisoblagichni nolga qaytaradi.</li>
+      <li>ROLLBACK’dan keyingi qatorlar o‘qiladi, lekin e’tiborga olinmaydi. Rollback bo‘lmasa, oxirida <code>QABUL: N daqiqa barqaror</code> (N — kuzatilgan daqiqalar soni).</li>
+    </ul>
+    <div class="w-py" data-title="Rollback qaror mashinasi" data-rows="22" data-stdin="5 800 3\n1 1.2 420 ok\n2 6.5 450 ok\n3 7.0 900 ok\n4 2.0 500 ok\n5 8.1 1200 ok\n6 9.0 1300 ok\n7 9.5 1250 ok\n8 0.5 300 ok\nEND">
+    <script type="text/plain" class="kod">
+xc, jc, kk = input().split()
+xc, jc, kk = float(xc), float(jc), int(kk)
+while True:
+    s = input()
+    if s == "END":
+        break
+    d, xato, javob, smoke = s.split()
+    </script>
+    <script type="application/json" class="testlar">[{"in":"5 800 3\n1 1.2 420 ok\n2 6.5 450 ok\n3 7.0 900 ok\n4 2.0 500 ok\n5 8.1 1200 ok\n6 9.0 1300 ok\n7 9.5 1250 ok\n8 0.5 300 ok\nEND","out":"daqiqa 1: OK\ndaqiqa 2: OGOH (xato 6.5%)\ndaqiqa 3: OGOH (xato 7.0%, javob 900 ms)\ndaqiqa 4: OK\ndaqiqa 5: OGOH (xato 8.1%, javob 1200 ms)\ndaqiqa 6: OGOH (xato 9.0%, javob 1300 ms)\ndaqiqa 7: OGOH (xato 9.5%, javob 1250 ms)\nROLLBACK (daqiqa 7): 3 daqiqa ketma-ket chegaradan oshdi"},{"in":"5 800 3\n1 0.4 300 ok\n2 0.9 350 ok\n3 6.0 400 ok\n4 1.0 950 ok\n5 0.3 310 ok\nEND","out":"daqiqa 1: OK\ndaqiqa 2: OK\ndaqiqa 3: OGOH (xato 6.0%)\ndaqiqa 4: OGOH (javob 950 ms)\ndaqiqa 5: OK\nQABUL: 5 daqiqa barqaror","nom":"2 ta OGOH — rollback emas"},{"in":"2 500 2\n1 0.1 200 ok\n2 0.1 210 fail\n3 9.0 900 ok\nEND","out":"daqiqa 1: OK\nROLLBACK (daqiqa 2): smoke test muvaffaqiyatsiz","nom":"smoke fail, keyingi qatorlar e’tiborsiz"},{"in":"5 800 1\n1 5.0 800 ok\n2 5.1 100 ok\nEND","out":"daqiqa 1: OK\ndaqiqa 2: OGOH (xato 5.1%)\nROLLBACK (daqiqa 2): 1 daqiqa ketma-ket chegaradan oshdi","nom":"chegaraga teng — OK"}]</script>
+    <script type="text/plain" class="yechim">
+xc, jc, kk = input().split()
+xc, jc, kk = float(xc), float(jc), int(kk)
+ketma = 0
+kuzatildi = 0
+qaror = False
+while True:
+    s = input()
+    if s == "END":
+        break
+    if qaror:
+        continue
+    d, xato, javob, smoke = s.split()
+    kuzatildi += 1
+    if smoke == "fail":
+        print(f"ROLLBACK (daqiqa {d}): smoke test muvaffaqiyatsiz")
+        qaror = True
+        continue
+    oshgan = []
+    if float(xato) > xc:
+        oshgan.append(f"xato {xato}%")
+    if float(javob) > jc:
+        oshgan.append(f"javob {javob} ms")
+    if oshgan:
+        ketma += 1
+        print(f"daqiqa {d}: OGOH (" + ", ".join(oshgan) + ")")
+        if ketma >= kk:
+            print(f"ROLLBACK (daqiqa {d}): {kk} daqiqa ketma-ket chegaradan oshdi")
+            qaror = True
+    else:
+        ketma = 0
+        print(f"daqiqa {d}: OK")
+if not qaror:
+    print(f"QABUL: {kuzatildi} daqiqa barqaror")
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Yakuniy loyiha" data-sub="Capstone">
+  <h2>Yakuniy loyiha (capstone): «Kollej IT-infratuzilmasini yangilash»</h2>
+  <p>Kurs davomidagi 21 ta laboratoriya — alohida g‘ishtlar edi. Yakuniy loyihada ulardan bitta uy quramiz. Senariy: kollejda 15 ta eski kompyuterli o‘quv sinfi va bitta eski server bor. Sizning jamoangiz (2–3 kishi) ularni zamonaviy, xavfsiz va hujjatlashtirilgan holatga keltirish rejasini tuzadi va asosiy qismini virtual muhitda amalga oshiradi.</p>
+  <div class="table-wrap"><div class="cap">21.4-jadval. Yakuniy loyiha bosqichlari va kursdagi tayanch laboratoriyalar</div>
+  <table><thead><tr><th>Bosqich</th><th>Nima qilinadi</th><th>Tayanch laboratoriyalar</th></tr></thead><tbody>
+    <tr><td>1. Audit</td><td>kompyuterlar va server inventarizatsiyasi, OT versiyalari va EOL holati, disk va fayl tizimlari</td><td>1–2, 7–8, 13, 14, 21</td></tr>
+    <tr><td>2. Yangi OT</td><td>Windows 11 talablariga moslikni tekshirish; mos kelmaydigan kompyuterlar uchun Ubuntu; o‘rnatish yo‘riqnomasi</td><td>3, 4</td></tr>
+    <tr><td>3. Tarmoq va masofaviy boshqaruv</td><td>IP reja, diagnostika, serverga SSH kalit bilan kirish</td><td>9, 10, 11, 16</td></tr>
+    <tr><td>4. Xavfsizlik</td><td>foydalanuvchilar va guruhlar, sudo, chmod/ACL, parol siyosati</td><td>12, 18</td></tr>
+    <tr><td>5. Xizmatlar</td><td>kollej sayti va baza — Docker compose’da; zaxira skripti cron’da</td><td>5–6, 15, 19</td></tr>
+    <tr><td>6. Migratsiya</td><td>eski serverdan ma’lumotni tekshirib ko‘chirish, cutover va rollback rejasi</td><td>21</td></tr>
+    <tr><td>7. Tahlil va himoya</td><td>resurslar monitoringi, rejalashtirish va xotira bo‘yicha xulosalar, taqdimot</td><td>14, 17, 20</td></tr>
+  </tbody></table></div>
+  <h3>Topshiriladigan natijalar</h3>
+  <ul class="checklist">
+    <li data-pts="2">Audit hisoboti: inventar jadvali, EOL holati, moslik matritsasi (kamida 8 ta komponent)</li>
+    <li data-pts="2">Virtual muhitdagi ishlayotgan yangi server: SSH kalit bilan kirish, foydalanuvchi huquqlari, Docker compose’dagi sayt va baza</li>
+    <li data-pts="2">Migratsiya: snapshot, rsync + sha256 tekshiruvi, cutover vaqt jadvali, Go/No-Go va rollback mezonlari</li>
+    <li data-pts="2">Avtomatlashtirish: kamida bitta o‘z skriptingiz (zaxira yoki inventar), Python yoki bash’da, cron bilan</li>
+    <li data-pts="2">Himoya: 7–10 daqiqalik taqdimot va jamoa a’zolarining hissasi</li>
+  </ul>
+  <div class="callout tip"><span class="ct">Baholash bo‘yicha maslahat</span><p>Eng yuqori ballni «hammasi ishladi» degan loyiha emas, balki <b>nima uchun shunday qaror qilinganini</b> asoslay oladigan loyiha oladi: nega in-place emas side-by-side, nega bu xizmat konteynerda, nega rollback mezoni aynan 5%.</p></div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"Migratsiyaning qaysi bosqichi rollback imkoniyatini yaratadi?","o":["Zaxira olish va undan tiklashni sinash, snapshot","Smoke test","DNS’ni o‘zgartirish","Hujjatlashtirish"],"a":0,"e":"Orqaga qaytish nuqtasi cutover’dan OLDIN yaratiladi."},
+   {"q":"64-bitli Windows’da 16-bitli dasturni ishlatish uchun eng to‘g‘ri yo‘l?","o":["Eski OT’li alohida virtual mashina yoki dasturni almashtirish","Moslik rejimini yoqish","Administrator sifatida ishga tushirish","WoW64 ni yoqish"],"a":0,"e":"64-bitli Windows 16-bitli kodni umuman bajarmaydi."},
+   {"q":"<code>sha256sum -c manifest.txt</code> nima uchun kerak?","o":["Ko‘chirilgan fayllar mazmuni manbadagi bilan bitta-bitta mosligini isbotlash uchun","Fayllarni shifrlash uchun","Fayllarni siqish uchun","Diskni defragmentatsiya qilish uchun"],"a":0,"e":"Xesh bitta bit farq qilsa ham o‘zgaradi."},
+   {"q":"Rollback mezonlari qachon yozilishi kerak?","o":["Cutover’dan oldin, reja bosqichida","Muammo chiqqanda","Cutover’dan keyingi kuni","Umuman kerak emas"],"a":0,"e":"Tungi stressda emas, sokin vaziyatda va raqamlar bilan."},
+   {"q":"Side-by-side migratsiyaning in-place’dan asosiy afzalligi?","o":["Eski tizim tegilmay qoladi — rollback oson","Har doim tezroq","Ma’lumot ko‘chirish shart emas","Yangi apparat kerak emas"],"a":0,"e":"Eski tizim faqat to‘xtatiladi, o‘chirilmaydi — qaytish DNS’ni qaytarish bilan."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Eski (legacy) tizim nima va uni nega almashtirish kerak?</summary><p>Eskirgan, ko‘pincha qo‘llab-quvvatlanmaydigan texnologiyadagi ishlayotgan tizim. Sabablar: EOL’dan keyin xavfsizlik yamoqlari yo‘q, yangi apparat/dasturlar bilan moslik yo‘q, mutaxassis topish qiyin.</p></details>
+    <details class="qa"><summary>Inventarizatsiyada nimalar ro‘yxatga olinadi?</summary><p>OT va yadro versiyasi, apparat resurslari, paketlar, ishlayotgan xizmatlar va portlar, cron vazifalari, foydalanuvchilar/guruhlar/huquqlar, disklar va ulanishlar, ma’lumot hajmi va bog‘liqliklar.</p></details>
+    <details class="qa"><summary>In-place va side-by-side migratsiyaning farqi?</summary><p>In-place — OT joyida yangilanadi, apparat kerak emas, lekin rollback faqat snapshot/zaxiradan. Side-by-side — yangi tizim yonida quriladi, ma’lumot ko‘chiriladi; eski tizim saqlanadi, rollback oson.</p></details>
+    <details class="qa"><summary>Ma’lumot yaxlitligi qanday isbotlanadi?</summary><p>Manbada har bir faylning xeshi (sha256) manifestga yoziladi va manzilda <code>sha256sum -c</code> bilan tekshiriladi; bundan tashqari fayllar soni, hajmi, bazada jadvallar va qatorlar soni solishtiriladi.</p></details>
+    <details class="qa"><summary>RPO va RTO nima?</summary><p>RPO — maksimal ruxsat etilgan ma’lumot yo‘qotish oralig‘i (vaqt bo‘yicha); RTO — tizimni tiklashning maksimal ruxsat etilgan vaqti.</p></details>
+    <details class="qa"><summary>Go/No-Go qarori nimaga asoslanadi?</summary><p>Oldindan yozilgan tayyorlik ro‘yxati: barcha kritik bandlar (tiklash sinalgan zaxira, snapshot, moslik sinovlari, tekshiruv rejasi) bajarilgan bo‘lishi va umumiy tayyorlik yetarli bo‘lishi.</p></details>
+    <details class="qa"><summary>Smoke test nima va u qachon o‘tkaziladi?</summary><p>Cutover’dan so‘ng asosiy funksiyalarni (kirish, asosiy amal, hisobot) tezkor tekshirish. O‘tmasa — rollback mezoniga ko‘ra eski tizimga qaytiladi.</p></details>
+    <details class="qa"><summary>Nega cutover oldidan DNS TTL kamaytiriladi?</summary><p>Mijozlar DNS yozuvini TTL davomida keshlaydi; TTL qisqa bo‘lsa, IP o‘zgarganda (yoki rollback’da qaytarilganda) hamma tez yangi manzilga o‘tadi.</p></details>
+    <details class="qa"><summary>Migratsiyadan keyin eski serverni nega darhol o‘chirmaslik kerak?</summary><p>Unutilgan fayl, sozlama yoki hisobot keyin aniqlanishi mumkin; eski server ma’lum muddat «faqat o‘qish» rejimida saqlanadi, so‘ng arxivlanib o‘chiriladi.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«OT o‘rnatish va yangilash jarayoni»</b> (6 soat). Variantingizdagi eski tizim uchun to‘liq migratsiya rejasini tuzing: inventar, moslik matritsasi, strategiya tanlovi va asoslash, cutover vaqt jadvali, Go/No-Go va rollback mezonlari, smoke testlar. Imkon bo‘lsa, rejaning bir qismini VirtualBox’da sinab ko‘ring.</p>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Maktab kompyuter sinfi: 15 ta Windows 7 kompyuter → Windows 11 yoki Ubuntu (TPM talabini hisobga oling).",
+   "Kollej serveri: Ubuntu 18.04 + Apache + PHP 7.2 sayti → Ubuntu 24.04 (in-place yoki side-by-side).",
+   "Poliklinika qabulxonasi: Windows XP’dagi 32-bitli navbat dasturi → zamonaviy OT (VM, moslik).",
+   "Kutubxona: CentOS 7 dagi katalog tizimi (EOL 2024) → Rocky Linux yoki Ubuntu, baza ko‘chirish.",
+   "Buxgalteriya: 16-bitli eski dastur va uning ma’lumotlari → yangi dastur, ma’lumot konvertatsiyasi.",
+   "Fayl server: Windows Server 2012 R2 dagi umumiy papkalar (1 TB) → yangi server, robocopy va NTFS huquqlari.",
+   "Kafedra sayti: jismoniy eski server → Docker konteynerlari (compose), volume’lar.",
+   "Do‘kon kassasi: eski POS kompyuterlari (Windows 7) → yangi OT, printer va skaner drayverlari.",
+   "Universitet laboratoriyasi: Python 2 dagi o‘lchov skriptlari → Python 3 va Ubuntu 24.04.",
+   "Mehmonxona: bron qilish tizimi va MySQL 5.5 bazasi → MySQL 8.0, kodirovka muammolari.",
+   "Ishlab chiqarish sexi: dastgoh boshqaruv kompyuteri (Windows XP, tarmoqqa ulanmagan) — rehost VM va izolyatsiya.",
+   "O‘z noutbukingiz: Windows 10 dan Windows 11 ga yoki Ubuntu’ga o‘tish — hujjatlar, dasturlar, sozlamalar ko‘chirish rejasi."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Inventar va moslik matritsasi to‘liq, EOL holati ko‘rsatilgan</td><td>1</td></tr>
+    <tr><td>Strategiya tanlovi asoslangan (kamida ikki variant solishtirilgan)</td><td>1</td></tr>
+    <tr><td>Cutover vaqt jadvali, Go/No-Go va rollback mezonlari aniq va raqamli</td><td>2</td></tr>
+    <tr><td>Ma’lumot yaxlitligini tekshirish usuli va smoke testlar; amaliy sinov (ixtiyoriy) ekran rasmlari</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Nega migratsiya</b>EOL → xavfsizlik yamoqlari yo‘q; moslik va qo‘llab-quvvatlash muammolari.</div>
+    <div><b>Avval inventar</b>Xizmatlar, portlar, cron, foydalanuvchilar, hajm — unutilgan har bir narsa cutover kechasi «portlaydi».</div>
+    <div><b>Moslik matritsasi</b>Har komponentga strategiya: in-place, side-by-side, rehost, konteyner, almashtirish, retire.</div>
+    <div><b>Yaxlitlik</b>rsync/robocopy + sha256 manifest; avval dry-run.</div>
+    <div><b>Rollback</b>Snapshot + tiklash sinalgan zaxira + oldindan yozilgan raqamli mezonlar.</div>
+    <div><b>Cutover</b>Yozishni to‘xtatish, yakuniy sinxron, smoke test, bahssiz Go/No-Go.</div>
+    <div><b>Yopish</b>Eski tizim bir muddat saqlanadi; hammasi hujjatlashtiriladi.</div>
+  </div>
+  <div class="callout def" style="margin-top:18px"><span class="ct">:ik-kubok: Kurs yakunlandi</span><p>Tabriklaymiz — «Operatsion tizimlar» kursining 14 ta ma’ruzasi va 21 ta laboratoriya ishini bosib o‘tdingiz! Siz OT’ni «sehrli quti» sifatida emas, balki <b>jarayonlar, rejalashtiruvchi, xotira, fayl tizimi, drayverlar va xavfsizlik</b>dan iborat tushunarli mexanizm sifatida ko‘ra boshladingiz: Windows’ni o‘rnatdingiz, Ubuntu’ni VM’da ko‘tardingiz, terminalda ishladingiz, diskni bo‘ldingiz, tarmoqni tekshirdingiz, SSH sozladingiz, fork() va socket bilan kod yozdingiz, paging’ni modellashtirdingiz, huquqlarni boshqardingiz, Docker konteynerlarini qurdingiz, Xv6 yadrosiga kirdingiz va bugun butun tizimni xavfsiz ko‘chirishni rejaladingiz.</p>
+  <p><b>Keyingi qadamlar uchun tavsiya:</b> «Operating Systems: Three Easy Pieces» (OSTEP) kitobini o‘qishda davom eting (kurs adabiyotlari ro‘yxatida bor); MIT’ning Xv6 laboratoriyalarini mustaqil bajarib ko‘ring; o‘z uyingizdagi eski kompyuterda Linux server ko‘tarib, unda Docker’dagi kichik loyihangizni yurgizing; tizim administratori yo‘nalishini tanlasangiz — Linux Foundation’ning LFCS kabi sertifikatlariga tayyorlaning. Eng muhimi: har bir yangi texnologiyada «bu yerda jarayon kim, resursni kim taqsimlaydi, ma’lumot qayerda saqlanadi?» degan savolni bering — bu kursning asosiy sovg‘asi shu savollar.</p></div>
+</section>

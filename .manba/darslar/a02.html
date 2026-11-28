@@ -1,0 +1,441 @@
+<!--meta
+{
+  "lead": "Noutbukda Windows, universitet serverida Ubuntu, cho‘ntakda Android, dugonangizda MacBook, bankomat va aqlli soatda esa — ko‘zga ko‘rinmas kichik OT. Bugungi laboratoriyada siz <b>OT detektivi</b>siz: to‘rtta «sirli mashina»ning terminaliga kirib, buyruqlar yordamida ularning OT oilasi, vazifasi va arxitekturasini aniqlaysiz, OTlarni turlarga ajratasiz va Python’da <code>/etc/os-release</code> hamda <code>uname</code> chiqishlarini tahlil qiluvchi dasturlar yozasiz.",
+  "goals": [
+    "operatsion tizimlarni vazifasi, foydalanuvchilar va vazifalar soni, real vaqt talabi, litsenziya va yadro turi bo‘yicha tasniflay olasiz",
+    "monolit, mikroyadro va gibrid yadro arxitekturalarini farqlay olasiz",
+    "Windows, Linux, Android va macOS’da OT nomi, versiyasi va arxitekturasini buyruqlar yordamida aniqlay olasiz",
+    "uname, /etc/os-release, ver, sw_vers, getprop chiqishlarini o‘qiy va izohlay olasiz",
+    "OT ma’lumotlarini avtomatik tahlil qiluvchi Python dasturlarini yoza olasiz"
+  ],
+  "z": "Har mashinada boshqa mer",
+  "pyto": "Detektiv qoidasi: OT o‘zini turli joylarda turlicha «tanishtiradi». Bitta buyruqqa ishonmang — kamida <b>ikki manba</b>dan tekshiring: masalan, <code>uname -a</code> yadroni, <code>/etc/os-release</code> esa distributivni ko‘rsatadi."
+}
+-->
+<div class="hook"><b class="q">Android — bu Linuxmi? macOS — UNIXmi? Windows 11 nega o‘zini «10.0» deydi?</b><p>Bu savollarga ko‘pchilik ikkilanib javob beradi. Holbuki, administrator, dasturchi yoki kiberxavfsizlik mutaxassisi notanish kompyuterga ulanganda birinchi daqiqada «bu qanday tizim?» degan savolga aniq javob berishi kerak — chunki keyingi har bir buyruq shunga bog‘liq. Bugun bu ko‘nikmani mashq qilamiz: to‘rtta sirli mashina sizni kutmoqda.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="8 ta atama"><script type="application/json">
+  [
+   {"t":"OT oilasi","d":"Umumiy yadro va meros g‘oyalarga ega OTlar guruhi: Windows NT, Linux, BSD, Apple Darwin, RTOS’lar."},
+   {"t":"Distributiv (distribution)","d":"Linux yadrosi + utilitalar + paket menejeri + dasturlar to‘plami: Ubuntu, Debian, Fedora, Linux Mint, Arch."},
+   {"t":"Monolit yadro","d":"OTning asosiy xizmatlari (rejalashtirish, xotira, fayl tizimi, drayverlar) yagona katta dastur sifatida yadro rejimida ishlaydi. Misol: Linux."},
+   {"t":"Mikroyadro","d":"Yadroda faqat eng zarur narsalar (IPC, rejalashtirish, oddiy xotira boshqaruvi); drayver va fayl tizimi alohida jarayonlar. Misol: MINIX 3, QNX, seL4."},
+   {"t":"Gibrid yadro","d":"Mikroyadro g‘oyalari va monolit tezligini birlashtiradi. Misol: Windows NT, macOS/iOS’dagi XNU."},
+   {"t":"RTOS (real vaqt OT)","d":"Javobni qat’iy belgilangan vaqt ichida kafolatlaydigan OT: tormoz tizimi, tibbiy asbob, dron. Misol: FreeRTOS, Zephyr, VxWorks."},
+   {"t":"Arxitektura (x86-64, ARM64)","d":"Protsessor buyruqlar tizimi. Kompyuterlarda ko‘proq x86-64 (AMD64), smartfonlar va Apple M-protsessorlarida — ARM64 (aarch64)."},
+   {"t":"LTS (Long Term Support)","d":"Uzoq muddat (bir necha yil) xavfsizlik yangilanishlari beriladigan versiya. Masalan, Ubuntu 24.04 LTS. Serverlar uchun tavsiya etiladi."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <div class="table-wrap"><div class="cap">2.1-jadval. OTlarni tasniflash mezonlari</div>
+  <table><thead><tr><th>Mezon</th><th>Turlari</th><th>Misollar</th></tr></thead><tbody>
+    <tr><td>Qurilma va vazifa</td><td>Ish stoli, server, mobil, o‘rnatilgan (embedded), superkompyuter</td><td>Windows 11; Ubuntu Server; Android; FreeRTOS; Linux klasterlari</td></tr>
+    <tr><td>Foydalanuvchilar soni</td><td>Bir foydalanuvchili / ko‘p foydalanuvchili</td><td>MS-DOS / Linux, Windows Server (bir vaqtda ko‘p seans)</td></tr>
+    <tr><td>Vazifalar soni</td><td>Bir vazifali / ko‘p vazifali (multitasking)</td><td>MS-DOS / barcha zamonaviy OTlar</td></tr>
+    <tr><td>Vaqt talabi</td><td>Umumiy maqsadli / real vaqt (qattiq va yumshoq)</td><td>Windows / FreeRTOS, VxWorks, QNX</td></tr>
+    <tr><td>Yadro arxitekturasi</td><td>Monolit, mikroyadro, gibrid, ekzoyadro</td><td>Linux; MINIX 3, QNX; Windows NT, XNU</td></tr>
+    <tr><td>Litsenziya</td><td>Proprietar (yopiq) / ochiq kodli</td><td>Windows, macOS / Linux, FreeBSD, AOSP</td></tr>
+    <tr><td>Taqsimlanganlik</td><td>Lokal / tarmoq / taqsimlangan</td><td>Shaxsiy kompyuter / domen serverlari / klaster OTlari</td></tr>
+  </tbody></table></div>
+
+  <figure class="fig">
+    <svg viewBox="0 0 700 250" role="img" aria-label="Monolit, mikroyadro va gibrid yadro">
+      <g font-family="Nunito Sans, sans-serif" font-size="11" text-anchor="middle">
+        <line x1="0" y1="95" x2="700" y2="95" stroke="#94A3B8" stroke-dasharray="6 5"/>
+        <text x="40" y="88" fill="currentColor" font-size="10" text-anchor="start">user rejimi ↑</text><text x="40" y="110" fill="currentColor" font-size="10" text-anchor="start">kernel rejimi ↓</text>
+        <text x="120" y="20" fill="currentColor" font-weight="700" font-size="13">Monolit (Linux)</text>
+        <rect x="40" y="35" width="160" height="40" rx="8" fill="#34D399" fill-opacity=".2" stroke="#34D399"/><text x="120" y="59" fill="currentColor">ilovalar</text>
+        <rect x="40" y="120" width="160" height="110" rx="8" fill="#FB923C" fill-opacity=".22" stroke="#FB923C"/>
+        <text x="120" y="142" fill="currentColor">rejalashtirish · xotira</text><text x="120" y="162" fill="currentColor">fayl tizimlari · tarmoq</text><text x="120" y="182" fill="currentColor">drayverlar · IPC</text><text x="120" y="210" fill="currentColor" font-weight="700">bitta katta yadro</text>
+        <text x="350" y="20" fill="currentColor" font-weight="700" font-size="13">Mikroyadro (MINIX 3, QNX)</text>
+        <rect x="255" y="35" width="65" height="40" rx="8" fill="#34D399" fill-opacity=".2" stroke="#34D399"/><text x="287" y="59" fill="currentColor">ilova</text>
+        <rect x="325" y="35" width="65" height="40" rx="8" fill="#60A5FA" fill-opacity=".22" stroke="#60A5FA"/><text x="357" y="53" fill="currentColor">fayl</text><text x="357" y="66" fill="currentColor">server</text>
+        <rect x="395" y="35" width="65" height="40" rx="8" fill="#60A5FA" fill-opacity=".22" stroke="#60A5FA"/><text x="427" y="53" fill="currentColor">drayver</text><text x="427" y="66" fill="currentColor">server</text>
+        <rect x="300" y="150" width="100" height="50" rx="8" fill="#FB923C" fill-opacity=".22" stroke="#FB923C"/><text x="350" y="172" fill="currentColor">IPC · rejalash</text><text x="350" y="188" fill="currentColor">oddiy xotira</text>
+        <text x="350" y="222" fill="currentColor" font-weight="700">kichik yadro</text>
+        <text x="580" y="20" fill="currentColor" font-weight="700" font-size="13">Gibrid (Windows NT, XNU)</text>
+        <rect x="500" y="35" width="160" height="40" rx="8" fill="#34D399" fill-opacity=".2" stroke="#34D399"/><text x="580" y="53" fill="currentColor">ilovalar + ba’zi</text><text x="580" y="66" fill="currentColor">xizmatlar (user rejimi)</text>
+        <rect x="500" y="120" width="160" height="110" rx="8" fill="#FB923C" fill-opacity=".22" stroke="#FB923C"/>
+        <text x="580" y="142" fill="currentColor">mikroyadro g‘oyasidagi</text><text x="580" y="158" fill="currentColor">tuzilma, lekin tezlik uchun</text><text x="580" y="174" fill="currentColor">fayl tizimi, drayverlar,</text><text x="580" y="190" fill="currentColor">grafika yadroda</text><text x="580" y="214" fill="currentColor" font-weight="700">murosa</text>
+      </g>
+    </svg>
+    <figcaption><b>2.1-rasm.</b> Yadro arxitekturalari: nimalar yadro rejimida, nimalar user rejimida ishlaydi</figcaption>
+  </figure>
+  <div class="w-tf" data-title="Isinish: 4 ta fikr"><script type="application/json">
+  [{"s":"Android Linux yadrosidan foydalanadi.","a":true,"e":"Android — Linux yadrosi ustiga qurilgan; lekin odatiy GNU/Linux distributivi emas (o‘z kutubxonalari, ART, Toybox utilitalari)."},
+   {"s":"macOS UNIX’ga hech qanday aloqasi yo‘q.","a":false,"e":"macOS’ning Darwin asosi BSD merosiga ega; macOS rasmiy UNIX 03 sertifikatiga ega versiyalari bor."},
+   {"s":"Mikroyadroda drayver qulasa, butun tizim albatta qulaydi.","a":false,"e":"Mikroyadroda drayver alohida jarayon — uni qayta ishga tushirish mumkin. Bu mikroyadroning asosiy afzalligi."},
+   {"s":"RTOS — eng tez OT degani.","a":false,"e":"RTOS «eng tez» emas, balki <b>oldindan aytib bo‘ladigan</b> (deterministik) javob vaqtini kafolatlaydi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="OT turlari bilan tanishish" data-sub="2-laboratoriya">
+  <h2>Operatsion tizimlar bilan tanishish va ularning turlari</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Ish maqsadi</h4><p style="margin:0">Turli OTlarni (Windows, Linux, Android, macOS) buyruqlar orqali aniqlashni o‘rganish; OTlarni vazifasi, yadro turi, litsenziyasi va arxitekturasi bo‘yicha tasniflash; OT ma’lumotlarini avtomatik tahlil qilish.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">Windows kompyuter; Linux (VirtualBox’dagi Ubuntu, WSL yoki universitet serveri); Android smartfon (ixtiyoriy: USB debugging + adb); ushbu sahifadagi «sirli mashinalar» simulyatori.</p></div>
+  </div>
+
+  <h3>Bajarish tartibi (haqiqiy qurilmalarda)</h3>
+  <ol class="steps">
+    <li><div class="st-title">Windows</div><p>cmd’da: <code>ver</code>, <code>systeminfo | findstr /B /C:"OS Name" /C:"OS Version" /C:"System Type"</code>, <code>echo %PROCESSOR_ARCHITECTURE%</code>. Natijalarni yozing.</p></li>
+    <li><div class="st-title">Linux (Ubuntu yoki WSL)</div><p>Terminalda: <code>uname -a</code>, <code>cat /etc/os-release</code>, <code>lsb_release -a</code>, <code>hostnamectl</code>. Yadro versiyasi va distributiv versiyasi farqini ko‘ring.</p></li>
+    <li><div class="st-title">Android</div><p>Sozlamalar → Telefon haqida → Dasturiy ta’minot ma’lumoti: Android versiyasi, yadro versiyasi (Kernel version). Ixtiyoriy: <code>adb shell uname -a</code>, <code>adb shell getprop ro.build.version.release</code>.</p></li>
+    <li><div class="st-title">macOS (imkon bo‘lsa)</div><p>Apple menyusi → About This Mac; Terminal’da <code>sw_vers</code>, <code>uname -a</code>.</p></li>
+    <li><div class="st-title">Taqqoslash jadvali</div><p>Har bir qurilma uchun: OT oilasi, versiya, yadro turi va versiyasi, arxitektura, litsenziya, vazifasi. Kamida 3 ta qurilma.</p></li>
+  </ol>
+
+  <h3>Simulyator: to‘rtta sirli mashina</h3>
+  <p>Har bir mashinaning terminaliga kiring (yuqoridagi yorliqlar). Qaysi buyruq ishlashini bilmasangiz — <code>help</code>. Ma’lumot yig‘ib, pastdagi «Detektiv xulosasi» jadvalini to‘ldiring va <b>Tekshirish</b>ni bosing. Diqqat: ba’zi mashinalarda Windows buyruqlari ishlamaydi va aksincha — bu ham ma’lumot!</p>
+  <div class="card" id="a02-det" style="padding:0;overflow:hidden">
+    <style>
+      #a02-det .a02-tabs{display:flex;flex-wrap:wrap;background:var(--surface-2)}
+      #a02-det .a02-tabs button{flex:1 1 120px;padding:9px 6px;border:0;border-right:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;font:700 .88rem var(--f-mono)}
+      #a02-det .a02-tabs button.on{background:#0C0C0C;color:#F3F4F6}
+      #a02-det .a02-scr{background:#0C0C0C;color:#D1D5DB;font:13px/1.45 var(--f-mono);padding:10px 12px;height:280px;overflow:auto;white-space:pre-wrap}
+      #a02-det .a02-ln{display:flex;gap:6px;align-items:center;background:#0C0C0C;padding:0 12px 10px;font:13px var(--f-mono);color:#D1D5DB}
+      #a02-det .a02-ln input{flex:1;background:transparent;border:0;color:#FFFFFF;font:inherit;outline:none}
+      #a02-det .a02-hint{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;background:var(--surface-2)}
+      #a02-det .a02-hint button{font:600 12px var(--f-mono);padding:4px 8px;border-radius:7px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);cursor:pointer}
+      #a02-det .a02-form{padding:12px}
+      #a02-det .a02-form table{width:100%;border-collapse:collapse;font-size:.9rem}
+      #a02-det .a02-form td,#a02-det .a02-form th{padding:6px;border-bottom:1px solid var(--line);text-align:left}
+      #a02-det .a02-form select{width:100%;padding:4px 6px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text)}
+      #a02-det select.ok{border-color:var(--ok);background:rgba(52,211,153,.12)}#a02-det select.no{border-color:var(--bad);background:rgba(251,113,133,.12)}
+      #a02-det .a02-res{margin-top:10px;font-weight:700}
+    </style>
+    <div class="a02-tabs"></div>
+    <div class="a02-scr" aria-live="polite"></div>
+    <div class="a02-ln"><span class="a02-pr"></span><input aria-label="Buyruq" spellcheck="false" autocomplete="off"></div>
+    <div class="a02-hint"></div>
+    <div class="a02-form">
+      <h4 style="margin:0 0 8px">:ik-qidiruv: Detektiv xulosasi</h4>
+      <div class="table-wrap"><table><thead><tr><th>Mashina</th><th>OT oilasi</th><th>Vazifasi</th><th>Arxitektura</th></tr></thead><tbody class="a02-tb"></tbody></table></div>
+      <div class="row" style="margin-top:10px"><button class="btn sm primary a02-chk" type="button">:ik-tekshir: Tekshirish</button></div>
+      <div class="a02-res"></div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a02-det'); if(!w) return;
+    var M=[
+      {n:'Mashina A',pr:'C:\\Users\\admin>',ans:[0,0,0],hi:['ver','systeminfo','echo %PROCESSOR_ARCHITECTURE%','uname -a','help'],
+       intro:'Microsoft Windows [Version 10.0.26100.2314]\n(c) Microsoft Corporation. All rights reserved.\n\n',
+       C:{'help':'Mavjud: ver, systeminfo, hostname, echo %PROCESSOR_ARCHITECTURE%, wmic os get caption, uname -a, cls\n',
+          'ver':'\nMicrosoft Windows [Version 10.0.26100.2314]\n',
+          'systeminfo':'\nHost Name:                 KAFEDRA-PC12\nOS Name:                   Microsoft Windows 11 Education\nOS Version:                10.0.26100 N/A Build 26100\nOS Configuration:          Member Workstation\nSystem Type:               x64-based PC\nTotal Physical Memory:     16 158 MB\n',
+          'hostname':'KAFEDRA-PC12\n','echo %processor_architecture%':'AMD64\n','wmic os get caption':'Caption\nMicrosoft Windows 11 Education\n'},
+       bad:function(c){return "'"+c.split(' ')[0]+"' is not recognized as an internal or external command,\noperable program or batch file.\n";}},
+      {n:'Mashina B',pr:'admin@srv-hemis:~$ ',ans:[1,1,0],hi:['uname -a','cat /etc/os-release','hostnamectl','systemctl get-default','ver'],
+       intro:'Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-45-generic x86_64)\n\n System load:  0.42      Users logged in: 3\n Memory usage: 38%       IPv4 address for ens18: 10.20.1.15\n\nLast login: Thu Nov 27 21:14:03 2026 from 10.20.1.2\n',
+       C:{'help':'Mavjud: uname -a, uname -m, cat /etc/os-release, lsb_release -a, hostnamectl, systemctl get-default, who, nproc, free -h, clear\n',
+          'uname -a':'Linux srv-hemis 6.8.0-45-generic #45-Ubuntu SMP PREEMPT_DYNAMIC Fri Aug 30 12:02:04 UTC 2024 x86_64 x86_64 x86_64 GNU/Linux\n',
+          'uname -m':'x86_64\n',
+          'cat /etc/os-release':'PRETTY_NAME="Ubuntu 24.04.1 LTS"\nNAME="Ubuntu"\nVERSION_ID="24.04"\nVERSION="24.04.1 LTS (Noble Numbat)"\nVERSION_CODENAME=noble\nID=ubuntu\nID_LIKE=debian\nHOME_URL="https://www.ubuntu.com/"\n',
+          'lsb_release -a':'No LSB modules are available.\nDistributor ID:\tUbuntu\nDescription:\tUbuntu 24.04.1 LTS\nRelease:\t24.04\nCodename:\tnoble\n',
+          'hostnamectl':' Static hostname: srv-hemis\n       Icon name: computer-vm\n         Chassis: vm\n  Virtualization: kvm\nOperating System: Ubuntu 24.04.1 LTS\n          Kernel: Linux 6.8.0-45-generic\n    Architecture: x86-64\n',
+          'systemctl get-default':'multi-user.target\n(grafik interfeys yo‘q: graphical.target emas)\n',
+          'who':'admin    pts/0        2026-11-28 09:02 (10.20.1.2)\nbekzod   pts/1        2026-11-28 09:40 (10.20.1.7)\nmadina   pts/2        2026-11-28 10:05 (10.20.1.9)\n',
+          'nproc':'16\n','free -h':'               total        used        free      shared  buff/cache   available\nMem:            62Gi        23Gi        12Gi       1.1Gi        27Gi        38Gi\nSwap:          8.0Gi          0B       8.0Gi\n'},
+       bad:function(c){return c.split(' ')[0]+': command not found\n';}},
+      {n:'Mashina C',pr:'a54x:/ $ ',ans:[2,2,1],hi:['uname -a','getprop ro.build.version.release','getprop ro.product.cpu.abi','cat /etc/os-release','help'],
+       intro:'(adb shell orqali ulangan qurilma)\n',
+       C:{'help':'Mavjud: uname -a, uname -m, getprop ro.build.version.release, getprop ro.build.version.sdk, getprop ro.product.model, getprop ro.product.cpu.abi, cat /etc/os-release, ps -A | head\n',
+          'uname -a':'Linux localhost 5.15.123-android14-11-gd3c6a0b3a1f2 #1 SMP PREEMPT Wed Oct 2 09:41:12 UTC 2024 aarch64 Toybox\n',
+          'uname -m':'aarch64\n',
+          'getprop ro.build.version.release':'14\n','getprop ro.build.version.sdk':'34\n','getprop ro.product.model':'SM-A546E\n','getprop ro.product.cpu.abi':'arm64-v8a\n',
+          'cat /etc/os-release':'cat: /etc/os-release: No such file or directory\n',
+          'ps -a | head':'USER           PID  PPID     VSZ    RSS WCHAN            ADDR S NAME\nroot             1     0 10918640 4512 0                   0 S init\nroot           612     1 14781272 46512 0                  0 S zygote64\nsystem        1320   612 18922108 312004 0                 0 S system_server\nu0_a210       5124   612 16810012 210400 0                 0 S org.telegram.messenger\n'},
+       bad:function(c){return '/system/bin/sh: '+c.split(' ')[0]+': inaccessible or not found\n';}},
+      {n:'Mashina D',pr:'talaba@MacBook-Air ~ % ',ans:[3,0,1],hi:['sw_vers','uname -a','uname -m','sysctl -n machdep.cpu.brand_string','help'],
+       intro:'Last login: Fri Nov 28 09:51:22 on ttys000\n',
+       C:{'help':'Mavjud: sw_vers, uname -a, uname -m, sysctl -n machdep.cpu.brand_string, cat /etc/os-release, clear\n',
+          'sw_vers':'ProductName:\t\tmacOS\nProductVersion:\t\t14.5\nBuildVersion:\t\t23F79\n',
+          'uname -a':'Darwin MacBook-Air.local 23.5.0 Darwin Kernel Version 23.5.0: Wed May  1 20:16:51 PDT 2024; root:xnu-10063.121.3~5/RELEASE_ARM64_T8112 arm64\n',
+          'uname -m':'arm64\n','sysctl -n machdep.cpu.brand_string':'Apple M2\n',
+          'cat /etc/os-release':'cat: /etc/os-release: No such file or directory\n'},
+       bad:function(c){return 'zsh: command not found: '+c.split(' ')[0]+'\n';}}
+    ];
+    var F=['OT oilasini tanlang','Windows (NT yadrosi)','Linux distributivi (GNU/Linux)','Android (Linux yadrosi)','Apple (Darwin/XNU)'];
+    var V=['Vazifasini tanlang','Ish stoli / noutbuk','Server','Mobil qurilma'];
+    var A=['Arxitekturani tanlang','x86-64 (AMD64)','ARM64 (aarch64)'];
+    var cur=0, logs=M.map(function(m){return m.intro;});
+    var tabs=w.querySelector('.a02-tabs'), scr=w.querySelector('.a02-scr'), pr=w.querySelector('.a02-pr'), inp=w.querySelector('input'), hint=w.querySelector('.a02-hint');
+    function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+    function show(){ [].forEach.call(tabs.children,function(b,i){b.className=i===cur?'on':'';}); scr.innerHTML=esc(logs[cur]); pr.textContent=M[cur].pr; scr.scrollTop=scr.scrollHeight;
+      hint.innerHTML=''; M[cur].hi.forEach(function(h){var b=document.createElement('button');b.type='button';b.textContent=h;b.addEventListener('click',function(){run(h);});hint.appendChild(b);}); }
+    function run(c){
+      var m=M[cur], s=c.trim().replace(/\s+/g,' ').toLowerCase(), out;
+      if(s==='cls'||s==='clear'){logs[cur]='';show();return;}
+      if(m.C[s]!==undefined) out=m.C[s]; else if(s==='') out=''; else out=m.bad(c.trim());
+      logs[cur]+=m.pr+c+'\n'+out; show();
+    }
+    M.forEach(function(m,i){var b=document.createElement('button');b.type='button';b.textContent=m.n;b.addEventListener('click',function(){cur=i;show();inp.focus();});tabs.appendChild(b);});
+    inp.addEventListener('keydown',function(e){if(e.key==='Enter'){run(inp.value);inp.value='';}});
+    var tb=w.querySelector('.a02-tb');
+    function sel(opts){var s=document.createElement('select');opts.forEach(function(o,i){var op=document.createElement('option');op.value=i-1;op.textContent=o;s.appendChild(op);});return s;}
+    M.forEach(function(m){var tr=document.createElement('tr');var td=document.createElement('td');td.innerHTML='<b>'+m.n+'</b>';tr.appendChild(td);[F,V,A].forEach(function(o){var c=document.createElement('td');c.appendChild(sel(o));tr.appendChild(c);});tb.appendChild(tr);});
+    w.querySelector('.a02-chk').addEventListener('click',function(){
+      var ok=0, all=0, rows=tb.querySelectorAll('tr');
+      rows.forEach(function(tr,i){tr.querySelectorAll('select').forEach(function(s,j){all++; var g=(+s.value===M[i].ans[j]); if(g) ok++; s.className=(+s.value<0)?'':(g?'ok':'no');});});
+      var r=w.querySelector('.a02-res');
+      r.innerHTML=(ok===all?':ik-kubok: Mukammal! 12 / 12. Siz haqiqiy OT detektivisiz.':(':ik-qidiruv: '+ok+' / '+all+' to‘g‘ri. Qizil kataklar uchun yana dalil yig‘ing (uname -a, hostnamectl, getprop, sw_vers).'));
+    });
+    show();
+  })();
+  </script>
+
+  <div class="w-trials" data-title="Dalillarni tahlil qiling"><script type="application/json">
+  [{"t":"Mashina C — Linuxmi?","task":"<p>Mashina C’da <code>uname -a</code> va <code>cat /etc/os-release</code> buyruqlarini bajaring.</p>","predict":{"q":"Qanday xulosa to‘g‘ri?","o":["Yadro — Linux, lekin bu odatiy Linux distributivi emas (Android)","Bu Windows","Bu oddiy Ubuntu","Yadro aniqlanmaydi"],"a":0},"result":"Linux … android14 … aarch64 Toybox; /etc/os-release yo‘q","why":"Yadro nomida «android», utilitalar — Toybox (GNU emas), /etc/os-release fayli yo‘q. getprop buyrug‘i esa faqat Androidga xos."},
+   {"t":"Mashina B serverga o‘xshaydimi?","task":"<p>Mashina B’da <code>hostnamectl</code>, <code>systemctl get-default</code> va <code>who</code> ni bajaring.</p>","predict":{"q":"Qaysi dalil server ekanini eng yaxshi ko‘rsatadi?","o":["multi-user.target (GUI yo‘q), bir vaqtda 3 foydalanuvchi SSH orqali ulangan, 16 yadro, 62 GB RAM","Ubuntu nomi","x86_64 arxitekturasi","Linux yadrosi"],"a":0},"result":"Chassis: vm, multi-user.target, 3 ta pts seansi","why":"Grafik interfeyssiz ishlash, masofadan bir nechta foydalanuvchi va katta resurslar — server belgilari. «Ubuntu» yoki «x86_64» o‘zi hech narsani isbotlamaydi: ish stolida ham shunday bo‘ladi."},
+   {"t":"arm64 va aarch64","task":"<p>Mashina C va D’da <code>uname -m</code> ni bajaring.</p>","predict":{"q":"aarch64 va arm64 — bular…","o":["Bir xil 64 bitli ARM arxitekturasining turli nomlari","Butunlay boshqa protsessorlar","32 va 64 bitli versiyalar","Intel protsessorlari"],"a":0},"result":"C: aarch64, D: arm64","why":"Linux «aarch64», Apple va Windows «arm64» deb ataydi. Xuddi shunday x86_64 = AMD64 = x64."}]
+  </script></div>
+
+  <h3>Saralash o‘yini: qaysi OT qayerda yashaydi?</h3>
+  <p>Har bir OT uchun uning <b>asosiy</b> ishlatilish sohasini tanlang va tekshiring.</p>
+  <div class="card" id="a02-sort">
+    <style>
+      #a02-sort .a02-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+      #a02-sort .a02-c{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-2)}
+      #a02-sort .a02-c b{font-family:var(--f-display)}
+      #a02-sort .a02-c select{padding:4px 6px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text)}
+      #a02-sort .a02-c.ok{border-color:var(--ok)}#a02-sort .a02-c.no{border-color:var(--bad)}
+      #a02-sort .a02-c small{color:var(--text-2);display:none}#a02-sort .a02-c.ok small,#a02-sort .a02-c.no small{display:block}
+    </style>
+    <div class="a02-g"></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm primary a02-sc" type="button">:ik-tekshir: Tekshirish</button><span class="a02-sr" style="font-weight:700"></span></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a02-sort'); if(!w) return;
+    var K=['tanlang…','Ish stoli','Server','Mobil','O‘rnatilgan / RTOS'];
+    var D=[['Windows 11',1,'Uy va ofis kompyuterlarining eng keng tarqalgan OTi.'],['Ubuntu Server 24.04 LTS',2,'Grafikasiz, LTS — uzoq muddatli qo‘llab-quvvatlash, serverlar uchun.'],['Android 14',3,'Smartfon va planshetlar; Linux yadrosi asosida.'],['iOS 17',3,'Apple iPhone OTi; XNU yadrosi.'],['FreeRTOS',4,'Mikrokontrollerlar uchun kichik real vaqt yadrosi (ESP32, STM32).'],['Windows Server 2022',2,'Domen, fayl va veb-serverlar uchun.'],['macOS Sonoma',1,'Apple kompyuterlari uchun.'],['Zephyr',4,'IoT qurilmalar uchun ochiq kodli RTOS (Linux Foundation loyihasi).'],['Red Hat Enterprise Linux',2,'Korporativ serverlar va bulut uchun tijoriy Linux.'],['Linux Mint',1,'Yangi boshlovchilar uchun qulay ish stoli distributivi.'],['VxWorks',4,'Aviatsiya, kosmik va sanoat qurilmalari uchun RTOS.'],['HarmonyOS',3,'Huawei smartfon va qurilmalari uchun OT.']];
+    var g=w.querySelector('.a02-g');
+    D.forEach(function(d){var c=document.createElement('div');c.className='a02-c';c.innerHTML='<b>'+d[0]+'</b>';var s=document.createElement('select');K.forEach(function(k,i){var o=document.createElement('option');o.value=i;o.textContent=k;s.appendChild(o);});c.appendChild(s);var sm=document.createElement('small');sm.textContent=d[2];c.appendChild(sm);g.appendChild(c);});
+    w.querySelector('.a02-sc').addEventListener('click',function(){var ok=0;[].forEach.call(g.children,function(c,i){var v=+c.querySelector('select').value;c.className='a02-c '+(v===D[i][1]?'ok':'no');if(v===D[i][1]) ok++;});w.querySelector('.a02-sr').innerHTML=' '+ok+' / '+D.length+(ok===D.length?' — :ik-kubok: a’lo!':' — qizil kartalardagi izohni o‘qing.');});
+  })();
+  </script>
+
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="2">Windows: <code>ver</code>, <code>systeminfo</code> (OS Name, OS Version, System Type), <code>%PROCESSOR_ARCHITECTURE%</code> natijalari</li>
+    <li data-pts="2">Linux: <code>uname -a</code>, <code>cat /etc/os-release</code>, <code>hostnamectl</code> natijalari va yadro/distributiv versiyalari farqi izohi</li>
+    <li data-pts="1">Android (yoki boshqa mobil OT): versiya, yadro versiyasi, model (ekran rasmi)</li>
+    <li data-pts="2">Kamida 3 qurilma bo‘yicha taqqoslash jadvali: oila, versiya, yadro turi, arxitektura, litsenziya, vazifa</li>
+    <li data-pts="1">Simulyatordagi «Detektiv xulosasi» natijasi (ekran rasmi) va har bir mashina uchun 2 tadan dalil</li>
+    <li data-pts="2">OTlarni tasniflash bo‘yicha xulosa: qaysi turdagi OT qaysi vazifaga mos va nima uchun</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">7 ta topshiriq: tasniflash bilimidan boshlab, OT chiqishlarini avtomatik tahlil qilishgacha. Python’da <code>input()</code> ni taklifsiz yozing va <b>Tekshirish</b>ni bosing.</p>
+
+  <div class="w-match" data-title="1. OT va yadro turi"><script type="application/json">
+  [["Linux","Monolit (modulli) yadro"],["Windows 11","Gibrid yadro (Windows NT)"],["macOS / iOS","Gibrid yadro XNU (Mach + BSD)"],["MINIX 3","Mikroyadro"],["FreeRTOS","Real vaqt yadrosi (RTOS)"],["Android","Linux yadrosi + Android Runtime (ART)"]]
+  </script></div>
+
+  <div class="w-quiz" data-title="2. Tasniflash"><script type="application/json">
+  [{"q":"Avtomobilning havo yostig‘ini boshqaruvchi blok uchun qaysi OT turi kerak?","o":["Qattiq real vaqt OT (RTOS)","Ish stoli OT","Server OT","Bir vazifali OT"],"a":0,"e":"Javob millisekundlarda kafolatlanishi shart — kechikish hayotga xavf."},
+   {"q":"Bir vaqtda 50 talaba SSH orqali ulanadigan universitet serveri qanday OT?","o":["Ko‘p foydalanuvchili, ko‘p vazifali","Bir foydalanuvchili, bir vazifali","Bir foydalanuvchili, ko‘p vazifali","RTOS"],"a":0,"e":"Linux serverlari bir vaqtda ko‘plab foydalanuvchi seanslarini qo‘llab-quvvatlaydi."},
+   {"q":"MS-DOS qanday OT edi?","o":["Bir foydalanuvchili, bir vazifali","Ko‘p foydalanuvchili, ko‘p vazifali","Real vaqt OT","Taqsimlangan OT"],"a":0,"e":"Bir vaqtda faqat bitta dastur (TSR kabi istisnolar bundan mustasno)."},
+   {"q":"Manba kodi ochiq va bepul o‘zgartirish mumkin bo‘lgan OT qaysi?","o":["Debian GNU/Linux","Windows 11","macOS","iOS"],"a":0,"e":"Debian to‘liq ochiq kodli distributiv."}]
+  </script></div>
+
+  <div class="w-tf" data-title="3. To‘g‘rimi?"><script type="application/json">
+  [{"s":"Ubuntu’ning versiyasi (24.04) va Linux yadrosining versiyasi (6.8) bir xil narsa.","a":false,"e":"Distributiv va yadro alohida versiyalanadi: Ubuntu 24.04 da 6.8 yadrosi ishlatiladi."},
+   {"s":"x86_64, AMD64 va x64 — bitta arxitekturaning turli nomlari.","a":true,"e":"AMD 64 bitli kengaytmani birinchi taqdim etgani uchun AMD64 nomi ham qo‘llanadi."},
+   {"s":"Windows Server grafik interfeyssiz (Server Core) o‘rnatilishi mumkin.","a":true,"e":"Server Core — kamroq resurs va kamroq hujum yuzasi."},
+   {"s":"iOS ochiq kodli OT.","a":false,"e":"iOS — proprietar. Darwin’ning ba’zi qismlari ochiq, lekin iOS to‘liq yopiq."}]
+  </script></div>
+
+  <div class="w-py" data-title="4. Arxitektura nomini normallashtirish" data-desc="Turli OTlar bir arxitekturani turlicha ataydi. Satr kiritiladi (katta-kichik harf farq qilmasin). x86_64, amd64, x64 → «x86-64»; aarch64, arm64, arm64-v8a → «ARM64»; i386, i686, x86 → «x86 (32-bit)»; armv7l, armeabi-v7a → «ARM (32-bit)»; boshqasi → «Noma’lum»." data-stdin="AMD64">
+  <script type="text/plain" class="kod">
+s = input().strip().lower()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"AMD64","out":"x86-64","nom":"Windows"},{"in":"aarch64","out":"ARM64","nom":"Linux/Android"},{"in":"arm64-v8a","out":"ARM64","nom":"Android ABI"},{"in":"i686","out":"x86 (32-bit)"},{"in":"armv7l","out":"ARM (32-bit)","nom":"Raspberry Pi 32-bit"},{"in":"riscv64","out":"Noma’lum"}]</script>
+  <script type="text/plain" class="yechim">
+s = input().strip().lower()
+if s in ("x86_64", "amd64", "x64"):
+    print("x86-64")
+elif s in ("aarch64", "arm64", "arm64-v8a"):
+    print("ARM64")
+elif s in ("i386", "i686", "x86"):
+    print("x86 (32-bit)")
+elif s in ("armv7l", "armeabi-v7a"):
+    print("ARM (32-bit)")
+else:
+    print("Noma’lum")
+  </script></div>
+
+  <div class="w-py" data-title="5. /etc/os-release tahlilchisi" data-desc="Birinchi qatorda n, keyingi n qatorda KALIT=QIYMAT (qiymat qo‘shtirnoqda bo‘lishi mumkin — ularni olib tashlang). Uch qator chiqaring: «Nomi: NAME», «Versiya: VERSION_ID», «Asos: ID_LIKE» (ID_LIKE yo‘q bo‘lsa — ID)." data-stdin="5\nPRETTY_NAME=&quot;Ubuntu 24.04.1 LTS&quot;\nNAME=&quot;Ubuntu&quot;\nVERSION_ID=&quot;24.04&quot;\nID=ubuntu\nID_LIKE=debian">
+  <script type="text/plain" class="kod">
+n = int(input())
+d = {}
+for _ in range(n):
+    qator = input()
+    # KALIT va QIYMATni ajrating, qo‘shtirnoqlarni olib tashlang
+  </script>
+  <script type="application/json" class="testlar">[{"in":"5\nPRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nID=ubuntu\nID_LIKE=debian","out":"Nomi: Ubuntu\nVersiya: 24.04\nAsos: debian","nom":"Ubuntu"},{"in":"4\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"12\"\nID=debian\nPRETTY_NAME=\"Debian GNU/Linux 12 (bookworm)\"","out":"Nomi: Debian GNU/Linux\nVersiya: 12\nAsos: debian","nom":"ID_LIKE yo‘q"},{"in":"4\nNAME=\"Rocky Linux\"\nVERSION_ID=\"9.4\"\nID=\"rocky\"\nID_LIKE=\"rhel centos fedora\"","out":"Nomi: Rocky Linux\nVersiya: 9.4\nAsos: rhel centos fedora","nom":"Rocky"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+d = {}
+for _ in range(n):
+    qator = input()
+    kalit, qiymat = qator.split("=", 1)
+    d[kalit] = qiymat.strip('"')
+print("Nomi:", d["NAME"])
+print("Versiya:", d["VERSION_ID"])
+print("Asos:", d.get("ID_LIKE", d["ID"]))
+  </script></div>
+
+  <div class="w-py" data-title="6. OT oilasini aniqlash" data-desc="Bitta satr kiritiladi: ver yoki uname -a chiqishi. «Microsoft Windows» bilan boshlansa — «Windows»; «Darwin» bilan boshlansa — «Apple (Darwin)»; «Linux» bilan boshlanib, ichida «android» bo‘lsa (katta-kichik harf farqsiz) — «Android», aks holda «Linux»; «FreeBSD» — «BSD»; boshqasi — «Noma’lum»." data-stdin="Linux localhost 5.15.123-android14-11 #1 SMP PREEMPT aarch64 Toybox">
+  <script type="text/plain" class="kod">
+s = input()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"Linux localhost 5.15.123-android14-11 #1 SMP PREEMPT aarch64 Toybox","out":"Android"},{"in":"Linux srv-hemis 6.8.0-45-generic #45-Ubuntu SMP x86_64 GNU/Linux","out":"Linux"},{"in":"Microsoft Windows [Version 10.0.26100.2314]","out":"Windows"},{"in":"Darwin MacBook-Air.local 23.5.0 Darwin Kernel Version 23.5.0 arm64","out":"Apple (Darwin)"},{"in":"FreeBSD nas 14.1-RELEASE amd64","out":"BSD"},{"in":"SunOS host 5.11 i86pc","out":"Noma’lum"}]</script>
+  <script type="text/plain" class="yechim">
+s = input().strip()
+if s.startswith("Microsoft Windows"):
+    print("Windows")
+elif s.startswith("Darwin"):
+    print("Apple (Darwin)")
+elif s.startswith("Linux"):
+    print("Android" if "android" in s.lower() else "Linux")
+elif s.startswith("FreeBSD"):
+    print("BSD")
+else:
+    print("Noma’lum")
+  </script></div>
+
+  <div class="w-py" data-title="7. OT tasnifi kartasi" data-desc="Uch qator kiritiladi: foydalanuvchilar soni, bir vaqtdagi vazifalar soni va «ha»/«yo‘q» (qat’iy real vaqt talabi bormi). Chiqaring: «Bir foydalanuvchili» yoki «Ko‘p foydalanuvchili» (1 dan ko‘p bo‘lsa), «Bir vazifali» yoki «Ko‘p vazifali», so‘ng real vaqt «ha» bo‘lsa «Tavsiya: RTOS», aks holda «Tavsiya: umumiy maqsadli OT»." data-stdin="1\n5\nha">
+  <script type="text/plain" class="kod">
+u = int(input())
+v = int(input())
+rt = input().strip().lower()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"1\n5\nha","out":"Bir foydalanuvchili\nKo‘p vazifali\nTavsiya: RTOS","nom":"dron boshqaruvi"},{"in":"40\n200\nyo‘q","out":"Ko‘p foydalanuvchili\nKo‘p vazifali\nTavsiya: umumiy maqsadli OT","nom":"server"},{"in":"1\n1\nyo‘q","out":"Bir foydalanuvchili\nBir vazifali\nTavsiya: umumiy maqsadli OT","nom":"MS-DOS davri"}]</script>
+  <script type="text/plain" class="yechim">
+u = int(input())
+v = int(input())
+rt = input().strip().lower()
+print("Ko‘p foydalanuvchili" if u > 1 else "Bir foydalanuvchili")
+print("Ko‘p vazifali" if v > 1 else "Bir vazifali")
+print("Tavsiya: RTOS" if rt == "ha" else "Tavsiya: umumiy maqsadli OT")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Nima uchun noto‘g‘ri</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td>«Linux — bu Ubuntu»</td><td>Linux — yadro; Ubuntu — uning ko‘p distributivlaridan biri</td><td>«Ubuntu 24.04 — Linux 6.8 yadroli distributiv»</td></tr>
+    <tr><td>Yadro versiyasini OT versiyasi deb yozish</td><td><code>uname -r</code> = 6.8.0, Ubuntu versiyasi esa 24.04</td><td>Ikkalasini alohida qayd eting</td></tr>
+    <tr><td>«ver 10.0 chiqdi — demak Windows 10»</td><td>Windows 11 ham 10.0 deydi</td><td>Build raqamiga qarang: ≥ 22000 — Windows 11</td></tr>
+    <tr><td>«Android’da /etc/os-release yo‘q — demak Linux emas»</td><td>Bu fayl distributivlarga xos, yadroga emas</td><td><code>uname -a</code> yadroni ko‘rsatadi: Linux</td></tr>
+    <tr><td>«RTOS — tez OT»</td><td>RTOS’ning mezoni — kafolatlangan javob vaqti</td><td>«Deterministik», «muddatga rioya qiladi»</td></tr>
+    <tr><td>arm64 va aarch64 ni turli arxitektura deb hisoblash</td><td>Bir arxitekturaning ikki nomi</td><td>Normallashtiring: ARM64</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: tarmoqdagi mashinalar inventari</h3>
+    <p>Administrator sifatida tarmoqdagi barcha mashinalardan <code>uname -a</code> chiqishini yig‘dingiz. Endi ulardan inventar jadvali tuzing. Birinchi qatorda n, keyingi n qatorda <code>uname -a</code> satrlari. Har biri uchun bitta qator chiqaring: <code>HOST: OILA, yadro RELEASE, ARX</code>. <span class="xp">+50 XP</span></p>
+    <ul>
+      <li>Satrdagi 1-so‘z — yadro nomi, 2-so‘z — host nomi, 3-so‘z — yadro relizi (RELEASE).</li>
+      <li>OILA: <code>Darwin</code> → «Apple», <code>Linux</code> + relizda «android» → «Android», <code>Linux</code> → «Linux», <code>FreeBSD</code> → «BSD».</li>
+      <li>ARX: satrdagi so‘zlardan <b>birinchi</b> uchragan ma’lum arxitektura nomi (x86_64, amd64, aarch64, arm64, armv7l, i686), 4-topshiriqdagidek normallashtirilgan: «x86-64», «ARM64», «ARM (32-bit)», «x86 (32-bit)». Topilmasa — «Noma’lum».</li>
+    </ul>
+    <div class="w-py" data-title="Inventar" data-stdin="3\nLinux srv-hemis 6.8.0-45-generic #45-Ubuntu SMP PREEMPT_DYNAMIC x86_64 x86_64 x86_64 GNU/Linux\nLinux localhost 5.15.123-android14-11 #1 SMP PREEMPT aarch64 Toybox\nDarwin MacBook-Air.local 23.5.0 Darwin Kernel Version 23.5.0 root:xnu-10063 arm64" data-rows="16">
+    <script type="text/plain" class="kod">
+NORM = {"x86_64": "x86-64", "amd64": "x86-64", "aarch64": "ARM64", "arm64": "ARM64",
+        "armv7l": "ARM (32-bit)", "i686": "x86 (32-bit)"}
+n = int(input())
+for _ in range(n):
+    s = input().split()
+    # davom ettiring
+    </script>
+    <script type="application/json" class="testlar">[{"in":"3\nLinux srv-hemis 6.8.0-45-generic #45-Ubuntu SMP PREEMPT_DYNAMIC x86_64 x86_64 x86_64 GNU/Linux\nLinux localhost 5.15.123-android14-11 #1 SMP PREEMPT aarch64 Toybox\nDarwin MacBook-Air.local 23.5.0 Darwin Kernel Version 23.5.0 root:xnu-10063 arm64","out":"srv-hemis: Linux, yadro 6.8.0-45-generic, x86-64\nlocalhost: Android, yadro 5.15.123-android14-11, ARM64\nMacBook-Air.local: Apple, yadro 23.5.0, ARM64"},{"in":"2\nLinux raspberrypi 6.6.31+rpt-rpi-v7 #1 SMP armv7l GNU/Linux\nFreeBSD nas 14.1-RELEASE FreeBSD 14.1-RELEASE amd64","out":"raspberrypi: Linux, yadro 6.6.31+rpt-rpi-v7, ARM (32-bit)\nnas: BSD, yadro 14.1-RELEASE, x86-64","nom":"Raspberry Pi va FreeBSD"},{"in":"1\nLinux eski 2.6.32 #1 SMP i686 GNU/Linux","out":"eski: Linux, yadro 2.6.32, x86 (32-bit)","nom":"eski 32 bitli server"},{"in":"1\nLinux x 6.1.0 #1 SMP riscv64 GNU/Linux","out":"x: Linux, yadro 6.1.0, Noma’lum","nom":"noma’lum arxitektura"}]</script>
+    <script type="text/plain" class="yechim">
+NORM = {"x86_64": "x86-64", "amd64": "x86-64", "aarch64": "ARM64", "arm64": "ARM64",
+        "armv7l": "ARM (32-bit)", "i686": "x86 (32-bit)"}
+n = int(input())
+for _ in range(n):
+    s = input().split()
+    yadro, host, reliz = s[0], s[1], s[2]
+    if yadro == "Darwin":
+        oila = "Apple"
+    elif yadro == "Linux":
+        oila = "Android" if "android" in reliz.lower() else "Linux"
+    elif yadro == "FreeBSD":
+        oila = "BSD"
+    else:
+        oila = "Noma’lum"
+    arx = "Noma’lum"
+    for soz in s[3:]:
+        if soz in NORM:
+            arx = NORM[soz]
+            break
+    print(f"{host}: {oila}, yadro {reliz}, {arx}")
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"Linux’da distributiv nomi va versiyasini ko‘rsatadigan fayl qaysi?","o":["/etc/os-release","/proc/cpuinfo","/etc/passwd","/boot/vmlinuz"],"a":0,"e":"NAME, VERSION_ID, ID, ID_LIKE va boshqalar."},
+   {"q":"<code>uname -a</code> nimani ko‘rsatadi?","o":["Yadro nomi, host, yadro relizi va versiyasi, arxitektura","Faqat distributiv nomini","Disk hajmini","Foydalanuvchi parolini"],"a":0,"e":"Yadro haqida ma’lumot — distributiv haqida emas."},
+   {"q":"Mikroyadroning asosiy afzalligi?","o":["Ishonchlilik: drayver qulasa, yadro ishlashda davom etadi","Eng yuqori tezlik","Eng katta hajm","Grafik interfeys"],"a":0,"e":"Kamchiligi — xizmatlar orasidagi IPC tufayli sekinroq bo‘lishi mumkin."},
+   {"q":"Mac’dagi <code>sw_vers</code> ProductVersion 14.5 — bu nima?","o":["macOS versiyasi","Darwin yadrosi versiyasi","Protsessor modeli","Build raqami"],"a":0,"e":"Darwin yadrosi versiyasi uname -r da: 23.5.0."},
+   {"q":"Qaysi OT bir vaqtda ko‘p foydalanuvchili va ko‘p vazifali?","o":["Ubuntu Server","MS-DOS","FreeRTOS (bitta mikrokontrollerda)","CP/M"],"a":0,"e":"Serverlarda bir vaqtda ko‘plab seanslar ishlaydi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>OTlar qanday mezonlar bo‘yicha tasniflanadi?</summary><p>Vazifa/qurilma, foydalanuvchilar soni, vazifalar soni, vaqt talabi (real vaqt), yadro arxitekturasi, litsenziya, taqsimlanganlik.</p></details>
+    <details class="qa"><summary>Monolit, mikroyadro va gibrid yadroning farqi nimada?</summary><p>Monolit — barcha xizmatlar yadroda (tez, lekin bitta xato butun tizimga ta’sir qiladi). Mikroyadro — yadroda minimal, xizmatlar user rejimida (ishonchli, biroz sekinroq). Gibrid — ikkalasining murosasi.</p></details>
+    <details class="qa"><summary>RTOS nima va qayerda ishlatiladi?</summary><p>Javob vaqtini kafolatlaydigan OT: avtomobil bloklari, tibbiy asboblar, sanoat boshqaruvi, dronlar, IoT.</p></details>
+    <details class="qa"><summary>Linux yadrosi va Linux distributivining farqi nima?</summary><p>Yadro — OTning markazi (Linus Torvalds boshchiligida); distributiv — yadro + utilitalar + paket menejeri + dasturlar (Ubuntu, Debian, Fedora).</p></details>
+    <details class="qa"><summary>Windows’da OT va arxitekturani qanday aniqlaysiz?</summary><p><code>ver</code>, <code>winver</code>, <code>systeminfo</code> (OS Name, OS Version, System Type), <code>echo %PROCESSOR_ARCHITECTURE%</code>.</p></details>
+    <details class="qa"><summary>Android Linux’mi?</summary><p>Yadrosi — Linux; lekin foydalanuvchi muhiti (Bionic kutubxonasi, ART, Toybox, ilovalar modeli) odatiy GNU/Linux distributivlaridan farq qiladi.</p></details>
+    <details class="qa"><summary>arm64, aarch64, AMD64, x86_64 nimalarni bildiradi?</summary><p>arm64 = aarch64 — 64 bitli ARM; AMD64 = x86_64 = x64 — 64 bitli x86.</p></details>
+    <details class="qa"><summary>Nima uchun serverlar uchun LTS versiyalar tavsiya etiladi?</summary><p>Bir necha yil davomida xavfsizlik yangilanishlari beriladi, tez-tez katta yangilash shart emas — barqarorlik muhim.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Zamonaviy OT misollari»</b> (6 soat). Variantingizdagi OT bo‘yicha 1–2 sahifalik tahliliy «pasport» tayyorlang: ishlab chiquvchi, oilasi, yadro turi, litsenziya, qo‘llab-quvvatlanadigan arxitekturalar, asosiy qo‘llanish sohasi, oxirgi versiyasi, kuchli va zaif tomonlari. Imkon bo‘lsa — virtual mashinada yoki qurilmada ishga tushirib, versiyani aniqlovchi buyruq natijasini ilova qiling.</p>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Windows 11 (Home/Pro/Education farqlari bilan)","Windows Server 2022/2025","Ubuntu Desktop va Ubuntu Server (LTS siyosati)","Debian GNU/Linux","Fedora va Red Hat Enterprise Linux","Linux Mint","macOS (Apple Silicon davri)","Android (AOSP va ishlab chiqaruvchi qobiqlari)","iOS / iPadOS","ChromeOS","FreeRTOS yoki Zephyr (mikrokontrollerlar uchun)","FreeBSD (serverlar va tarmoq qurilmalari)"]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Pasportning barcha bandlari to‘g‘ri va dalillangan</td><td>2</td></tr>
+    <tr><td>Yadro turi va arxitektura to‘g‘ri izohlangan</td><td>1</td></tr>
+    <tr><td>Amaliy dalil (buyruq natijasi yoki ekran rasmi)</td><td>1</td></tr>
+    <tr><td>Kuchli/zaif tomonlar va boshqa OT bilan taqqoslash</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Tasnif</b>Vazifa, foydalanuvchilar, vazifalar soni, real vaqt, yadro, litsenziya.</div>
+    <div><b>Yadro turlari</b>Monolit (Linux), mikroyadro (MINIX 3, QNX), gibrid (Windows NT, XNU).</div>
+    <div><b>Windows</b>ver, systeminfo, %PROCESSOR_ARCHITECTURE%; 11 ham «10.0» — build’ga qarang.</div>
+    <div><b>Linux</b>uname -a — yadro; /etc/os-release — distributiv; hostnamectl — hammasi birga.</div>
+    <div><b>Android</b>Linux yadrosi, lekin GNU/Linux emas; getprop — asosiy manba.</div>
+    <div><b>Apple</b>sw_vers — macOS versiyasi; uname — Darwin/XNU yadrosi.</div>
+    <div><b>Arxitektura</b>x86_64 = AMD64 = x64; aarch64 = arm64.</div>
+  </div>
+</section>

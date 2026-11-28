@@ -1,0 +1,620 @@
+<!--meta
+{
+  "lead": "Laboratoriya xonasiga yangi kompyuterlar keldi: tez NVMe disk bo‘sh, ikkinchi HDD’da esa o‘tgan yilgi talabalarning loyihalari saqlangan. Vazifangiz — Windows 11 Pro’ni to‘g‘ri o‘rnatish va kompyuterni ishga tayyorlash, <b>hech qanday ma’lumotni yo‘qotmasdan</b>. Avval o‘rnatish ustasining (installer) aniq simulyatorida — UEFI Boot Menu’dan tortib dastlabki sozlashgacha — har bir ekranni o‘tasiz, xatolaringiz hisoblanadi. So‘ng xuddi shu ishni haqiqiy kompyuter yoki virtual mashinada bajarib, hisobot tayyorlaysiz.",
+  "goals": [
+    "Windows 11 apparat talablarini bilasiz va kompyuterning mosligini tekshira olasiz",
+    "o‘rnatish fleshkasini tayyorlash va UEFI Boot Menu orqali undan yuklash tartibini bilasiz",
+    "Windows Setup’ning har bir ekranida to‘g‘ri tanlov qila olasiz: til, nashr (edition), Custom o‘rnatish, disk bo‘limlari",
+    "disk bo‘limlari bilan ishlashda ma’lumotni yo‘qotmaslik qoidalariga amal qila olasiz",
+    "OOBE bosqichida mintaqa, klaviatura, kompyuter nomi, hisob va maxfiylik sozlamalarini to‘g‘ri tanlay olasiz",
+    "o‘rnatishdan keyingi dastlabki sozlashni (yangilanishlar, drayverlar, faollashtirish, vaqt mintaqasi, tiklash nuqtasi) bajara olasiz",
+    "Windows’ni VirtualBox virtual mashinasiga o‘rnatish tartibini bilasiz"
+  ],
+  "z": "Yangi binoga yangi mer",
+  "pyto": "O‘rnatishning oltin qoidasi: <b>«Next» tugmasini bosishdan oldin ekranni oxirigacha o‘qing.</b> Ayniqsa disk tanlash oynasida. Bitta noto‘g‘ri «Delete» — bir yillik loyihalar yo‘qolishi demak."
+}
+-->
+<div class="hook"><b class="q">«Next, Next, Next…» — va diskdagi hamma narsa o‘chib ketdi?</b><p>Texnik yordam xizmatlariga eng ko‘p keladigan shikoyatlardan biri: «Windows’ni qayta o‘rnatdim, D diskdagi fayllarim yo‘qoldi». Odatda sabab bitta — disk bo‘limlari oynasida o‘ylamasdan «Delete» yoki «Format» bosilgan. OT o‘rnatish — bu shunchaki tugma bosish emas: firmware, yuklash, bo‘limlar, litsenziya, hisob va xavfsizlik bo‘yicha o‘nlab qarorlar. Bugun ularning har birini ongli ravishda qabul qilishni o‘rganamiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="8 ta atama"><script type="application/json">
+  [
+   {"t":"UEFI","d":"Zamonaviy kompyuterlarning firmware’i (eski BIOS o‘rnini olgan). GPT disklar, Secure Boot va tez yuklashni qo‘llab-quvvatlaydi. Windows 11 UEFI talab qiladi."},
+   {"t":"Boot Menu","d":"Kompyuter yoqilganda maxsus tugma (F8, F11, F12, Esc — ishlab chiqaruvchiga qarab) bilan ochiladigan menyu: qaysi qurilmadan yuklashni bir martalik tanlash."},
+   {"t":"Secure Boot va TPM 2.0","d":"Secure Boot — faqat imzolangan yuklovchilarni ishga tushiradi. TPM — kalitlar va o‘lchovlarni himoyalangan saqlovchi kriptoprotsessor (ko‘pincha CPU ichida: Intel PTT, AMD fTPM)."},
+   {"t":"ISO obraz","d":"O‘rnatish diskining bitta fayldagi nusxasi (masalan, Win11_24H2_English_x64.iso). Undan yuklovchi fleshka yaratiladi yoki virtual mashinaga ulanadi."},
+   {"t":"Nashr (edition)","d":"Bir versiyaning imkoniyatlari bo‘yicha turlari: Home, Pro, Education, Enterprise. Pro’da BitLocker, Hyper-V, domenga qo‘shilish bor."},
+   {"t":"Disk bo‘limi (partition)","d":"Fizik diskning mantiqiy qismi. UEFI/GPT’da Windows avtomatik ravishda EFI tizim bo‘limi (~100 MB), MSR (16 MB) va asosiy bo‘lim yaratadi."},
+   {"t":"OOBE (Out-of-Box Experience)","d":"O‘rnatishdan keyingi birinchi sozlash ustasi: mintaqa, klaviatura, tarmoq, kompyuter nomi, hisob, maxfiylik sozlamalari."},
+   {"t":"Drayver","d":"Qurilma ishlashi uchun kerakli dastur. O‘rnatishdan keyin Device Manager’da undov belgili qurilmalar — drayveri yo‘qlar."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <h3>Windows 11 minimal apparat talablari</h3>
+  <div class="table-wrap"><div class="cap">3.1-jadval. Windows 11 minimal talablari (Microsoft rasmiy talablari asosida)</div>
+  <table><thead><tr><th>Komponent</th><th>Talab</th><th>Qanday tekshiriladi</th></tr></thead><tbody>
+    <tr><td>Protsessor</td><td>1 GHz yoki tezroq, kamida 2 yadro, mos 64 bitli protsessor (Microsoft ro‘yxatidagi)</td><td>Task Manager → Performance → CPU</td></tr>
+    <tr><td>Operativ xotira</td><td>4 GB</td><td>Settings → System → About</td></tr>
+    <tr><td>Doimiy xotira</td><td>64 GB yoki undan ko‘p</td><td>This PC</td></tr>
+    <tr><td>Firmware</td><td>UEFI, Secure Boot imkoniyati bilan</td><td><code>msinfo32</code> → BIOS Mode: UEFI, Secure Boot State</td></tr>
+    <tr><td>TPM</td><td>TPM 2.0</td><td><code>tpm.msc</code> → Specification Version: 2.0</td></tr>
+    <tr><td>Videokarta</td><td>DirectX 12 va WDDM 2.0 drayveri</td><td><code>dxdiag</code></td></tr>
+    <tr><td>Displey</td><td>720p, diagonali 9 dyuymdan katta</td><td>Settings → Display</td></tr>
+    <tr><td>Internet va hisob</td><td>Home nashrida (va ko‘pincha shaxsiy foydalanishdagi Pro’da) birinchi sozlash uchun internet va Microsoft hisobi talab qilinadi</td><td>OOBE jarayonida</td></tr>
+  </tbody></table></div>
+  <h3>O‘rnatish jarayonining umumiy xaritasi</h3>
+  <figure class="fig">
+    <svg viewBox="0 0 700 120" role="img" aria-label="Windows o‘rnatish bosqichlari">
+      <defs><marker id="a03ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#FB923C"/></marker></defs>
+      <g font-family="Nunito Sans, sans-serif" font-size="11.5" text-anchor="middle">
+        <g fill="#FB923C" fill-opacity=".18" stroke="#FB923C">
+          <rect x="5" y="30" width="95" height="56" rx="10"/><rect x="120" y="30" width="95" height="56" rx="10"/><rect x="235" y="30" width="95" height="56" rx="10"/><rect x="350" y="30" width="95" height="56" rx="10"/><rect x="465" y="30" width="95" height="56" rx="10"/><rect x="580" y="30" width="115" height="56" rx="10"/>
+        </g>
+        <g fill="currentColor">
+          <text x="52" y="54" font-weight="700">1. Tayyorlov</text><text x="52" y="72">ISO, fleshka</text>
+          <text x="167" y="54" font-weight="700">2. Yuklash</text><text x="167" y="72">UEFI Boot Menu</text>
+          <text x="282" y="54" font-weight="700">3. Setup</text><text x="282" y="72">til, nashr, litsenziya</text>
+          <text x="397" y="54" font-weight="700">4. Disk</text><text x="397" y="72">Custom, bo‘limlar</text>
+          <text x="512" y="54" font-weight="700">5. Nusxalash</text><text x="512" y="72">qayta yuklash</text>
+          <text x="637" y="54" font-weight="700">6. OOBE + sozlash</text><text x="637" y="72">hisob, drayverlar</text>
+        </g>
+        <g stroke="#FB923C" stroke-width="2" marker-end="url(#a03ar)"><line x1="100" y1="58" x2="118" y2="58"/><line x1="215" y1="58" x2="233" y2="58"/><line x1="330" y1="58" x2="348" y2="58"/><line x1="445" y1="58" x2="463" y2="58"/><line x1="560" y1="58" x2="578" y2="58"/></g>
+      </g>
+    </svg>
+    <figcaption><b>3.1-rasm.</b> Windows o‘rnatishning olti bosqichi</figcaption>
+  </figure>
+  <div class="callout info"><span class="ct">24H2 dagi yangi o‘rnatish oynasi</span><p>Windows 11 24H2 o‘rnatish muhitida ekranlar dizayni yangilangan (til va klaviatura alohida sahifalarda, «Install Windows 11» tanlovi, «I agree everything will be deleted…» kabi ogohlantirishlar). Ammo qadamlar mazmuni o‘zgarmagan, oynada esa «Previous version of Setup» havolasi orqali klassik ko‘rinishga o‘tish mumkin. Simulyator klassik ko‘rinishni ko‘rsatadi — u ko‘proq kompyuterlarda uchraydi va har bir qarorni aniq ko‘rsatadi.</p></div>
+  <div class="w-tf" data-title="Isinish: 4 ta fikr"><script type="application/json">
+  [{"s":"Windows 11 ni rasmiy talablarga ko‘ra TPM 2.0 siz o‘rnatish tavsiya etiladi.","a":false,"e":"TPM 2.0 — rasmiy minimal talab. Talablarni chetlab o‘tish yangilanishlar va qo‘llab-quvvatlashda muammo tug‘dirishi mumkin."},
+   {"s":"Yuklovchi fleshkadan UEFI rejimida yuklash uchun Boot Menu’da «UEFI:» bilan boshlanadigan bandni tanlash kerak.","a":true,"e":"«UEFI:» siz band — eski (Legacy/CSM) rejim; unda disk MBR bilan bo‘linadi."},
+   {"s":"«Upgrade» o‘rnatish turi fleshkadan yuklanganda ham ishlaydi.","a":false,"e":"Upgrade faqat ishlab turgan Windows ichidan setup.exe ishga tushirilganda mavjud."},
+   {"s":"Kompyuter nomi 15 belgidan uzun bo‘lishi mumkin emas.","a":true,"e":"NetBIOS cheklovi: 15 belgi, bo‘sh joy va maxsus belgilarsiz."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Windows’ni o‘rnatish va sozlash" data-sub="3-laboratoriya">
+  <h2>Windows operatsion tizimini o‘rnatish va dastlabki sozlash</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Ish maqsadi</h4><p style="margin:0">Windows 11 ni UEFI rejimida yuklovchi fleshka yoki virtual mashina orqali o‘rnatish; disk bo‘limlarini ma’lumot yo‘qotmasdan tanlash; OOBE va o‘rnatishdan keyingi dastlabki sozlashni to‘g‘ri bajarish.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">Kamida 8 GB hajmli USB fleshka; Windows 11 ISO (microsoft.com rasmiy sahifasidan) yoki Media Creation Tool; Rufus (ixtiyoriy); VirtualBox 7.x (virtual mashina varianti uchun); o‘qituvchi bergan o‘quv kompyuteri yoki VM.</p></div>
+  </div>
+  <div class="callout warn"><span class="ct">Xavfsizlik qoidasi</span><p>Haqiqiy kompyuterda mashqni faqat o‘qituvchi ruxsat bergan, ma’lumotlari zaxiralangan kompyuterda bajaring. Uyda mashq qilish uchun eng xavfsiz yo‘l — <b>virtual mashina</b>: undagi xato hech narsani buzmaydi.</p></div>
+
+  <h3>Simulyator: Windows 11 Pro o‘rnatish ustasi</h3>
+  <p><b>Topshiriq kartasi:</b> laboratoriya kompyuteri — NVMe SSD (bo‘sh, 476.9 GB) va HDD (DATA, 931.5 GB, <b>talabalar loyihalari bor!</b>). Fleshka tayyor. Windows 11 <b>Pro</b> ni NVMe’ga o‘rnating, kompyuterga <code>OT-LAB-</code> bilan boshlanuvchi nom bering, mahalliy hisob yarating va dastlabki sozlashni bajaring. Har bir xato yozib boriladi.</p>
+  <div class="card" id="a03-ins" style="padding:0;overflow:hidden">
+    <style>
+      #a03-ins .a03-prog{display:flex;gap:2px;padding:8px 10px;background:var(--surface-2);flex-wrap:wrap}
+      #a03-ins .a03-prog span{flex:1 1 80px;font:600 11px var(--f-mono);text-align:center;padding:4px 2px;border-radius:6px;background:var(--surface);color:var(--muted)}
+      #a03-ins .a03-prog span.on{background:var(--accent);color:var(--bg)}
+      #a03-ins .a03-prog span.dn{background:rgba(52,211,153,.25);color:var(--text)}
+      #a03-ins .a03-scr{position:relative;min-height:400px;font:13.5px "Segoe UI",var(--f-body);color:#111827;overflow:hidden}
+      #a03-ins .a03-bios{background:#000;color:#C0C0C0;font:14px/1.6 Consolas,var(--f-mono);padding:18px 22px;min-height:400px;box-sizing:border-box}
+      #a03-ins .a03-bios b{color:#fff}
+      #a03-ins .a03-bios .bx{border:2px solid #C0C0C0;max-width:460px;margin:24px auto;padding:0}
+      #a03-ins .a03-bios .bx .h{background:#C0C0C0;color:#000;text-align:center;padding:2px}
+      #a03-ins .a03-bios .bx div.o{padding:3px 12px;cursor:pointer}
+      #a03-ins .a03-bios .bx div.o:hover{background:#1E3A8A;color:#fff}
+      #a03-ins .a03-uefi{background:linear-gradient(#0B1E3F,#122B57);color:#DCE6F5;min-height:400px;padding:14px 18px;box-sizing:border-box;font:13px "Segoe UI",sans-serif}
+      #a03-ins .a03-uefi table{border-collapse:collapse;width:100%;margin:8px 0}
+      #a03-ins .a03-uefi td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.12)}
+      #a03-ins .a03-uefi select{background:#0B1E3F;color:#fff;border:1px solid #5B7BB5;padding:3px}
+      #a03-ins .a03-setup{background:linear-gradient(135deg,#3B1F75 0%,#2A3F94 55%,#1C5FB0 100%);min-height:400px;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+      #a03-ins .a03-dlg{background:#fff;width:min(600px,100%);border:1px solid #707070;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+      #a03-ins .a03-dlg .t{background:#fff;border-bottom:1px solid #E5E7EB;padding:6px 10px;font-size:12px;color:#333;display:flex;justify-content:space-between}
+      #a03-ins .a03-dlg .c{padding:16px 22px;min-height:230px}
+      #a03-ins .a03-dlg h3{font:400 19px "Segoe UI",sans-serif;color:#1F3A8A;margin:0 0 12px}
+      #a03-ins .a03-dlg .f{display:flex;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid #E5E7EB;background:#F9FAFB}
+      #a03-ins .a03-b{font:13px "Segoe UI",sans-serif;padding:5px 18px;border:1px solid #8C8C8C;background:#E5E7EB;color:#111;cursor:pointer;border-radius:2px}
+      #a03-ins .a03-b:hover{background:#DBEAFE;border-color:#2563EB}
+      #a03-ins .a03-b[disabled]{opacity:.45;cursor:not-allowed}
+      #a03-ins .a03-lnk{color:#1D4ED8;cursor:pointer;text-decoration:underline}
+      #a03-ins .a03-dlg label{display:block;margin:6px 0}
+      #a03-ins .a03-dlg select,#a03-ins .a03-dlg input[type=text],#a03-ins .a03-dlg input[type=password]{width:100%;box-sizing:border-box;padding:4px 6px;border:1px solid #9CA3AF;font:13px "Segoe UI";color:#111;background:#fff}
+      #a03-ins .a03-pt{width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:8px}
+      #a03-ins .a03-pt th{text-align:left;font-weight:400;color:#555;border-bottom:1px solid #ddd;padding:3px 6px}
+      #a03-ins .a03-pt td{padding:4px 6px;cursor:pointer}
+      #a03-ins .a03-pt td,#a03-ins .a03-pt th{color:#111;font:400 12.5px "Segoe UI",sans-serif;text-transform:none;letter-spacing:0;background:transparent;border-bottom:1px solid #eee}
+      #a03-ins .a03-pt th{color:#555}
+      #a03-ins .a03-pt tr.s td{background:#CCE8FF}
+      #a03-ins .a03-uefi td{color:#DCE6F5;font-weight:400}
+      #a03-ins .a03-tools{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px}
+      #a03-ins .a03-tools span{color:#1D4ED8;cursor:pointer}
+      #a03-ins .a03-tools span:hover{text-decoration:underline}
+      #a03-ins .a03-oobe{background:linear-gradient(135deg,#E0F2FE,#EDE9FE);min-height:400px;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+      #a03-ins .a03-ob{background:#fff;border-radius:12px;width:min(640px,100%);display:grid;grid-template-columns:38% 1fr;min-height:330px;box-shadow:0 8px 30px rgba(30,58,138,.18);overflow:hidden}
+      @media (max-width:640px){#a03-ins .a03-ob{grid-template-columns:1fr}#a03-ins .a03-ob .l{display:none}}
+      #a03-ins .a03-ob .l{background:linear-gradient(160deg,#DBEAFE,#C7D2FE);display:flex;align-items:center;justify-content:center;font-size:64px;color:#1E40AF}
+      #a03-ins .a03-ob .r{padding:18px 20px;display:flex;flex-direction:column}
+      #a03-ins .a03-ob h3{font:600 20px "Segoe UI",sans-serif;margin:0 0 10px;color:#111}
+      #a03-ins .a03-ob .lst{border:1px solid #E5E7EB;border-radius:6px;max-height:150px;overflow:auto}
+      #a03-ins .a03-ob .lst div{padding:6px 10px;cursor:pointer}
+      #a03-ins .a03-ob .lst div.s{background:#DBEAFE}
+      #a03-ins .a03-ob .bt{margin-top:auto;display:flex;justify-content:flex-end;gap:8px;padding-top:12px}
+      #a03-ins .a03-ob .pb{background:#2563EB;color:#fff;border:0;border-radius:4px;padding:7px 20px;cursor:pointer;font:600 13px "Segoe UI"}
+      #a03-ins .a03-ob .sb{background:#F3F4F6;color:#111;border:1px solid #D1D5DB;border-radius:4px;padding:7px 16px;cursor:pointer;font:13px "Segoe UI"}
+      #a03-ins .a03-ob input{width:100%;box-sizing:border-box;padding:7px 8px;border:1px solid #9CA3AF;border-radius:4px;font:13px "Segoe UI";margin:4px 0;color:#111;background:#fff}
+      #a03-ins .a03-tg{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #F3F4F6;font-size:12.5px}
+      #a03-ins .a03-tg button{min-width:52px;border-radius:12px;border:1px solid #9CA3AF;background:#fff;padding:2px 8px;cursor:pointer}
+      #a03-ins .a03-tg button.on{background:#2563EB;color:#fff;border-color:#2563EB}
+      #a03-ins .a03-bar{height:8px;background:#E5E7EB;border-radius:4px;overflow:hidden;margin:4px 0 10px}
+      #a03-ins .a03-bar i{display:block;height:100%;background:#2563EB;width:0}
+      #a03-ins .a03-desk{background:radial-gradient(circle at 70% 40%,#7DD3FC 0,#2563EB 35%,#1E3A8A 70%,#0B1736 100%);min-height:400px;padding:16px;box-sizing:border-box;color:#fff}
+      #a03-ins .a03-desk .pn{background:rgba(255,255,255,.95);color:#111;border-radius:10px;padding:14px;max-width:620px;margin:0 auto}
+      #a03-ins .a03-desk .tk{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #E5E7EB;flex-wrap:wrap}
+      #a03-ins .a03-desk .tk .nm{flex:1;min-width:180px}
+      #a03-ins .a03-desk .tk .rs{width:100%;font-size:12px;color:#374151}
+      #a03-ins .a03-fb{padding:10px 14px;min-height:40px;font-size:.93rem;border-top:1px solid var(--line)}
+      #a03-ins .a03-fb.bad{background:rgba(251,113,133,.12)}#a03-ins .a03-fb.ok{background:rgba(52,211,153,.12)}#a03-ins .a03-fb.inf{background:rgba(96,165,250,.12)}
+      #a03-ins .a03-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:var(--surface-2);font:600 .85rem var(--f-mono);flex-wrap:wrap}
+    </style>
+    <div class="a03-prog"></div>
+    <div class="a03-scr"></div>
+    <div class="a03-fb inf">Kompyuterni yoqing: ekrandagi tugmalardan birini tanlang.</div>
+    <div class="a03-foot"><span class="a03-mc">Xatolar: 0</span><button class="btn sm a03-rs" type="button">:ik-takror: Boshidan boshlash</button></div>
+  </div>
+  <script>
+  (function(){
+    var W=document.getElementById('a03-ins'); if(!W) return;
+    var scr=W.querySelector('.a03-scr'), fb=W.querySelector('.a03-fb'), prog=W.querySelector('.a03-prog'), mc=W.querySelector('.a03-mc');
+    var STG=['UEFI','Yuklash','Setup','Litsenziya','Disk','Nusxalash','OOBE','Sozlash'];
+    var SMAP={post:0,bios:0,menu:1,press:1,nob:0,lang:2,inst:2,key:3,ed:3,lic:3,typ:4,disk:4,copy:5,press2:5,ready:6,reg:6,kbd:6,net:6,name:6,acc:6,local:6,priv:6,hi:6,desk:7};
+    var D, T=null, cur;
+    function reset(){ D={m:[],lost:false,key:false,ed:'',name:'',user:'',priv:0,tasks:{},parts:null,sel:-1}; fbk('Kompyuterni yoqing: ekrandagi tugmalardan birini tanlang.','inf'); go('post'); }
+    function fbk(t,c){ fb.className='a03-fb '+(c||'inf'); fb.innerHTML=t; }
+    function err(t){ D.m.push(t); mc.textContent='Xatolar: '+D.m.length; fbk(':ik-xato: '+t,'bad'); }
+    function good(t){ fbk(':ik-ok: '+t,'ok'); }
+    function stop(){ if(T){clearInterval(T);clearTimeout(T);T=null;} }
+    function go(k){ stop(); cur=k; mc.textContent='Xatolar: '+D.m.length; var s=SMAP[k]; prog.innerHTML=STG.map(function(n,i){return '<span class="'+(i<s?'dn':(i===s?'on':''))+'">'+n+'</span>';}).join(''); S[k](); }
+    function $(q){ return scr.querySelector(q); }
+    function on(q,f){ var e=$(q); if(e) e.addEventListener('click',f); }
+    function dlg(title,body,btns){ return '<div class="a03-setup"><div class="a03-dlg"><div class="t"><span>'+title+'</span><span>✕</span></div><div class="c">'+body+'</div><div class="f">'+(btns||'')+'</div></div></div>'; }
+    function oobe(icon,title,body,btns){ return '<div class="a03-oobe"><div class="a03-ob"><div class="l">'+icon+'</div><div class="r"><h3>'+title+'</h3>'+body+'<div class="bt">'+btns+'</div></div></div></div>'; }
+    function lst(items,sel){ return '<div class="lst">'+items.map(function(x,i){return '<div data-i="'+i+'" class="'+(i===sel?'s':'')+'">'+x+'</div>';}).join('')+'</div>'; }
+    function lstBind(cb){ scr.querySelectorAll('.lst div').forEach(function(d){d.addEventListener('click',function(){scr.querySelectorAll('.lst div').forEach(function(x){x.className='';});d.className='s';cb(+d.getAttribute('data-i'));});}); }
+    var S={
+      post:function(){
+        scr.innerHTML='<div class="a03-bios"><b>ASUS</b> PRIME B660M-A D4 &nbsp; UEFI BIOS 2212<br>CPU: 12th Gen Intel(R) Core(TM) i5-12400 @ 2.50GHz<br>Memory: 16384 MB (DDR4 3200)<br>Storage: Samsung SSD 980 500GB (NVMe), ST1000DM010 (SATA)<br>USB: SanDisk Ultra 3.2 (14.9 GB)<br><br>Press <b>DEL</b> or <b>F2</b> to enter UEFI BIOS setup.<br>Press <b>F8</b> for BBS POPUP (Boot Menu).<br><br><button class="a03-b k8">F8 — Boot Menu</button> <button class="a03-b kd">DEL — UEFI BIOS</button> <button class="a03-b kn">Hech narsa bosmaslik</button></div>';
+        on('.k8',function(){good('Boot Menu ochildi. Endi qaysi qurilmadan yuklashni tanlang.');go('menu');});
+        on('.kd',function(){good('UEFI BIOS sozlamalari ochildi. Boot bo‘limida yuklash tartibini o‘zgartirish mumkin.');go('bios');});
+        on('.kn',function(){err('Kompyuter odatiy tartibda diskdan yuklandi, lekin disklarda OT yo‘q. Fleshkadan yuklash uchun Boot Menu (F8) yoki BIOS’dagi Boot priority kerak.');go('nob');});
+      },
+      nob:function(){ scr.innerHTML='<div class="a03-bios"><br><br>Reboot and Select proper Boot device<br>or Insert Boot Media in selected Boot device and press a key_<br><br><button class="a03-b r">Qayta yoqish</button></div>'; on('.r',function(){go('post');}); },
+      bios:function(){
+        scr.innerHTML='<div class="a03-uefi"><b style="font-size:16px">UEFI BIOS Utility – Advanced Mode</b> &nbsp; Main · Ai Tweaker · Advanced · Monitor · <u>Boot</u> · Tool · Exit<table><tr><td>Secure Boot</td><td>Enabled (Windows UEFI mode)</td></tr><tr><td>CSM (Compatibility Support Module)</td><td>Disabled</td></tr><tr><td>Intel Platform Trust Technology (TPM 2.0)</td><td>Enabled</td></tr><tr><td>Boot Option #1</td><td><select class="b1"><option value="0">P2: ST1000DM010-2EP102 (953869MB)</option><option value="1">UEFI: SanDisk Ultra 3.2, Partition 1 (15259MB)</option><option value="2">SanDisk Ultra 3.2 (15259MB)</option><option value="3">P1: Samsung SSD 980 500GB</option></select></td></tr></table><button class="a03-b sv">F10 — Save &amp; Exit</button></div>';
+        on('.sv',function(){var v=+$('.b1').value; boot(v);});
+      },
+      menu:function(){
+        scr.innerHTML='<div class="a03-bios"><div class="bx"><div class="h">Please select boot device:</div><div class="o" data-v="0">P2: ST1000DM010-2EP102 (953869MB)</div><div class="o" data-v="1">UEFI: SanDisk Ultra 3.2, Partition 1 (15259MB)</div><div class="o" data-v="2">SanDisk Ultra 3.2 (15259MB)</div><div class="o" data-v="3">P1: Samsung SSD 980 500GB</div><div class="o" data-v="9">Enter Setup</div><div class="h" style="font-size:12px">↑ and ↓ to move selection · ENTER to select boot device</div></div></div>';
+        scr.querySelectorAll('.o').forEach(function(o){o.addEventListener('click',function(){var v=+o.getAttribute('data-v'); if(v===9){go('bios');return;} boot(v);});});
+      },
+      press:function(){
+        var n=5; scr.innerHTML='<div class="a03-bios"><br><br>Press any key to boot from CD or DVD.<span class="d">.</span><br><br><span style="color:#888">(<span class="n">5</span> s)</span><br><br><button class="a03-b k">Istalgan klavishni bosish</button></div>';
+        on('.k',function(){good('Fleshkadan yuklanmoqda… Windows Setup ishga tushdi.');go('lang');});
+        T=setInterval(function(){n--; var e=$('.n'); if(e) e.textContent=n; var d=$('.d'); if(d) d.textContent+='.'; if(n<=0){stop();err('Vaqt tugadi: «Press any key…» paytida klavish bosilmadi, kompyuter fleshkadan yuklanmadi.');go('nob');}},1000);
+      },
+      lang:function(){
+        scr.innerHTML=dlg('Windows Setup','<h3>Windows 11</h3><label>Language to install: <select><option>English (United States)</option><option>Русский (Россия)</option></select></label><label>Time and currency format: <select class="tf"><option>English (United States)</option><option selected>Uzbek (Latin, Uzbekistan)</option><option>Русский (Россия)</option></select></label><label>Keyboard or input method: <select><option>US</option><option>Russian</option><option>Uzbek Cyrillic</option></select></label><p style="font-size:12px;color:#555">Enter your language and other preferences and click «Next» to continue.</p>','<button class="a03-b nx">Next</button>');
+        on('.nx',function(){good('Til sozlamalari tanlandi. Vaqt va valyuta formati O‘zbekiston uchun — sana 28.11.2026 ko‘rinishida bo‘ladi.');go('inst');});
+      },
+      inst:function(){
+        scr.innerHTML=dlg('Windows Setup','<div style="text-align:center;padding-top:30px"><div style="font-size:34px;color:#1F3A8A">Windows 11</div><br><button class="a03-b in" style="font-size:16px;padding:8px 30px">Install now</button><br><br><br><span class="a03-lnk rp">Repair your computer</span></div>','');
+        on('.in',function(){good('Setup is starting…');go('key');});
+        on('.rp',function(){err('«Repair your computer» — tiklash muhiti (Startup Repair, Command Prompt, System Restore). Yangi o‘rnatish uchun «Install now» kerak.');});
+      },
+      key:function(){
+        scr.innerHTML=dlg('Windows Setup','<h3>Activate Windows</h3><p style="font-size:12.5px">If this is the first time you’re installing Windows on this PC (or you’re installing a different edition), you need to enter a valid Windows product key. Your product key should be in the confirmation email you received after buying a digital copy of Windows or on a label inside the box that Windows came in.</p><label>The product key looks like this: XXXXX-XXXXX-XXXXX-XXXXX-XXXXX<input type="text" class="pk" spellcheck="false" placeholder=""></label><br><span class="a03-lnk nk">I don’t have a product key</span>','<button class="a03-b nx">Next</button>');
+        on('.nk',function(){D.key=false;good('Kalitsiz davom etamiz. Ko‘p kompyuterlarda raqamli litsenziya yoki OEM kalit UEFI’ga yozilgan bo‘ladi — u keyin avtomatik faollashadi.');go('ed');});
+        on('.nx',function(){var v=$('.pk').value.trim().toUpperCase(); if(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){4}$/.test(v)){D.key=true;good('Kalit formati to‘g‘ri. (Simulyator kalitni tekshirmaydi; haqiqiy kalit ko‘pincha nashrni ham belgilaydi.)');go('ed');} else fbk('Kalit 25 belgidan iborat: XXXXX-XXXXX-XXXXX-XXXXX-XXXXX. Kalit yo‘q bo‘lsa — «I don’t have a product key».','inf');});
+      },
+      ed:function(){
+        var E=['Windows 11 Home','Windows 11 Home N','Windows 11 Home Single Language','Windows 11 Education','Windows 11 Education N','Windows 11 Pro','Windows 11 Pro N','Windows 11 Pro Education','Windows 11 Pro for Workstations'];
+        scr.innerHTML=dlg('Windows Setup','<h3>Select the operating system you want to install</h3><table class="a03-pt"><tr><th>Operating system</th><th>Architecture</th><th>Date modified</th></tr>'+E.map(function(e,i){return '<tr data-i="'+i+'"><td>'+e+'</td><td>x64</td><td>01.10.2024</td></tr>';}).join('')+'</table>','<button class="a03-b nx">Next</button>');
+        var s=-1; scr.querySelectorAll('.a03-pt tr[data-i]').forEach(function(r){r.addEventListener('click',function(){scr.querySelectorAll('.a03-pt tr').forEach(function(x){x.className='';});r.className='s';s=+r.getAttribute('data-i');});});
+        on('.nx',function(){ if(s<0){fbk('Nashrni tanlang.','inf');return;} if(s!==5){err('Topshiriq kartasida Windows 11 <b>Pro</b> talab qilingan. «N» nashrlarida media komponentlari yo‘q, Home’da BitLocker, Hyper-V va domenga qo‘shilish yo‘q.');return;} D.ed=E[s]; good('Windows 11 Pro tanlandi.'); go('lic'); });
+      },
+      lic:function(){
+        scr.innerHTML=dlg('Windows Setup','<h3>Applicable notices and license terms</h3><div style="height:120px;overflow:auto;border:1px solid #ccc;padding:6px;font-size:11.5px;color:#444">MICROSOFT SOFTWARE LICENSE TERMS<br>WINDOWS OPERATING SYSTEM<br><br>IF YOU LIVE IN (OR IF YOUR PRINCIPAL PLACE OF BUSINESS IS IN) THE UNITED STATES, PLEASE READ THE BINDING ARBITRATION CLAUSE…<br><br>(Simulyator: haqiqiy o‘rnatishda litsenziya shartlarini o‘qing — ular dasturdan qanday foydalanish mumkinligini belgilaydi.)</div><label style="margin-top:10px"><input type="checkbox" class="cb"> I accept the Microsoft Software License Terms. If an organization is licensing it, I am authorized to bind the organization.</label>','<button class="a03-b nx" disabled>Next</button>');
+        var cb=$('.cb'), nx=$('.nx'); cb.addEventListener('change',function(){nx.disabled=!cb.checked;});
+        on('.nx',function(){go('typ');});
+      },
+      typ:function(){
+        scr.innerHTML=dlg('Windows Setup','<h3>Which type of installation do you want?</h3><div class="up" style="cursor:pointer;padding:8px;border:1px solid transparent"><b style="color:#1F3A8A">Upgrade: Install Windows and keep files, settings, and applications</b><br><span style="font-size:12px">The files, settings, and applications are moved to Windows with this option. This option is only available when a supported version of Windows is already running on the computer.</span></div><div class="cu" style="cursor:pointer;padding:8px;border:1px solid transparent;margin-top:8px"><b style="color:#1F3A8A">Custom: Install Windows only (advanced)</b><br><span style="font-size:12px">The files, settings, and applications aren’t moved to Windows with this option. If you want to make changes to partitions and drives, start the computer using the installation disc.</span></div>','');
+        on('.up',function(){err('«The upgrade option isn’t available if you start your computer using Windows installation media.» Upgrade faqat ishlab turgan Windows ichidan setup.exe orqali mumkin. Bo‘sh diskka — faqat Custom.');});
+        on('.cu',function(){good('Custom o‘rnatish. Endi eng mas’uliyatli qadam — disk tanlash.');go('disk');});
+      },
+      disk:function(){
+        if(!D.parts) D.parts=[{n:'Drive 0 Unallocated Space',t:'476.9 GB',f:'476.9 GB',y:'',k:'un'},{n:'Drive 1 Partition 1: DATA',t:'931.5 GB',f:'412.3 GB',y:'Primary',k:'data'}];
+        var P=D.parts;
+        scr.innerHTML=dlg('Windows Setup','<h3>Where do you want to install Windows?</h3><table class="a03-pt"><tr><th>Name</th><th>Total size</th><th>Free space</th><th>Type</th></tr>'+P.map(function(p,i){return '<tr data-i="'+i+'" class="'+(i===D.sel?'s':'')+'"><td>'+p.n+'</td><td>'+p.t+'</td><td>'+p.f+'</td><td>'+p.y+'</td></tr>';}).join('')+'</table><div class="a03-tools"><span data-a="rf">Refresh</span><span data-a="del">Delete</span><span data-a="fmt">Format</span><span data-a="new">New</span><span data-a="ld">Load driver</span><span data-a="ext">Extend</span></div><div class="ex" style="margin-top:8px"></div>','<button class="a03-b nx">Next</button>');
+        scr.querySelectorAll('.a03-pt tr[data-i]').forEach(function(r){r.addEventListener('click',function(){D.sel=+r.getAttribute('data-i');S.disk();});});
+        var ex=$('.ex');
+        function confirmBox(msg,yes){ ex.innerHTML='<div style="border:1px solid #F59E0B;background:#FFFBEB;padding:8px;font-size:12.5px">'+msg+'<br><button class="a03-b y" style="margin-top:6px">OK</button> <button class="a03-b n">Cancel</button></div>'; ex.querySelector('.y').addEventListener('click',yes); ex.querySelector('.n').addEventListener('click',function(){ex.innerHTML='';fbk('Bekor qilindi — to‘g‘ri ehtiyotkorlik.','inf');}); }
+        scr.querySelectorAll('.a03-tools span').forEach(function(t){t.addEventListener('click',function(){
+          var a=t.getAttribute('data-a'), p=P[D.sel];
+          if(a==='rf'){fbk('Ro‘yxat yangilandi.','inf');return;}
+          if(a==='ld'){fbk('Load driver — disk ro‘yxatda ko‘rinmasa (masalan, ba’zi RAID/Intel VMD kontrollerlarida) drayverni fleshkadan yuklash uchun. Bizda disklar ko‘rinib turibdi.','inf');return;}
+          if(a==='ext'){fbk('Extend — bo‘limni qo‘shni bo‘sh joy hisobiga kattalashtirish. Hozir kerak emas.','inf');return;}
+          if(!p){fbk('Avval jadvaldan diskni yoki bo‘limni tanlang.','inf');return;}
+          if(a==='new'){ if(p.k!=='un'){fbk('New faqat ajratilmagan (Unallocated) joy uchun.','inf');return;}
+            ex.innerHTML='Size: <input type="text" class="sz" value="488347" style="width:90px;display:inline-block"> MB <button class="a03-b ap">Apply</button>';
+            ex.querySelector('.ap').addEventListener('click',function(){ confirmBox('To ensure that all Windows features work correctly, Windows might create additional partitions for system files.',function(){
+              D.parts=[{n:'Drive 0 Partition 1: System',t:'100.0 MB',f:'72.0 MB',y:'System',k:'sys'},{n:'Drive 0 Partition 2: MSR (Reserved)',t:'16.0 MB',f:'16.0 MB',y:'MSR (Reserved)',k:'msr'},{n:'Drive 0 Partition 3',t:'476.8 GB',f:'476.8 GB',y:'Primary',k:'prim'}].concat(P.filter(function(x){return x.k==='data'||x.k==='un1';}));
+              D.sel=2; good('Bo‘limlar yaratildi: EFI System (100 MB), MSR (16 MB) va asosiy bo‘lim. Windows o‘rnatiladigan bo‘lim — Primary (Partition 3).'); S.disk(); }); });
+            return; }
+          if(a==='del'||a==='fmt'){
+            if(p.k==='data'){ confirmBox(a==='del'?'The partition might contain recovery files, system files, or important software from your PC manufacturer. If you delete this partition, any data stored on it will be lost.':'If you format this partition, any data stored on it will be lost.',function(){
+                D.lost=true; err('DATA bo‘limidagi talabalarning loyihalari o‘chirildi! Ma’lumot diskiga tegish umuman kerak emas edi.');
+                if(a==='del') P[D.sel]={n:'Drive 1 Unallocated Space',t:'931.5 GB',f:'931.5 GB',y:'',k:'un1'}; else P[D.sel].f='931.4 GB';
+                S.disk(); }); return; }
+            if(p.k==='un'||p.k==='un1'){fbk('Ajratilmagan joyni o‘chirish yoki formatlash mumkin emas.','inf');return;}
+            if(a==='fmt'){fbk('Bo‘lim formatlandi (bo‘sh edi — zarari yo‘q).','inf');return;}
+            D.parts=[{n:'Drive 0 Unallocated Space',t:'476.9 GB',f:'476.9 GB',y:'',k:'un'}].concat(P.filter(function(x){return x.k==='data'||x.k==='un1';})); D.sel=0; fbk('NVMe’dagi bo‘limlar o‘chirildi — disk yana ajratilmagan.','inf'); S.disk(); return; }
+        });});
+        on('.nx',function(){
+          var p=P[D.sel];
+          if(!p){fbk('Windows o‘rnatiladigan joyni tanlang.','inf');return;}
+          if(p.k==='un'||p.k==='prim'){ good(p.k==='un'?'Ajratilmagan joy tanlandi — Setup kerakli bo‘limlarni o‘zi yaratadi.':'Primary bo‘lim tanlandi.'); go('copy'); return; }
+          if(p.k==='data'){err('DATA (HDD) — ma’lumotlar diski, unda talabalar loyihalari bor va u sekin. Windows NVMe SSD’ga o‘rnatilishi kerak.');return;}
+          if(p.k==='un1'){err('Bu HDD (Drive 1) — sekin disk. Topshiriq bo‘yicha Windows NVMe’ga (Drive 0) o‘rnatiladi.');return;}
+          err('«Windows can’t be installed on this drive.» System (EFI) va MSR — xizmat bo‘limlari. Primary bo‘limni tanlang.');
+        });
+      },
+      copy:function(){
+        var L=['Copying Windows files','Getting files ready for installation','Installing features','Installing updates','Finishing up'], p=0;
+        scr.innerHTML=dlg('Windows Setup','<h3>Installing Windows</h3><p style="font-size:12.5px">Status</p><div class="ls"></div><div class="a03-bar"><i></i></div><p class="rb" style="font-size:12.5px"></p>','');
+        function draw(){ var k=Math.min(4,Math.floor(p/20)); $('.ls').innerHTML=L.map(function(x,i){return '<div style="padding:2px 0;'+(i===k&&p<100?'font-weight:700':'')+'">'+(i<k||p>=100?'✓ ':(i===k?'▸ ':'&nbsp;&nbsp; '))+x+(i===1&&k===1?' ('+Math.round((p-20)*5)+'%)':'')+'</div>';}).join(''); $('.a03-bar i').style.width=p+'%'; }
+        draw(); fbk('Fayllar NVMe diskka nusxalanmoqda. Haqiqiy kompyuterda bu 10–30 daqiqa oladi; kompyuterni o‘chirmang!','inf');
+        T=setInterval(function(){ p+=2; draw(); if(p>=100){ stop(); $('.rb').innerHTML='Windows needs to restart to continue.<br><button class="a03-b rs" style="margin-top:6px">Restart now</button>'; on('.rs',function(){go('press2');}); } },110);
+      },
+      press2:function(){
+        var n=5; scr.innerHTML='<div class="a03-bios"><br><br>Press any key to boot from CD or DVD.<span class="d">.</span><br><br><span style="color:#888">(<span class="n">5</span> s)</span><br><br><button class="a03-b k">Istalgan klavishni bosish</button> <button class="a03-b w">Kutish (hech narsa bosmaslik)</button></div>';
+        fbk('Diqqat! Kompyuter qayta yuklandi, fleshka hali ulangan…','inf');
+        on('.k',function(){err('O‘rnatish qaytadan boshlanib ketardi! Birinchi qayta yuklashdan keyin «Press any key…» paytida hech narsa bosmang — endi tizim NVMe’dan yuklanishi kerak.');});
+        function cont(){stop();good('To‘g‘ri: hech narsa bosilmadi, Windows NVMe diskdan yuklanmoqda.');go('ready');}
+        on('.w',cont);
+        T=setInterval(function(){n--; var e=$('.n'); if(e) e.textContent=n; if(n<=0) cont();},1000);
+      },
+      ready:function(){ scr.innerHTML='<div class="a03-setup" style="color:#fff;flex-direction:column;text-align:center"><div style="font-size:28px">:ik-kutish:</div><div style="font-size:18px;margin-top:10px">Getting ready</div><div style="font-size:12px;opacity:.8">Getting devices ready…</div></div>'; T=setTimeout(function(){go('reg');},1600); },
+      reg:function(){
+        var R=['Turkmenistan','United States','Uzbekistan','Russia','Kazakhstan','Kyrgyzstan','Tajikistan'], s=2;
+        scr.innerHTML=oobe(':ik-globus:','Is this the right country or region?',lst(R,s),'<button class="pb y">Yes</button>');
+        lstBind(function(i){s=i;});
+        on('.y',function(){ if(R[s]!=='Uzbekistan'){err('Mintaqa noto‘g‘ri: '+R[s]+'. Mintaqa sana formati, vaqt mintaqasi va do‘kon sozlamalariga ta’sir qiladi. Uzbekistan tanlang.');return;} good('Mintaqa: Uzbekistan.'); go('kbd'); });
+      },
+      kbd:function(){
+        var K=['US','Russian','Uzbek Cyrillic','Turkish Q'], s=0, step=0;
+        function r1(){ scr.innerHTML=oobe(':ik-klaviatura:','Is this the right keyboard layout or input method?','<p style="font-size:12.5px;color:#555">If you also use another keyboard layout, you can add that next.</p>'+lst(K,s),'<button class="pb y">Yes</button>'); lstBind(function(i){s=i;}); on('.y',function(){ if(s!==0) fbk('Asosiy klaviatura '+K[s]+' bo‘ldi. Laboratoriyada odatda US asosiy, qo‘shimcha — Russian.','inf'); r2(); }); }
+        function r2(){ scr.innerHTML=oobe(':ik-klaviatura:','Want to add a second keyboard layout?','<p style="font-size:12.5px;color:#555">Qo‘shimcha til: kirill yozuvi kerak bo‘lsa — Russian yoki Uzbek Cyrillic.</p>','<button class="sb sk">Skip</button><button class="pb ad">Add layout</button>'); on('.sk',function(){go('net');}); on('.ad',function(){good('Russian (ЙЦУКЕН) qo‘shildi. Almashtirish: Win + Space.');go('net');}); }
+        r1();
+      },
+      net:function(){
+        scr.innerHTML=oobe(':ik-wifi:','Let’s connect you to a network','<div class="lst"><div class="s">:ik-tarmoq: Ethernet — Connected</div><div>:ik-wifi: ADU-Students (secured)</div><div>:ik-wifi: ADU-Guest</div></div><p style="font-size:12px;color:#555">Kabel ulangan — internet bor. Yangilanishlar va faollashtirish uchun kerak.</p>','<button class="pb y">Next</button>');
+        on('.y',function(){go('name');});
+      },
+      name:function(){
+        scr.innerHTML=oobe(':ik-kompyuter:','Let’s name your device','<p style="font-size:12.5px;color:#555">Your device name can’t contain spaces or certain characters, and can’t be longer than 15 characters.</p><input type="text" class="nm" spellcheck="false" placeholder="masalan, OT-LAB-07"><div class="er" style="color:#B91C1C;font-size:12px"></div>','<button class="pb y">Next</button>');
+        on('.y',function(){
+          var v=$('.nm').value.trim(), e='';
+          if(!v) e='Nom bo‘sh.'; else if(v.length>15) e='15 belgidan uzun ('+v.length+').'; else if(/[^A-Za-z0-9-]/.test(v)) e='Faqat lotin harflari, raqamlar va «-» mumkin.'; else if(/^[0-9]+$/.test(v)) e='Nom faqat raqamlardan iborat bo‘lmasin.';
+          if(e){$('.er').textContent=e;err('Kompyuter nomi qabul qilinmadi: '+e);return;}
+          if(!/^OT-LAB-/i.test(v)){fbk('Nom to‘g‘ri, lekin topshiriqda «OT-LAB-» bilan boshlanishi so‘ralgan (masalan, OT-LAB-07). Bir xil nomlash tizimi yuzlab kompyuterni boshqarishni osonlashtiradi.','inf');return;}
+          D.name=v.toUpperCase(); good('Kompyuter nomi: '+D.name+' (o‘zgarish qayta yuklashdan keyin kuchga kiradi).'); go('acc');
+        });
+      },
+      acc:function(){
+        scr.innerHTML=oobe(':ik-odam:','How would you like to set up this device?','<div class="lst"><div data-i="0">:ik-uy: Set up for personal use</div><div data-i="1">:ik-bino: Set up for work or school</div></div><p style="font-size:12px;color:#555">Ish yoki o‘qish uchun tanlansa, tashkilot hisobi (Microsoft Entra ID / domen) so‘raladi.</p>','<button class="pb y">Next</button>');
+        var s=-1; lstBind(function(i){s=i;});
+        on('.y',function(){ if(s<0){fbk('Variantni tanlang.','inf');return;}
+          scr.innerHTML=oobe(':ik-odam:','Let’s add your Microsoft account','<input type="text" class="em" placeholder="Email, phone, or Skype" spellcheck="false"><p><span class="a03-lnk so">Sign-in options</span></p><div class="opt"></div><p style="font-size:11.5px;color:#555">Eslatma: Windows versiyasi va nashriga qarab mahalliy hisob yaratish yo‘li farq qiladi. Laboratoriyada administratorlar odatda mahalliy yoki domen hisobidan foydalanadi.</p>','<button class="pb y">Next</button>');
+          on('.so',function(){ $('.opt').innerHTML='<div class="lst"><div class="dj">:ik-kalit: Domain join instead (offline / local account)</div><div>:ik-kalit: Sign in with a security key</div></div>'; on('.dj',function(){go('local');}); });
+          on('.y',function(){ fbk('Bu simulyatorda shaxsiy Microsoft hisobi kiritilmaydi. «Sign-in options» → mahalliy hisob yo‘lini tanlang.','inf'); });
+        });
+      },
+      local:function(){
+        scr.innerHTML=oobe(':ik-qulf:','Who’s going to use this device?','<input type="text" class="un" placeholder="User name" spellcheck="false"><input type="password" class="p1" placeholder="Password" autocomplete="new-password"><input type="password" class="p2" placeholder="Confirm password" autocomplete="new-password"><div class="er" style="color:#B91C1C;font-size:12px"></div><p style="font-size:11.5px;color:#555">Bu — o‘quv simulyatori: haqiqiy parolingizni yozmang. Keyingi ekranda Windows 3 ta xavfsizlik savolini ham so‘raydi.</p>','<button class="pb y">Next</button>');
+        on('.y',function(){
+          var u=$('.un').value.trim(), a=$('.p1').value, b=$('.p2').value, e='';
+          if(!u) e='Foydalanuvchi nomini yozing.'; else if(/[\\\/"\[\]:|<>+=;,?*@]/.test(u)) e='Nomda maxsus belgilar bo‘lmasin.'; else if(u.toLowerCase()==='administrator'||u.toLowerCase()==='admin') e='«'+u+'» — zaxiralangan yoki xavfli nom, boshqasini tanlang.'; else if(a.length<8) e='Parol kamida 8 belgi bo‘lsin (laboratoriya siyosati).'; else if(a!==b) e='Parollar mos emas.';
+          if(e){$('.er').textContent=e;fbk(':ik-xato: '+e,'bad');return;}
+          D.user=u; good('Mahalliy hisob «'+u+'» yaratildi (administrator huquqi bilan). Parolni xavfsiz joyda saqlang.'); go('priv');
+        });
+      },
+      priv:function(){
+        var P=[['Location','Joylashuv — laboratoriya kompyuteriga kerak emas',0],['Find my device','Statsionar kompyuterga kerak emas',0],['Optional diagnostic data','Faqat «Required» yetarli',0],['Improve inking & typing','Yozish ma’lumotlarini yuborish',0],['Tailored experiences','Diagnostika asosida reklama va tavsiyalar',0],['Advertising ID','Reklama identifikatori',0]], st=[1,1,1,1,1,1];
+        function draw(){ scr.innerHTML=oobe(':ik-qalqon:','Choose privacy settings for your device','<div style="max-height:220px;overflow:auto">'+P.map(function(p,i){return '<div class="a03-tg"><span><b>'+p[0]+'</b><br><span style="color:#6B7280">'+p[1]+'</span></span><button data-i="'+i+'" class="'+(st[i]?'on':'')+'">'+(st[i]?'On':'Off')+'</button></div>';}).join('')+'</div>','<button class="pb y">Accept</button>');
+          scr.querySelectorAll('.a03-tg button').forEach(function(b){b.addEventListener('click',function(){var i=+b.getAttribute('data-i');st[i]=st[i]?0:1;draw();});});
+          on('.y',function(){ var off=st.filter(function(x){return !x;}).length; D.priv=off; if(off<4) fbk(':ik-ogoh: Maxfiylik: faqat '+off+' / 6 sozlama o‘chirildi. Laboratoriya kompyuterida keraksiz ma’lumot yig‘ishni kamaytirish tavsiya etiladi (bu xato hisoblanmaydi, lekin hisobotda izohlang).','inf'); else good('Maxfiylik: '+off+' / 6 keraksiz sozlama o‘chirildi.'); go('hi'); }); }
+        draw();
+      },
+      hi:function(){ scr.innerHTML='<div class="a03-setup" style="color:#fff;flex-direction:column;text-align:center"><div style="font-size:26px">Hi.</div><div style="margin-top:8px">This might take several minutes.</div><div style="font-size:12px;opacity:.8;margin-top:6px">Don’t turn off your PC.</div></div>'; T=setTimeout(function(){go('desk');},1800); },
+      desk:function(){
+        var TK=[['upd',':ik-takror:','Windows Update → Check for updates'],['drv',':ik-asbob:','Device Manager: drayverlarni tekshirish'],['act',':ik-kalit:','Activation holatini tekshirish'],['tz',':ik-soat:','Vaqt mintaqasini tekshirish'],['rp',':ik-saqlash:','Tiklash nuqtasini (restore point) yaratish']];
+        scr.innerHTML='<div class="a03-desk"><div class="pn"><b style="font-size:16px">:ik-tabrik: Windows 11 Pro o‘rnatildi! Endi dastlabki sozlash</b><div class="tks"></div><div class="fin" style="margin-top:10px"></div></div></div>';
+        var box=$('.tks');
+        TK.forEach(function(t){ var d=document.createElement('div'); d.className='tk'; d.innerHTML='<span>'+t[1]+'</span><span class="nm">'+t[2]+'</span><button class="a03-b">Bajarish</button><div class="rs"></div>'; box.appendChild(d);
+          var rs=d.querySelector('.rs'), b=d.querySelector('button');
+          b.addEventListener('click',function(){
+            if(t[0]==='upd'){ rs.textContent='Checking… → 2026-11 Cumulative Update for Windows 11 Version 24H2 (KB…) — Downloading 100% → Installing → Restart required. Yangilanishlar o‘rnatildi.'; fin(t[0]); }
+            if(t[0]==='drv'){ rs.innerHTML='Other devices: <b>Network Controller</b> (!), <b>PCI Simple Communications Controller</b> (!) — drayver yo‘q. <button class="a03-b dv">Ona plata ishlab chiqaruvchisi saytidan drayver o‘rnatish</button>'; rs.querySelector('.dv').addEventListener('click',function(){rs.textContent='Wi-Fi (Intel Wi-Fi 6 AX201) va Intel Management Engine drayverlari o‘rnatildi. Device Manager’da undov belgisi qolmadi.';fin(t[0]);}); }
+            if(t[0]==='act'){ rs.textContent=D.key?'Activation state: Active — Windows is activated with a product key.':'Activation state: Not active — Kompyuterda raqamli litsenziya bo‘lsa, internetga ulangach avtomatik faollashadi; aks holda Settings → System → Activation → Change product key. (Litsenziyasiz «faollashtiruvchi» dasturlar — xavfli va noqonuniy.)'; fin(t[0]); }
+            if(t[0]==='tz'){ rs.innerHTML='Time zone: <select class="z"><option>(UTC+00:00) Coordinated Universal Time</option><option>(UTC+03:00) Moscow, St. Petersburg</option><option>(UTC+05:00) Ashgabat, Tashkent</option><option>(UTC+06:00) Astana</option></select> <button class="a03-b zs">Saqlash</button>'; rs.querySelector('.zs').addEventListener('click',function(){var v=rs.querySelector('.z').value; if(v.indexOf('Tashkent')<0){err('Vaqt mintaqasi noto‘g‘ri: '+v+'. Andijon uchun (UTC+05:00) Tashkent.');return;} rs.textContent='Vaqt mintaqasi: (UTC+05:00) Ashgabat, Tashkent; vaqt avtomatik sinxronlanadi.'; fin(t[0]);}); }
+            if(t[0]==='rp'){ rs.textContent='System Properties → System Protection → C: (On) → Create → «Toza o‘rnatish 28.11.2026» — The restore point was created successfully.'; fin(t[0]); }
+          });
+        });
+        function fin(k){ D.tasks[k]=1; if(Object.keys(D.tasks).length===5) report(); }
+        function report(){ var m=D.m.length, g=D.lost?2:(m===0?5:(m<=2?4:3));
+          $('.fin').innerHTML='<div style="border-top:2px solid #2563EB;padding-top:8px"><b>:ik-royxat: Yakuniy hisobot</b><br>Nashr: '+D.ed+' · Kompyuter: '+D.name+' · Hisob: '+D.user+' · Maxfiylik: '+D.priv+'/6 o‘chirildi<br>DATA diski: '+(D.lost?'<b style="color:#B91C1C">ma’lumotlar YO‘QOTILDI</b>':'<b style="color:#047857">saqlanib qoldi</b>')+'<br>Xatolar: '+m+(m?'<ol style="margin:4px 0 0 18px;font-size:12px">'+D.m.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ol>':'')+'<br><b>Simulyator bahosi: '+g+'</b>'+(g===5?' — :ik-kubok: mukammal o‘rnatish!':'')+'</div>';
+          good('Barcha bosqichlar yakunlandi. Hisobotni ekran rasmiga olib, laboratoriya hisobotiga qo‘shing.'); }
+      }
+    };
+    function boot(v){
+      if(v===1){good('UEFI rejimida fleshkadan yuklash tanlandi (Secure Boot yoqilgan — Microsoft imzolagan yuklovchi ishga tushadi).');go('press');return;}
+      if(v===2){err('Bu — fleshkaning Legacy (CSM) bandi. CSM o‘chirilgan, Windows 11 esa UEFI + GPT talab qiladi. «UEFI:» bilan boshlanadigan bandni tanlang.');return;}
+      if(v===0){err('P2 — ma’lumotlar HDD’si, unda OT yo‘q.');go('nob');return;}
+      if(v===3){err('NVMe disk hali bo‘sh — undan yuklab bo‘lmaydi.');go('nob');return;}
+    }
+    W.querySelector('.a03-rs').addEventListener('click',reset);
+    reset();
+  })();
+  </script>
+  <div class="callout tip"><span class="ct">Simulyatorni qanday baholash kerak</span><p>Maqsad — <b>0 ta xato</b> va «DATA diski saqlanib qoldi». Xato qilsangiz, pastdagi feedback qatorini o‘qing: u haqiqiy hayotda nima bo‘lishini tushuntiradi. «Boshidan boshlash» bilan qayta urinib ko‘ring — imtihonda va ishda bu xatolarni qilmaslik uchun.</p></div>
+
+  <div class="w-trials" data-title="Simulyatordan keyin: bashorat qiling"><script type="application/json">
+  [{"t":"Ikkinchi «Press any key»","task":"<p>Nusxalashdan keyin kompyuter qayta yuklandi va yana «Press any key to boot from CD or DVD…» chiqdi.</p>","predict":{"q":"Klavish bossangiz nima bo‘ladi?","o":["O‘rnatish davom etadi","O‘rnatish ustasi qaytadan boshlanadi","Kompyuter o‘chadi","Windows faollashadi"],"a":1},"result":"Setup yana birinchi ekrandan boshlanadi","why":"Fleshka hali birinchi yuklovchi qurilma. Hech narsa bosmasangiz, 5 soniyadan keyin kompyuter NVMe’dagi yangi Windows Boot Manager’dan yuklanadi. Shu sabab ko‘pchilik bu yerda fleshkani sug‘urib qo‘yadi."},
+   {"t":"Unallocated’ni to‘g‘ridan-to‘g‘ri tanlash","task":"<p>Disk oynasida «Drive 0 Unallocated Space» ni tanlab, New bosmasdan Next bosing.</p>","predict":{"q":"Nima bo‘ladi?","o":["Xato chiqadi","Setup kerakli bo‘limlarni (EFI, MSR, Primary) o‘zi yaratib, o‘rnatadi","Disk MBR bo‘ladi","Faqat 100 MB ishlatiladi"],"a":1},"result":"O‘rnatish davom etadi","why":"Butun disk Windows uchun bo‘lsa, eng oson va xavfsiz yo‘l — ajratilmagan joyni tanlab Next. New faqat diskni bir necha bo‘limga ajratmoqchi bo‘lsangiz kerak."},
+   {"t":"Legacy rejimi","task":"<p>Boot Menu’da «UEFI:» siz fleshka bandini tanlang.</p>","predict":{"q":"Nima uchun bu xato?","o":["CSM o‘chiq va Windows 11 UEFI + GPT talab qiladi","Fleshka buziladi","Legacy tezroq","Farqi yo‘q"],"a":0},"result":"Simulyator xato deb hisoblaydi","why":"Legacy rejimida o‘rnatilsa disk MBR bilan bo‘linadi, Secure Boot ishlamaydi va Windows 11 talablari bajarilmaydi."}]
+  </script></div>
+
+  <h3>Haqiqiy kompyuterda: o‘rnatish tartibi</h3>
+  <ol class="steps">
+    <li><div class="st-title">Zaxira nusxa</div><p>Kompyuterdagi muhim fayllarni boshqa diskka yoki bulutga nusxalang. Qaysi disk qaysi ekanini yozib oling (hajmi bo‘yicha: masalan, 476.9 GB — NVMe, 931.5 GB — HDD).</p></li>
+    <li><div class="st-title">Moslikni tekshiring</div><p><code>msinfo32</code> → BIOS Mode: UEFI, Secure Boot State: On; <code>tpm.msc</code> → Specification Version: 2.0. Yoki PC Health Check dasturi.</p></li>
+    <li><div class="st-title">O‘rnatish fleshkasini yarating</div><p>microsoft.com/software-download/windows11 sahifasidan <b>Media Creation Tool</b> → «USB flash drive» (fleshkadagi hamma narsa o‘chadi!). Muqobil: ISO + <b>Rufus</b> (Partition scheme: GPT, Target system: UEFI).</p></li>
+    <li><div class="st-title">Fleshkadan yuklang</div><p>Kompyuterni yoqing va Boot Menu tugmasini bosing (ASUS — F8, Gigabyte — F12, MSI — F11, ko‘p noutbuklar — F12 yoki Esc). «UEFI: &lt;fleshka nomi&gt;» ni tanlang.</p></li>
+    <li><div class="st-title">Setup ekranlari</div><p>Til → Install now → kalit (yoki I don’t have a product key) → Windows 11 Pro → litsenziya → <b>Custom</b> → to‘g‘ri disk (hajmiga qarab!) → Next.</p></li>
+    <li><div class="st-title">Qayta yuklash va OOBE</div><p>Birinchi qayta yuklashda hech narsa bosmang. Mintaqa: Uzbekistan, klaviatura, tarmoq, kompyuter nomi, hisob, maxfiylik sozlamalari.</p></li>
+    <li><div class="st-title">Dastlabki sozlash</div><p>Windows Update (bir necha marta, toki «You’re up to date»), Device Manager’da undov belgili qurilmalarga drayver (ona plata/noutbuk ishlab chiqaruvchisi sayti), Activation, vaqt mintaqasi (UTC+05:00), tiklash nuqtasi, antivirus (Microsoft Defender) holati.</p></li>
+  </ol>
+
+  <h3>Virtual mashinada (VirtualBox 7): xavfsiz mashq</h3>
+  <ol class="steps">
+    <li><div class="st-title">Yangi VM</div><p>VirtualBox → Machine → New. Name: <code>Win11-OT</code>, ISO Image: Windows 11 ISO, Type: Microsoft Windows, Version: Windows 11 (64-bit). «Skip Unattended Installation» ni belgilang — o‘rnatishni qo‘lda, har bir ekranni ko‘rib bajarasiz.</p></li>
+    <li><div class="st-title">Apparat</div><p>Base Memory: kamida 4096 MB (yaxshisi 8192), Processors: 2 yoki ko‘p. VirtualBox 7 Windows 11 uchun EFI, TPM 2.0 va Secure Boot’ni avtomatik yoqadi (Settings → System’da tekshiring).</p></li>
+    <li><div class="st-title">Virtual disk</div><p>Hard Disk: 64 GB yoki ko‘proq, VDI, dinamik kengayuvchi. Bu disk — xost kompyuterdagi bitta fayl.</p></li>
+    <li><div class="st-title">O‘rnatish</div><p>Start. Simulyatordagi barcha qadamlarni takrorlang. Disk oynasida faqat bitta «Drive 0 Unallocated Space» bo‘ladi.</p></li>
+    <li><div class="st-title">Guest Additions</div><p>O‘rnatishdan keyin: Devices → Insert Guest Additions CD image → VBoxWindowsAdditions.exe. Ekran ruxsati, sichqoncha integratsiyasi va umumiy papkalar ishlaydi.</p></li>
+    <li><div class="st-title">Snapshot</div><p>Machine → Take Snapshot «Toza o‘rnatish». Keyingi laboratoriyalarda nimadir buzilsa — bir zumda shu holatga qaytasiz.</p></li>
+  </ol>
+
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Kompyuter (yoki VM) moslik tekshiruvi: BIOS Mode, Secure Boot, TPM versiyasi, RAM, disk (ekran rasmlari)</li>
+    <li data-pts="1">O‘rnatish fleshkasi yoki VM sozlamalari (Media Creation Tool/Rufus yoki VirtualBox oynasi)</li>
+    <li data-pts="2">Setup ekranlari: nashr tanlash, Custom, disk bo‘limlari oynasi (bo‘limlar ko‘rinib tursin) — har biri izoh bilan</li>
+    <li data-pts="2">OOBE: mintaqa, kompyuter nomi, hisob turi va maxfiylik sozlamalari — qaysi biri nima uchun tanlangani</li>
+    <li data-pts="2">Dastlabki sozlash: Windows Update natijasi, Device Manager (drayverlar), Activation, vaqt mintaqasi, tiklash nuqtasi</li>
+    <li data-pts="1">Settings → System → About ekran rasmi (Edition, Version, OS build, Device name)</li>
+    <li data-pts="1">Simulyatorning yakuniy hisoboti va qilingan xatolar tahlili</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">7 ta topshiriq: o‘rnatish tartibi, ekran va qaror, keyin Python’da o‘rnatishga oid hisob-kitoblar. <code>input()</code> ni taklifsiz yozing va <b>Tekshirish</b>ni bosing.</p>
+
+  <div class="w-order" data-title="1. O‘rnatish tartibi" data-desc="Bosqichlarni to‘g‘ri tartibga keltiring."><script type="application/json">
+  ["Muhim ma’lumotlarni zaxiralash","Windows 11 talablariga moslikni tekshirish","Media Creation Tool bilan o‘rnatish fleshkasini yaratish","Boot Menu’dan «UEFI: fleshka» ni tanlash","Til, Install now, nashr va litsenziya","Custom o‘rnatish va disk/bo‘limni tanlash","Fayllarni nusxalash va qayta yuklash (hech narsa bosmaslik)","OOBE: mintaqa, nom, hisob, maxfiylik","Windows Update, drayverlar, faollashtirish, tiklash nuqtasi"]
+  </script></div>
+
+  <div class="w-match" data-title="2. Ekran va to‘g‘ri qaror"><script type="application/json">
+  [["Which type of installation do you want?","Custom: Install Windows only (advanced)"],["Activate Windows (kalit yo‘q)","I don’t have a product key"],["Where do you want to install Windows?","Bo‘sh NVMe’dagi Unallocated Space yoki Primary"],["Boot Menu","UEFI: SanDisk … (fleshka)"],["Let’s name your device","OT-LAB-07"],["Qayta yuklashdan keyin «Press any key…»","Hech narsa bosmaslik"]]
+  </script></div>
+
+  <div class="w-py" data-title="3. Windows 11 moslik tekshiruvi" data-desc="7 qator kiritiladi: yadrolar soni, chastota (GHz), RAM (GB), disk (GB), TPM versiyasi (masalan 2.0, 1.2, 0), UEFI (ha/yo‘q), Secure Boot (ha/yo‘q). Hammasi talabga javob bersa «Mos». Aks holda «Mos emas:» va keyingi qatorlarda kamchiliklar shu tartibda: «Protsessor (kamida 2 yadro, 1 GHz)», «RAM (kamida 4 GB)», «Disk (kamida 64 GB)», «TPM 2.0», «UEFI», «Secure Boot»." data-stdin="2\n3.1\n4\n500\n1.2\nha\nyo‘q">
+  <script type="text/plain" class="kod">
+yadro = int(input())
+ghz = float(input())
+ram = int(input())
+disk = int(input())
+tpm = float(input())
+uefi = input().strip()
+sb = input().strip()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"4\n2.5\n8\n256\n2.0\nha\nha","out":"Mos","nom":"zamonaviy kompyuter"},{"in":"2\n1.0\n4\n64\n2.0\nha\nha","out":"Mos","nom":"aynan minimal"},{"in":"2\n3.1\n4\n500\n1.2\nha\nyo‘q","out":"Mos emas:\nTPM 2.0\nSecure Boot","nom":"eski TPM"},{"in":"1\n0.8\n2\n32\n0\nyo‘q\nyo‘q","out":"Mos emas:\nProtsessor (kamida 2 yadro, 1 GHz)\nRAM (kamida 4 GB)\nDisk (kamida 64 GB)\nTPM 2.0\nUEFI\nSecure Boot","nom":"juda eski kompyuter"}]</script>
+  <script type="text/plain" class="yechim">
+yadro = int(input())
+ghz = float(input())
+ram = int(input())
+disk = int(input())
+tpm = float(input())
+uefi = input().strip()
+sb = input().strip()
+kam = []
+if yadro < 2 or ghz < 1.0:
+    kam.append("Protsessor (kamida 2 yadro, 1 GHz)")
+if ram < 4:
+    kam.append("RAM (kamida 4 GB)")
+if disk < 64:
+    kam.append("Disk (kamida 64 GB)")
+if tpm < 2.0:
+    kam.append("TPM 2.0")
+if uefi != "ha":
+    kam.append("UEFI")
+if sb != "ha":
+    kam.append("Secure Boot")
+if kam:
+    print("Mos emas:")
+    for k in kam:
+        print(k)
+else:
+    print("Mos")
+  </script></div>
+
+  <div class="w-py" data-title="4. Kompyuter nomi validatori" data-desc="Nom kiritiladi. Tekshiruvlar shu tartibda: bo‘sh bo‘lsa — «Bo‘sh nom»; 15 belgidan uzun — «15 belgidan uzun»; lotin harfi, raqam va «-» dan boshqa belgi bo‘lsa — «Ruxsat etilmagan belgi»; faqat raqamlar — «Faqat raqamlardan iborat»; aks holda «To‘g‘ri»." data-stdin="OT-LAB-07">
+  <script type="text/plain" class="kod">
+nom = input().strip()
+RUXSAT = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-"
+  </script>
+  <script type="application/json" class="testlar">[{"in":"OT-LAB-07","out":"To‘g‘ri"},{"in":"","out":"Bo‘sh nom"},{"in":"KOMPYUTER-XONASI-12","out":"15 belgidan uzun"},{"in":"OT LAB 07","out":"Ruxsat etilmagan belgi","nom":"bo‘sh joy"},{"in":"Talaba_PC","out":"Ruxsat etilmagan belgi","nom":"pastki chiziq"},{"in":"2026","out":"Faqat raqamlardan iborat"},{"in":"OT-LAB-1234567","out":"To‘g‘ri","nom":"aynan 14 belgi"}]</script>
+  <script type="text/plain" class="yechim">
+nom = input().strip()
+RUXSAT = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-"
+if nom == "":
+    print("Bo‘sh nom")
+elif len(nom) > 15:
+    print("15 belgidan uzun")
+elif any(ch not in RUXSAT for ch in nom):
+    print("Ruxsat etilmagan belgi")
+elif nom.isdigit():
+    print("Faqat raqamlardan iborat")
+else:
+    print("To‘g‘ri")
+  </script></div>
+
+  <div class="w-py" data-title="5. Nega 512 GB disk 476.8 GB ko‘rinadi?" data-desc="Ishlab chiqaruvchi 1 GB = 10⁹ bayt deb sanaydi, Windows esa 1 GB = 2³⁰ bayt (aslida GiB). Disk hajmi (ishlab chiqaruvchi GB, butun son) kiritiladi. Ikki qator chiqaring (bir xona aniqlikda): «Windows ko‘rsatadi: X GB» va EFI (100 MB) hamda MSR (16 MB) bo‘limlaridan keyin «C: uchun: Y GB» (1 GB = 1024 MB)." data-stdin="512">
+  <script type="text/plain" class="kod">
+g = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"512","out":"Windows ko‘rsatadi: 476.8 GB\nC: uchun: 476.7 GB"},{"in":"1000","out":"Windows ko‘rsatadi: 931.3 GB\nC: uchun: 931.2 GB","nom":"1 TB HDD"},{"in":"256","out":"Windows ko‘rsatadi: 238.4 GB\nC: uchun: 238.3 GB"},{"in":"128","out":"Windows ko‘rsatadi: 119.2 GB\nC: uchun: 119.1 GB"}]</script>
+  <script type="text/plain" class="yechim">
+g = int(input())
+x = g * 10 ** 9 / 2 ** 30
+print(f"Windows ko‘rsatadi: {x:.1f} GB")
+print(f"C: uchun: {x - (100 + 16) / 1024:.1f} GB")
+  </script></div>
+
+  <div class="w-py" data-title="6. ISO’ni yuklab olish vaqti" data-desc="ISO hajmi (GB, kasr) va internet tezligi (Mbit/s, butun) kiritiladi. Vaqt soniyada = hajm × 8 × 1000 / tezlik (butun songa yaxlitlang, round). «M daqiqa S soniya» ko‘rinishida chiqaring." data-stdin="5.4\n50">
+  <script type="text/plain" class="kod">
+hajm = float(input())
+tezlik = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"5.4\n50","out":"14 daqiqa 24 soniya"},{"in":"6.1\n100","out":"8 daqiqa 8 soniya"},{"in":"5.4\n8","out":"90 daqiqa 0 soniya","nom":"sekin internet"}]</script>
+  <script type="text/plain" class="yechim">
+hajm = float(input())
+tezlik = int(input())
+s = round(hajm * 8 * 1000 / tezlik)
+print(f"{s // 60} daqiqa {s % 60} soniya")
+  </script></div>
+
+  <div class="w-quiz" data-title="7. O‘rnatishdan keyin"><script type="application/json">
+  [{"q":"Device Manager’da sariq undov belgili «Network Controller» nimani bildiradi?","o":["Qurilma drayveri o‘rnatilmagan","Qurilma buzilgan","Internet tezligi past","Windows faollashmagan"],"a":0,"e":"Drayverni ishlab chiqaruvchi saytidan yoki Windows Update orqali o‘rnating."},
+   {"q":"Tiklash nuqtasi (restore point) nima uchun kerak?","o":["Tizim fayllari va sozlamalarni oldingi holatga qaytarish uchun","Fayllarni bulutga yuklash uchun","Windows’ni faollashtirish uchun","Diskni formatlash uchun"],"a":0,"e":"Yangi drayver yoki dastur muammo chiqarsa — orqaga qaytish imkoni."},
+   {"q":"Andijon uchun to‘g‘ri vaqt mintaqasi?","o":["(UTC+05:00) Ashgabat, Tashkent","(UTC+03:00) Moscow","(UTC+06:00) Astana","(UTC+00:00) UTC"],"a":0,"e":"O‘zbekiston — UTC+5."},
+   {"q":"Litsenziyasiz «aktivator» dasturlari haqida to‘g‘ri fikr?","o":["Xavfli (zararli kod) va litsenziya shartlarini buzadi","Rasmiy Microsoft vositasi","Tezlikni oshiradi","Majburiy qadam"],"a":0,"e":"Rasmiy yo‘llar: raqamli litsenziya, kalit, tashkilot litsenziyasi (KMS/MAK)."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td>Disk oynasida bo‘limni hajmiga qaramay o‘chirish</td><td>Ma’lumotlar yo‘qoladi</td><td>Disklarni hajmi bo‘yicha aniqlang; ma’lumotli bo‘limga tegmang</td></tr>
+    <tr><td>Fleshkani Legacy rejimida yuklash</td><td>MBR disk, Secure Boot yo‘q, Windows 11 talablari bajarilmaydi</td><td>Boot Menu’da «UEFI:» bandini tanlang</td></tr>
+    <tr><td>Qayta yuklashda yana klavish bosish</td><td>O‘rnatish boshidan boshlanadi</td><td>Hech narsa bosmang yoki fleshkani sug‘urib oling</td></tr>
+    <tr><td>Fleshkadan yuklab «Upgrade» ni tanlash</td><td>«The upgrade option isn’t available…»</td><td>Custom</td></tr>
+    <tr><td>Drayverlarni noma’lum «driver pack» saytlaridan yuklash</td><td>Zararli dastur, beqarorlik</td><td>Windows Update yoki ishlab chiqaruvchining rasmiy sayti</td></tr>
+    <tr><td>O‘rnatishdan keyin yangilanishlarni o‘tkazib yuborish</td><td>Ma’lum zaifliklar ochiq qoladi</td><td>«You’re up to date» bo‘lguncha Windows Update</td></tr>
+    <tr><td>Hisobga «admin» nomi va oddiy parol</td><td>Parolni topish oson</td><td>Shaxsiy nom, kamida 8 belgili kuchli parol</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: laboratoriyani Windows 11 ga ko‘chirish rejasi</h3>
+    <p>Kafedra laboratoriyasidagi kompyuterlar ro‘yxati bor. Qaysilariga Windows 11 o‘rnatish mumkinligini aniqlang. Birinchi qatorda n, keyingi n qatorda: <code>NOM yadro ghz ram disk tpm uefi sb</code> (bo‘sh joy bilan). Har kompyuter uchun: <code>NOM: Mos</code> yoki <code>NOM: Mos emas (…)</code> — qavs ichida kamchiliklarning qisqa nomlari vergul va bo‘sh joy bilan, shu tartibda: <code>CPU</code>, <code>RAM</code>, <code>Disk</code>, <code>TPM</code>, <code>UEFI</code>, <code>SecureBoot</code>. Oxirida <code>Jami mos: k / n</code>. <span class="xp">+50 XP</span></p>
+    <div class="w-py" data-title="Laboratoriya rejasi" data-stdin="4\nOT-LAB-01 6 2.5 16 512 2.0 ha ha\nOT-LAB-02 4 3.2 8 256 1.2 ha yo‘q\nOT-LAB-03 2 2.0 2 120 0 yo‘q yo‘q\nOT-LAB-04 2 1.1 4 64 2.0 ha ha" data-rows="16">
+    <script type="text/plain" class="kod">
+n = int(input())
+mos = 0
+for _ in range(n):
+    nom, yadro, ghz, ram, disk, tpm, uefi, sb = input().split()
+    # davom ettiring
+    </script>
+    <script type="application/json" class="testlar">[{"in":"4\nOT-LAB-01 6 2.5 16 512 2.0 ha ha\nOT-LAB-02 4 3.2 8 256 1.2 ha yo‘q\nOT-LAB-03 2 2.0 2 120 0 yo‘q yo‘q\nOT-LAB-04 2 1.1 4 64 2.0 ha ha","out":"OT-LAB-01: Mos\nOT-LAB-02: Mos emas (TPM, SecureBoot)\nOT-LAB-03: Mos emas (RAM, TPM, UEFI, SecureBoot)\nOT-LAB-04: Mos\nJami mos: 2 / 4"},{"in":"2\nPC-A 1 3.0 8 500 2.0 ha ha\nPC-B 4 0.9 4 32 2.0 ha ha","out":"PC-A: Mos emas (CPU)\nPC-B: Mos emas (CPU, Disk)\nJami mos: 0 / 2","nom":"protsessor kamchiligi"},{"in":"1\nX 8 3.6 32 1000 2.0 ha ha","out":"X: Mos\nJami mos: 1 / 1"}]</script>
+    <script type="text/plain" class="yechim">
+n = int(input())
+mos = 0
+for _ in range(n):
+    nom, yadro, ghz, ram, disk, tpm, uefi, sb = input().split()
+    kam = []
+    if int(yadro) < 2 or float(ghz) < 1.0:
+        kam.append("CPU")
+    if int(ram) < 4:
+        kam.append("RAM")
+    if int(disk) < 64:
+        kam.append("Disk")
+    if float(tpm) < 2.0:
+        kam.append("TPM")
+    if uefi != "ha":
+        kam.append("UEFI")
+    if sb != "ha":
+        kam.append("SecureBoot")
+    if kam:
+        print(f"{nom}: Mos emas ({', '.join(kam)})")
+    else:
+        print(f"{nom}: Mos")
+        mos += 1
+print(f"Jami mos: {mos} / {n}")
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"Bo‘sh NVMe va ma’lumotli HDD bor. Windows qayerga o‘rnatiladi?","o":["NVMe’dagi Unallocated Space (yoki undan yaratilgan Primary)","HDD’dagi DATA bo‘limi","System (100 MB) bo‘limi","MSR bo‘limi"],"a":0,"e":"Tez disk — tizim uchun, ma’lumotlar diskiga tegilmaydi."},
+   {"q":"UEFI/GPT tizimda Setup avtomatik yaratadigan xizmat bo‘limlari?","o":["EFI System (~100 MB) va MSR (16 MB)","Swap va /boot","D: va E:","Faqat Recovery"],"a":0,"e":"Versiyaga qarab Recovery bo‘limi ham yaratilishi mumkin."},
+   {"q":"Windows 11 uchun minimal RAM?","o":["4 GB","2 GB","8 GB","16 GB"],"a":0,"e":"Amalda 8 GB qulayroq, lekin rasmiy minimum — 4 GB."},
+   {"q":"VirtualBox’da Windows 11 VM uchun qaysi sozlamalar muhim?","o":["EFI, TPM 2.0, Secure Boot, ≥ 4 GB RAM, ≥ 64 GB disk","Faqat 1 GB RAM","Legacy BIOS va MBR","32 bitli tizim"],"a":0,"e":"VirtualBox 7 ularni Windows 11 shabloni uchun avtomatik yoqadi."},
+   {"q":"O‘rnatishdan keyin birinchi navbatda nima qilinadi?","o":["Windows Update va drayverlar","O‘yinlar o‘rnatish","Antivirusni o‘chirish","Diskni formatlash"],"a":0,"e":"Xavfsizlik yangilanishlari va qurilmalar ishlashi — birinchi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Windows 11 ning minimal apparat talablarini sanang.</summary><p>1 GHz, 2+ yadroli mos 64 bitli protsessor; 4 GB RAM; 64 GB disk; UEFI va Secure Boot; TPM 2.0; DirectX 12/WDDM 2.0 videokarta; 720p, 9" dan katta displey.</p></details>
+    <details class="qa"><summary>O‘rnatish fleshkasini qanday tayyorlash mumkin?</summary><p>Media Creation Tool (USB flash drive) yoki ISO + Rufus (GPT, UEFI). Fleshkadagi barcha ma’lumotlar o‘chadi.</p></details>
+    <details class="qa"><summary>Boot Menu va BIOS’dagi Boot priority farqi nimada?</summary><p>Boot Menu — bir martalik tanlov; Boot priority — doimiy yuklash tartibi.</p></details>
+    <details class="qa"><summary>Upgrade va Custom o‘rnatishning farqi?</summary><p>Upgrade — ishlab turgan Windows ichidan, fayl va dasturlarni saqlab. Custom — toza o‘rnatish, bo‘limlarni tanlash imkoni bilan; fleshkadan yuklanganda faqat Custom.</p></details>
+    <details class="qa"><summary>Disk oynasida ma’lumotni yo‘qotmaslik uchun nimaga e’tibor berasiz?</summary><p>Disklarni hajmi va bo‘lim nomlari bo‘yicha aniqlash, ma’lumotli bo‘limni Delete/Format qilmaslik, zaxira nusxa olish.</p></details>
+    <details class="qa"><summary>OOBE bosqichida qanday sozlamalar tanlanadi?</summary><p>Mintaqa, klaviatura, tarmoq, kompyuter nomi, hisob turi (Microsoft, tashkilot yoki mahalliy), maxfiylik sozlamalari.</p></details>
+    <details class="qa"><summary>Kompyuter nomiga qanday cheklovlar bor?</summary><p>Ko‘pi bilan 15 belgi, bo‘sh joy va maxsus belgilarsiz (harf, raqam, «-»), faqat raqamlardan iborat bo‘lmasligi kerak.</p></details>
+    <details class="qa"><summary>O‘rnatishdan keyingi dastlabki sozlash nimalardan iborat?</summary><p>Windows Update, drayverlar (Device Manager), faollashtirish, vaqt mintaqasi, tiklash nuqtasi, antivirus holati, kerakli dasturlar.</p></details>
+    <details class="qa"><summary>Nima uchun mashq uchun virtual mashina qulay?</summary><p>Xato hech narsani buzmaydi, snapshot bilan bir zumda qaytish mumkin, bir kompyuterda bir nechta OT sinash mumkin.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«OT o‘rnatish va yangilash jarayoni»</b> (6 soat). Variantingiz bo‘yicha virtual mashinada (VirtualBox, VMware yoki Hyper-V) OTni o‘rnating yoki yangilang va jarayonni qadamma-qadam hujjatlashtiring: talablar, sozlamalar, ekran rasmlari, duch kelgan muammolar va ularning yechimi.</p>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Windows 11 Pro ni VirtualBox’ga o‘rnatish (EFI, TPM 2.0, Secure Boot)","Windows 11 ni Hyper-V virtual mashinasiga o‘rnatish (Generation 2)","Windows 10 dan Windows 11 ga yangilash (VM’da, setup.exe → Upgrade)","Windows 11 da yarim yillik/yillik yangilanishni o‘rnatish va build raqamini kuzatish","Windows Server 2022 ni Server Core (GUI’siz) rejimida o‘rnatish","Windows Server 2022 ni Desktop Experience bilan o‘rnatish va kompyuter nomini o‘zgartirish","Ubuntu Desktop 24.04 LTS ni VM’ga o‘rnatish (keyingi laboratoriyaga tayyorgarlik)","Linux Mint ni VM’ga o‘rnatish va dastlabki yangilash (Update Manager)","Rufus bilan Windows 11 o‘rnatish fleshkasini yaratish (GPT/UEFI) va sozlamalarini tushuntirish","Windows 11 ni tiklash (Reset this PC: Keep my files / Remove everything) — VM’da","Windows Update tarixi va yangilanishni orqaga qaytarish (uninstall updates) — VM’da","Ikki OTli yuklash (dual boot) rejasi: Windows + Ubuntu — bo‘limlar sxemasi va xatarlar (nazariy + VM)"]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>O‘rnatish/yangilash muvaffaqiyatli bajarilgan (yakuniy About/hostnamectl ekran rasmi)</td><td>2</td></tr>
+    <tr><td>Har bir asosiy qadam ekran rasmi va izohi bilan</td><td>1</td></tr>
+    <tr><td>Muammolar va ularning yechimi tahlili</td><td>1</td></tr>
+    <tr><td>Xavfsizlik va ma’lumotni saqlash bo‘yicha xulosa</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Avval talablar</b>UEFI + Secure Boot, TPM 2.0, 4 GB RAM, 64 GB disk, mos CPU.</div>
+    <div><b>Fleshka</b>Media Creation Tool yoki Rufus (GPT/UEFI); Boot Menu’da «UEFI:» bandi.</div>
+    <div><b>Setup</b>Til → Install now → kalit → nashr → litsenziya → Custom.</div>
+    <div><b>Disk</b>Hajmiga qarab aniqlang; ma’lumotli bo‘limga tegmang; Unallocated → Next.</div>
+    <div><b>Qayta yuklash</b>Ikkinchi «Press any key» da hech narsa bosmang.</div>
+    <div><b>OOBE</b>Uzbekistan, klaviatura, OT-LAB-07 kabi nom, hisob, maxfiylik.</div>
+    <div><b>Keyin</b>Update, drayverlar, faollashtirish, UTC+05:00, tiklash nuqtasi.</div>
+    <div><b>Mashq</b>Virtual mashina va snapshot — xavfsiz tajriba maydoni.</div>
+  </div>
+</section>

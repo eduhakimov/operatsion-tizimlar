@@ -1,0 +1,979 @@
+<!--meta
+{
+  "lead": "5-laboratoriya ishida Cmd’ni ochishni va tizim haqida ma’lumot olishni o‘rgandingiz. Bugun — fayllar bilan ishlashning beshta asosiy buyrug‘i: <b>cd</b> (papkalar bo‘ylab yurish), <b>dir</b> (ko‘rish), <b>mkdir</b> (yaratish), <b>copy</b> (nusxalash) va <b>del</b> (o‘chirish), shuningdek, ularning yaqin «qarindoshlari» — rmdir, ren, move, type, tree. Simulyatorda haqiqiy papka daraxti ustida 15 ta topshiriqni bajarib, «Explorer» panelida natijani darhol ko‘rasiz.",
+  "goals": [
+    "absolyut va nisbiy yo‘llarni, «.» va «..» belgilarini to‘g‘ri qo‘llay olasiz",
+    "cd bilan papkalar va disklar orasida harakatlana olasiz",
+    "dir ni kalitlari (/a, /b, /s, /w, /o) bilan ishlata olasiz",
+    "mkdir bilan bir yo‘la bir nechta va ichma-ich papkalar yarata olasiz",
+    "copy va shablon belgilar (* ?) bilan fayllarni guruh bo‘yicha nusxalay olasiz",
+    "del, rmdir, ren, move buyruqlarini xavfsiz qo‘llay olasiz",
+    "yo‘l hisoblash, shablon moslash va mini-interpretatorni Python’da yoza olasiz"
+  ],
+  "z": "Fayllar ustidan hokimiyat",
+  "pyto": "<code>del</code> bilan o‘chirilgan fayl <b>Savatga (Recycle Bin) tushmaydi</b>! Haqiqiy kompyuterda o‘chirishdan oldin xuddi shu shablonni <code>dir</code> bilan tekshiring: <code>dir *.tmp</code> → ro‘yxat to‘g‘rimi? → keyin <code>del *.tmp</code>."
+}
+-->
+<div class="hook"><b class="q">Explorer’da 500 ta rasmni bittalab nusxalaysizmi?</b><p>Telefoningizdan kompyuterga 500 ta rasm tashladingiz, ular orasida 120 ta <code>.png</code> skrinshot ham bor. Skrinshotlarni alohida papkaga ajratish uchun Explorer’da har birini topib, belgilab chiqish kerak. Cmd’da esa: <code>mkdir Skrinshotlar</code> va <code>move *.png Skrinshotlar</code> — ikki qator, ikki soniya. Bugun aynan shunday «sehrli» buyruqlarni o‘rganamiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="8 ta atama"><script type="application/json">
+  [
+   {"t":"Joriy katalog (current directory)","d":"Cmd hozir «turgan» papka. U taklifda ko‘rinadi: <code>C:\\Users\\Talaba&gt;</code>. Nisbiy yo‘llar shu papkadan hisoblanadi."},
+   {"t":"Ildiz katalog (root)","d":"Diskning eng yuqori papkasi: <code>C:\\</code>. Undan yuqori papka yo‘q."},
+   {"t":"Absolyut yo‘l","d":"Disk harfidan boshlanadigan to‘liq yo‘l: <code>C:\\Users\\Talaba\\Documents</code>. Qayerda turganingizdan qat’i nazar bir xil."},
+   {"t":"Nisbiy yo‘l","d":"Joriy katalogga nisbatan yo‘l: <code>Documents\\Kurs</code>, <code>..\\Downloads</code>."},
+   {"t":". va ..","d":"<code>.</code> — joriy papka, <code>..</code> — bir pog‘ona yuqoridagi (ota) papka."},
+   {"t":"Shablon belgilar (wildcards)","d":"<code>*</code> — istalgan sondagi belgilar, <code>?</code> — bitta belgi. <code>*.txt</code> — barcha matn fayllari."},
+   {"t":"Fayl atributlari","d":"Faylning xossalari: yashirin (H), tizimli (S), faqat o‘qish uchun (R), arxiv (A). <code>attrib</code> va <code>dir /a</code> ko‘rsatadi."},
+   {"t":"Kalit /s","d":"Ko‘p buyruqlarda «barcha ichki papkalar bilan» (subdirectories) degani: <code>dir /s</code>, <code>del /s</code>, <code>rmdir /s</code>."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <p class="lead-p">Windows fayl tizimi — daraxt: har bir diskning ildizi (<code>C:\</code>) bor, undan papkalar shoxlanadi. Har bir fayl yoki papkaning <b>yo‘li</b> — ildizdan unga qadar papkalar zanjiri, ular teskari chiziq <code>\</code> bilan ajratiladi.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 680 230" role="img" aria-label="Papkalar daraxti va yo‘llar">
+      <g font-family="Ubuntu Mono, monospace" font-size="14">
+        <rect x="290" y="10" width="100" height="30" rx="8" fill="#FB923C" opacity=".85"/><text x="340" y="30" text-anchor="middle" fill="#0F172A" font-weight="700">C:\</text>
+        <rect x="60" y="75" width="150" height="30" rx="8" fill="#60A5FA" opacity=".3" stroke="#60A5FA"/><text x="135" y="95" text-anchor="middle" fill="currentColor">Program Files</text>
+        <rect x="290" y="75" width="100" height="30" rx="8" fill="#60A5FA" opacity=".3" stroke="#60A5FA"/><text x="340" y="95" text-anchor="middle" fill="currentColor">Users</text>
+        <rect x="470" y="75" width="120" height="30" rx="8" fill="#60A5FA" opacity=".3" stroke="#60A5FA"/><text x="530" y="95" text-anchor="middle" fill="currentColor">Windows</text>
+        <rect x="290" y="135" width="100" height="30" rx="8" fill="#4ADE80" opacity=".3" stroke="#4ADE80"/><text x="340" y="155" text-anchor="middle" fill="currentColor">Talaba</text>
+        <rect x="170" y="190" width="120" height="30" rx="8" fill="#4ADE80" opacity=".3" stroke="#4ADE80"/><text x="230" y="210" text-anchor="middle" fill="currentColor">Documents</text>
+        <rect x="390" y="190" width="120" height="30" rx="8" fill="#4ADE80" opacity=".3" stroke="#4ADE80"/><text x="450" y="210" text-anchor="middle" fill="currentColor">Downloads</text>
+        <path d="M340 40 L135 75 M340 40 L340 75 M340 40 L530 75 M340 105 L340 135 M340 165 L230 190 M340 165 L450 190" stroke="#7885A0" fill="none"/>
+        <text x="600" y="155" fill="#FB923C" font-size="12">siz shu yerda</text><path d="M598 151 L395 151" stroke="#FB923C" stroke-dasharray="4 4"/>
+        <text x="530" y="210" fill="#7885A0" font-size="12">..\Downloads</text>
+        <text x="10" y="210" fill="#7885A0" font-size="12">Documents</text>
+      </g>
+    </svg>
+    <figcaption><b>6.1-rasm.</b> Joriy papka <code>C:\Users\Talaba</code>. Documents ga nisbiy yo‘l — <code>Documents</code>; undan Downloads ga — <code>..\Downloads</code>; absolyut yo‘l — <code>C:\Users\Talaba\Downloads</code></figcaption>
+  </figure>
+  <div class="table-wrap"><div class="cap">6.1-jadval. Bugungi buyruqlar</div>
+  <table><thead><tr><th>Buyruq</th><th>Vazifasi</th><th>Linux’dagi o‘xshashi</th></tr></thead><tbody>
+    <tr><td><code>cd</code> (<code>chdir</code>)</td><td>Joriy papkani ko‘rsatish yoki o‘zgartirish</td><td><code>cd</code>, <code>pwd</code></td></tr>
+    <tr><td><code>dir</code></td><td>Papka tarkibini ko‘rsatish</td><td><code>ls -l</code></td></tr>
+    <tr><td><code>mkdir</code> (<code>md</code>)</td><td>Papka yaratish</td><td><code>mkdir -p</code></td></tr>
+    <tr><td><code>copy</code></td><td>Fayllarni nusxalash</td><td><code>cp</code></td></tr>
+    <tr><td><code>del</code> (<code>erase</code>)</td><td>Fayllarni o‘chirish</td><td><code>rm</code></td></tr>
+    <tr><td><code>rmdir</code> (<code>rd</code>)</td><td>Papkani o‘chirish</td><td><code>rmdir</code>, <code>rm -r</code></td></tr>
+    <tr><td><code>ren</code>, <code>move</code></td><td>Qayta nomlash, ko‘chirish</td><td><code>mv</code></td></tr>
+    <tr><td><code>type</code>, <code>tree</code></td><td>Fayl mazmuni, papkalar daraxti</td><td><code>cat</code>, <code>tree</code></td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Laboratoriya ishi" data-sub="Tartib">
+  <h2>Laboratoriya ishining tavsifi</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">:ik-maqsad: Ishning maqsadi</h4><p style="margin:0">Buyruqlar satrida papka va fayllar bilan asosiy amallarni bajarish: harakatlanish, ko‘rish, yaratish, nusxalash, ko‘chirish, qayta nomlash va o‘chirish; shablon belgilar bilan guruh amallari.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">Windows 10/11 (yoki virtual mashina), cmd.exe. <b>Haqiqiy kompyuterda faqat o‘zingiz yaratgan sinov papkasida ishlang</b> (masalan, <code>C:\Users\…\Documents\OT_Lab</code>). Uyda — shu sahifadagi simulyator.</p></div>
+  </div>
+  <h3>Bajarish tartibi</h3>
+  <ol class="num-list">
+    <li>Nazariy eslatma va namunaviy topshiriqlarni o‘qing, har bir misolni simulyatorda takrorlang.</li>
+    <li>Simulyatordagi 15 ta topshiriqni tartib bilan bajaring — natijani o‘ngdagi Explorer panelida kuzating.</li>
+    <li>Mustaqil topshiriqlar va Python dasturlarini bajaring.</li>
+    <li>Haqiqiy kompyuterda o‘z variantingiz bo‘yicha papkalar tuzilmasini faqat Cmd bilan yarating va <code>tree /f &gt; tuzilma.txt</code> natijasini hisobotga qo‘shing.</li>
+  </ol>
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Titul varag‘i, maqsad, jihozlar</li>
+    <li data-pts="2">Har bir buyruq (cd, dir, mkdir, copy, del) bo‘yicha kamida 2 tadan misol va natija ekran rasmi</li>
+    <li data-pts="2">Simulyatordagi 15 ta topshiriq bajarilgani (ekran rasmi)</li>
+    <li data-pts="2">Python topshiriqlari kodi va testlar natijasi</li>
+    <li data-pts="1">Variant bo‘yicha yaratilgan tuzilmaning tuzilma.txt fayli</li>
+    <li data-pts="2">Xulosa va nazorat savollariga javoblar</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="cd, dir, mkdir, copy, del" data-sub="6-laboratoriya">
+  <h2>Asosiy buyruqlar: cd, dir, mkdir, copy, del</h2>
+  <p class="lead-p">Har bir buyruqni namunalar bilan ko‘rib chiqamiz. Barcha misollar simulyatordagi papka daraxtida haqiqatan ishlaydi.</p>
+
+  <h3>1. cd — papkalar bo‘ylab yurish</h3>
+  <div class="table-wrap"><div class="cap">6.2-jadval. cd ning shakllari</div>
+  <table><thead><tr><th>Buyruq</th><th>Natija (joriy papka <code>C:\Users\Talaba</code> bo‘lsa)</th></tr></thead><tbody>
+    <tr><td><code>cd</code></td><td>Joriy papkani chiqaradi: <code>C:\Users\Talaba</code></td></tr>
+    <tr><td><code>cd Documents</code></td><td><code>C:\Users\Talaba\Documents</code> (nisbiy yo‘l)</td></tr>
+    <tr><td><code>cd ..</code></td><td><code>C:\Users</code> (bir pog‘ona yuqoriga)</td></tr>
+    <tr><td><code>cd ..\..</code></td><td><code>C:\</code> (ikki pog‘ona yuqoriga)</td></tr>
+    <tr><td><code>cd \</code></td><td><code>C:\</code> (diskning ildiziga)</td></tr>
+    <tr><td><code>cd C:\Windows\System32</code></td><td>Absolyut yo‘l bo‘yicha</td></tr>
+    <tr><td><code>cd "C:\Program Files"</code></td><td>Probelli nom — qo‘shtirnoqda</td></tr>
+    <tr><td><code>D:</code></td><td>D: diskiga o‘tish</td></tr>
+    <tr><td><code>cd /d D:\Zaxira</code></td><td>Diskni ham, papkani ham birdan almashtirish (<code>/d</code> siz faqat D: ning «eslab qolingan» papkasi o‘zgaradi!)</td></tr>
+  </tbody></table></div>
+  <div class="callout tip"><span class="ct">Tab — eng yaxshi do‘stingiz</span><p>Papka nomining bosh harflarini yozib <b>Tab</b> ni bosing — Cmd nomni o‘zi to‘ldiradi (probelli bo‘lsa, qo‘shtirnoq ham qo‘yadi). Simulyatorda ham ishlaydi: <code>cd Doc</code> + Tab.</p></div>
+
+  <h3>2. dir — tarkibni ko‘rish</h3>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd.exe</span></div><pre>C:\Users\Talaba\Downloads&gt;dir *.pdf
+ Volume in drive C has no label.
+ Volume Serial Number is 6A3F-1C2B
+
+ Directory of C:\Users\Talaba\Downloads
+
+27.11.2026  09:00           482,304 dars1.pdf
+27.11.2026  09:00           517,120 dars2.pdf
+               2 File(s)        999,424 bytes
+               0 Dir(s)  120,450,560,000 bytes free</pre></div>
+  <div class="table-wrap"><div class="cap">6.3-jadval. dir kalitlari</div>
+  <table><thead><tr><th>Kalit</th><th>Ma’nosi</th><th>Misol</th></tr></thead><tbody>
+    <tr><td><code>/w</code></td><td>Keng format: faqat nomlar, bir qatorda bir nechta</td><td><code>dir /w</code></td></tr>
+    <tr><td><code>/b</code></td><td>«Yalang‘och» format: sarlavha va xulosasiz faqat nomlar</td><td><code>dir /b &gt; royxat.txt</code></td></tr>
+    <tr><td><code>/s</code></td><td>Barcha ichki papkalar bilan</td><td><code>dir /s *.docx</code></td></tr>
+    <tr><td><code>/a</code></td><td>Yashirin va tizim fayllarini ham ko‘rsatish</td><td><code>dir /a</code></td></tr>
+    <tr><td><code>/o:n</code>, <code>/o:-s</code>, <code>/o:d</code></td><td>Nom bo‘yicha; hajm bo‘yicha kamayish; sana bo‘yicha saralash</td><td><code>dir /o:-s</code> — eng katta fayl tepada</td></tr>
+    <tr><td><code>/p</code></td><td>Har ekrandan keyin to‘xtash</td><td><code>dir C:\Windows\System32 /p</code></td></tr>
+  </tbody></table></div>
+
+  <h3>3. mkdir — papka yaratish</h3>
+  <pre class="code"><span class="code-cap">mkdir misollari</span>mkdir OT_Lab                       <span class="tc">:: bitta papka</span>
+mkdir Hisobot Rasmlar Kod           <span class="tc">:: bir yo‘la uchta papka</span>
+mkdir Kurs\2026\Kuz                 <span class="tc">:: ichma-ich: yo‘q oraliq papkalar ham yaratiladi</span>
+mkdir "Kurs ishi"                   <span class="tc">:: probelli nom — qo‘shtirnoqda</span></pre>
+  <div class="callout warn"><span class="ct">Taqiqlangan nomlar</span><p>Fayl va papka nomlarida <code>\ / : * ? " &lt; &gt; |</code> belgilari bo‘lishi mumkin emas. Bundan tashqari <code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>NUL</code>, <code>COM1</code>…<code>COM9</code>, <code>LPT1</code>…<code>LPT9</code> — Windows’da qurilmalar uchun band qilingan nomlar, ular bilan papka yaratib bo‘lmaydi (bu MS-DOS davridan qolgan meros).</p></div>
+
+  <h3>4. copy — nusxalash</h3>
+  <div class="table-wrap"><div class="cap">6.4-jadval. copy shakllari</div>
+  <table><thead><tr><th>Buyruq</th><th>Nima qiladi</th></tr></thead><tbody>
+    <tr><td><code>copy reja.txt Hisobot</code></td><td>Faylni <code>Hisobot</code> papkasiga shu nom bilan nusxalaydi</td></tr>
+    <tr><td><code>copy reja.txt reja_zaxira.txt</code></td><td>Shu papkada boshqa nom bilan nusxa</td></tr>
+    <tr><td><code>copy C:\Users\Talaba\Downloads\*.pdf Hisobot</code></td><td>Barcha PDF larni bir yo‘la; Cmd har bir faylni nomini chiqaradi</td></tr>
+    <tr><td><code>copy a.txt+b.txt birga.txt</code></td><td>Ikki faylni birlashtirib, yangi fayl yaratadi</td></tr>
+    <tr><td><code>copy /y reja.txt Hisobot</code></td><td>Mavjud faylni so‘ramasdan ustidan yozadi</td></tr>
+  </tbody></table></div>
+  <p>Maqsad papkada shu nomli fayl bo‘lsa, Cmd so‘raydi: <code>Overwrite …? (Yes/No/All):</code> — <code>y</code>, <code>n</code> yoki <code>a</code> (hammasiga ha) deb javob bering. <code>copy</code> faqat fayllarni nusxalaydi; papkalarni ichidagilari bilan nusxalash uchun <code>xcopy /e</code> yoki zamonaviy <code>robocopy</code> buyrug‘i ishlatiladi.</p>
+
+  <h3>5. del — o‘chirish (va uning qarindoshlari)</h3>
+  <div class="table-wrap"><div class="cap">6.5-jadval. O‘chirish, qayta nomlash, ko‘chirish</div>
+  <table><thead><tr><th>Buyruq</th><th>Nima qiladi</th></tr></thead><tbody>
+    <tr><td><code>del eski.tmp</code></td><td>Bitta faylni o‘chiradi</td></tr>
+    <tr><td><code>del *.tmp</code></td><td>Joriy papkadagi barcha .tmp fayllar</td></tr>
+    <tr><td><code>del /s *.tmp</code></td><td>Ichki papkalardagilarini ham (har birini «Deleted file - …» deb yozadi)</td></tr>
+    <tr><td><code>del /p *.log</code></td><td>Har bir fayl uchun so‘raydi: <code>Delete (Y/N)?</code></td></tr>
+    <tr><td><code>del *.*</code> (yoki papka nomi)</td><td>Hammasini o‘chirishdan oldin so‘raydi: <code>Are you sure (Y/N)?</code>; <code>/q</code> bilan so‘ramaydi</td></tr>
+    <tr><td><code>rmdir Kod</code></td><td>Bo‘sh papkani o‘chiradi; bo‘sh bo‘lmasa: <code>The directory is not empty.</code></td></tr>
+    <tr><td><code>rmdir /s /q Eski</code></td><td>Papkani ichidagi hamma narsa bilan, so‘ramasdan o‘chiradi — <b>juda xavfli</b></td></tr>
+    <tr><td><code>ren reja.txt reja_v1.txt</code>, <code>ren *.txt *.bak</code></td><td>Qayta nomlash (yangi nomda yo‘l bo‘lmaydi)</td></tr>
+    <tr><td><code>move rasm*.* Rasmlar</code></td><td>Fayllarni boshqa papkaga ko‘chirish (papkani qayta nomlash ham mumkin)</td></tr>
+  </tbody></table></div>
+  <div class="callout bad"><span class="ct">Savat yo‘q!</span><p><code>del</code> va <code>rmdir</code> bilan o‘chirilgan fayllar Savatga (Recycle Bin) tushmaydi va oddiy usulda qaytarib bo‘lmaydi. <code>del</code> faqat fayllarni o‘chiradi — papkalar uchun <code>rmdir</code>. Qoida: <b>avval <code>dir</code> bilan ko‘ring, keyin o‘chiring</b>.</p></div>
+
+  <h3>Laboratoriya: Cmd simulyatori va 15 ta topshiriq</h3>
+  <p>Simulyatorda papka daraxti tayyor: <code>Documents</code>, <code>Downloads</code> (ichida ISO obraz, PDF, rasmlar va «axlat» .tmp fayllar), <code>D:\Zaxira</code> va boshqalar. Topshiriqlarni tartib bilan bajaring — o‘ngdagi <b>Explorer</b> paneli har buyruqdan keyin yangilanadi va joriy papkangizni ajratib ko‘rsatadi. Xato qilsangiz, Cmd’ning javobini o‘qing: u Windows’dagi kabi yoziladi.</p>
+  <div class="card" id="a06-cmd">
+    <style>
+      #a06-cmd .c-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;align-items:start}
+      @media (max-width:860px){#a06-cmd .c-grid{grid-template-columns:1fr}}
+      #a06-cmd .c-term{border-radius:10px;overflow:hidden;border:1px solid #2B2B2B;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:text}
+      #a06-cmd .c-tbar{display:flex;align-items:center;justify-content:space-between;background:#1F1F1F;color:#E6E6E6;font:12.5px "Segoe UI",system-ui,sans-serif;padding:7px 12px}
+      #a06-cmd .c-tbar .c-btns{letter-spacing:14px;color:#9A9A9A}
+      #a06-cmd .c-scr{background:#0C0C0C;color:#CCCCCC;height:380px;overflow:auto;padding:8px 10px;font:14px/1.35 "Cascadia Mono",Consolas,"Ubuntu Mono",monospace}
+      #a06-cmd .c-out{margin:0;padding:0;background:transparent;border:0;color:inherit;font:inherit;white-space:pre-wrap;word-break:break-all;box-shadow:none}
+      #a06-cmd .c-line{display:flex;align-items:baseline;flex-wrap:nowrap}
+      #a06-cmd .c-pr{white-space:pre;flex:none}
+      #a06-cmd .c-in{flex:1;min-width:40px;background:transparent;border:0;outline:0;color:#CCCCCC;font:inherit;padding:0;margin:0;caret-color:#CCCCCC}
+      #a06-cmd .c-closed{padding:10px;color:#CCCCCC}
+      #a06-cmd .c-side{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+      #a06-cmd .c-side h5{margin:2px 0 6px;font:700 14px var(--f-display);display:flex;justify-content:space-between}
+      #a06-cmd .c-bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-bottom:8px}
+      #a06-cmd .c-bar i{display:block;height:100%;width:0;background:var(--accent-2);transition:width .3s}
+      #a06-cmd .c-ms{list-style:none;margin:0;padding:0;max-height:330px;overflow:auto}
+      #a06-cmd .c-ms li{display:flex;gap:8px;padding:5px 2px;font-size:.88rem;color:var(--muted);border-bottom:1px dashed var(--line)}
+      #a06-cmd .c-ms li .n{flex:none;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font:700 11px var(--f-mono);background:var(--line);color:var(--text)}
+      #a06-cmd .c-ms li.cur{color:var(--text);font-weight:600}
+      #a06-cmd .c-ms li.cur .n{background:var(--accent);color:#fff}
+      #a06-cmd .c-ms li.ok .n{background:var(--ok);color:#fff}
+      #a06-cmd .c-ms li.ok{text-decoration:line-through;opacity:.75}
+      #a06-cmd .c-ms code{font-size:.85rem}
+      #a06-cmd .c-ms .btn{margin-top:4px;padding:2px 8px;font-size:.75rem}
+      #a06-cmd .c-tree{font:12.5px/1.5 var(--f-mono);max-height:260px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 4px;margin-top:6px}
+      #a06-cmd .c-tree .td{color:var(--text)} #a06-cmd .c-tree .tf{color:var(--muted)}
+      #a06-cmd .c-tree .here{background:rgba(var(--accent-rgb),.18);border-radius:4px;font-weight:700}
+      #a06-cmd .c-quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+      #a06-cmd .c-quick button{font:12px var(--f-mono)}
+    </style>
+    <div class="c-grid">
+      <div class="c-term">
+        <div class="c-tbar"><span class="c-ttl">C:\WINDOWS\system32\cmd.exe</span><span class="c-btns">─□✕</span></div>
+        <div class="c-scr"><pre class="c-out"></pre><div class="c-line"><span class="c-pr"></span><input class="c-in" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Cmd buyrug‘i"></div><div class="c-closed" style="display:none">[Jarayon tugadi — exit] <button class="btn sm c-reopen" type="button">Cmd ni qayta ochish</button></div></div>
+      </div>
+      <div class="c-side">
+        <h5><span>:ik-royxat: Topshiriqlar</span><span class="c-prog"></span></h5>
+        <div class="c-bar"><i></i></div>
+        <ol class="c-ms"></ol>
+        <h5 style="margin-top:10px"><span>:ik-papka: Explorer</span></h5>
+        <div class="c-tree"></div>
+      </div>
+    </div>
+    <div class="c-quick"><span style="font-size:.85rem;color:var(--muted)">Tezkor:</span><button class="btn sm" type="button" data-cmd="dir">dir</button><button class="btn sm" type="button" data-cmd="cd ..">cd ..</button><button class="btn sm" type="button" data-cmd="dir /a">dir /a</button><button class="btn sm" type="button" data-cmd="dir /s /b">dir /s /b</button><button class="btn sm" type="button" data-cmd="tree">tree</button><button class="btn sm" type="button" data-cmd="type C:\Users\Talaba\eslatma.txt">type eslatma</button></div>
+  </div>
+  <script>
+  (function(){
+  var B='C:\\Users\\Talaba\\Documents\\OT_Lab\\';
+  var CFG={id:'a06-cmd',title:'Fayl buyruqlari: 15 topshiriq',treeOpen:['C:\\Users\\Talaba'],missions:[
+    {t:'Joriy papka tarkibini ko‘ring.',h:'dir',ok:function(a){return a.raw==='dir';}},
+    {t:'<code>Documents</code> papkasiga o‘ting.',h:'cd Documents',ok:function(a){return a.cwd==='c:\\users\\talaba\\documents';}},
+    {t:'<code>OT_Lab</code> nomli papka yarating.',h:'mkdir OT_Lab',ok:function(a){return !!a.ex('C:\\Users\\Talaba\\Documents\\OT_Lab');}},
+    {t:'<code>OT_Lab</code> ichiga o‘ting.',h:'cd OT_Lab',ok:function(a){return a.cwd==='c:\\users\\talaba\\documents\\ot_lab';}},
+    {t:'Bitta buyruq bilan uchta papka yarating: <code>Hisobot</code>, <code>Rasmlar</code>, <code>Kod</code>.',h:'mkdir Hisobot Rasmlar Kod',ok:function(a){return a.ex(B+'Hisobot')&&a.ex(B+'Rasmlar')&&a.ex(B+'Kod');}},
+    {t:'«Laboratoriya 6» matnli <code>reja.txt</code> faylini yarating.',h:'echo Laboratoriya 6 > reja.txt',ok:function(a){var f=a.ex(B+'reja.txt');return f&&f.t==='f'&&f.c.indexOf('Laboratoriya')>=0;}},
+    {t:'<code>reja.txt</code> ni <code>Hisobot</code> papkasiga nusxalang.',h:'copy reja.txt Hisobot',ok:function(a){return !!a.ex(B+'Hisobot\\reja.txt');}},
+    {t:'<code>Downloads</code> dagi barcha PDF fayllarni bitta buyruq bilan <code>Hisobot</code> ga nusxalang.',h:'copy C:\\Users\\Talaba\\Downloads\\*.pdf Hisobot',ok:function(a){return a.ex(B+'Hisobot\\dars1.pdf')&&a.ex(B+'Hisobot\\dars2.pdf');}},
+    {t:'<code>Hisobot</code> papkasidagi faqat <code>.pdf</code> fayllarni ko‘ring.',h:'dir Hisobot\\*.pdf',ok:function(a){return a.raw.indexOf('dir')===0&&a.raw.indexOf('*.pdf')>=0&&a.out.indexOf('dars1.pdf')>=0&&a.out.indexOf('reja.txt')<0;}},
+    {t:'<code>Downloads</code> dagi barcha vaqtinchalik <code>.tmp</code> fayllarni o‘chiring (nisbiy yo‘l bilan).',h:'del ..\\..\\Downloads\\*.tmp',ok:function(a){var d=a.ex('C:\\Users\\Talaba\\Downloads');return d&&!Object.keys(d.ch).some(function(k){return /\.tmp$/.test(k);});}},
+    {t:'<code>rasm</code> bilan boshlanadigan fayllarni <code>Downloads</code> dan <code>Rasmlar</code> ga ko‘chiring.',h:'move ..\\..\\Downloads\\rasm*.* Rasmlar',ok:function(a){return a.ex(B+'Rasmlar\\rasm1.jpg')&&a.ex(B+'Rasmlar\\rasm2.png')&&!a.ex('C:\\Users\\Talaba\\Downloads\\rasm1.jpg');}},
+    {t:'<code>reja.txt</code> ni <code>reja_v1.txt</code> deb qayta nomlang.',h:'ren reja.txt reja_v1.txt',ok:function(a){return a.ex(B+'reja_v1.txt')&&!a.ex(B+'reja.txt');}},
+    {t:'Bo‘sh qolgan <code>Kod</code> papkasini o‘chiring.',h:'rmdir Kod',ok:function(a){return a.ex(B+'Hisobot')&&!a.ex(B+'Kod');}},
+    {t:'<code>reja_v1.txt</code> ni <code>D:</code> diskidagi <code>Zaxira</code> papkasiga nusxalang.',h:'copy reja_v1.txt D:\\Zaxira',ok:function(a){return !!a.ex('D:\\Zaxira\\reja_v1.txt');}},
+    {t:'Yakuniy tuzilmani fayllari bilan daraxt ko‘rinishida chiqaring.',h:'tree /f',ok:function(a){return a.raw.indexOf('tree')===0&&a.raw.indexOf('/f')>0&&a.out.indexOf('reja_v1.txt')>=0;}}
+  ]};
+  (function(){
+    var W=document.getElementById(CFG.id); if(!W) return;
+    var OUT=W.querySelector('.c-out'), INP=W.querySelector('.c-in'), PR=W.querySelector('.c-pr'), TTL=W.querySelector('.c-ttl'), SCR=W.querySelector('.c-scr'), MS=W.querySelector('.c-ms'), TR=W.querySelector('.c-tree');
+    /* ---------- virtual file system ---------- */
+    function D(name,ch,date){ var n={t:'d',name:name,ch:{},date:date||'27.11.2026  09:00'}; (ch||[]).forEach(function(c){ put(n,c); }); return n; }
+    function F(name,c,date,size,h){ return {t:'f',name:name,c:c||'',size:size||(c||'').length,date:date||'27.11.2026  09:00',h:!!h}; }
+    function put(d,n){ d.ch[n.name.toLowerCase()]=n; n.parent=d; }
+    var DRV={
+      C:D('C:',[
+        D('Program Files',[D('Google',[D('Chrome',[F('chrome.exe','',null,2734592)])]),D('Telegram Desktop',[F('Telegram.exe','',null,152012800)])],'01.09.2026  08:10'),
+        D('Windows',[D('System32',[F('cmd.exe','',null,323584),F('notepad.exe','',null,201216),F('calc.exe','',null,27648),F('ipconfig.exe','',null,35840)]),F('notepad.exe','',null,360448),F('explorer.exe','',null,5551104)],'01.09.2026  08:00'),
+        D('Users',[D('Public',[]),D('Talaba',[
+          D('Desktop',[F('Kurs ishi.docx','',null,24576)]),
+          D('Documents',[D('Kurs',[F('konspekt.txt','1-ma’ruza: Operatsion tizim nima?\r\n2-ma’ruza: OT tarixi\r\n3-ma’ruza: Jarayonlar va oqimlar'),F('savollar.txt','1. Yadro nima?\r\n2. Tizim chaqiruvi nima?')]),F('desktop.ini','[.ShellClassInfo]',null,null,true)]),
+          D('Downloads',[F('ubuntu-24.04-desktop-amd64.iso','',null,6114656256),F('dars1.pdf','',null,482304),F('dars2.pdf','',null,517120),F('rasm1.jpg','',null,204800),F('rasm2.png','',null,96256),F('setup.tmp','',null,4096),F('cache.tmp','',null,12288),F('eski.tmp','',null,2048)]),
+          D('Music',[]),D('Pictures',[F('Andijon.jpg','',null,1835008)]),
+          F('eslatma.txt','Ertaga 5-laboratoriya ishi: Cmd bilan ishlash.\r\nNoutbukni zaryadlash esdan chiqmasin!')
+        ],'25.11.2026  14:20')])
+      ]),
+      D:D('D:',[D('Zaxira',[D('2025_rasmlar',[])]),D('Oyinlar',[]),F('readme.txt','D: disk — ma’lumotlar uchun bo‘lim.')])
+    };
+    var FREE={C:120450560000,D:301989888000}, SER={C:'6A3F-1C2B',D:'B41E-77D0'};
+    var cwd={C:['Users','Talaba'],D:[]}, drv='C';
+    var ENV={USERNAME:'Talaba',COMPUTERNAME:'LAB-PC-07',OS:'Windows_NT',USERPROFILE:'C:\\Users\\Talaba',SYSTEMROOT:'C:\\Windows',WINDIR:'C:\\Windows',PATH:'C:\\Windows\\system32;C:\\Windows;C:\\Windows\\System32\\Wbem;C:\\Users\\Talaba\\AppData\\Local\\Microsoft\\WindowsApps',PROCESSOR_ARCHITECTURE:'AMD64',NUMBER_OF_PROCESSORS:'8',HOMEDRIVE:'C:',TEMP:'C:\\Users\\Talaba\\AppData\\Local\\Temp'};
+    var hist=[], hpos=0, prompts=[], closed=false;
+    function pstr(d,p){ return d+':\\'+p.join('\\'); }
+    function cwdStr(){ return pstr(drv,cwd[drv]); }
+    function node(d,p){ var n=DRV[d]; for(var i=0;i<p.length;i++){ if(!n||n.t!=='d') return null; n=n.ch[p[i].toLowerCase()]; } return n||null; }
+    function realParts(d,p){ var n=DRV[d], r=[]; for(var i=0;i<p.length;i++){ n=n&&n.ch?n.ch[p[i].toLowerCase()]:null; r.push(n?n.name:p[i]); } return r; }
+    function res(path){
+      path=String(path).replace(/"/g,'');
+      var d=drv, abs=false, m=path.match(/^([a-zA-Z]):(.*)$/);
+      if(m){ d=m[1].toUpperCase(); path=m[2]; if(!DRV[d]) return {bad:true,d:d}; }
+      if(/^[\\\/]/.test(path)) abs=true;
+      var base=abs?[]:cwd[d].slice();
+      path.split(/[\\\/]+/).forEach(function(s){ if(!s||s==='.') return; if(s==='..'){ base.pop(); return; } base.push(s); });
+      return {d:d,p:base};
+    }
+    function wild(s){ return /[*?]/.test(s||''); }
+    function rx(pat){ if(pat==='*.*'||pat==='*') return /^.*$/i; return new RegExp('^'+pat.replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*').replace(/\?/g,'.')+'$','i'); }
+    function list(dir,showH){ return Object.keys(dir.ch).map(function(k){return dir.ch[k];}).filter(function(n){return showH||!n.h;}).sort(function(a,b){return a.name.toLowerCase()<b.name.toLowerCase()?-1:1;}); }
+    function match(arg,showH){
+      var r=res(arg); if(r.bad) return {bad:true};
+      var last=r.p[r.p.length-1]||'';
+      if(wild(last)){ var dp=r.p.slice(0,-1), dn=node(r.d,dp); if(!dn||dn.t!=='d') return {nodir:true}; var re=rx(last); return {d:r.d,dp:dp,dir:dn,items:list(dn,showH).filter(function(n){return re.test(n.name);}),w:true,pat:last}; }
+      var n=node(r.d,r.p); if(!n) return {none:true,d:r.d,p:r.p};
+      if(n.t==='d') return {d:r.d,dp:r.p,dir:n,items:list(n,showH),isdir:true};
+      return {d:r.d,dp:r.p.slice(0,-1),dir:n.parent,items:[n],file:true};
+    }
+    function num(x){ return String(x).replace(/\B(?=(\d{3})+(?!\d))/g,','); }
+    function pad(s,n,right){ s=String(s); while(s.length<n) s=right?s+' ':' '+s; return s; }
+    function nowStr(){ return '28.11.2026  '+new Date().toTimeString().slice(0,5); }
+    function pathOf(n){ var r=[]; while(n&&n.parent){ r.unshift(n.name); n=n.parent; } return r; }
+    function drvOf(n){ while(n.parent) n=n.parent; return n.name.charAt(0); }
+    /* ---------- tokenizer ---------- */
+    function toks(s){ var r=[], m, re=/"([^"]*)"|(\S+)/g; while((m=re.exec(s))) r.push(m[1]!==undefined?m[1]:m[2]); return r; }
+    function sw(a){ return a.filter(function(x){return /^\/./.test(x);}).map(function(x){return x.toLowerCase();}); }
+    function ar(a){ return a.filter(function(x){return !/^\/./.test(x);}); }
+    function has(s,k){ return s.some(function(x){return x===k||x.indexOf(k)===0;}); }
+    function E(t){ return {err:true,o:t.split('\n')}; }
+    /* ---------- help ---------- */
+    var HELP={
+      dir:'Displays a list of files and subdirectories in a directory.\n\nDIR [drive:][path][filename] [/A] [/B] [/O[[:]sortorder]] [/P] [/S] [/W]\n\n  /A    Displays files with specified attributes (including hidden).\n  /B    Uses bare format (no heading information or summary).\n  /O    List by files in sorted order:  N By name  S By size  D By date  E By extension  - Prefix to reverse order\n  /P    Pauses after each screenful of information.\n  /S    Displays files in specified directory and all subdirectories.\n  /W    Uses wide list format.',
+      cd:'Displays the name of or changes the current directory.\n\nCHDIR [/D] [drive:][path]\nCHDIR [..]\nCD [/D] [drive:][path]\nCD [..]\n\n  ..   Specifies that you want to change to the parent directory.\n  /D   Change current drive in addition to changing current directory.',
+      copy:'Copies one or more files to another location.\n\nCOPY [/Y | /-Y] source [+ source [+ ...]] [destination]\n\n  /Y    Suppresses prompting to confirm you want to overwrite an existing destination file.\n  /-Y   Causes prompting to confirm you want to overwrite an existing destination file.',
+      del:'Deletes one or more files.\n\nDEL [/P] [/F] [/S] [/Q] names\nERASE [/P] [/F] [/S] [/Q] names\n\n  /P    Prompts for confirmation before deleting each file.\n  /F    Force deleting of read-only files.\n  /S    Delete specified files from all subdirectories.\n  /Q    Quiet mode, do not ask if ok to delete on global wildcard',
+      mkdir:'Creates a directory.\n\nMKDIR [drive:]path\nMD [drive:]path\n\nIf Command Extensions are enabled MKDIR changes as follows:\nMKDIR creates any intermediate directories in the path, if needed.',
+      rmdir:'Removes (deletes) a directory.\n\nRMDIR [/S] [/Q] [drive:]path\nRD [/S] [/Q] [drive:]path\n\n    /S      Removes all directories and files in the specified directory in addition to the directory itself.\n    /Q      Quiet mode, do not ask if ok to remove a directory tree with /S',
+      echo:'Displays messages, or turns command-echoing on or off.\n\n  ECHO [ON | OFF]\n  ECHO [message]\n\nType ECHO without parameters to display the current echo setting.',
+      color:'Sets the default console foreground and background colors.\n\nCOLOR [attr]\n\nColor attributes are specified by TWO hex digits -- the first corresponds to the background; the second the foreground.\n    0 = Black       8 = Gray\n    1 = Blue        9 = Light Blue\n    2 = Green       A = Light Green\n    3 = Aqua        B = Light Aqua\n    4 = Red         C = Light Red\n    5 = Purple      D = Light Purple\n    6 = Yellow      E = Light Yellow\n    7 = White       F = Bright White',
+      title:'Sets the window title for the command prompt window.\n\nTITLE [string]',
+      cls:'Clears the screen.\n\nCLS',
+      ver:'Displays the Windows version.\n\nVER',
+      type:'Displays the contents of a text file or files.\n\nTYPE [drive:][path]filename',
+      ren:'Renames a file or files.\n\nRENAME [drive:][path]filename1 filename2.\nREN [drive:][path]filename1 filename2.\n\nNote that you cannot specify a new drive or path for your destination file.',
+      move:'Moves files and renames files and directories.\n\nMOVE [/Y | /-Y] [drive:][path]filename1[,...] destination',
+      tree:'Graphically displays the folder structure of a drive or path.\n\nTREE [drive:][path] [/F] [/A]\n\n   /F   Display the names of the files in each folder.\n   /A   Use ASCII instead of extended characters.',
+      set:'Displays, sets, or removes cmd.exe environment variables.\n\nSET [variable=[string]]\n\n  variable  Specifies the environment-variable name.\n  string    Specifies a series of characters to assign to the variable.',
+      findstr:'Searches for strings in files.\n\nFINDSTR [/I] [/V] [/N] strings [[drive:][path]filename]\n\n  /I         Specifies that the search is not to be case-sensitive.\n  /V         Prints only lines that do not contain a match.\n  /N         Prints the line number before each line that matches.',
+      tasklist:'TASKLIST [/S system] [/FI filter] [/FO format]\n\nDescription:\n    This tool displays a list of currently running processes on either a local or remote machine.',
+      ipconfig:'USAGE:\n    ipconfig [/? | /all | /renew [adapter] | /release [adapter] | /flushdns | /displaydns]\n\nwhere\n    /?               Display this help message\n    /all             Display full configuration information.\n    /flushdns        Purges the DNS Resolver cache.',
+      exit:'Quits the CMD.EXE program (command interpreter) or the current batch script.\n\nEXIT [/B] [exitCode]',
+      help:'Provides help information for Windows commands.\n\nHELP [command]',
+      date:'Displays or sets the date.\n\nDATE [/T | date]\n\nType DATE without parameters to display the current date setting and a prompt for a new one.',
+      time:'Displays or sets the system time.\n\nTIME [/T | time]\n\nType TIME with no parameters to display the current time setting and a prompt for a new one.'
+    };
+    HELP.chdir=HELP.cd; HELP.md=HELP.mkdir; HELP.rd=HELP.rmdir; HELP.erase=HELP.del; HELP.rename=HELP.ren;
+    var HLIST='For more information on a specific command, type HELP command-name\nCD             Displays the name of or changes the current directory.\nCLS            Clears the screen.\nCOLOR          Sets the default console foreground and background colors.\nCOPY           Copies one or more files to another location.\nDATE           Displays or sets the date.\nDEL            Deletes one or more files.\nDIR            Displays a list of files and subdirectories in a directory.\nECHO           Displays messages, or turns command echoing on or off.\nERASE          Deletes one or more files.\nEXIT           Quits the CMD.EXE program (command interpreter).\nFINDSTR        Searches for strings in files.\nHELP           Provides Help information for Windows commands.\nMD             Creates a directory.\nMKDIR          Creates a directory.\nMOVE           Moves one or more files from one directory to another directory.\nRD             Removes a directory.\nREN            Renames a file or files.\nRENAME         Renames a file or files.\nRMDIR          Removes a directory.\nSET            Displays, sets, or removes Windows environment variables.\nSORT           Sorts input.\nSYSTEMINFO     Displays machine specific properties and configuration.\nTASKLIST       Displays all currently running tasks including services.\nTIME           Displays or sets the system time.\nTITLE          Sets the window title for a CMD.EXE session.\nTREE           Graphically displays the directory structure of a drive or path.\nTYPE           Displays the contents of a text file.\nVER            Displays the Windows version.\nXCOPY          Copies files and directory trees.';
+    var TASKS=[['System Idle Process',0,'Services',0,'8 K'],['System',4,'Services',0,'2,148 K'],['smss.exe',612,'Services',0,'1,204 K'],['csrss.exe',884,'Services',0,'6,032 K'],['wininit.exe',968,'Services',0,'7,120 K'],['services.exe',1040,'Services',0,'12,448 K'],['svchost.exe',1188,'Services',0,'34,880 K'],['svchost.exe',1312,'Services',0,'18,212 K'],['explorer.exe',5240,'Console',1,'142,604 K'],['chrome.exe',7716,'Console',1,'312,540 K'],['chrome.exe',7804,'Console',1,'98,112 K'],['chrome.exe',8120,'Console',1,'64,032 K'],['Telegram.exe',9036,'Console',1,'186,276 K'],['Spotify.exe',9412,'Console',1,'204,880 K'],['cmd.exe',10244,'Console',1,'5,412 K'],['conhost.exe',10252,'Console',1,'18,740 K'],['tasklist.exe',11020,'Console',1,'9,316 K']];
+    var CL=['#0C0C0C','#0037DA','#13A10E','#3A96DD','#C50F1F','#881798','#C19C00','#CCCCCC','#767676','#3B78FF','#16C60C','#61D6D6','#E74856','#B4009E','#F9F1A5','#F2F2F2'];
+    /* ---------- dir ---------- */
+    function dirOut(a){
+      var s=sw(a), args=ar(a), showH=has(s,'/a'), bare=has(s,'/b'), rec=has(s,'/s'), wide=has(s,'/w'), o=s.filter(function(x){return x.indexOf('/o')===0;})[0];
+      var tgt=args.join(' ')||'.', m=match(tgt,showH);
+      var head=function(d){ return [' Volume in drive '+d+' has no label.',' Volume Serial Number is '+SER[d],'']; };
+      if(m.bad||m.nodir) return E('The system cannot find the path specified.');
+      if(m.none){ var pd=node(m.d,m.p.slice(0,-1)); if(!pd) return E('The system cannot find the path specified.'); return E(head(m.d).concat([' Directory of '+pstr(m.d,realParts(m.d,m.p.slice(0,-1))),'','File Not Found']).join('\n')); }
+      function sortI(items){ if(!o) return items; var k=o.replace(/^\/o:?/,''), rev=k.charAt(0)==='-'; k=k.replace('-','')||'n';
+        var f={n:function(x){return x.name.toLowerCase();},s:function(x){return x.t==='d'?-1:x.size;},d:function(x){return x.date.split('  ')[0].split('.').reverse().join('')+x.date.split('  ')[1];},e:function(x){var i=x.name.lastIndexOf('.');return i>0?x.name.slice(i+1).toLowerCase():'';}}[k.charAt(0)]||function(x){return x.name.toLowerCase();};
+        var r=items.slice().sort(function(a,b){ var A=f(a),B=f(b); return A<B?-1:A>B?1:0; }); return rev?r.reverse():r; }
+      var pat=m.w?rx(m.pat):(m.file?rx(m.items[0].name):null), lines=[], tf=0, tb=0, td=0;
+      function one(d,dp,items){
+        items=sortI(items);
+        if(bare){ items.forEach(function(n){ lines.push(rec?pstr(m.d,realParts(m.d,dp).concat([n.name])):n.name); }); return; }
+        lines.push(' Directory of '+pstr(m.d,realParts(m.d,dp)),'');
+        var nf=0,nb=0,nd=0,w=[];
+        if(!pat&&dp.length){ lines.push(d.date+'    <DIR>          .',(d.parent?d.parent.date:d.date)+'    <DIR>          ..'); nd+=2; if(wide) w.push('[.]','[..]'); lines.length-= wide?2:0; }
+        items.forEach(function(n){ if(wide) w.push(n.t==='d'?'['+n.name+']':n.name); else lines.push(n.date+'    '+(n.t==='d'?'<DIR>         ':pad(num(n.size),14))+' '+n.name); if(n.t==='d') nd++; else { nf++; nb+=n.size; } });
+        if(wide) for(var i=0;i<w.length;i+=3) lines.push(w.slice(i,i+3).map(function(x){return pad(x,26,true);}).join('').replace(/\s+$/,''));
+        lines.push(pad(nf,16)+' File(s) '+pad(num(nb),14)+' bytes'); if(!rec) lines.push(pad(nd,16)+' Dir(s)  '+pad(num(FREE[m.d]),14)+' bytes free');
+        lines.push(''); tf+=nf; tb+=nb; td+=nd;
+      }
+      function walk(d,dp,top){ var items=list(d,showH).filter(function(n){return !pat||pat.test(n.name);}); if(top||items.length) one(d,dp,items); if(rec) list(d,showH).filter(function(n){return n.t==='d';}).forEach(function(c){ walk(c,dp.concat([c.name]),false); }); }
+      if(!bare) lines=lines.concat(head(m.d));
+      walk(m.dir,m.dp,true);
+      if(rec&&!bare) lines.push('     Total Files Listed:',pad(tf,16)+' File(s) '+pad(num(tb),14)+' bytes',pad(td,16)+' Dir(s)  '+pad(num(FREE[m.d]),14)+' bytes free');
+      if(!bare&&lines[lines.length-1]==='') lines.pop();
+      if(pat&&!tf&&!td) return E(head(m.d).concat([' Directory of '+pstr(m.d,realParts(m.d,m.dp)),'','File Not Found']).join('\n'));
+      return {o:lines};
+    }
+    function ask(q,fn){ prompts.push({q:q,fn:fn}); }
+    /* ---------- copy / move ---------- */
+    function copyCmd(a,isMove){
+      var s=sw(a), args=ar(a), y=has(s,'/y');
+      if(!args.length) return E('The syntax of the command is incorrect.');
+      var srcs=[], concat=false, out=[], cnt=0;
+      var srcArgs=args.length>1?args.slice(0,-1):args, dst=args.length>1?args[args.length-1]:'.';
+      var joined=srcArgs.join(' ');
+      if(!isMove&&joined.indexOf('+')>=0){ concat=true; joined.split('+').forEach(function(x){ x=x.trim(); if(!x) return; var m=match(x); if(m.items&&!m.isdir) srcs=srcs.concat(m.items.filter(function(n){return n.t==='f';})); }); if(!srcs.length) return E('The system cannot find the file specified.\n        0 file(s) copied.'); }
+      else {
+        if(srcArgs.length>1) return E('The syntax of the command is incorrect.');
+        var m=match(srcArgs[0]);
+        if(m.bad||m.none||m.nodir) return E('The system cannot find the '+(m.nodir?'path':'file')+' specified.'+(isMove?'':'\n        0 file(s) copied.'));
+        if(isMove&&m.isdir){
+          var r=res(dst), tn=node(r.d,r.p), src=node(m.d,m.dp);
+          if(!m.dp.length) return E('Access is denied.');
+          if(tn&&tn.t==='d'){ if(tn.ch[src.name.toLowerCase()]) return E('Cannot create a file when that file already exists.'); delete src.parent.ch[src.name.toLowerCase()]; put(tn,src); return {o:['        1 dir(s) moved.']}; }
+          if(tn) return E('Cannot create a file when that file already exists.');
+          var pp=node(r.d,r.p.slice(0,-1)); if(!pp||pp.t!=='d') return E('The system cannot find the path specified.');
+          delete src.parent.ch[src.name.toLowerCase()]; src.name=r.p[r.p.length-1]; put(pp,src); return {o:['        1 dir(s) moved.']};
+        }
+        srcs=m.items.filter(function(n){return n.t==='f';});
+        if(!srcs.length) return E('The system cannot find the file specified.'+(isMove?'':'\n        0 file(s) copied.'));
+      }
+      var r2=res(dst); if(r2.bad) return E('The system cannot find the path specified.');
+      var tnode=node(r2.d,r2.p), tdir, tname=null;
+      if(tnode&&tnode.t==='d') tdir=tnode;
+      else { tdir=node(r2.d,r2.p.slice(0,-1)); tname=r2.p[r2.p.length-1]; if(!tdir||tdir.t!=='d') return E('The system cannot find the path specified.'+(isMove?'':'\n        0 file(s) copied.')); }
+      var multi=srcs.length>1;
+      if(concat||(tname&&!wild(tname)&&srcs.length>1&&!isMove)){
+        var content=srcs.map(function(n){return n.c;}).join(''), size=srcs.reduce(function(x,n){return x+n.size;},0);
+        srcs.forEach(function(n){ out.push(n.name); });
+        var nm=tname||srcs[0].name, ex=tdir.ch[nm.toLowerCase()]; if(ex&&ex.t==='d') return E('Access is denied.');
+        put(tdir,F(ex?ex.name:nm,content,nowStr(),size)); out.push('        1 file(s) copied.'); return {o:out};
+      }
+      function tgtName(n){ if(!tname) return n.name; if(!wild(tname)) return tname; var ext=tname.match(/^\*\.(.+)$/); return ext?n.name.replace(/\.[^.]*$/,'')+'.'+ext[1]:n.name; }
+      function doOne(n){
+        var nm=tgtName(n);
+        if(tdir===n.parent&&nm.toLowerCase()===n.name.toLowerCase()){ out.push('The file cannot be copied onto itself.'); return; }
+        var ex=tdir.ch[nm.toLowerCase()]; if(ex&&ex.t==='d'){ out.push('Access is denied.'); return; }
+        if(multi) out.push(pstr(drvOf(n.parent),pathOf(n.parent).concat([n.name])));
+        if(isMove){ delete n.parent.ch[n.name.toLowerCase()]; n.name=ex?ex.name:nm; put(tdir,n); }
+        else put(tdir,F(ex?ex.name:nm,n.c,n.date,n.size));
+        cnt++;
+      }
+      function fin(){ return out.concat([isMove?('        '+cnt+' file(s) moved.'):('        '+cnt+' file(s) copied.')]); }
+      var pending=[];
+      srcs.forEach(function(n){ var ex=tdir.ch[tgtName(n).toLowerCase()]; if(ex&&ex!==n&&ex.t==='f'&&!y) pending.push(n); else doOne(n); });
+      if(!pending.length) return {o:fin()};
+      var all=false;
+      if(out.length){ print(out.join('\n')); out=[]; }
+      function next(){ if(!pending.length){ print(fin().join('\n')); endCmd(); return; }
+        var n=pending.shift();
+        if(all){ doOne(n); next(); return; }
+        ask('Overwrite '+pstr(drvOf(tdir),pathOf(tdir).concat([tgtName(n)]))+'? (Yes/No/All): ',function(ans){ ans=(ans||'').trim().toLowerCase(); if(ans==='a'||ans==='all'){ all=true; doOne(n); } else if(ans==='y'||ans==='yes') doOne(n); next(); }); }
+      next(); return {wait:true,o:[]};
+    }
+    /* ---------- del ---------- */
+    function delCmd(a){
+      var s=sw(a), args=ar(a), q=has(s,'/q'), rec=has(s,'/s'), pr=has(s,'/p');
+      if(!args.length) return E('The syntax of the command is incorrect.');
+      var out=[], steps=[], any=false;
+      args.forEach(function(arg){
+        var m=match(arg,true);
+        if(m.bad||m.nodir){ out.push('The system cannot find the path specified.'); return; }
+        if(m.none&&!rec){ out.push('Could Not Find '+pstr(m.d,realParts(m.d,m.p))); return; }
+        var last=m.none?m.p[m.p.length-1]:(m.w?m.pat:(m.isdir?'*':m.items[0].name)), dirN=m.none?node(m.d,m.p.slice(0,-1)):m.dir, dp=m.none?m.p.slice(0,-1):m.dp;
+        if(!dirN){ out.push('The system cannot find the path specified.'); return; }
+        var pat=rx(last), global=(last==='*'||last==='*.*');
+        var found=[];
+        (function walk(d){ list(d,true).forEach(function(n){ if(n.t==='f'&&pat.test(n.name)) found.push(n); }); if(rec) list(d,true).filter(function(n){return n.t==='d';}).forEach(walk); })(dirN);
+        if(!found.length){ out.push('Could Not Find '+pstr(m.d,realParts(m.d,dp).concat([last]))); return; }
+        any=true;
+        var kill=function(n){ var p=n.parent; delete p.ch[n.name.toLowerCase()]; if(rec) out.push('Deleted file - '+pstr(drvOf(p),pathOf(p).concat([n.name]))); };
+        if(global&&!q&&!pr) steps.push({q:pstr(m.d,realParts(m.d,dp))+'\\*, Are you sure (Y/N)? ',fn:function(ans){ if(/^y/i.test(ans.trim())) found.forEach(kill); }});
+        else if(pr) found.forEach(function(n){ steps.push({q:pstr(drvOf(n.parent),pathOf(n.parent).concat([n.name]))+', Delete (Y/N)? ',fn:function(ans){ if(/^y/i.test(ans.trim())) kill(n); }}); });
+        else found.forEach(kill);
+      });
+      if(!steps.length) return {o:out,err:!any};
+      if(out.length){ print(out.join('\n')); out=[]; }
+      function next(){ if(!steps.length){ if(out.length) print(out.join('\n')); endCmd(); return; } var st=steps.shift(); ask(st.q,function(ans){ st.fn(ans||''); next(); }); }
+      next(); return {wait:true,o:[]};
+    }
+    function mdCmd(a){
+      var args=ar(a); if(!args.length) return E('The syntax of the command is incorrect.'); var out=[];
+      args.forEach(function(arg){ var r=res(arg); if(r.bad){ out.push('The system cannot find the path specified.'); return; }
+        if(/[<>:"|?*]/.test(r.p[r.p.length-1]||'')){ out.push('The filename, directory name, or volume label syntax is incorrect.'); return; }
+        var n=DRV[r.d], made=false;
+        for(var i=0;i<r.p.length;i++){ var k=r.p[i].toLowerCase(); if(!n.ch[k]){ put(n,D(r.p[i],[],nowStr())); made=true; } else if(n.ch[k].t!=='d'){ out.push('A subdirectory or file '+arg+' already exists.'); return; } n=n.ch[k]; }
+        if(!made) out.push('A subdirectory or file '+arg+' already exists.');
+      });
+      return {o:out,err:out.length>0};
+    }
+    function rdCmd(a){
+      var s=sw(a), args=ar(a), S=has(s,'/s'), q=has(s,'/q'); if(!args.length) return E('The syntax of the command is incorrect.');
+      var out=[], wait=false;
+      for(var i=0;i<args.length;i++){
+        var r=res(args[i]), n=r.bad?null:node(r.d,r.p);
+        if(!n){ out.push('The system cannot find the file specified.'); continue; } if(n.t!=='d'){ out.push('The directory name is invalid.'); continue; }
+        var cw=cwd[r.d].map(function(x){return x.toLowerCase();}).join('\\'), tp=realParts(r.d,r.p).map(function(x){return x.toLowerCase();}).join('\\');
+        if(!r.p.length||cw===tp||cw.indexOf(tp+'\\')===0){ out.push('The process cannot access the file because it is being used by another process.'); continue; }
+        if(Object.keys(n.ch).length&&!S){ out.push('The directory is not empty.'); continue; }
+        if(S&&!q){ (function(nn,nm){ ask(nm+', Are you sure (Y/N)? ',function(ans){ if(/^y/i.test((ans||'').trim())) delete nn.parent.ch[nn.name.toLowerCase()]; endCmd(); }); })(n,args[i]); wait=true; break; }
+        delete n.parent.ch[n.name.toLowerCase()];
+      }
+      if(wait){ if(out.length) print(out.join('\n')); return {wait:true,o:[]}; }
+      return {o:out,err:out.length>0};
+    }
+    function renCmd(a){
+      var args=ar(a); if(args.length!==2) return E('The syntax of the command is incorrect.');
+      if(/[\\\/:]/.test(args[1])) return E('The syntax of the command is incorrect.');
+      var m=match(args[0],true); if(m.bad||m.none||m.nodir) return E('The system cannot find the file specified.');
+      var items=m.isdir?[m.dir]:m.items; if(!items.length) return E('The system cannot find the file specified.');
+      var bad=false;
+      items.forEach(function(n){ var nm=args[1], ext=nm.match(/^\*\.(.+)$/); if(ext) nm=n.name.replace(/\.[^.]*$/,'')+'.'+ext[1]; else if(wild(nm)){ bad=true; return; }
+        var p=n.parent, ex=p.ch[nm.toLowerCase()]; if(ex&&ex!==n){ bad=true; return; } delete p.ch[n.name.toLowerCase()]; n.name=nm; put(p,n); });
+      return bad?E('A duplicate file name exists, or the file\ncannot be found.'):{o:[]};
+    }
+    function treeCmd(a){
+      var s=sw(a), args=ar(a), f=has(s,'/f'), A=has(s,'/a'), r=args[0]?res(args.join(' ')):{d:drv,p:cwd[drv]}, n=r.bad?null:node(r.d,r.p);
+      if(!n||n.t!=='d') return E('Invalid path - '+(args.join(' ')||'').toUpperCase()+'\nNo subfolders exist');
+      var V=A?'|':'│', T=A?'+---':'├───', L=A?'\\---':'└───';
+      var out=['Folder PATH listing','Volume serial number is '+SER[r.d],args[0]?pstr(r.d,realParts(r.d,r.p)).toUpperCase():r.d+':.'];
+      (function walk(d,pre){ var ds=list(d,false).filter(function(x){return x.t==='d';}), fs=list(d,false).filter(function(x){return x.t==='f';});
+        if(f){ fs.forEach(function(x){ out.push(pre+(ds.length?V+'   ':'    ')+x.name); }); if(fs.length) out.push(pre+(ds.length?V+'   ':'    ')); }
+        ds.forEach(function(x,i){ var last=i===ds.length-1; out.push(pre+(last?L:T)+x.name); walk(x,pre+(last?'    ':V+'   ')); }); })(n,'');
+      if(out.length===3) out.push('No subfolders exist ');
+      return {o:out};
+    }
+    function cdCmd(a){
+      var s=sw(a), args=ar(a), target=args.join(' ');
+      if(!target) return {o:[cwdStr()]};
+      var r=res(target); if(r.bad) return E('The system cannot find the drive specified.');
+      var n=node(r.d,r.p); if(!n) return E('The system cannot find the path specified.'); if(n.t!=='d') return E('The directory name is invalid.');
+      cwd[r.d]=realParts(r.d,r.p); if(has(s,'/d')||r.d===drv) drv=r.d; return {o:[]};
+    }
+    function typeCmd(a){ var args=ar(a); if(!args.length) return E('The syntax of the command is incorrect.'); var out=[];
+      var m=match(args.join(' ')); if(m.bad||m.none||m.nodir) return E('The system cannot find the file specified.'); if(m.isdir) return E('Access is denied.');
+      m.items.filter(function(n){return n.t==='f';}).forEach(function(n){ if(m.w) out.push('',n.name,'',''); if(/\.(exe|iso|pdf|jpg|png|docx|tmp)$/i.test(n.name)) out.push('MZ ÿÿ ¸ @ º´ Í!¸LÍ! ...(ikkilik fayl — matn emas)'); else out=out.concat(n.c.replace(/\r?\n$/,'').split(/\r?\n/)); });
+      return {o:out}; }
+    function sysinfo(){ return {o:['','Host Name:                 LAB-PC-07','OS Name:                   Microsoft Windows 11 Pro','OS Version:                10.0.22631 N/A Build 22631','OS Manufacturer:           Microsoft Corporation','System Manufacturer:       LENOVO','System Model:              ThinkCentre M70q','System Type:               x64-based PC','Processor(s):              1 Processor(s) Installed.','                           [01]: Intel64 Family 6 Model 151 ~2500 Mhz','Windows Directory:         C:\\Windows','System Directory:          C:\\Windows\\system32','Boot Device:               \\Device\\HarddiskVolume1','System Locale:             uz-latn-uz;Uzbek (Latin)','Time Zone:                 (UTC+05:00) Ashgabat, Tashkent','Total Physical Memory:     16,154 MB','Available Physical Memory: 7,912 MB','Network Card(s):           1 NIC(s) Installed.','                           [01]: Intel(R) Wi-Fi 6 AX201 160MHz']}; }
+    function ipc(a){ var all=has(sw(a),'/all'), o=['','Windows IP Configuration',''];
+      if(all) o.push('   Host Name . . . . . . . . . . . . : LAB-PC-07','   Node Type . . . . . . . . . . . . : Hybrid','   IP Routing Enabled. . . . . . . . : No','');
+      o.push('Wireless LAN adapter Wi-Fi:','','   Connection-specific DNS Suffix  . : ');
+      if(all) o.push('   Description . . . . . . . . . . . : Intel(R) Wi-Fi 6 AX201 160MHz','   Physical Address. . . . . . . . . : 5C-87-9C-1A-2B-3C','   DHCP Enabled. . . . . . . . . . . : Yes');
+      o.push('   IPv4 Address. . . . . . . . . . . : 192.168.1.105','   Subnet Mask . . . . . . . . . . . : 255.255.255.0','   Default Gateway . . . . . . . . . : 192.168.1.1');
+      if(all) o.push('   DHCP Server . . . . . . . . . . . : 192.168.1.1','   DNS Servers . . . . . . . . . . . : 192.168.1.1');
+      o.push('','Ethernet adapter Ethernet:','','   Media State . . . . . . . . . . . : Media disconnected','   Connection-specific DNS Suffix  . : '); return {o:o}; }
+    function tasks(){ var o=['','Image Name                     PID Session Name        Session#    Mem Usage','========================= ======== ================ =========== ============'];
+      TASKS.forEach(function(t){ o.push(pad(t[0],25,true)+' '+pad(t[1],8)+' '+pad(t[2],16,true)+' '+pad(t[3],11)+' '+pad(t[4],12)); }); return {o:o}; }
+    function filt(c,a,lines){
+      var s=sw(a), args=ar(a);
+      if(c==='more') return {o:lines||[]};
+      if(c==='sort'){ if(!lines){ if(!args[0]) return {o:[]}; var m=match(args[0]); if(!m.file) return E('The system cannot find the file specified.'); lines=m.items[0].c.replace(/\r?\n$/,'').split(/\r?\n/); } var r=lines.slice().sort(function(x,y){x=x.toLowerCase();y=y.toLowerCase();return x<y?-1:x>y?1:0;}); if(has(s,'/r')) r.reverse(); return {o:r}; }
+      var pat=args[0]; if(pat===undefined) return E(c==='find'?'FIND: Parameter format not correct':'FINDSTR: Bad command line');
+      if(!lines){ if(!args[1]) return {o:[]}; var m2=match(args[1]); if(!m2.file) return E((c==='find'?'File not found - ':'FINDSTR: Cannot open ')+args[1]); lines=m2.items[0].c.replace(/\r?\n$/,'').split(/\r?\n/); }
+      var I=has(s,'/i'), V=has(s,'/v'), N=has(s,'/n'), words=c==='findstr'?pat.split(/\s+/):[pat], o=[];
+      lines.forEach(function(l,i){ var hit=words.some(function(w){ return I?l.toLowerCase().indexOf(w.toLowerCase())>=0:l.indexOf(w)>=0; }); if(hit!==V) o.push((N?(i+1)+':':'')+l); });
+      return {o:o,err:!o.length,quiet:true};
+    }
+    /* ---------- command dispatcher ---------- */
+    function run1(line){
+      var t=toks(line); if(!t.length) return {o:[]};
+      var c0=t[0], c=c0.toLowerCase(), a=t.slice(1);
+      var mm=c.match(/^([a-z]):$/); if(mm){ var d=mm[1].toUpperCase(); if(!DRV[d]) return E('The system cannot find the drive specified.'); drv=d; return {o:[]}; }
+      var mcd=c0.match(/^(cd|chdir)([\\.].*)$/i); if(mcd){ c='cd'; a=[mcd[2]].concat(a); }
+      if(c==='echo.'||c==='echo,') return {o:['']};
+      if(a[0]==='/?'){ return HELP[c]?{o:HELP[c].split('\n')}:{o:['(simulyatorda bu buyruq uchun yordam matni yo‘q)']}; }
+      switch(c){
+        case 'help': return a[0]?(HELP[a[0].toLowerCase()]?{o:HELP[a[0].toLowerCase()].split('\n')}:E('This command is not supported by the help utility.  Try "'+a[0]+' /?".')):{o:HLIST.split('\n')};
+        case 'ver': return {o:['','Microsoft Windows [Version 10.0.22631.4317]']};
+        case 'cls': OUT.textContent=''; return {o:[],cls:true};
+        case 'echo': { var rest=line.replace(/^\s*echo\s?/i,''); if(!rest.trim()) return {o:['ECHO is on.']}; if(/^(on|off)$/i.test(rest.trim())) return {o:[]}; return {o:[rest]}; }
+        case 'title': { var tt=line.replace(/^\s*title\s?/i,''); TTL.textContent=tt||'C:\\WINDOWS\\system32\\cmd.exe'; return {o:[]}; }
+        case 'color': { var cc=(a[0]||'07').toUpperCase(); if(!/^[0-9A-F]{1,2}$/.test(cc)) return {o:HELP.color.split('\n')}; if(cc.length===1) cc='0'+cc; if(cc[0]===cc[1]) return {o:[]}; SCR.style.background=CL[parseInt(cc[0],16)]; SCR.style.color=CL[parseInt(cc[1],16)]; INP.style.color=CL[parseInt(cc[1],16)]; return {o:[]}; }
+        case 'date': if(has(sw(a),'/t')) return {o:['28.11.2026']}; ask('Enter the new date: (dd-mm-yy) ',function(ans){ if((ans||'').trim()) print('A required privilege is not held by the client.'); endCmd(); }); return {wait:true,o:['The current date is: 28.11.2026']};
+        case 'time': { var tm=new Date().toTimeString().slice(0,8); if(has(sw(a),'/t')) return {o:[tm.slice(0,5)]}; ask('Enter the new time: ',function(ans){ if((ans||'').trim()) print('A required privilege is not held by the client.'); endCmd(); }); return {wait:true,o:['The current time is: '+tm+',42']}; }
+        case 'hostname': return {o:['LAB-PC-07']};
+        case 'whoami': return {o:['lab-pc-07\\talaba']};
+        case 'systeminfo': return sysinfo();
+        case 'ipconfig': return ipc(a);
+        case 'tasklist': return tasks();
+        case 'set': { var rest2=line.replace(/^\s*set\s?/i,''); if(!rest2.trim()) return {o:Object.keys(ENV).sort().map(function(k){return k+'='+ENV[k];})};
+          var eq=rest2.indexOf('='); if(eq<0){ var pre=rest2.trim().toUpperCase(), ks=Object.keys(ENV).filter(function(k){return k.indexOf(pre)===0;}).sort(); return ks.length?{o:ks.map(function(k){return k+'='+ENV[k];})}:E('Environment variable '+rest2.trim()+' not defined'); }
+          var k2=rest2.slice(0,eq).trim().toUpperCase(), v2=rest2.slice(eq+1); if(v2==='') delete ENV[k2]; else ENV[k2]=v2; return {o:[]}; }
+        case 'cd': case 'chdir': return cdCmd(a);
+        case 'dir': return dirOut(a);
+        case 'type': return typeCmd(a);
+        case 'md': case 'mkdir': return mdCmd(a);
+        case 'rd': case 'rmdir': return rdCmd(a);
+        case 'copy': return copyCmd(a,false);
+        case 'move': return copyCmd(a,true);
+        case 'del': case 'erase': return delCmd(a);
+        case 'ren': case 'rename': return renCmd(a);
+        case 'tree': return treeCmd(a);
+        case 'where': { var nm=(a[0]||'').toLowerCase().replace(/\.exe$/,''), W2={notepad:['C:\\Windows\\System32\\notepad.exe','C:\\Windows\\notepad.exe'],cmd:['C:\\Windows\\System32\\cmd.exe'],calc:['C:\\Windows\\System32\\calc.exe'],ipconfig:['C:\\Windows\\System32\\ipconfig.exe'],explorer:['C:\\Windows\\explorer.exe']}; return W2[nm]?{o:W2[nm]}:E('INFO: Could not find files for the given pattern(s).'); }
+        case 'doskey': return has(sw(a),'/history')?{o:hist.slice()}:{o:[]};
+        case 'exit': closed=true; return {o:[],exit:true};
+        case 'cmd': return {o:['Microsoft Windows [Version 10.0.22631.4317]','(c) Microsoft Corporation. All rights reserved.']};
+        case 'notepad': case 'calc': case 'explorer': case 'start': return {o:['(simulyator: dastur oynasi ochildi deb tasavvur qiling)']};
+        case 'xcopy': case 'robocopy': return {o:['(simulyatorda '+c+' qo‘llab-quvvatlanmaydi — darsdagi tavsifni o‘qing)']};
+        case 'findstr': case 'find': case 'sort': case 'more': return filt(c,a,null);
+        case 'ping': case 'tracert': case 'netstat': case 'nslookup': return {o:['(tarmoq buyruqlarini 10-laboratoriya ishida o‘rganasiz)']};
+        case 'diskpart': case 'format': case 'chkdsk': return {o:['(disk buyruqlarini 7-laboratoriya ishidagi diskpart simulyatorida sinaysiz)']};
+      }
+      return E("'"+c0+"' is not recognized as an internal or external command,\noperable program or batch file.");
+    }
+    /* ---------- pipeline, redirection ---------- */
+    function expand(s){ return s.replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g,function(m0,k){ k=k.toUpperCase(); if(k==='CD') return cwdStr(); if(k==='DATE') return '28.11.2026'; if(k==='TIME') return new Date().toTimeString().slice(0,8)+',42'; return ENV[k]!==undefined?ENV[k]:m0; }); }
+    function splitOut(s,ch){ var r=[], cur='', q=false; for(var i=0;i<s.length;i++){ var x=s[i]; if(x==='"') q=!q; if(!q&&s.substr(i,ch.length)===ch){ r.push(cur); cur=''; i+=ch.length-1; } else cur+=x; } r.push(cur); return r; }
+    function runSeg(seg){
+      var red=null, app=false, m=seg.match(/^(.*?)(>>?)\s*("[^"]+"|\S+)\s*$/);
+      if(m&&m[1].trim()){ seg=m[1]; red=m[3].replace(/"/g,''); app=m[2]==='>>'; }
+      var parts=splitOut(seg,'|'), r0=run1(parts[0].trim());
+      if(r0.wait) return r0;
+      for(var i=1;i<parts.length;i++){ var tt=toks(parts[i].trim()); if(!tt.length) return E('The syntax of the command is incorrect.'); var cc=tt[0].toLowerCase(); if(['findstr','find','sort','more'].indexOf(cc)<0){ r0=E('(simulyatorda | belgisidan keyin faqat findstr, find, sort, more ishlaydi)'); break; } r0=filt(cc,tt.slice(1),r0.err?[]:r0.o); }
+      if(red){
+        if(r0.err&&!r0.quiet) return r0;
+        var r=res(red), dn=r.bad?null:node(r.d,r.p.slice(0,-1)); if(!dn||dn.t!=='d') return E('The system cannot find the path specified.');
+        var nm=r.p[r.p.length-1], ex=dn.ch[nm.toLowerCase()]; if(ex&&ex.t==='d') return E('Access is denied.');
+        var txt=r0.o.length?r0.o.join('\r\n')+'\r\n':''; if(app&&ex){ ex.c+=txt; ex.size=ex.c.length; ex.date=nowStr(); } else put(dn,F(ex?ex.name:nm,txt,nowStr()));
+        return {o:[],red:true};
+      }
+      return r0;
+    }
+    var lastEv=null;
+    function exec(line){
+      var raw=line; line=expand(line);
+      var segs=splitOut(line,'&&'), r1={o:[]}, outAll=[], err=false;
+      for(var i=0;i<segs.length;i++){ if(!segs[i].trim()) continue; r1=runSeg(segs[i].trim()); if(r1.cls) outAll=[];
+        if(r1.wait){ if(outAll.length) print(outAll.join('\n')); if(r1.o.length) print(r1.o.join('\n')); lastEv={raw:raw,line:line,out:outAll.concat(r1.o),err:false}; return 'wait'; }
+        outAll=outAll.concat(r1.o); if(r1.err){ err=!r1.quiet; break; } }
+      lastEv={raw:raw,line:line,out:outAll,err:err,cls:r1.cls,exit:r1.exit};
+      if(outAll.length) print(outAll.join('\n'));
+      return r1;
+    }
+    /* ---------- UI ---------- */
+    function print(s){ OUT.appendChild(document.createTextNode(s+'\n')); SCR.scrollTop=SCR.scrollHeight; }
+    function showPrompt(){ PR.textContent=prompts.length?prompts[0].q:cwdStr()+'>'; }
+    function endCmd(){ if(prompts.length){ showPrompt(); return; } if(!lastEv||!lastEv.cls) print(''); showPrompt(); check(); refreshTree(); }
+    function submit(v){
+      if(closed) return;
+      if(prompts.length){ var p=prompts.shift(); print(p.q+v); p.fn(v); return; }
+      print(cwdStr()+'>'+v);
+      if(v.trim()){ hist.push(v); if(hist.length>50) hist.shift(); }
+      hpos=hist.length;
+      if(!v.trim()){ print(''); showPrompt(); return; }
+      var r=exec(v);
+      if(r==='wait'){ showPrompt(); return; }
+      if(r.exit){ OUT.textContent=''; PR.textContent=''; W.querySelector('.c-closed').style.display='block'; check(); return; }
+      endCmd();
+    }
+    INP.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){ var v=INP.value; INP.value=''; submit(v); }
+      else if(e.key==='ArrowUp'){ if(hpos>0){ hpos--; INP.value=hist[hpos]; } e.preventDefault(); }
+      else if(e.key==='ArrowDown'){ if(hpos<hist.length-1){ hpos++; INP.value=hist[hpos]; } else { hpos=hist.length; INP.value=''; } e.preventDefault(); }
+      else if(e.key==='F7'){ e.preventDefault(); print(hist.map(function(h,i){return i+': '+h;}).join('\n')||'(tarix bo‘sh)'); }
+      else if(e.key==='Tab'){ e.preventDefault(); var v2=INP.value, mt=v2.match(/^(.*?\s)?"?([^"\s]*)$/); if(!mt) return; var pre=mt[2], head=mt[1]||'', dirPart=pre.replace(/[^\\\/]*$/,''), r=res(dirPart||'.'), dn=r.bad?null:node(r.d,r.p); if(!dn||dn.t!=='d') return; var base=pre.slice(dirPart.length).toLowerCase(), c=list(dn,false).filter(function(n){return n.name.toLowerCase().indexOf(base)===0;}); if(!c.length) return; var full=dirPart+c[0].name; INP.value=head+(/\s/.test(full)?'"'+full+'"':full); }
+      else if((e.key==='c'||e.key==='C')&&e.ctrlKey&&!window.getSelection().toString()){ e.preventDefault(); if(prompts.length){ prompts=[]; print('^C'); endCmd(); } else { print(cwdStr()+'>'+INP.value+'^C'); INP.value=''; print(''); } }
+    });
+    W.querySelector('.c-term').addEventListener('click',function(){ if(!window.getSelection().toString()) INP.focus({preventScroll:true}); });
+    W.querySelector('.c-reopen').addEventListener('click',function(){ closed=false; W.querySelector('.c-closed').style.display='none'; OUT.textContent='Microsoft Windows [Version 10.0.22631.4317]\n(c) Microsoft Corporation. All rights reserved.\n\n'; TTL.textContent='C:\\WINDOWS\\system32\\cmd.exe'; showPrompt(); INP.focus(); });
+    /* ---------- missions ---------- */
+    var done=0, MIS=CFG.missions;
+    function api(){ return {ev:lastEv,raw:lastEv?lastEv.raw.trim().toLowerCase().replace(/\s+/g,' '):'',out:lastEv?lastEv.out.join('\n'):'',err:lastEv?lastEv.err:true,cwd:cwdStr().toLowerCase(),drv:drv,ex:function(p){ var r=res(p); return r.bad?null:node(r.d,r.p); },title:TTL.textContent,bg:SCR.style.background,env:ENV,closed:closed}; }
+    function drawM(){
+      MS.innerHTML=MIS.map(function(m,i){ return '<li class="'+(i<done?'ok':(i===done?'cur':''))+'"><span class="n">'+(i<done?'✓':(i+1))+'</span><div>'+m.t+(i===done?' <button class="btn sm c-hint" type="button">Maslahat</button> <code class="c-h" style="display:none">'+m.h+'</code>':'')+'</div></li>'; }).join('');
+      var hb=MS.querySelector('.c-hint'); if(hb) hb.addEventListener('click',function(){ var c=MS.querySelector('.c-h'); c.style.display=c.style.display==='none'?'inline':'none'; });
+      W.querySelector('.c-prog').textContent=done+' / '+MIS.length;
+      W.querySelector('.c-bar i').style.width=(done/MIS.length*100)+'%';
+    }
+    function check(){
+      if(done>=MIS.length||!lastEv) return; var ok=false;
+      try{ ok=!!MIS[done].ok(api()); }catch(e){ ok=false; }
+      if(ok){ done++; drawM(); if(window.KG&&KG.setScore) KG.setScore(CFG.id,done,MIS.length,CFG.title); if(window.KG&&KG.toast) KG.toast(done===MIS.length?':ik-kubok: Barcha topshiriqlar bajarildi!':':ik-ok: '+done+'-topshiriq bajarildi'); }
+    }
+    function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+    function refreshTree(){
+      if(!TR) return; var cur=cwdStr().toLowerCase(), h='<div class="td'+(cwd[drv].length?'':' here')+'">'+drv+':\\</div>';
+      (function walk(n,dp,depth){ list(n,false).forEach(function(c){ var p=pstr(drv,dp.concat([c.name])).toLowerCase(), isCur=c.t==='d'&&p===cur, open=c.t==='d'&&(cur===p||cur.indexOf(p+'\\')===0||(CFG.treeOpen||[]).some(function(o){ o=o.toLowerCase(); return o===p||o.indexOf(p+'\\')===0||p.indexOf(o+'\\')===0; }));
+        h+='<div class="'+(c.t==='d'?'td':'tf')+(isCur?' here':'')+'" style="padding-left:'+(10+depth*14)+'px">'+(c.t==='d'?(open?'▾ ':'▸ '):'· ')+esc(c.name)+'</div>';
+        if(open) walk(c,dp.concat([c.name]),depth+1); }); })(DRV[drv],[],0);
+      TR.innerHTML=h; var here=TR.querySelector('.here'); if(here&&here.scrollIntoView&&TR.scrollHeight>TR.clientHeight) TR.scrollTop=Math.max(0,here.offsetTop-TR.offsetTop-60);
+    }
+    W.querySelectorAll('[data-cmd]').forEach(function(b){ b.addEventListener('click',function(){ INP.value=b.getAttribute('data-cmd'); INP.focus(); }); });
+    OUT.textContent='Microsoft Windows [Version 10.0.22631.4317]\n(c) Microsoft Corporation. All rights reserved.\n\n';
+    showPrompt(); drawM(); refreshTree();
+  })();
+  })();
+  </script>
+
+  <h3>Sinov ishlari: avval bashorat, keyin tekshiruv</h3>
+  <div class="w-trials" data-title="Natijani oldindan ayting"><script type="application/json">
+  [{"t":"Bo‘sh bo‘lmagan papka","task":"<p>Simulyatorda yozing: <code>rmdir C:\\Users\\Talaba\\Documents\\Kurs</code></p>","predict":{"q":"Nima bo‘ladi?","o":["Papka o‘chadi","The directory is not empty.","Are you sure (Y/N)?","Papka Savatga tushadi"],"a":1},"result":"<code>The directory is not empty.</code>","why":"rmdir faqat bo‘sh papkani o‘chiradi. Ichidagilar bilan — <code>rmdir /s</code> (u ham avval so‘raydi)."},
+   {"t":"Papkani del bilan","task":"<p>Yozing: <code>del C:\\Users\\Talaba\\Documents\\Kurs</code></p>","predict":{"q":"Nima bo‘ladi?","o":["Papka o‘chadi","Cmd papka ichidagi barcha fayllarni o‘chirishni so‘raydi","Xato: Access is denied","Hech narsa bo‘lmaydi"],"a":1},"result":"<code>C:\\Users\\Talaba\\Documents\\Kurs\\*, Are you sure (Y/N)?</code>","why":"del papka nomini «shu papkadagi barcha fayllar» deb tushunadi. «y» desangiz — fayllar o‘chadi, lekin papkaning o‘zi qoladi. Javob bermasdan <code>n</code> deb chiqing!"},
+   {"t":"Yashirin fayl","task":"<p><code>Documents</code> papkasida <code>dir</code> va <code>dir /a</code> ni solishtiring.</p>","predict":{"q":"Farq nimada?","o":["Hech qanday farq yo‘q","dir /a yashirin desktop.ini faylini ham ko‘rsatadi","dir /a faqat papkalarni ko‘rsatadi","dir /a o‘chirilgan fayllarni ko‘rsatadi"],"a":1},"result":"<code>dir /a</code> da qo‘shimcha <code>desktop.ini</code> ko‘rinadi","why":"Windows ba’zi xizmat fayllarini yashirin (H) atributi bilan saqlaydi; oddiy dir ularni ko‘rsatmaydi."},
+   {"t":"cd va boshqa disk","task":"<p><code>C:</code> da turib yozing: <code>cd D:\\Zaxira</code>, keyin taklifga qarang.</p>","predict":{"q":"Taklif qanday bo‘ladi?","o":["D:\\Zaxira&gt;","C:\\…&gt; (o‘zgarmaydi)","Xato chiqadi","D:\\&gt;"],"a":1},"result":"Taklif <code>C:</code> da qoladi; <code>D:</code> yozsangiz, <code>D:\\Zaxira&gt;</code> ga o‘tasiz","why":"Har bir diskning o‘z «joriy papkasi» bor. <code>cd</code> boshqa diskdagi papkani o‘zgartiradi, lekin diskni almashtirmaydi — buning uchun <code>cd /d D:\\Zaxira</code>."},
+   {"t":"Bir xil nomli fayl","task":"<p><code>OT_Lab</code> da <code>copy reja_v1.txt Hisobot</code> ni ikki marta bajaring (yoki fayl allaqachon bor bo‘lsa).</p>","predict":{"q":"Ikkinchi marta nima bo‘ladi?","o":["Jimgina ustidan yoziladi","Overwrite …? (Yes/No/All) deb so‘raladi","«reja_v1 (2).txt» yaratiladi","Xato"],"a":1},"result":"<code>Overwrite …\\Hisobot\\reja_v1.txt? (Yes/No/All):</code>","why":"Cmd ustidan yozishdan oldin so‘raydi. So‘ramasligi uchun <code>copy /y</code>."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">Oson → qiyin tartibida 6 ta topshiriq va Boss level. Python topshiriqlari — haqiqiy «mini-Cmd» ni bosqichma-bosqich yozish: avval yo‘l hisoblash, keyin shablonlar, keyin interpretator.</p>
+
+  <div class="w-order" data-title="1. Loyiha tuzilmasini yaratish" data-desc="Joriy papka C:\Users\Talaba. Natijada Documents\Diplom\Manbalar papkasi bo‘lishi va unga Downloads dagi barcha PDF lar nusxalanishi kerak. Buyruqlarni tartibga keltiring."><script type="application/json">
+  ["cd Documents","mkdir Diplom\\Manbalar","cd Diplom","copy ..\\..\\Downloads\\*.pdf Manbalar","dir Manbalar"]
+  </script></div>
+
+  <div class="w-match" data-title="2. Buyruq va natija"><script type="application/json">
+  [["cd ..","Bir pog‘ona yuqoridagi papkaga o‘tadi"],["cd \\","Diskning ildiziga o‘tadi"],["dir /s /b","Barcha ichki papkalardagi fayllarning to‘liq yo‘llari"],["dir /o:-s","Eng katta fayllar tepada"],["del /s *.tmp","Ichki papkalardagi .tmp lar ham o‘chadi"],["rmdir /s /q Eski","Papka ichidagilari bilan so‘ramasdan o‘chadi"],["ren *.txt *.bak","Barcha .txt larning kengaytmasi .bak bo‘ladi"]]
+  </script></div>
+
+  <div class="w-py" data-title="3. cd yo‘l hisoblagichi" data-desc="Birinchi qatorda joriy papka (masalan C:\Users\Talaba), ikkinchi qatorda n, keyin n ta cd argumenti (qo‘shtirnoqda bo‘lishi mumkin). Har biri ketma-ket bajarilgach yangi joriy papkani chiqaring. Qoidalar: «X:\…» — absolyut (diskni ham almashtiradi), «\…» — joriy diskning ildizidan, «..» — yuqoriga (ildizdan yuqoriga chiqilmaydi), «.» — o‘zgarishsiz. Ildiz «C:\» ko‘rinishida yoziladi. Papkalar mavjudligini tekshirish shart emas." data-stdin="C:\Users\Talaba\n4\nDocuments\n..\Downloads\n\Windows\System32\n..\..\..">
+  <script type="text/plain" class="kod">
+joriy = input()
+n = int(input())
+for _ in range(n):
+    arg = input().strip().strip('"')
+  </script>
+  <script type="application/json" class="testlar">[{"in":"C:\\Users\\Talaba\n4\nDocuments\n..\\Downloads\n\\Windows\\System32\n..\\..\\..","out":"C:\\Users\\Talaba\\Documents\nC:\\Users\\Talaba\\Downloads\nC:\\Windows\\System32\nC:\\","nom":"asosiy"},{"in":"C:\\\n2\n..\n\"Program Files\"","out":"C:\\\nC:\\Program Files","nom":"ildiz va qo‘shtirnoq"},{"in":"C:\\Users\n3\nD:\\Zaxira\\2025\n.\n..\\Oyinlar","out":"D:\\Zaxira\\2025\nD:\\Zaxira\\2025\nD:\\Zaxira\\Oyinlar","nom":"boshqa disk"},{"in":"C:\\A\\B\n1\n.\\C\\..\\D","out":"C:\\A\\B\\D","nom":"aralash"}]</script>
+  <script type="text/plain" class="yechim">
+joriy = input()
+disk = joriy[:2]
+qism = [p for p in joriy[3:].split("\\") if p]
+n = int(input())
+for _ in range(n):
+    arg = input().strip().strip('"')
+    if len(arg) >= 2 and arg[1] == ":":
+        disk = arg[:2].upper()
+        arg = arg[2:]
+        qism = []
+    if arg.startswith("\\"):
+        qism = []
+    for p in arg.split("\\"):
+        if p == "" or p == ".":
+            continue
+        if p == "..":
+            if qism:
+                qism.pop()
+        else:
+            qism.append(p)
+    print(disk + "\\" + "\\".join(qism))
+  </script></div>
+
+  <div class="w-py" data-title="4. Shablon belgilar (* va ?)" data-desc="Birinchi qatorda shablon, ikkinchisida n, keyin n ta fayl nomi. Shablonga mos nomlarni kiritish tartibida chiqaring; hech biri mos kelmasa — «File Not Found». Qoidalar: harf katta-kichikligi farqlanmaydi, * — istalgan (bo‘sh ham) belgilar ketma-ketligi, ? — aynan bitta belgi, «*.*» — Cmd’dagidek hamma narsa (kengaytmasiz nomlar ham). fnmatch ishlatmang — algoritmni o‘zingiz yozing." data-stdin="*.pdf\n4\ndars1.pdf\nDars2.PDF\nrasm1.jpg\neski.pdf.bak">
+  <script type="text/plain" class="kod">
+shablon = input()
+n = int(input())
+nomlar = [input() for _ in range(n)]
+
+def mos(sh, nom):
+    # sh va nom ni belgilab-belgilab solishtiring (rekursiya yoki dinamik dasturlash)
+    return False
+  </script>
+  <script type="application/json" class="testlar">[{"in":"*.pdf\n4\ndars1.pdf\nDars2.PDF\nrasm1.jpg\neski.pdf.bak","out":"dars1.pdf\nDars2.PDF","nom":"*.pdf"},{"in":"rasm?.*\n4\nrasm1.jpg\nrasm2.png\nrasm10.jpg\nRasm.txt","out":"rasm1.jpg\nrasm2.png","nom":"? — bitta belgi"},{"in":"*.*\n2\nREADME\na.txt","out":"README\na.txt","nom":"*.* — hammasi"},{"in":"*.exe\n2\nsetup.msi\nexe.txt","out":"File Not Found"},{"in":"*a*b\n3\nab\nxaYb\nba","out":"ab\nxaYb","nom":"bir nechta yulduzcha"}]</script>
+  <script type="text/plain" class="yechim">
+shablon = input()
+n = int(input())
+nomlar = [input() for _ in range(n)]
+
+def mos(sh, nom):
+    sh, nom = sh.lower(), nom.lower()
+    if sh == "*.*":
+        return True
+    dp = [[False] * (len(nom) + 1) for _ in range(len(sh) + 1)]
+    dp[0][0] = True
+    for i in range(1, len(sh) + 1):
+        if sh[i - 1] == "*":
+            dp[i][0] = dp[i - 1][0]
+    for i in range(1, len(sh) + 1):
+        for j in range(1, len(nom) + 1):
+            if sh[i - 1] == "*":
+                dp[i][j] = dp[i - 1][j] or dp[i][j - 1]
+            elif sh[i - 1] == "?" or sh[i - 1] == nom[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1]
+    return dp[len(sh)][len(nom)]
+
+topildi = [s for s in nomlar if mos(shablon, s)]
+print("\n".join(topildi) if topildi else "File Not Found")
+  </script></div>
+
+  <div class="w-py" data-title="5. Mini-Cmd: mkdir, cd, dir" data-desc="Bo‘sh C:\ diskidan boshlanadi. Har qatorda buyruq, «exit» gacha. mkdir NOM — joriy papkada papka (bor bo‘lsa: «A subdirectory or file NOM already exists.»); cd NOM, cd .., cd \ — o‘tish (topilmasa: «The system cannot find the path specified.»); yolg‘iz cd — joriy yo‘lni chiqaradi; dir — joriy papkadagi papkalarni alifbo tartibida (harf farqlanmaydi) «&lt;DIR&gt; Nom» ko‘rinishida, bo‘sh bo‘lsa «File Not Found». Nomlarni solishtirishda harf farqlanmaydi, lekin ko‘rsatishda yaratilgandagi yozuv saqlanadi." data-stdin="mkdir Users\ncd users\nmkdir Talaba\nmkdir Public\ndir\ncd\nexit">
+  <script type="text/plain" class="kod">
+ildiz = {"nom": "C:", "bola": {}, "ota": None}
+joriy = ildiz
+while True:
+    satr = input().strip()
+    if satr == "exit":
+        break
+  </script>
+  <script type="application/json" class="testlar">[{"in":"mkdir Users\ncd users\nmkdir Talaba\nmkdir Public\ndir\ncd\nexit","out":"<DIR> Public\n<DIR> Talaba\nC:\\Users","nom":"asosiy"},{"in":"dir\nmkdir A\nmkdir a\ncd B\ncd \\\ncd ..\ncd\nexit","out":"File Not Found\nA subdirectory or file a already exists.\nThe system cannot find the path specified.\nC:\\","nom":"xatolar va ildiz"},{"in":"mkdir Kurs\ncd Kurs\nmkdir 2026\ncd 2026\nmkdir Kuz\ncd ..\ncd ..\ncd kurs\ncd 2026\ncd KUZ\ncd\nexit","out":"C:\\Kurs\\2026\\Kuz","nom":"chuqur yo‘l"}]</script>
+  <script type="text/plain" class="yechim">
+ildiz = {"nom": "C:", "bola": {}, "ota": None}
+joriy = ildiz
+
+def yol(p):
+    qism = []
+    while p["ota"] is not None:
+        qism.append(p["nom"])
+        p = p["ota"]
+    return "C:\\" + "\\".join(reversed(qism))
+
+while True:
+    satr = input().strip()
+    if satr == "exit":
+        break
+    soz = satr.split(maxsplit=1)
+    b = soz[0].lower()
+    arg = soz[1] if len(soz) > 1 else ""
+    if b == "mkdir":
+        if arg.lower() in joriy["bola"]:
+            print(f"A subdirectory or file {arg} already exists.")
+        else:
+            joriy["bola"][arg.lower()] = {"nom": arg, "bola": {}, "ota": joriy}
+    elif b == "cd":
+        if arg == "":
+            print(yol(joriy))
+        elif arg == "..":
+            if joriy["ota"] is not None:
+                joriy = joriy["ota"]
+        elif arg == "\\":
+            joriy = ildiz
+        elif arg.lower() in joriy["bola"]:
+            joriy = joriy["bola"][arg.lower()]
+        else:
+            print("The system cannot find the path specified.")
+    elif b == "dir":
+        nomlar = sorted((p["nom"] for p in joriy["bola"].values()), key=str.lower)
+        if nomlar:
+            for nom in nomlar:
+                print("<DIR>", nom)
+        else:
+            print("File Not Found")
+  </script></div>
+
+  <div class="w-py" data-title="6. del oldidan hisob-kitob" data-desc="Birinchi qatorda shablon (faqat «*.ext» ko‘rinishida), ikkinchisida n, keyin n ta qator «nom hajm_bayt». Shablonga mos fayllar soni va jami hajmini «N ta fayl, X bayt bo‘shaydi» ko‘rinishida chiqaring; hajmni KB ga ham aylantiring: ikkinchi qatorda «≈ Y KB» (Y = X / 1024, 1 xona aniqlikda). Kengaytmada harf farqlanmaydi." data-stdin="*.tmp\n5\nsetup.tmp 4096\ncache.TMP 12288\nrasm1.jpg 204800\neski.tmp 2048\ntmp.txt 100">
+  <script type="text/plain" class="kod">
+shablon = input()
+n = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"*.tmp\n5\nsetup.tmp 4096\ncache.TMP 12288\nrasm1.jpg 204800\neski.tmp 2048\ntmp.txt 100","out":"3 ta fayl, 18432 bayt bo‘shaydi\n≈ 18.0 KB"},{"in":"*.log\n2\na.txt 10\nb.doc 20","out":"0 ta fayl, 0 bayt bo‘shaydi\n≈ 0.0 KB","nom":"hech narsa topilmadi"},{"in":"*.log\n3\nsys.log 1000\nApp.LOG 536\nlog.txt 5","out":"2 ta fayl, 1536 bayt bo‘shaydi\n≈ 1.5 KB"}]</script>
+  <script type="text/plain" class="yechim">
+shablon = input()
+kengaytma = shablon[1:].lower()
+n = int(input())
+soni = 0
+jami = 0
+for _ in range(n):
+    nom, hajm = input().split()
+    if nom.lower().endswith(kengaytma):
+        soni += 1
+        jami += int(hajm)
+print(f"{soni} ta fayl, {jami} bayt bo‘shaydi")
+print(f"≈ {jami / 1024:.1f} KB")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Cmd javobi / oqibat</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td><code>cd..</code> o‘rniga <code>cd ...</code> yoki <code>cd../</code></td><td><code>The system cannot find the path specified.</code></td><td><code>cd ..</code> (Cmd <code>cd..</code> ni ham tushunadi)</td></tr>
+    <tr><td>Teskari chiziq o‘rniga oddiy: <code>C:/Users</code></td><td>Ko‘p buyruqlar <code>/</code> ni kalit deb tushunadi</td><td>Windows’da yo‘l ajratuvchisi — <code>\</code></td></tr>
+    <tr><td><code>cd D:\Zaxira</code> dan keyin «o‘tmadi»</td><td>Taklif C: da qoladi</td><td><code>cd /d D:\Zaxira</code> yoki avval <code>D:</code></td></tr>
+    <tr><td>Papkani <code>del</code> bilan o‘chirishga urinish</td><td>Ichidagi fayllar o‘chadi, papka qoladi</td><td><code>rmdir</code> (ichidagilari bilan — <code>/s</code>)</td></tr>
+    <tr><td><code>ren</code> da yangi nomga yo‘l yozish: <code>ren a.txt D:\b.txt</code></td><td><code>The syntax of the command is incorrect.</code></td><td>Boshqa joyga — <code>move</code></td></tr>
+    <tr><td><code>del *.*</code> ni noto‘g‘ri papkada bajarish</td><td>Kerakli fayllar <b>qaytarib bo‘lmas</b> o‘chadi</td><td>Avval <code>cd</code> va <code>dir</code> bilan joyni tekshiring</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: fayllar bilan ishlaydigan mini-Cmd</h3>
+    <p>5-topshiriqdagi interpretatorni kengaytiring. Endi papkada fayllar ham bor. Buyruqlar (<code>exit</code> gacha): <code>mkdir</code>, <code>cd</code> (5-topshiriqdagidek); <code>echo MATN &gt; NOM</code> — fayl yaratadi yoki ustidan yozadi (matn va nomning chetidagi probellar olib tashlanadi); <code>type NOM</code> — fayl matnini chiqaradi; <code>copy NOM PAPKA</code> — joriy papkadagi faylni ichki papkaga nusxalaydi va <code>        1 file(s) copied.</code> (8 ta probel) chiqaradi; <code>del SHABLON</code> — joriy papkadagi mos fayllarni o‘chiradi (4-topshiriqdagi shablon qoidalari), hech biri topilmasa <code>Could Not Find SHABLON</code>; <code>dir</code> — papkalar <code>&lt;DIR&gt; Nom</code>, fayllar <code>&lt;FILE&gt; nom</code>, hammasi birga alifbo tartibida, bo‘sh bo‘lsa <code>File Not Found</code>. Xatolar: fayl topilmasa — <code>The system cannot find the file specified.</code>, papka topilmasa — <code>The system cannot find the path specified.</code> <span class="xp">+70 XP</span></p>
+    <div class="w-py" data-title="Fayl menejeri mini-Cmd" data-stdin="mkdir Hisobot\necho Laboratoriya 6 > reja.txt\necho temp > a.tmp\ncopy reja.txt Hisobot\ndel *.tmp\ndir\ncd Hisobot\ntype reja.txt\nexit" data-rows="24">
+    <script type="text/plain" class="kod">
+ildiz = {"nom": "C:", "bola": {}, "ota": None, "fayl": False}
+joriy = ildiz
+while True:
+    satr = input().strip()
+    if satr == "exit":
+        break
+    </script>
+    <script type="application/json" class="testlar">[{"in":"mkdir Hisobot\necho Laboratoriya 6 > reja.txt\necho temp > a.tmp\ncopy reja.txt Hisobot\ndel *.tmp\ndir\ncd Hisobot\ntype reja.txt\nexit","out":"        1 file(s) copied.\n<DIR> Hisobot\n<FILE> reja.txt\nLaboratoriya 6","nom":"asosiy"},{"in":"type yoq.txt\ncopy yoq.txt A\necho x > b.txt\ncopy b.txt Yoq\ndel *.pdf\ndir\nexit","out":"The system cannot find the file specified.\nThe system cannot find the file specified.\nThe system cannot find the path specified.\nCould Not Find *.pdf\n<FILE> b.txt","nom":"xatolar"},{"in":"echo 1 > s.txt\necho 2 > S.TXT\ntype s.txt\ndel *.*\ndir\nexit","out":"2\nFile Not Found","nom":"ustidan yozish va *.*"},{"in":"mkdir b\necho z > A.txt\necho y > c.log\ndel ?.txt\ndir\nexit","out":"<DIR> b\n<FILE> c.log","nom":"? shablon va saralash"}]</script>
+    <script type="text/plain" class="yechim">
+ildiz = {"nom": "C:", "bola": {}, "ota": None, "fayl": False}
+joriy = ildiz
+
+def mos(sh, nom):
+    sh, nom = sh.lower(), nom.lower()
+    if sh == "*.*":
+        return True
+    dp = [[False] * (len(nom) + 1) for _ in range(len(sh) + 1)]
+    dp[0][0] = True
+    for i in range(1, len(sh) + 1):
+        if sh[i - 1] == "*":
+            dp[i][0] = dp[i - 1][0]
+    for i in range(1, len(sh) + 1):
+        for j in range(1, len(nom) + 1):
+            if sh[i - 1] == "*":
+                dp[i][j] = dp[i - 1][j] or dp[i][j - 1]
+            elif sh[i - 1] == "?" or sh[i - 1] == nom[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1]
+    return dp[len(sh)][len(nom)]
+
+def yol(p):
+    qism = []
+    while p["ota"] is not None:
+        qism.append(p["nom"])
+        p = p["ota"]
+    return "C:\\" + "\\".join(reversed(qism))
+
+while True:
+    satr = input().strip()
+    if satr == "exit":
+        break
+    soz = satr.split(maxsplit=1)
+    b = soz[0].lower()
+    arg = soz[1] if len(soz) > 1 else ""
+    bola = joriy["bola"]
+    if b == "mkdir":
+        if arg.lower() in bola:
+            print(f"A subdirectory or file {arg} already exists.")
+        else:
+            bola[arg.lower()] = {"nom": arg, "bola": {}, "ota": joriy, "fayl": False}
+    elif b == "cd":
+        if arg == "":
+            print(yol(joriy))
+        elif arg == "..":
+            if joriy["ota"] is not None:
+                joriy = joriy["ota"]
+        elif arg == "\\":
+            joriy = ildiz
+        elif arg.lower() in bola and not bola[arg.lower()]["fayl"]:
+            joriy = bola[arg.lower()]
+        else:
+            print("The system cannot find the path specified.")
+    elif b == "echo" and ">" in arg:
+        matn, nom = arg.split(">", 1)
+        matn, nom = matn.strip(), nom.strip()
+        eski = bola.get(nom.lower())
+        bola[nom.lower()] = {"nom": eski["nom"] if eski else nom, "matn": matn, "fayl": True}
+    elif b == "type":
+        f = bola.get(arg.lower())
+        print(f["matn"] if f and f["fayl"] else "The system cannot find the file specified.")
+    elif b == "copy":
+        nom, papka = arg.split()
+        f = bola.get(nom.lower())
+        p = bola.get(papka.lower())
+        if not f or not f["fayl"]:
+            print("The system cannot find the file specified.")
+        elif not p or p["fayl"]:
+            print("The system cannot find the path specified.")
+        else:
+            p["bola"][nom.lower()] = dict(f)
+            print("        1 file(s) copied.")
+    elif b == "del":
+        ochir = [k for k, v in bola.items() if v["fayl"] and mos(arg, v["nom"])]
+        if not ochir:
+            print("Could Not Find", arg)
+        for k in ochir:
+            del bola[k]
+    elif b == "dir":
+        elementlar = sorted(bola.values(), key=lambda v: v["nom"].lower())
+        if not elementlar:
+            print("File Not Found")
+        for v in elementlar:
+            print(("<FILE> " if v["fayl"] else "<DIR> ") + v["nom"])
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"Joriy papka <code>C:\\Users\\Talaba\\Documents</code>. <code>cd ..\\Downloads</code> dan keyin qayerdasiz?","o":["C:\\Users\\Talaba\\Downloads","C:\\Users\\Downloads","C:\\Downloads","C:\\Users\\Talaba\\Documents\\Downloads"],"a":0,"e":".. — Talaba ga chiqadi, keyin Downloads ga kiradi."},
+   {"q":"Barcha .jpg fayllarni Rasmlar papkasiga <b>nusxalash</b> buyrug‘i?","o":["copy *.jpg Rasmlar","move *.jpg Rasmlar","copy jpg Rasmlar","dir *.jpg &gt; Rasmlar"],"a":0,"e":"move ko‘chiradi (asl joyidan yo‘qoladi), copy esa nusxa oladi."},
+   {"q":"Ichida fayllar bo‘lgan Eski papkasini o‘chirish uchun?","o":["rmdir /s Eski","del Eski","rmdir Eski","erase /papka Eski"],"a":0,"e":"/s — ichidagilari bilan; so‘ramasligi uchun /q ham qo‘shiladi."},
+   {"q":"<code>dir /b /s *.docx</code> nima chiqaradi?","o":["Joriy va ichki papkalardagi barcha .docx fayllarning to‘liq yo‘llari","Faqat joriy papkadagi .docx lar sarlavha bilan","Barcha papkalar ro‘yxati","Xato"],"a":0,"e":"/s — ichki papkalar, /b — faqat nomlar (bunda to‘liq yo‘l bilan)."},
+   {"q":"<code>del</code> bilan o‘chirilgan faylni qayerdan tiklash mumkin?","o":["Oddiy usulda tiklab bo‘lmaydi — u Savatga tushmaydi","Savatdan (Recycle Bin)","C:\\Windows\\Temp dan","dir /a buyrug‘i bilan"],"a":0,"e":"Shuning uchun o‘chirishdan oldin dir bilan tekshirish shart."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Absolyut va nisbiy yo‘lning farqi nima? Misol keltiring.</summary><p>Absolyut yo‘l disk harfidan boshlanadi va hamma joydan bir xil: <code>C:\Users\Talaba\Documents</code>. Nisbiy yo‘l joriy papkadan hisoblanadi: <code>..\Downloads</code>.</p></details>
+    <details class="qa"><summary>«.» va «..» nimani bildiradi?</summary><p>«.» — joriy papka, «..» — ota (bir pog‘ona yuqoridagi) papka.</p></details>
+    <details class="qa"><summary>Boshqa diskdagi papkaga qanday o‘tiladi?</summary><p>Avval disk harfi (<code>D:</code>), keyin <code>cd</code>; yoki bir yo‘la <code>cd /d D:\Zaxira</code>.</p></details>
+    <details class="qa"><summary>dir ning /s, /b, /a, /w, /o kalitlarini tushuntiring.</summary><p>/s — ichki papkalar bilan; /b — faqat nomlar; /a — yashirin fayllar ham; /w — keng format; /o — saralash (n — nom, s — hajm, d — sana, «-» — teskari).</p></details>
+    <details class="qa"><summary>Shablon belgilar * va ? qanday ishlaydi?</summary><p>* — istalgan sondagi belgilar, ? — bitta belgi. <code>*.pdf</code> — barcha PDF, <code>rasm?.jpg</code> — rasm1.jpg, rasmA.jpg kabi.</p></details>
+    <details class="qa"><summary>copy va move ning farqi nimada?</summary><p>copy nusxa yaratadi (asl fayl joyida qoladi), move faylni ko‘chiradi (asl joyidan yo‘qoladi); move papkalarni ham ko‘chira/qayta nomlay oladi.</p></details>
+    <details class="qa"><summary>del va rmdir ning farqi nimada? Qaysi kalitlari xavfli?</summary><p>del — fayllarni, rmdir — papkalarni o‘chiradi. <code>del /s /q</code> va <code>rmdir /s /q</code> so‘ramasdan ko‘p narsani o‘chiradi — ehtiyot bo‘lish kerak.</p></details>
+    <details class="qa"><summary>Papka nomida qaysi belgilar va nomlar taqiqlangan?</summary><p>Belgilar: \ / : * ? " &lt; &gt; |. Band qilingan nomlar: CON, PRN, AUX, NUL, COM1–COM9, LPT1–LPT9.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Fayl tizimlari»</b> (6 soat). Variantingizdagi tuzilmani faqat Cmd buyruqlari bilan yarating, kerakli fayllarni nusxalang/ko‘chiring va <code>tree /f &gt; tuzilma.txt</code> bilan natijani saqlang. Hisobotda har bir buyruq nima uchun ishlatilganini izohlang va yo‘llarning qaysi biri absolyut, qaysi biri nisbiy ekanini belgilang.</p>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Talaba portfeli: Portfel\\{Fanlar\\{OT,Algoritmlar},Sertifikatlar,Rezyume}; har fanga konspekt.txt yarating","Fotoarxiv: Rasmlar\\{2025\\{Yoz,Kuz},2026\\{Qish,Bahor}}; *.jpg larni yillar bo‘yicha ajrating","Kurs loyihasi: Loyiha\\{src,docs,tests,build}; build ni oxirida rmdir /s bilan tozalang","Musiqa kutubxonasi: Musiqa\\{Ozbek,Klassika,Pop}; *.mp3 larni ko‘chiring, *.tmp larni o‘chiring","Kafedra hujjatlari: Kafedra\\{Buyruqlar,Hisobotlar\\{2025,2026},Rejalar}","O‘yin modlari: Oyin\\{Mods\\{Aktiv,Ochirilgan},Saves,Logs}; logs dagi *.log larni del /s bilan tozalang","Startap: Startap\\{Marketing,Moliya,Texnik\\{Backend,Frontend}}; har birida README.txt","Diplom ishi: Diplom\\{Boblar\\{1-bob,2-bob,3-bob},Adabiyotlar,Ilovalar}","Sport klubi: Klub\\{Azolar,Jadval,Natijalar\\{2025,2026}}; natijalarni copy a+b bilan birlashtiring","Blog: Blog\\{Postlar\\{Qoralama,Chop_etilgan},Rasmlar}; qoralamani move bilan chop etilganga o‘tkazing","Zaxira tizimi: D:\\Zaxira\\{Hujjatlar,Rasmlar} ga C: dagi fayllarni nusxalang, ren bilan sanani qo‘shing","Dasturlash kursi: Kurs\\{Hafta1..Hafta4} (4 ta papka bir buyruqda), har haftaga vazifa.txt"]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Tuzilma to‘liq va faqat Cmd buyruqlari bilan yaratilgan (tuzilma.txt)</td><td>2</td></tr>
+    <tr><td>copy/move/ren/del to‘g‘ri, shablonlardan foydalanilgan</td><td>1</td></tr>
+    <tr><td>Absolyut va nisbiy yo‘llar to‘g‘ri belgilangan va izohlangan</td><td>1</td></tr>
+    <tr><td>Xavfsizlik qoidalariga rioya qilingan (avval dir, keyin del), xulosa</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Yo‘llar</b>Absolyut — disk harfidan, nisbiy — joriy papkadan; . va .. ; ajratuvchi — \.</div>
+    <div><b>cd</b>Papkalar bo‘ylab yurish; boshqa disk — D: yoki cd /d.</div>
+    <div><b>dir</b>Tarkib; /a /b /s /w /o kalitlari; shablon bilan filtr.</div>
+    <div><b>mkdir</b>Bir yo‘la bir nechta va ichma-ich papkalar; taqiqlangan belgilar va nomlar.</div>
+    <div><b>copy</b>Fayl va guruh nusxalari, a+b birlashtirish, /y — so‘ramasdan.</div>
+    <div><b>del</b>Fayllarni qaytarib bo‘lmas o‘chirish; papka — rmdir, /s /q — xavfli.</div>
+    <div><b>ren, move, type, tree</b>Qayta nomlash, ko‘chirish, mazmun va daraxtni ko‘rish.</div>
+  </div>
+</section>

@@ -1,0 +1,911 @@
+<!--meta
+{
+  "lead": "Noutbukingizda 8 GB operativ xotira bor, lekin bir vaqtning o‘zida Chrome’da 30 ta tab, Telegram, VS Code va o‘yin ochiq turibdi — ularning «ishtahasi» yig‘indisi 8 GB dan ancha ko‘p. Qanday qilib hamma narsa sig‘adi va nega dasturlar bir-birining xotirasini buzib qo‘ymaydi? Bu darsda operatsion tizimning eng nozik xizmatlaridan biri — <b>xotira boshqaruvi</b>ni o‘rganasiz: fizik va virtual xotira, segmentatsiya, sahifalash (paging), TLB va sahifa almashtirish algoritmlari (FIFO, LRU, Optimal). Har bir mexanizmni shu sahifadagi simulyatorlarda o‘z qo‘lingiz bilan «aylantirib» ko‘rasiz.",
+  "goals": [
+    "fizik va virtual (mantiqiy) manzil, manzil maydoni va MMU tushunchalarini farqlay olasiz",
+    "xotira iyerarxiyasi va uzluksiz taqsimlashdagi ichki va tashqi fragmentatsiyani tushuntira olasiz",
+    "segment jadvali (base, limit) yordamida mantiqiy manzilni fizik manzilga aylantira olasiz va segmentation fault sababini ayta olasiz",
+    "sahifa raqami va siljishni ajratib, sahifa jadvali orqali fizik manzilni hisoblay olasiz",
+    "TLB, page fault, swap va talab bo‘yicha sahifalash (demand paging) qanday ishlashini tushuntira olasiz",
+    "FIFO, LRU va Optimal algoritmlarida page fault sonini qo‘lda va Python dasturida hisoblay olasiz",
+    "Belady anomaliyasi va thrashing hodisalarini misol bilan izohlay olasiz"
+  ],
+  "z": "Har bir baytning manzili bor",
+  "pyto": "Shahar merining sirlaridan biri: har bir dastur o‘zini butun shaharning yagona egasi deb o‘ylaydi — chunki unga <b>virtual xarita</b> berilgan. Haqiqiy uylar (RAM ramkalari) esa mer qo‘lida. Simulyatorlarda bemalol tajriba qiling: <b>Qayta boshlash</b> tugmasi hammasini joyiga qaytaradi."
+}
+-->
+<div class="hook"><b class="q">8 GB ga 12 GB qanday sig‘adi?</b><p>Task Manager’ni oching: Chrome 3 GB, o‘yin 4 GB, Telegram 600 MB, VS Code 1 GB, yana o‘nlab xizmatlar… Yig‘indi fizik xotiradan katta, lekin kompyuter ishlayapti. Bundan tashqari, Chrome’ning har bir tabi o‘z xotirasida <b>0x00400000</b> kabi bir xil manzillardan foydalanishi mumkin — va ular bir-biriga xalaqit bermaydi. Bu «sehr» emas: protsessor ichidagi kichik qurilma (MMU) va operatsion tizim har bir dastur uchun <b>alohida virtual xarita</b> yuritadi, kerak bo‘lmagan qismlarni esa vaqtincha diskka chiqarib turadi. Bugun shu xaritaning qanday chizilishini o‘rganamiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <p class="lead-p">Avval atamaning ma’nosini o‘zingiz eslab ko‘ring, keyin kartani bosib tekshiring.</p>
+  <div class="w-flip" data-title="10 ta asosiy atama"><script type="application/json">
+  [
+   {"t":"Fizik xotira (physical memory)","d":"Haqiqiy operativ xotira (RAM) mikrosxemalari. Har bir baytning <b>fizik manzili</b> bor: 0 dan RAM hajmigacha."},
+   {"t":"Virtual xotira (virtual memory)","d":"Har bir jarayonga beriladigan «xayoliy» manzil maydoni. U RAM va diskdagi swap hisobiga fizik xotiradan katta bo‘lishi mumkin."},
+   {"t":"Mantiqiy (virtual) manzil","d":"Dastur ishlatadigan manzil: <code>0x00401A2C</code>. Protsessor uni MMU orqali fizik manzilga aylantiradi."},
+   {"t":"MMU (Memory Management Unit)","d":"Protsessor ichidagi apparat qurilma: har bir xotiraga murojaatda mantiqiy manzilni fizik manzilga tarjima qiladi va ruxsatlarni tekshiradi."},
+   {"t":"Segment","d":"Dasturning mantiqiy qismi: kod, ma’lumotlar, stek, heap. Har bir segment o‘z boshlang‘ich manzili (base) va uzunligi (limit) bilan tavsiflanadi."},
+   {"t":"Sahifa (page) va ramka (frame)","d":"Virtual xotira teng o‘lchamli bo‘laklar — <b>sahifalar</b>ga, RAM esa xuddi shu o‘lchamdagi <b>ramkalar</b>ga bo‘linadi. Odatda 4 KiB."},
+   {"t":"Sahifa jadvali (page table)","d":"Har bir jarayon uchun «sahifa raqami → ramka raqami» xaritasi; har bir yozuvda valid (present), dirty, ruxsat bitlari bor."},
+   {"t":"TLB (Translation Lookaside Buffer)","d":"MMU ichidagi kichik va juda tez kesh: oxirgi tarjimalarni eslab qoladi, sahifa jadvaliga har safar murojaat qilmaslik uchun."},
+   {"t":"Page fault (sahifa xatosi)","d":"Kerakli sahifa RAM’da yo‘qligi haqidagi uzilish. OT sahifani diskdan yuklaydi, kerak bo‘lsa boshqa sahifani chiqarib yuboradi."},
+   {"t":"Swap (almashtirish sohasi)","d":"Diskdagi maxsus joy (Linux’da swap bo‘limi yoki fayli, Windows’da <code>pagefile.sys</code>): RAM’dan chiqarilgan sahifalar shu yerda saqlanadi."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Fizik va virtual xotira" data-sub="7.1-mavzu">
+  <h2>Fizik va virtual xotira haqida tushuncha</h2>
+  <p class="lead-p">Protsessor faqat operativ xotiradagi ma’lumot bilan bevosita ishlay oladi. Lekin RAM cheklangan, unga bir vaqtda ko‘plab jarayonlar da’vogar. Operatsion tizimning <b>xotira boshqaruvchisi</b> (memory manager) — shaharning yer ajratish bo‘limi: kimga qancha «uchastka» berish, qachon qaytarib olish va hech kim qo‘shnisining hovlisiga kirmasligini nazorat qiladi.</p>
+
+  <h3>Xotira iyerarxiyasi: tez va kichikdan sekin va kattagacha</h3>
+  <p>Kompyuterdagi xotira turlari bir-biridan tezlik, hajm va narx bo‘yicha keskin farq qiladi. Shuning uchun ular <b>piramida</b> shaklida tashkil etiladi: yuqoridagisi tezroq, lekin kichikroq va qimmatroq.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 260" role="img" aria-label="Xotira iyerarxiyasi piramidasi">
+      <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
+        <polygon points="320,14 370,64 270,64" fill="#FB923C" fill-opacity=".85"/>
+        <text x="320" y="56" fill="#0F172A" font-weight="700">Registr</text>
+        <polygon points="270,68 370,68 410,108 230,108" fill="#FBBF24" fill-opacity=".8"/>
+        <text x="320" y="94" fill="#0F172A" font-weight="700">Kesh L1/L2/L3</text>
+        <polygon points="230,112 410,112 460,158 180,158" fill="#4ADE80" fill-opacity=".75"/>
+        <text x="320" y="140" fill="#0F172A" font-weight="700">Operativ xotira (RAM)</text>
+        <polygon points="180,162 460,162 510,208 130,208" fill="#60A5FA" fill-opacity=".75"/>
+        <text x="320" y="190" fill="#0F172A" font-weight="700">SSD / HDD (swap, fayllar)</text>
+        <polygon points="130,212 510,212 560,252 80,252" fill="#A78BFA" fill-opacity=".7"/>
+        <text x="320" y="237" fill="#0F172A" font-weight="700">Tarmoq, bulut, arxiv</text>
+      </g>
+      <g font-family="Nunito Sans, sans-serif" font-size="12" fill="#7885A0">
+        <text x="20" y="40">tezroq</text><text x="20" y="56">qimmatroq</text>
+        <line x1="40" y1="70" x2="40" y2="230" stroke="#7885A0" stroke-width="2" marker-end="url(#m07ar)"/>
+        <text x="20" y="250">kattaroq</text>
+        <text x="575" y="56">~1 ns</text><text x="575" y="96">1–40 ns</text><text x="575" y="140">~60–100 ns</text><text x="580" y="190">0,02–10 ms</text>
+      </g>
+      <defs><marker id="m07ar" viewBox="0 0 10 10" refX="5" refY="9" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,0 L5,10 z" fill="#7885A0"/></marker></defs>
+    </svg>
+    <figcaption><b>7.1-rasm.</b> Xotira iyerarxiyasi. Raqamlar taxminiy tartibni bildiradi: RAM keshdan o‘nlab marta, disk esa RAM’dan ming-yuz ming marta sekinroq.</figcaption>
+  </figure>
+  <div class="callout info"><span class="ct">Hayotiy o‘xshatish</span><p>Registr — qo‘lingizdagi ruchka, kesh — stol ustidagi daftar, RAM — xonadagi javon, disk — universitet kutubxonasi. Kutubxonadan kitob olib kelish uzoq, shuning uchun kerakli kitoblarni oldindan javonga qo‘yib qo‘yasiz. OT ham xuddi shunday: kerakli ma’lumotni diskdan RAM’ga oldindan olib keladi.</p></div>
+
+  <h3>Mantiqiy va fizik manzil</h3>
+  <p>Dastur kompilyatsiya qilinganda u qaysi fizik manzilga yuklanishini bilmaydi. Shuning uchun dastur <b>mantiqiy (virtual) manzillar</b> bilan ishlaydi, ular esa har bir murojaatda apparat darajasida <b>fizik manzil</b>ga tarjima qilinadi.</p>
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Mantiqiy manzil</strong> — protsessor (dastur) hosil qiladigan manzil. <strong>Fizik manzil</strong> — xotira mikrosxemasiga yuboriladigan haqiqiy manzil. Jarayonning barcha mantiqiy manzillari to‘plami <strong>mantiqiy manzil maydoni</strong> (address space) deyiladi; tarjimani <strong>MMU</strong> bajaradi.</p></div>
+  <figure class="fig">
+    <svg viewBox="0 0 640 150" role="img" aria-label="MMU orqali manzil tarjimasi">
+      <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
+        <rect x="16" y="45" width="120" height="60" rx="12" fill="#FB923C" fill-opacity=".18" stroke="#FB923C" stroke-width="2"/>
+        <text x="76" y="72" fill="#FB923C" font-weight="700">CPU</text><text x="76" y="92" fill="#7885A0" font-size="11">dastur</text>
+        <line x1="136" y1="75" x2="236" y2="75" stroke="#7885A0" stroke-width="2" marker-end="url(#m07ar2)"/>
+        <text x="186" y="64" fill="#7885A0" font-size="11">mantiqiy: 346</text>
+        <rect x="240" y="30" width="160" height="90" rx="12" fill="#4ADE80" fill-opacity=".16" stroke="#4ADE80" stroke-width="2"/>
+        <text x="320" y="58" fill="#16A34A" font-weight="700">MMU</text>
+        <text x="320" y="82" fill="#7885A0" font-size="12">346 &lt; limit?</text>
+        <text x="320" y="102" fill="#7885A0" font-size="12">+ base (14000)</text>
+        <line x1="400" y1="75" x2="500" y2="75" stroke="#7885A0" stroke-width="2" marker-end="url(#m07ar2)"/>
+        <text x="450" y="64" fill="#7885A0" font-size="11">fizik: 14346</text>
+        <rect x="504" y="30" width="120" height="90" rx="12" fill="#60A5FA" fill-opacity=".16" stroke="#60A5FA" stroke-width="2"/>
+        <text x="564" y="80" fill="#2563EB" font-weight="700">RAM</text>
+        <text x="320" y="142" fill="#DC2626" font-size="12">yo‘q bo‘lsa → uzilish (trap): «manzil xatosi»</text>
+      </g>
+      <defs><marker id="m07ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7885A0"/></marker></defs>
+    </svg>
+    <figcaption><b>7.2-rasm.</b> Eng sodda MMU: <b>bazaviy (base)</b> va <b>chegara (limit)</b> registrlari. Har bir murojaat chegara bilan solishtiriladi va bazaga qo‘shiladi.</figcaption>
+  </figure>
+
+  <h3>Uzluksiz taqsimlash va fragmentatsiya</h3>
+  <p>Eng qadimgi usul — har bir jarayonga RAM’dan <b>bitta uzluksiz bo‘lak</b> berish. Bo‘sh joyni tanlashning uch strategiyasi bor: <b>First fit</b> (birinchi mos kelgan), <b>Best fit</b> (eng kichik mos kelgan), <b>Worst fit</b> (eng kattasi). Jarayonlar kelib-ketgani sari xotira «teshik»larga bo‘linib ketadi.</p>
+  <div class="table-wrap"><div class="cap">7.1-jadval. Fragmentatsiyaning ikki turi</div>
+  <table><thead><tr><th>Tur</th><th>Nima bo‘ladi?</th><th>Hayotiy misol</th><th>Yechim</th></tr></thead><tbody>
+    <tr><td><b>Tashqi</b> (external)</td><td>Bo‘sh joy yetarli, lekin u mayda bo‘laklarga sochilgan — uzluksiz katta bo‘lak yo‘q</td><td>Avtoturargohda jami 5 ta joy bo‘sh, lekin hammasi turli qatorda — avtobus sig‘maydi</td><td>Zichlash (compaction), sahifalash</td></tr>
+    <tr><td><b>Ichki</b> (internal)</td><td>Ajratilgan bo‘lak so‘ralganidan katta, ortiqcha qism behuda turadi</td><td>Velosiped uchun butun bir garaj berildi</td><td>Kichikroq bloklar (sahifa o‘lchamini tanlash)</td></tr>
+  </tbody></table></div>
+
+  <h3>Virtual xotira g‘oyasi</h3>
+  <p><b>Virtual xotira</b> — jarayonning mantiqiy xotirasini fizik xotiradan to‘liq ajratish texnikasi. Uning uchta katta foydasi bor:</p>
+  <div class="grid c3">
+    <div class="feature"><div class="ic">1</div><h4>Izolyatsiya</h4><p>Har bir jarayon o‘z manzil maydonida yashaydi: Chrome tabi Telegram’ning xotirasini o‘qiy olmaydi. Begona manzilga murojaat — darhol uzilish.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>RAM’dan katta dastur</h4><p>Dasturning hammasi emas, faqat hozir kerakli qismi RAM’da bo‘ladi; qolgani diskda (swap) kutadi.</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Ulashish</h4><p>Bir xil kutubxona (masalan, <code>libc.so</code> yoki <code>kernel32.dll</code>) kodi RAM’da bir marta turadi va ko‘p jarayonlar xaritasiga ulanadi.</p></div>
+  </div>
+  <p>Virtual xotira hajmi protsessor razryadiga bog‘liq: 32 bitli manzil 2<sup>32</sup> = 4 GiB maydonni beradi; zamonaviy x86-64 protsessorlarda virtual manzil odatda 48 bit (256 TiB), yangi avlodlarda 57 bitgacha. Fizik RAM esa 8–64 GB atrofida — farqni sahifalash va swap «yopadi».</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — Ubuntu</span></div><pre>$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           7.6Gi       4.1Gi       812Mi       356Mi       2.7Gi       3.1Gi
+Swap:          2.0Gi       512Mi       1.5Gi
+$ getconf PAGESIZE
+4096
+$ swapon --show
+NAME      TYPE  SIZE   USED PRIO
+/swap.img file    2G 512.1M   -2</pre></div>
+  <p>Windows’da xuddi shu ma’lumotni <b>Task Manager → Performance → Memory</b> oynasida ko‘rasiz: «Committed» qatori virtual xotira (RAM + <code>pagefile.sys</code>) qancha band ekanini, «In use» esa fizik RAM’ni ko‘rsatadi.</p>
+
+  <div class="w-tf" data-title="Tez tekshiruv: 7.1-mavzu"><script type="application/json">
+  [{"s":"Dastur ishlatadigan manzil har doim RAM mikrosxemasidagi haqiqiy manzil bilan bir xil.","a":false,"e":"Dastur mantiqiy (virtual) manzil bilan ishlaydi; MMU uni fizik manzilga tarjima qiladi."},
+   {"s":"Tashqi fragmentatsiyada bo‘sh joyning umumiy hajmi yetarli bo‘lsa ham, uzluksiz bo‘lak topilmasligi mumkin.","a":true,"e":"Bo‘sh joy mayda «teshik»larga sochilgan bo‘ladi."},
+   {"s":"Virtual xotira tufayli jarayon fizik RAM’dan katta manzil maydoniga ega bo‘lishi mumkin.","a":true,"e":"Ishlatilmayotgan sahifalar diskda (swap) turadi va kerak bo‘lganda yuklanadi."},
+   {"s":"Disk RAM’dan tezroq, shuning uchun swap’ni ko‘paytirish kompyuterni tezlashtiradi.","a":false,"e":"Disk (hatto SSD ham) RAM’dan ming martalab sekin. Swap’ga ko‘p tayanish tizimni sekinlashtiradi (thrashing)."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Segmentatsiya" data-sub="7.2-mavzu">
+  <h2>Xotirani segmentatsiya qilish</h2>
+  <p class="lead-p">Dasturchi dasturni bitta uzun baytlar qatori deb emas, balki <b>mantiqiy qismlar</b> to‘plami deb ko‘radi: asosiy kod, funksiyalar, global o‘zgaruvchilar, stek, heap. Segmentatsiya xotirani aynan shu ko‘rinishga moslab bo‘ladi.</p>
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Segmentatsiya</strong> — mantiqiy manzil maydonini o‘zgaruvchan uzunlikdagi segmentlarga bo‘lish usuli. Mantiqiy manzil ikki qismdan iborat: <code>&lt;segment raqami s, siljish d&gt;</code>. Har bir jarayonning <strong>segment jadvali</strong>da har bir segment uchun <b>base</b> (RAM’dagi boshlanishi) va <b>limit</b> (uzunligi) saqlanadi.</p></div>
+  <p>Tarjima qoidasi juda sodda: avval <code>d &lt; limit</code> ekani tekshiriladi, keyin <code>fizik = base + d</code>. Agar siljish limitdan katta bo‘lsa, apparat uzilish beradi — Linux’da bu mashhur <b>Segmentation fault</b> (SIGSEGV) xabariga aylanadi.</p>
+  <div class="table-wrap"><div class="cap">7.2-jadval. Namunaviy segment jadvali (Silberschatz darsligi misoli asosida)</div>
+  <table><thead><tr><th>Segment</th><th>Mazmuni</th><th>Base</th><th>Limit</th></tr></thead><tbody>
+    <tr><td>0</td><td>asosiy dastur kodi</td><td>1400</td><td>1000</td></tr>
+    <tr><td>1</td><td>funksiya (sqrt)</td><td>6300</td><td>400</td></tr>
+    <tr><td>2</td><td>stek</td><td>4300</td><td>400</td></tr>
+    <tr><td>3</td><td>global o‘zgaruvchilar</td><td>3200</td><td>1100</td></tr>
+    <tr><td>4</td><td>heap</td><td>4700</td><td>1000</td></tr>
+  </tbody></table></div>
+  <p>Misollar: <code>&lt;2, 53&gt;</code> → 53 &lt; 400, fizik = 4300 + 53 = <b>4353</b>. <code>&lt;3, 852&gt;</code> → 852 &lt; 1100, fizik = 3200 + 852 = <b>4052</b>. <code>&lt;0, 1222&gt;</code> → 1222 ≥ 1000 → <b>uzilish (trap)</b>. Pastdagi «chegara posti» simulyatorida o‘zingiz sinab ko‘ring.</p>
+
+  <div class="card" id="m07-seg">
+    <style>
+      #m07-seg .m07s-wrap{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}
+      @media (max-width:720px){#m07-seg .m07s-wrap{grid-template-columns:1fr}}
+      #m07-seg table{width:100%;border-collapse:collapse;font-family:var(--f-mono);font-size:.9rem}
+      #m07-seg td,#m07-seg th{border:1px solid var(--line);padding:5px 8px;text-align:center}
+      #m07-seg tr.on td{background:rgba(var(--accent-rgb),.18)}
+      #m07-seg .m07s-ram{position:relative;height:300px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);overflow:hidden}
+      #m07-seg .m07s-blk{position:absolute;left:44px;right:8px;border-radius:6px;font:600 .74rem var(--f-mono);display:flex;align-items:center;justify-content:center;color:#0F172A;opacity:.85}
+      #m07-seg .m07s-lbl{position:absolute;left:4px;font:.66rem var(--f-mono);color:var(--muted)}
+      #m07-seg .m07s-ptr{position:absolute;left:30px;right:0;height:0;border-top:3px solid var(--bad);display:none}
+      #m07-seg .m07s-out{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-family:var(--f-mono);font-size:.9rem;white-space:pre-wrap;min-height:3.2em}
+      #m07-seg .m07s-out.ok{border:1px solid var(--ok)}
+      #m07-seg .m07s-out.bad{border:1px solid var(--bad)}
+      #m07-seg input,#m07-seg select{font:600 1rem var(--f-mono);padding:6px 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);width:7em}
+    </style>
+    <h4 style="margin-top:0">:ik-qalqon: Chegara posti: segment tarjimasi</h4>
+    <div class="m07s-wrap">
+      <div>
+        <table><thead><tr><th>s</th><th>Mazmun</th><th>base</th><th>limit</th></tr></thead><tbody class="m07s-tb"></tbody></table>
+        <div class="row" style="margin-top:12px">
+          <label>s = <select class="m07s-s"></select></label>
+          <label>d = <input class="m07s-d" type="number" min="0" value="53"></label>
+          <button class="btn sm primary m07s-go" type="button">Tarjima qilish</button>
+          <button class="btn sm m07s-rnd" type="button">Tasodifiy</button>
+        </div>
+        <div class="m07s-out">s va d ni tanlab, «Tarjima qilish» ni bosing.</div>
+        <p style="margin:.6em 0 0;font-size:.9rem;color:var(--text-2)">To‘g‘ri tarjimalar: <b class="m07s-ok">0</b> · Ushlangan xatolar: <b class="m07s-er">0</b></p>
+      </div>
+      <div class="m07s-ram" aria-label="RAM xaritasi"></div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m07-seg'); if(!w) return;
+    var S=[{m:'kod',b:1400,l:1000,c:'#FB923C'},{m:'sqrt',b:6300,l:400,c:'#FBBF24'},{m:'stek',b:4300,l:400,c:'#4ADE80'},{m:'global',b:3200,l:1100,c:'#60A5FA'},{m:'heap',b:4700,l:1000,c:'#A78BFA'}];
+    var MAX=7000, ram=w.querySelector('.m07s-ram'), tb=w.querySelector('.m07s-tb'), sel=w.querySelector('.m07s-s'), inp=w.querySelector('.m07s-d'), out=w.querySelector('.m07s-out');
+    var nOk=0,nEr=0;
+    function y(a){ return a/MAX*100; }
+    S.forEach(function(s,i){
+      var tr=document.createElement('tr'); tr.innerHTML='<td>'+i+'</td><td>'+s.m+'</td><td>'+s.b+'</td><td>'+s.l+'</td>'; tb.appendChild(tr);
+      var o=document.createElement('option'); o.value=i; o.textContent=i+' ('+s.m+')'; sel.appendChild(o);
+      var b=document.createElement('div'); b.className='m07s-blk'; b.style.top=y(s.b)+'%'; b.style.height=y(s.l)+'%'; b.style.background=s.c; b.textContent='seg '+i+' · '+s.m; ram.appendChild(b);
+    });
+    [0,1000,2000,3000,4000,5000,6000,7000].forEach(function(a){ var l=document.createElement('div'); l.className='m07s-lbl'; l.style.top='calc('+y(a)+'% - 6px)'; l.textContent=a; ram.appendChild(l); });
+    var ptr=document.createElement('div'); ptr.className='m07s-ptr'; ram.appendChild(ptr);
+    sel.value='2';
+    function go(){
+      var s=parseInt(sel.value,10), d=parseInt(inp.value,10), seg=S[s];
+      var rows=tb.querySelectorAll('tr'); for(var i=0;i<rows.length;i++) rows[i].className=(i===s?'on':'');
+      if(isNaN(d)||d<0){ out.className='m07s-out bad'; out.textContent='Siljish d manfiy bo‘lmagan butun son bo‘lishi kerak.'; ptr.style.display='none'; return; }
+      if(d>=seg.l){
+        nEr++; out.className='m07s-out bad';
+        out.textContent='1) Segment jadvali: s='+s+' → base='+seg.b+', limit='+seg.l+'\n2) Tekshiruv: d='+d+' < '+seg.l+' ?  YO‘Q\n3) MMU uzilish (trap) beradi → OT jarayonni to‘xtatadi:\n   Segmentation fault (core dumped)';
+        ptr.style.display='block'; ptr.style.borderTopColor='var(--bad)'; ptr.style.top=Math.min(99,y(seg.b+d))+'%';
+      } else {
+        nOk++; out.className='m07s-out ok';
+        out.textContent='1) Segment jadvali: s='+s+' → base='+seg.b+', limit='+seg.l+'\n2) Tekshiruv: d='+d+' < '+seg.l+' ?  HA\n3) Fizik manzil = base + d = '+seg.b+' + '+d+' = '+(seg.b+d);
+        ptr.style.display='block'; ptr.style.borderTopColor='var(--ok)'; ptr.style.top=y(seg.b+d)+'%';
+      }
+      w.querySelector('.m07s-ok').textContent=nOk; w.querySelector('.m07s-er').textContent=nEr;
+    }
+    w.querySelector('.m07s-go').addEventListener('click',go);
+    inp.addEventListener('keydown',function(e){ if(e.key==='Enter') go(); });
+    w.querySelector('.m07s-rnd').addEventListener('click',function(){ var s=Math.floor(Math.random()*5); sel.value=String(s); inp.value=Math.floor(Math.random()*S[s].l*1.4); go(); });
+  })();
+  </script>
+
+  <h3>Segmentatsiyaning kuchli va zaif tomonlari</h3>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--ok)">:ik-ok: Afzalliklari</h4><ul>
+      <li>Dasturchining tasavvuriga mos: kod, stek, ma’lumot alohida.</li>
+      <li>Har bir segmentga alohida ruxsat: kod — faqat o‘qish va bajarish, ma’lumot — o‘qish/yozish.</li>
+      <li>Segmentni jarayonlar orasida ulashish qulay (umumiy kutubxona kodi).</li>
+    </ul></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--bad)">:ik-yoq: Kamchiliklari</h4><ul>
+      <li>Segmentlar turli uzunlikda — RAM’da yana <b>tashqi fragmentatsiya</b> paydo bo‘ladi.</li>
+      <li>Segment o‘sganda (stek, heap) uni ko‘chirish kerak bo‘lishi mumkin.</li>
+      <li>Katta segment to‘liq RAM’da bo‘lishi kerak.</li>
+    </ul></div>
+  </div>
+  <div class="callout note"><span class="ct">Bugungi kunda</span><p>Intel x86 protsessorlari tarixan segment registrlariga (CS, DS, SS…) ega. 64 bitli rejimda segmentatsiya deyarli o‘chirilgan (segmentlar bazasi 0, chegara — butun maydon), xotira himoyasi esa to‘liq <b>sahifalash</b> orqali amalga oshiriladi. Lekin «segment» g‘oyasi yashab qoldi: Linux’da jarayonning <code>/proc/&lt;pid&gt;/maps</code> faylida kod, heap, stek, kutubxonalar alohida «hudud» sifatida ko‘rinadi, «Segmentation fault» atamasi ham shundan qolgan.</p></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — jarayon xaritasi (qisqartirilgan)</span></div><pre>$ cat /proc/self/maps
+5583c2a00000-5583c2a02000 r--p 00000000 08:02 1048 /usr/bin/cat
+5583c2a02000-5583c2a07000 r-xp 00002000 08:02 1048 /usr/bin/cat
+5583c4b31000-5583c4b52000 rw-p 00000000 00:00 0    [heap]
+7f3a1c400000-7f3a1c428000 r--p 00000000 08:02 2311 /usr/lib/x86_64-linux-gnu/libc.so.6
+7ffd5e8a1000-7ffd5e8c2000 rw-p 00000000 00:00 0    [stack]</pre></div>
+  <p>Har bir qatorda ruxsatlar bor: <code>r-xp</code> — o‘qish va bajarish (kod), <code>rw-p</code> — o‘qish va yozish (heap, stek). Kod hududiga yozishga urinish ham himoya xatosiga olib keladi.</p>
+
+  <div class="w-quiz" data-title="Segment tarjimasi: o‘zingiz hisoblang"><script type="application/json">
+  [{"q":"7.2-jadval bo‘yicha <code>&lt;4, 999&gt;</code> manzilining fizik manzili qancha?","o":["5699","4700","Segmentation fault","5700"],"a":0,"e":"999 &lt; 1000 — ruxsat. 4700 + 999 = 5699."},
+   {"q":"<code>&lt;1, 400&gt;</code> manzili-chi?","o":["Uzilish (trap): 400 ≥ limit","6700","6699","6300"],"a":0,"e":"Limit 400, siljish 0…399 bo‘lishi mumkin. 400 — chegaradan tashqarida."},
+   {"q":"Segmentatsiya qaysi muammoni to‘liq hal qilmaydi?","o":["Tashqi fragmentatsiya","Jarayonlarni bir-biridan himoyalash","Kodni faqat o‘qish uchun belgilash","Kodni jarayonlar orasida ulashish"],"a":0,"e":"Segmentlar turli uzunlikda bo‘lgani uchun RAM baribir «teshik»larga bo‘linadi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Paging" data-sub="7.3-mavzu">
+  <h2>Paging va uning ishlash prinsipi</h2>
+  <p class="lead-p">Tashqi fragmentatsiyadan butunlay qutulishning yo‘li — hamma narsani <b>bir xil o‘lchamdagi</b> bo‘laklarga bo‘lish. Shunda istalgan bo‘sh «katak» istalgan bo‘lakka mos keladi, xuddi avtoturargohdagi bir xil o‘lchamli joylar kabi.</p>
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Sahifalash (paging)</strong> — jarayonning virtual manzil maydonini teng o‘lchamli <b>sahifa</b>larga, fizik xotirani esa xuddi shu o‘lchamdagi <b>ramka</b>larga bo‘lib, sahifalarni istalgan bo‘sh ramkaga joylash usuli. Qaysi sahifa qaysi ramkada turgani <b>sahifa jadvali</b>da yoziladi.</p></div>
+
+  <h3>Manzil ikki qismga bo‘linadi</h3>
+  <p>Sahifa o‘lchami har doim 2 ning darajasi (1 KiB, 4 KiB, 2 MiB…). Shu sabab virtual manzilni bo‘lish juda oson: kichik bitlar — <b>siljish (offset, d)</b>, qolgan katta bitlar — <b>sahifa raqami (p)</b>.</p>
+  <div class="table-wrap"><div class="cap">7.3-jadval. Manzilni bo‘lish formulalari</div>
+  <table><thead><tr><th>Kattalik</th><th>Formula</th><th>Misol: sahifa 4 KiB = 2<sup>12</sup>, manzil 20000</th></tr></thead><tbody>
+    <tr><td>Siljish bitlari</td><td>log<sub>2</sub>(sahifa o‘lchami)</td><td>12 bit</td></tr>
+    <tr><td>Sahifa raqami p</td><td><code>manzil // sahifa</code> (yoki <code>manzil &gt;&gt; 12</code>)</td><td>20000 // 4096 = <b>4</b></td></tr>
+    <tr><td>Siljish d</td><td><code>manzil % sahifa</code> (yoki <code>manzil &amp; 0xFFF</code>)</td><td>20000 % 4096 = <b>3616</b></td></tr>
+    <tr><td>Fizik manzil</td><td><code>ramka × sahifa + d</code></td><td>agar 4-sahifa 9-ramkada bo‘lsa: 9 × 4096 + 3616 = <b>40480</b></td></tr>
+  </tbody></table></div>
+  <figure class="fig">
+    <svg viewBox="0 0 640 210" role="img" aria-label="Sahifa jadvali orqali tarjima">
+      <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
+        <text x="110" y="22" fill="#7885A0">virtual manzil</text>
+        <rect x="40" y="32" width="80" height="34" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="80" y="54" fill="#EA580C" font-weight="700">p = 4</text>
+        <rect x="120" y="32" width="90" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="165" y="54" fill="#2563EB" font-weight="700">d = 3616</text>
+        <path d="M80 66 L80 120 L250 120" fill="none" stroke="#FB923C" stroke-width="2" marker-end="url(#m07ar3)"/>
+        <rect x="254" y="40" width="130" height="160" rx="8" fill="none" stroke="#7885A0"/>
+        <text x="319" y="34" fill="#7885A0">sahifa jadvali</text>
+        <g font-size="12" fill="#7885A0"><text x="282" y="62">0</text><text x="282" y="86">1</text><text x="282" y="110">2</text><text x="282" y="134">3</text><text x="282" y="158">4</text><text x="282" y="182">5</text></g>
+        <g font-size="12"><text x="340" y="62" fill="#16A34A">7</text><text x="340" y="86" fill="#16A34A">2</text><text x="340" y="110" fill="#DC2626">— (diskda)</text><text x="340" y="134" fill="#16A34A">5</text><rect x="300" y="144" width="80" height="20" rx="4" fill="#4ADE80" fill-opacity=".3"/><text x="340" y="158" fill="#16A34A" font-weight="700">9</text><text x="340" y="182" fill="#16A34A">1</text></g>
+        <path d="M384 154 L440 154 L440 110 L456 110" fill="none" stroke="#16A34A" stroke-width="2" marker-end="url(#m07ar3)"/>
+        <path d="M165 66 L165 96 L430 96 L430 120 L534 120" fill="none" stroke="#60A5FA" stroke-width="2" stroke-dasharray="5 4"/>
+        <text x="548" y="22" fill="#7885A0">fizik manzil</text>
+        <rect x="460" y="92" width="74" height="34" rx="6" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="497" y="114" fill="#16A34A" font-weight="700">f = 9</text>
+        <rect x="534" y="92" width="90" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="579" y="114" fill="#2563EB" font-weight="700">d = 3616</text>
+        <text x="542" y="160" fill="#7885A0" font-size="12">9×4096+3616 = 40480</text>
+      </g>
+      <defs><marker id="m07ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7885A0"/></marker></defs>
+    </svg>
+    <figcaption><b>7.3-rasm.</b> Sahifalashda tarjima: p sahifa jadvalidan ramka raqamini topadi, d esa o‘zgarmasdan ko‘chiriladi.</figcaption>
+  </figure>
+  <p>Kodda xuddi shu hisob qanday bajarilishini qadamma-qadam kuzating:</p>
+  <div class="w-trace" data-title="Virtual → fizik: qadamma-qadam">
+  <script type="text/plain" class="kod">
+sahifa = 4096
+jadval = {0: 7, 1: 2, 3: 5, 4: 9, 5: 1}   # sahifa -> ramka (2-sahifa diskda)
+manzil = 20000
+p = manzil // sahifa
+d = manzil % sahifa
+ramka = jadval[p]
+fizik = ramka * sahifa + d
+print(p, d, ramka, fizik)
+  </script></div>
+
+  <h3>Sahifa jadvali yozuvi nimalardan iborat?</h3>
+  <div class="table-wrap"><div class="cap">7.4-jadval. Sahifa jadvali yozuvining (PTE) asosiy maydonlari</div>
+  <table><thead><tr><th>Maydon</th><th>Ma’nosi</th></tr></thead><tbody>
+    <tr><td>Ramka raqami</td><td>Sahifa qaysi fizik ramkada turibdi</td></tr>
+    <tr><td>Valid / Present bit</td><td>1 — sahifa RAM’da; 0 — RAM’da yo‘q (diskda yoki umuman ajratilmagan) → murojaatda <b>page fault</b></td></tr>
+    <tr><td>Dirty (modified) bit</td><td>Sahifaga yozilganmi? Agar ha bo‘lsa, RAM’dan chiqarishdan oldin diskka saqlash kerak</td></tr>
+    <tr><td>Referenced (accessed) bit</td><td>Yaqinda murojaat bo‘lganmi? Sahifa almashtirish algoritmlari (LRU’ning taqribiy shakllari) foydalanadi</td></tr>
+    <tr><td>Himoya bitlari</td><td>O‘qish / yozish / bajarish ruxsati, foydalanuvchi yoki yadro rejimi</td></tr>
+  </tbody></table></div>
+  <p><b>Muammo: jadval juda katta.</b> 32 bitli manzil va 4 KiB sahifada har bir jarayon uchun 2<sup>20</sup> ≈ 1 million yozuv kerak (4 baytdan — 4 MiB). Shuning uchun real tizimlar <b>ko‘p darajali</b> (ierarxik) jadvallardan foydalanadi: x86-64 da 4 daraja (yangi protsessorlarda 5), bunda ishlatilmayotgan qismlar uchun jadval umuman yaratilmaydi.</p>
+
+  <h3>TLB — tarjima keshi</h3>
+  <p>Agar har bir tarjima uchun RAM’dagi jadvalga borilsa, har bir murojaat <b>ikki</b> marta xotiraga borishni talab qiladi (avval jadval, keyin ma’lumot). Buni tezlatish uchun MMU ichida <b>TLB</b> — bir necha o‘nlab-yuzlab yozuvli tez kesh bor. Dasturlar odatda yaqin manzillarga ketma-ket murojaat qilgani uchun (<b>lokallik tamoyili</b>) TLB’da topilish ehtimoli juda yuqori — ko‘pincha 99% atrofida.</p>
+  <div class="callout tip"><span class="ct">Formula: samarali murojaat vaqti (EAT)</span><p>TLB’da topilish ulushi <b>h</b>, RAM’ga bir murojaat <b>m</b> ns, TLB qidiruvi juda tez (hisobga olmaymiz) bo‘lsa: <code>EAT = h·m + (1 − h)·2m</code>. Masalan, m = 100 ns: h = 0,80 da EAT = 80 + 40 = <b>120 ns</b>; h = 0,99 da EAT = 99 + 2 = <b>101 ns</b>. Ya’ni yaxshi TLB bilan sahifalash deyarli «bepul».</p></div>
+
+  <h3>Talab bo‘yicha sahifalash va page fault</h3>
+  <p>Zamonaviy OT dasturni ishga tushirganda uning barcha sahifalarini RAM’ga yuklamaydi. Sahifa faqat unga <b>birinchi marta murojaat qilinganda</b> yuklanadi — bu <b>talab bo‘yicha sahifalash</b> (demand paging). Murojaat paytida sahifa yo‘q bo‘lsa:</p>
+  <ol class="steps">
+    <li><div class="st-title">MMU valid bit = 0 ni ko‘radi</div><p>Protsessor <b>page fault</b> uzilishini hosil qiladi va boshqaruv OT yadrosiga o‘tadi.</p></li>
+    <li><div class="st-title">OT manzil to‘g‘riligini tekshiradi</div><p>Manzil umuman jarayonga tegishli bo‘lmasa — jarayon to‘xtatiladi (Segmentation fault). Tegishli bo‘lsa — sahifa diskda.</p></li>
+    <li><div class="st-title">Bo‘sh ramka topiladi</div><p>Bo‘sh ramka bo‘lmasa, <b>sahifa almashtirish algoritmi</b> «qurbon» sahifani tanlaydi; u dirty bo‘lsa, avval diskka yoziladi.</p></li>
+    <li><div class="st-title">Sahifa diskdan o‘qiladi</div><p>Disk operatsiyasi millisekundlar oladi — bu vaqtda protsessor boshqa jarayonni bajaradi (jarayon «kutish» holatida).</p></li>
+    <li><div class="st-title">Jadval yangilanadi va buyruq qayta bajariladi</div><p>Valid bit = 1, ramka raqami yoziladi; uzilishga sabab bo‘lgan buyruq boshidan bajariladi va bu safar muvaffaqiyatli o‘tadi.</p></li>
+  </ol>
+
+  <h3>Simulyator: «Xotira shaharchasi»</h3>
+  <p>Quyida jarayonning 8 ta sahifasi (sahifa o‘lchami 1024 bayt), RAM’ning 4 ta ramkasi, 2 yozuvli TLB va disk (swap) bor. Virtual manzil kiriting yoki tugmalardan foydalaning: MMU qanday ishlashini, TLB’da topilish (hit) va page fault’larni kuzating. «Yozish» belgilansa, sahifa <b>dirty</b> bo‘ladi va chiqarilayotganda diskka saqlanadi.</p>
+  <div class="card" id="m07-pg">
+    <style>
+      #m07-pg .m07p-g{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+      @media (max-width:760px){#m07-pg .m07p-g{grid-template-columns:1fr 1fr}}
+      #m07-pg .m07p-box{border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--surface-2)}
+      #m07-pg .m07p-box h5{margin:0 0 6px;font:700 .8rem var(--f-mono);color:var(--text-2);text-transform:uppercase;letter-spacing:.04em}
+      #m07-pg .m07p-c{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 7px;margin:3px 0;border-radius:7px;border:1px solid var(--line);font:600 .82rem var(--f-mono);background:var(--surface);transition:background .25s,border-color .25s}
+      #m07-pg .m07p-c small{color:var(--muted);font-weight:400}
+      #m07-pg .m07p-c.hl{border-color:var(--accent);background:rgba(var(--accent-rgb),.22)}
+      #m07-pg .m07p-c.hit{border-color:var(--ok);background:rgba(52,211,153,.22)}
+      #m07-pg .m07p-c.miss{border-color:var(--bad);background:rgba(251,113,133,.2)}
+      #m07-pg .m07p-c.inv{opacity:.6}
+      #m07-pg .m07p-bits{font:700 1.05rem var(--f-mono);margin:10px 0 4px;letter-spacing:.06em}
+      #m07-pg .m07p-bits .p{color:var(--accent)} #m07-pg .m07p-bits .d{color:var(--info)}
+      #m07-pg .m07p-log{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--code-bg);color:#CFFFE3;font:13px/1.55 var(--f-mono);white-space:pre-wrap;min-height:7.5em}
+      #m07-pg .m07p-st{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+      #m07-pg .m07p-st span{padding:4px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);font:600 .82rem var(--f-mono)}
+      #m07-pg input[type=number],#m07-pg select{font:600 .95rem var(--f-mono);padding:6px 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text)}
+      #m07-pg input[type=number]{width:7.5em}
+    </style>
+    <h4 style="margin-top:0">:ik-xarita: Xotira shaharchasi: MMU, TLB va page fault</h4>
+    <div class="row">
+      <label>Virtual manzil (0–8191): <input class="m07p-va" type="number" min="0" max="8191" value="2100"></label>
+      <label><input class="m07p-wr" type="checkbox"> yozish</label>
+      <label>Almashtirish: <select class="m07p-alg"><option value="fifo">FIFO</option><option value="lru">LRU</option></select></label>
+      <button class="btn sm primary m07p-go" type="button">:ik-ijro: Murojaat qilish</button>
+      <button class="btn sm m07p-rnd" type="button">Tasodifiy manzil</button>
+      <button class="btn sm m07p-seq" type="button">Ketma-ket 6 ta</button>
+      <button class="btn sm m07p-rs" type="button">:ik-takror: Qayta boshlash</button>
+    </div>
+    <div class="m07p-bits">—</div>
+    <div class="m07p-g">
+      <div class="m07p-box"><h5>TLB (2 yozuv)</h5><div class="m07p-tlb"></div></div>
+      <div class="m07p-box"><h5>Sahifa jadvali</h5><div class="m07p-pt"></div></div>
+      <div class="m07p-box"><h5>RAM (4 ramka)</h5><div class="m07p-ram"></div></div>
+      <div class="m07p-box"><h5>Disk (swap)</h5><div class="m07p-dsk"></div></div>
+    </div>
+    <div class="m07p-log">Manzil kiriting va «Murojaat qilish» tugmasini bosing.</div>
+    <div class="m07p-st"><span>Murojaatlar: <b class="m07p-n">0</b></span><span>TLB hit: <b class="m07p-th">0</b></span><span>Page fault: <b class="m07p-pf">0</b></span><span>Diskka yozildi: <b class="m07p-wb">0</b></span><span>Hit ulushi: <b class="m07p-hr">—</b></span></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m07-pg'); if(!w) return;
+    var PS=1024, NP=8, NF=4, NAMES=['kod','kod','data','data','heap','heap','kutubxona','stek'];
+    var st, busy=false, timers=[];
+    function q(s){ return w.querySelector(s); }
+    function reset(){
+      timers.forEach(clearTimeout); timers=[]; busy=false;
+      st={pt:[], frames:[null,null,null,null], tlb:[], clock:0, n:0, th:0, pf:0, wb:0, fifo:[]};
+      for(var i=0;i<NP;i++) st.pt.push({f:-1, v:false, d:false, used:0});
+      // boshlang'ich holat: 0->1, 2->3, 7->0 ; 2-ramka bo'sh
+      load(0,1); load(2,3); load(7,0);
+      q('.m07p-bits').textContent='—';
+      q('.m07p-log').textContent='Boshlang‘ich holat: 0, 2 va 7-sahifalar RAM’da, 2-ramka bo‘sh. Manzil kiriting.';
+      render({}); stats();
+    }
+    function load(p,f){ st.frames[f]=p; st.pt[p].f=f; st.pt[p].v=true; st.pt[p].d=false; st.clock++; st.pt[p].used=st.clock; st.fifo.push(f); }
+    function cell(html,cls){ return '<div class="m07p-c '+(cls||'')+'">'+html+'</div>'; }
+    function snap(){ return JSON.parse(JSON.stringify({pt:st.pt, frames:st.frames, tlb:st.tlb})); }
+    function render(h,D){
+      D=D||st; var s='';
+      for(var i=0;i<2;i++){ var e=D.tlb[i]; s+= e? cell('p'+e.p+' → f'+e.f, h.tlb===i?h.tlbc:'') : cell('<small>bo‘sh</small>'); }
+      q('.m07p-tlb').innerHTML=s;
+      s='';
+      for(i=0;i<NP;i++){ var r=D.pt[i]; s+=cell(i+' <small>'+NAMES[i]+'</small>', '').replace('</div>', '<span>'+(r.v?('f'+r.f+(r.d?' <small>D</small>':'')):'<small>v=0</small>')+'</span></div>'); }
+      q('.m07p-pt').innerHTML=s;
+      var pts=q('.m07p-pt').children; for(i=0;i<NP;i++){ if(!D.pt[i].v) pts[i].className+=' inv'; if(h.pt===i) pts[i].className+=' '+(h.ptc||'hl'); }
+      s='';
+      for(i=0;i<NF;i++){ var p=D.frames[i]; s+=cell('f'+i+' <span>'+(p===null?'<small>bo‘sh</small>':('p'+p+' <small>'+NAMES[p]+'</small>'))+'</span>', h.fr===i?(h.frc||'hl'):''); }
+      q('.m07p-ram').innerHTML=s;
+      s='';
+      for(i=0;i<NP;i++){ if(!D.pt[i].v) s+=cell('p'+i+' <small>'+NAMES[i]+'</small>', h.dk===i?'miss':''); }
+      q('.m07p-dsk').innerHTML=s||'<small>bo‘sh</small>';
+    }
+    function stats(){
+      q('.m07p-n').textContent=st.n; q('.m07p-th').textContent=st.th; q('.m07p-pf').textContent=st.pf; q('.m07p-wb').textContent=st.wb;
+      q('.m07p-hr').textContent= st.n? Math.round((st.n-st.pf)/st.n*100)+'% (RAM’da topildi)' : '—';
+    }
+    function bin(x,n){ var s=x.toString(2); while(s.length<n) s='0'+s; return s; }
+    function access(va, wr, done){
+      var alg=q('.m07p-alg').value, p=Math.floor(va/PS), d=va%PS, lines=[], steps=[];
+      q('.m07p-bits').innerHTML='VA '+va+' = <span class="p">'+bin(p,3)+'</span> <span class="d">'+bin(d,10)+'</span> → p = <span class="p">'+p+'</span>, d = <span class="d">'+d+'</span>';
+      st.n++;
+      lines.push('1) p = '+va+' // 1024 = '+p+', d = '+va+' % 1024 = '+d);
+      var ti=-1; for(var i=0;i<st.tlb.length;i++) if(st.tlb[i].p===p) ti=i;
+      var f;
+      if(ti>=0){
+        st.th++; f=st.tlb[ti].f; st.clock++; st.pt[p].used=st.clock;
+        if(wr) st.pt[p].d=true;
+        lines.push('2) TLB: p'+p+' topildi (TLB hit) → f'+f);
+        steps.push({s:snap(),h:{tlb:ti,tlbc:'hit'}});
+        steps.push({s:snap(),h:{tlb:ti,tlbc:'hit',fr:f,frc:'hit'}});
+      } else {
+        lines.push('2) TLB: p'+p+' yo‘q (TLB miss) → sahifa jadvaliga murojaat');
+        steps.push({s:snap(),h:{pt:p,ptc:'hl'}});
+        if(st.pt[p].v){
+          f=st.pt[p].f; st.clock++; st.pt[p].used=st.clock; if(wr) st.pt[p].d=true;
+          lines.push('3) Jadval: valid=1 → p'+p+' RAM’da, f'+f);
+          steps.push({s:snap(),h:{pt:p,ptc:'hit',fr:f,frc:'hit'}});
+        } else {
+          st.pf++;
+          lines.push('3) Jadval: valid=0 → PAGE FAULT! OT ishga tushadi');
+          steps.push({s:snap(),h:{pt:p,ptc:'miss',dk:p}});
+          var free=st.frames.indexOf(null);
+          if(free>=0){ f=free; lines.push('4) Bo‘sh ramka bor: f'+f); }
+          else {
+            if(alg==='fifo'){ f=st.fifo.shift(); }
+            else { var best=-1,bu=1e18; for(i=0;i<NF;i++){ var u=st.pt[st.frames[i]].used; if(u<bu){bu=u;best=i;} } f=best; var k=st.fifo.indexOf(f); if(k>=0) st.fifo.splice(k,1); }
+            var vp=st.frames[f], vr=st.pt[vp];
+            lines.push('4) Bo‘sh ramka yo‘q → '+alg.toUpperCase()+' qurbonni tanladi: p'+vp+' (f'+f+')'+(vr.d?' — dirty, avval diskka yoziladi':' — o‘zgarmagan, shunchaki tashlanadi'));
+            if(vr.d) st.wb++;
+            vr.v=false; vr.f=-1; vr.d=false; st.frames[f]=null;
+            for(i=st.tlb.length-1;i>=0;i--) if(st.tlb[i].p===vp) st.tlb.splice(i,1);
+          }
+          load(p,f); if(wr) st.pt[p].d=true;
+          lines.push('5) p'+p+' diskdan f'+f+' ga yuklandi, jadval yangilandi, buyruq qayta bajariladi');
+          steps.push({s:snap(),h:{pt:p,ptc:'hl',fr:f,frc:'miss'}});
+        }
+        st.tlb.push({p:p,f:f}); if(st.tlb.length>2) st.tlb.shift();
+        steps.push({s:snap(),h:{tlb:st.tlb.length-1,tlbc:'hl',fr:f,frc:'hit'}});
+      }
+      lines.push((lines.length+1)+') Fizik manzil = f × 1024 + d = '+f+' × 1024 + '+d+' = '+(f*PS+d)+(wr?'  [yozish → dirty]':''));
+      // animatsiya
+      busy=true; var k2=0;
+      (function next(){
+        if(k2<steps.length){ render(steps[k2].h,steps[k2].s); q('.m07p-log').textContent=lines.slice(0,Math.min(lines.length,k2+2)).join('\n'); k2++; timers.push(setTimeout(next,520)); }
+        else { q('.m07p-log').textContent=lines.join('\n'); stats(); busy=false; if(done) done(); }
+      })();
+    }
+    function go(){
+      if(busy) return;
+      var va=parseInt(q('.m07p-va').value,10);
+      if(isNaN(va)||va<0||va>8191){ q('.m07p-log').textContent='Manzil 0 dan 8191 gacha bo‘lishi kerak (8 sahifa × 1024 bayt). 8192 va undan katta manzil jarayonga tegishli emas → Segmentation fault.'; return; }
+      access(va, q('.m07p-wr').checked);
+    }
+    q('.m07p-go').addEventListener('click',go);
+    q('.m07p-va').addEventListener('keydown',function(e){ if(e.key==='Enter') go(); });
+    q('.m07p-rnd').addEventListener('click',function(){ if(busy) return; q('.m07p-va').value=Math.floor(Math.random()*8192); go(); });
+    q('.m07p-seq').addEventListener('click',function(){
+      if(busy) return; var list=[100,1500,5000,3000,6200,150], i=0;
+      (function n(){ if(i<list.length){ q('.m07p-va').value=list[i]; access(list[i++], false, function(){ timers.push(setTimeout(n,400)); }); } })();
+    });
+    q('.m07p-rs').addEventListener('click',reset);
+    reset();
+  })();
+  </script>
+  <div class="w-trials" data-title="Simulyatorda bashorat qiling"><script type="application/json">
+  [{"t":"Sahifa qayerda?","task":"<p>Simulyatorni qayta boshlang va <code>2100</code> manzilini kiriting.</p>","predict":{"q":"Nima bo‘ladi?","o":["TLB hit","TLB miss, lekin sahifa jadvalda topiladi — page fault yo‘q","Page fault: 2-sahifa bo‘sh f2 ga yuklanadi","Segmentation fault"],"a":1},"result":"p = 2100 // 1024 = 2, d = 52. TLB’da 2-sahifa yo‘q, lekin jadvalda valid = 1 → f3. Fizik manzil = 3 × 1024 + 52 = <b>3124</b>.","why":"Boshlang‘ich holatda 0, 2 va 7-sahifalar RAM’da. Avval sahifa raqamini hisoblang, keyin TLB’ga, so‘ng jadvalga qarang — MMU aynan shu tartibda ishlaydi.","more":"Endi xuddi shu manzilni yana kiriting — bu safar TLB hit bo‘ladi."},
+   {"t":"Lokallik tamoyili","task":"<p>Ketma-ket <code>100</code>, <code>200</code>, <code>900</code> manzillarini kiriting.</p>","predict":{"q":"Nechta TLB hit bo‘ladi?","o":["0","1","2","3"],"a":2},"result":"Birinchisi — TLB miss (jadvaldan topiladi), keyingi ikkitasi — TLB hit.","why":"Uchala manzil ham 0-sahifada (0…1023). Bir sahifa ichidagi yaqin murojaatlar TLB’ni juda samarali qiladi — bu <b>fazoviy lokallik</b>."},
+   {"t":"Dirty sahifa","task":"<p>Qayta boshlang (FIFO). «yozish» ni belgilab <code>7500</code> ni kiriting. Keyin belgini olib, ketma-ket <code>3500</code>, <code>4200</code>, <code>5300</code>, <code>6300</code> ni kiriting.</p>","predict":{"q":"Oxirgi murojaatda (6300) nima sodir bo‘ladi?","o":["Bo‘sh ramka topiladi, hech narsa chiqarilmaydi","Qurbon — 7-sahifa; u dirty, shuning uchun avval diskka yoziladi","Qurbon — 0-sahifa, u shunchaki tashlanadi","Segmentation fault"],"a":1},"result":"3500 bo‘sh f2 ni egallaydi, 4200 va 5300 FIFO bo‘yicha p0 va p2 ni chiqaradi, 6300 esa navbatdagi eng eski sahifa — <b>p7</b>ni. U dirty bo‘lgani uchun «Diskka yozildi» hisoblagichi 1 ga ortadi.","why":"O‘zgartirilgan sahifaning yangi nusxasi faqat RAM’da. Uni diskka saqlamasdan tashlab yuborish ma’lumotni yo‘qotish bo‘lardi. Toza (o‘zgarmagan) sahifani esa shunchaki tashlash mumkin — diskda nusxasi bor."}]
+  </script></div>
+
+  <h3>Sahifa almashtirish algoritmlari</h3>
+  <p>RAM to‘lganda yangi sahifa uchun qaysi sahifani chiqarish kerak? Bu tanlov tizim tezligiga bevosita ta’sir qiladi: noto‘g‘ri tanlangan sahifa tez orada yana kerak bo‘lib qoladi va yangi page fault keltirib chiqaradi. Algoritmlar <b>murojaatlar qatori</b> (reference string) — sahifa raqamlari ketma-ketligi ustida solishtiriladi.</p>
+  <div class="table-wrap"><div class="cap">7.5-jadval. Uchta klassik algoritm</div>
+  <table><thead><tr><th>Algoritm</th><th>Qaysi sahifani chiqaradi?</th><th>Afzalligi</th><th>Kamchiligi</th></tr></thead><tbody>
+    <tr><td><b>FIFO</b> (First-In, First-Out)</td><td>RAM’ga eng <b>oldin kelgan</b> sahifani</td><td>Juda sodda: navbat yetarli</td><td>Tez-tez ishlatiladigan eski sahifani ham chiqaradi; <b>Belady anomaliyasi</b></td></tr>
+    <tr><td><b>LRU</b> (Least Recently Used)</td><td>Eng <b>uzoq vaqt ishlatilmagan</b> sahifani</td><td>Optimalga yaqin natija; anomaliya yo‘q</td><td>Har bir murojaat vaqtini kuzatish qimmat; amalda taqribiy shakllari (Clock, ikkinchi imkoniyat) ishlatiladi</td></tr>
+    <tr><td><b>Optimal</b> (OPT, Belady algoritmi)</td><td>Kelajakda <b>eng uzoq vaqt kerak bo‘lmaydigan</b> sahifani</td><td>Eng kam page fault — nazariy minimum</td><td>Kelajakni bilish kerak — real tizimda amalga oshirib bo‘lmaydi; faqat taqqoslash uchun etalon</td></tr>
+  </tbody></table></div>
+  <div class="callout info"><span class="ct">Klassik natija</span><p>Silberschatz darsligidagi qator <code>7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1</code> va 3 ta ramka uchun: FIFO — <b>15</b>, LRU — <b>12</b>, Optimal — <b>9</b> ta page fault. Pastdagi «poyga»da buni o‘zingiz tekshiring.</p></div>
+
+  <div class="card" id="m07-pr">
+    <style>
+      #m07-pr .m07r-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+      #m07-pr input[type=text]{flex:1 1 280px;font:600 .95rem var(--f-mono);padding:7px 10px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text)}
+      #m07-pr select{font:600 .95rem var(--f-mono);padding:6px 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text)}
+      #m07-pr .m07r-alg{margin-top:14px}
+      #m07-pr .m07r-alg h5{margin:0 0 6px;font:700 .95rem var(--f-body);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+      #m07-pr .m07r-alg h5 b{font-family:var(--f-mono)}
+      #m07-pr .m07r-sc{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+      #m07-pr table{border-collapse:collapse;font:600 .84rem var(--f-mono);min-width:100%}
+      #m07-pr td,#m07-pr th{border:1px solid var(--line);padding:3px 0;width:2.1em;min-width:2.1em;text-align:center}
+      #m07-pr th{background:var(--surface-2);color:var(--text-2)}
+      #m07-pr th.cur{background:rgba(var(--accent-rgb),.3);color:var(--text)}
+      #m07-pr td.new{background:rgba(251,113,133,.25)}
+      #m07-pr td.hitc{background:rgba(52,211,153,.22)}
+      #m07-pr td.fx{color:var(--bad);font-weight:800}
+      #m07-pr td.hx{color:var(--ok)}
+      #m07-pr td.fut{color:transparent}
+      #m07-pr .m07r-msg{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:.95rem;min-height:2.4em}
+    </style>
+    <h4 style="margin-top:0">:ik-kubok: Algoritmlar poygasi: FIFO, LRU, Optimal</h4>
+    <div class="m07r-ctl">
+      <input type="text" class="m07r-ref" value="7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1" aria-label="Murojaatlar qatori">
+      <label>Ramkalar: <select class="m07r-n"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+    </div>
+    <div class="m07r-ctl" style="margin-top:8px">
+      <button class="btn sm primary m07r-step" type="button">:ik-oldinga: Qadam</button>
+      <button class="btn sm m07r-all" type="button">Oxirigacha</button>
+      <button class="btn sm m07r-play" type="button">:ik-ijro: Avtomatik</button>
+      <button class="btn sm m07r-rs" type="button">:ik-takror: Boshidan</button>
+      <button class="btn sm m07r-cl" type="button">Klassik qator</button>
+      <button class="btn sm m07r-bel" type="button">Belady qatori</button>
+    </div>
+    <div class="m07r-out"></div>
+    <div class="m07r-msg">«Qadam» tugmasini bosib, har bir murojaatda uchala algoritm qanday qaror qabul qilishini kuzating. Qizil F — page fault, yashil ✓ — sahifa RAM’da topildi.</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m07-pr'); if(!w) return;
+    var ref=[], n=3, k=0, sims={}, timer=null;
+    var ALG=[['fifo','FIFO'],['lru','LRU'],['opt','Optimal']];
+    function q(s){ return w.querySelector(s); }
+    function parse(){ return q('.m07r-ref').value.trim().split(/[\s,;]+/).filter(function(x){return x!=='';}).map(function(x){return parseInt(x,10);}).filter(function(x){return !isNaN(x);}).slice(0,40); }
+    function sim(alg){
+      var slots=[], order=[], last={}, res=[];
+      for(var i=0;i<ref.length;i++){
+        var p=ref[i], idx=slots.indexOf(p), fault=false, rep=-1;
+        if(idx>=0){ last[p]=i; }
+        else{
+          fault=true;
+          if(slots.length<n){ slots.push(p); rep=slots.length-1; order.push(rep); }
+          else{
+            var v=-1;
+            if(alg==='fifo'){ v=order.shift(); order.push(v); }
+            else if(alg==='lru'){ var bi=1e9; for(var j=0;j<slots.length;j++){ if(last[slots[j]]<bi){bi=last[slots[j]];v=j;} } }
+            else { var far=-1; for(j=0;j<slots.length;j++){ var nx=ref.indexOf(slots[j],i+1); if(nx<0){ v=j; break; } if(nx>far){far=nx;v=j;} } }
+            slots[v]=p; rep=v;
+          }
+          last[p]=i;
+        }
+        res.push({s:slots.slice(), f:fault, r:rep});
+      }
+      return res;
+    }
+    function build(){
+      ref=parse(); n=parseInt(q('.m07r-n').value,10); k=0; sims={};
+      ALG.forEach(function(a){ sims[a[0]]=sim(a[0]); });
+      draw();
+    }
+    function draw(){
+      var h='';
+      ALG.forEach(function(a){
+        var r=sims[a[0]], faults=0; for(var i=0;i<k;i++) if(r[i].f) faults++;
+        h+='<div class="m07r-alg"><h5><span>'+a[1]+'</span><span>page fault: <b>'+faults+'</b>'+(k===ref.length?' / '+ref.length+' murojaat':'')+'</span></h5><div class="m07r-sc"><table><tr>';
+        for(i=0;i<ref.length;i++) h+='<th class="'+(i===k-1?'cur':'')+'">'+ref[i]+'</th>';
+        h+='</tr>';
+        for(var row=0;row<n;row++){
+          h+='<tr>';
+          for(i=0;i<ref.length;i++){
+            var c=r[i], v=c.s[row], cls='';
+            if(i>=k) cls='fut'; else if(c.f && c.r===row) cls='new'; else if(!c.f && v===ref[i]) cls='hitc';
+            h+='<td class="'+cls+'">'+(v===undefined?'':v)+'</td>';
+          }
+          h+='</tr>';
+        }
+        h+='<tr>'; for(i=0;i<ref.length;i++){ h+= i<k ? (r[i].f?'<td class="fx">F</td>':'<td class="hx">✓</td>') : '<td class="fut">.</td>'; } h+='</tr></table></div></div>';
+      });
+      q('.m07r-out').innerHTML=h;
+      var msg=q('.m07r-msg');
+      if(!ref.length){ msg.textContent='Murojaatlar qatorini kiriting (sahifa raqamlari, bo‘sh joy bilan ajratilgan).'; return; }
+      if(k===0){ msg.textContent='Murojaatlar: '+ref.length+' ta, ramkalar: '+n+' ta. «Qadam» ni bosing.'; return; }
+      var p=ref[k-1], t=[];
+      ALG.forEach(function(a){ var c=sims[a[0]][k-1]; t.push(a[1]+': '+(c.f?'F':'✓')); });
+      if(k===ref.length){
+        var cnt=ALG.map(function(a){ return sims[a[0]].filter(function(x){return x.f;}).length; });
+        msg.innerHTML='Yakun: FIFO = <b>'+cnt[0]+'</b>, LRU = <b>'+cnt[1]+'</b>, Optimal = <b>'+cnt[2]+'</b>. Optimal har doim eng kam — u kelajakni «biladi». LRU odatda unga eng yaqin real algoritm.';
+      } else msg.textContent=k+'-murojaat: sahifa '+p+' → '+t.join(' · ');
+    }
+    function stop(){ if(timer){ clearInterval(timer); timer=null; q('.m07r-play').innerHTML=':ik-ijro: Avtomatik'; } }
+    q('.m07r-step').addEventListener('click',function(){ stop(); if(k<ref.length){ k++; draw(); } });
+    q('.m07r-all').addEventListener('click',function(){ stop(); k=ref.length; draw(); });
+    q('.m07r-rs').addEventListener('click',function(){ stop(); build(); });
+    q('.m07r-play').addEventListener('click',function(){
+      if(timer){ stop(); return; }
+      if(k>=ref.length) k=0;
+      q('.m07r-play').innerHTML=':ik-pauza: To‘xtatish';
+      timer=setInterval(function(){ if(k<ref.length){ k++; draw(); } else stop(); },650);
+    });
+    q('.m07r-cl').addEventListener('click',function(){ stop(); q('.m07r-ref').value='7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1'; q('.m07r-n').value='3'; build(); });
+    q('.m07r-bel').addEventListener('click',function(){ stop(); q('.m07r-ref').value='1 2 3 4 1 2 5 1 2 3 4 5'; build(); q('.m07r-msg').textContent='Belady qatori. Avval 3 ramka bilan oxirigacha o‘tkazing, so‘ng 4 ramka bilan — FIFO natijasiga e’tibor bering!'; });
+    q('.m07r-ref').addEventListener('change',function(){ stop(); build(); });
+    q('.m07r-n').addEventListener('change',function(){ stop(); build(); });
+    build();
+  })();
+  </script>
+
+  <h3>Belady anomaliyasi va thrashing</h3>
+  <p>Mantiqan, ramkalar ko‘paysa page fault kamayishi kerak. Lekin 1969-yilda L. Belady FIFO uchun aksini ko‘rsatdi: <code>1 2 3 4 1 2 5 1 2 3 4 5</code> qatorida 3 ramka bilan <b>9</b> ta, 4 ramka bilan esa <b>10</b> ta page fault bo‘ladi. Bu <b>Belady anomaliyasi</b> deyiladi. LRU va Optimal bu kamchilikdan xoli («stek algoritmlari»).</p>
+  <div class="callout warn"><span class="ct">Thrashing (sahifa «bo‘roni»)</span><p>Agar jarayonlarning faol ishlatayotgan sahifalari (<b>ishchi to‘plam</b>, working set) yig‘indisi RAM’dan katta bo‘lsa, tizim vaqtining ko‘p qismini sahifalarni diskka chiqarish va qaytarishga sarflaydi: disk indikatori to‘xtovsiz yonadi, protsessor deyarli bo‘sh, kompyuter «qotadi». Yechim — bir vaqtda ishlaydigan dasturlarni kamaytirish yoki RAM qo‘shish. Eski noutbukda 40 ta Chrome tabi ochilganda his qiladigan holatingiz — aynan shu.</p></div>
+  <div class="w-match" data-title="Tushuncha va uning ma’nosi"><script type="application/json">
+  [["TLB","Oxirgi tarjimalar saqlanadigan tez kesh"],["Page fault","Sahifa RAM’da yo‘qligi haqidagi uzilish"],["Dirty bit","Sahifaga yozilgan, chiqarishdan oldin saqlash kerak"],["Belady anomaliyasi","FIFO’da ramka qo‘shilsa ham fault ko‘payishi"],["Thrashing","Tizim asosan sahifa almashtirish bilan band"],["Optimal algoritm","Kelajakda eng kech kerak bo‘ladigan sahifani chiqaradi"]]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Noto‘g‘ri tasavvur</th><th>Aslida</th></tr></thead><tbody>
+    <tr><td>«Sahifa va ramka — bir xil narsa»</td><td>Sahifa — virtual xotira bo‘lagi, ramka — fizik RAM bo‘lagi. O‘lchami teng, lekin biri xaritada, ikkinchisi haqiqiy «yer»da.</td></tr>
+    <tr><td>Siljish (d) ham jadval orqali o‘zgaradi</td><td>Jadval faqat sahifa raqamini ramka raqamiga almashtiradi; d o‘zgarmasdan ko‘chiriladi.</td></tr>
+    <tr><td>Fizik manzil = ramka + d</td><td>Ramka raqami sahifa o‘lchamiga ko‘paytiriladi: <code>f × sahifa + d</code>.</td></tr>
+    <tr><td>Page fault — dastur xatosi</td><td>Page fault — oddiy, kutilgan hodisa (demand paging). Xato faqat manzil jarayonga tegishli bo‘lmaganda yoki ruxsat buzilganda bo‘ladi.</td></tr>
+    <tr><td>Paging’da hech qanday fragmentatsiya yo‘q</td><td>Tashqi fragmentatsiya yo‘q, lekin <b>ichki</b> bor: oxirgi sahifa to‘liq to‘lmasligi mumkin.</td></tr>
+    <tr><td>LRU’da «eng kam ishlatilgan» sahifa chiqariladi</td><td>Yo‘q, «eng <b>uzoq vaqt oldin</b> ishlatilgan». Ko‘p/kam marta ishlatilganini hisoblaydigani — LFU, boshqa algoritm.</td></tr>
+    <tr><td>Optimal algoritmni OT’ga o‘rnatish mumkin</td><td>U kelajakdagi murojaatlarni bilishni talab qiladi — faqat solishtirish uchun etalon.</td></tr>
+  </tbody></table></div>
+  <div class="w-py" data-bug data-title="Bug hunt: FIFO hisoblagichi" data-desc="Dastur ramkalar sonini va murojaatlar qatorini o‘qib, FIFO page fault sonini chiqarishi kerak. Unda 2 ta mantiqiy xato bor: navbatdan noto‘g‘ri sahifa chiqariladi va sahifa RAM’da topilganda ham fault sanaladi. Qo‘shimcha talab: sahifa raqamlarini int ga aylantiring" data-stdin="3\n1 2 3 4 1 2 5 1 2 3 4 5">
+  <script type="text/plain" class="kod">
+n = int(input())
+qator = input().split()
+ramkalar = []
+fault = 0
+for p in qator:
+    if p not in ramkalar:
+        if len(ramkalar) == n:
+            ramkalar.pop()
+        ramkalar.append(p)
+    fault += 1
+print("FIFO:", fault, "ta page fault")
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 9 ta page fault","nom":"Belady, 3 ramka"},{"in":"4\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 10 ta page fault","nom":"Belady, 4 ramka"},{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"FIFO: 15 ta page fault","nom":"klassik qator"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+qator = [int(x) for x in input().split()]
+ramkalar = []
+fault = 0
+for p in qator:
+    if p not in ramkalar:
+        fault += 1
+        if len(ramkalar) == n:
+            ramkalar.pop(0)
+        ramkalar.append(p)
+print("FIFO:", fault, "ta page fault")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="minut"><h4>// 1 DAQIQADA ESLAB QOLING</h4><ol>
+    <li>Dastur <b>mantiqiy</b> manzil bilan ishlaydi, MMU uni <b>fizik</b> manzilga aylantiradi va ruxsatni tekshiradi.</li>
+    <li>Segmentatsiya: <code>&lt;s, d&gt;</code>, avval <code>d &lt; limit</code>, keyin <code>base + d</code>; muammo — tashqi fragmentatsiya.</li>
+    <li>Paging: <code>p = manzil // sahifa</code>, <code>d = manzil % sahifa</code>, <code>fizik = f × sahifa + d</code>.</li>
+    <li>TLB — tarjima keshi; page fault — sahifa RAM’da yo‘q, OT uni diskdan yuklaydi.</li>
+    <li>FIFO — eng eskisini, LRU — eng uzoq ishlatilmaganini, Optimal — eng kech kerak bo‘ladiganini chiqaradi.</li>
+    <li>Belady anomaliyasi — faqat FIFO kabi algoritmlarda; thrashing — ishchi to‘plam RAM’ga sig‘maganda.</li>
+  </ol></div>
+  <div class="hayot">
+    <div><span class="e">:ik-telefon:</span><b>Android va iPhone</b>Fon rejimidagi ilovalar xotirasi tanqis bo‘lganda OT ularni yopadi yoki siqadi — shuning uchun Instagram’ga qaytganda u ba’zan «noldan» yuklanadi.</div>
+    <div><span class="e">:ik-oyin:</span><b>O‘yinlar</b>Katta o‘yin barcha teksturalarni birdan yuklamaydi: kerakli qismlar talab bo‘yicha xotiraga olinadi. RAM yetmasa — FPS keskin tushadi (swap).</div>
+    <div><span class="e">:ik-globus:</span><b>Brauzer</b>Chrome’da har bir tab alohida jarayon va alohida virtual manzil maydoni — bir sayt «yiqilsa», qolganlari ishlayveradi.</div>
+  </div>
+  <div class="w-tf" data-title="To‘g‘rimi yoki noto‘g‘rimi?"><script type="application/json">
+  [{"s":"Sahifa o‘lchami 4 KiB bo‘lsa, siljish uchun 12 bit kerak.","a":true,"e":"4096 = 2<sup>12</sup>."},
+   {"s":"Segment jadvalida har bir segment uchun base va limit saqlanadi.","a":true,"e":"Tarjima: d &lt; limit bo‘lsa, fizik = base + d."},
+   {"s":"Page fault bo‘lsa, jarayon albatta yopiladi.","a":false,"e":"Oddiy page fault’da OT sahifani yuklab, buyruqni qayta bajaradi. Jarayon faqat noto‘g‘ri manzilda to‘xtatiladi."},
+   {"s":"LRU algoritmida Belady anomaliyasi kuzatilmaydi.","a":true,"e":"LRU stek algoritmi: ramka ko‘paysa, fault soni oshmaydi."},
+   {"s":"TLB sahifa jadvalining to‘liq nusxasini saqlaydi.","a":false,"e":"TLB juda kichik (o‘nlab-yuzlab yozuv) — faqat oxirgi tarjimalarni saqlaydi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Kod topshiriqlari" data-sub="Amaliyot">
+  <h2>Kod topshiriqlari</h2>
+  <p class="lead-p">Har bir topshiriqni yozing va <b>:ik-tekshir: Tekshirish</b> tugmasini bosing. <code>input()</code> ni taklif matnisiz ishlating, chiqish namunadagidek bo‘lsin (bo‘sh joy va belgilar ham).</p>
+  <div class="w-py" data-title="1. Manzilni bo‘laklash" data-desc="Birinchi qatorda sahifa o‘lchami (bayt, 2 ning darajasi), ikkinchisida virtual manzil (o‘nlik son). «Sahifa: p» va «Siljish: d» ni ikki qatorda chiqaring." data-stdin="4096\n20000">
+  <script type="text/plain" class="kod">
+sahifa = int(input())
+manzil = int(input())
+# p va d ni hisoblang
+  </script>
+  <script type="application/json" class="testlar">[{"in":"4096\n20000","out":"Sahifa: 4\nSiljish: 3616"},{"in":"1024\n5000","out":"Sahifa: 4\nSiljish: 904"},{"in":"4096\n4095","out":"Sahifa: 0\nSiljish: 4095","nom":"sahifa chegarasi"},{"in":"2048\n2048","out":"Sahifa: 1\nSiljish: 0","nom":"yangi sahifa boshi"}]</script>
+  <script type="text/plain" class="yechim">
+sahifa = int(input())
+manzil = int(input())
+print("Sahifa:", manzil // sahifa)
+print("Siljish:", manzil % sahifa)
+  </script></div>
+
+  <div class="w-py" data-title="2. MMU: virtual → fizik" data-desc="1-qator: sahifa o‘lchami. 2-qator: sahifa jadvali — har bir sahifa uchun ramka raqami, -1 — sahifa RAM’da yo‘q. 3-qator: virtual manzil. Agar sahifa raqami jadvaldan tashqarida bo‘lsa — «Segmentation fault»; ramka -1 bo‘lsa — «Page fault: sahifa p»; aks holda «Fizik manzil: X»." data-stdin="1024\n5 2 -1 7\n1500">
+  <script type="text/plain" class="kod">
+sahifa = int(input())
+jadval = [int(x) for x in input().split()]
+manzil = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"1024\n5 2 -1 7\n1500","out":"Fizik manzil: 2524"},{"in":"1024\n5 2 -1 7\n2100","out":"Page fault: sahifa 2"},{"in":"1024\n5 2 -1 7\n5000","out":"Segmentation fault","nom":"jadvaldan tashqarida"},{"in":"4096\n3 9 0\n8200","out":"Fizik manzil: 8","nom":"0-ramka"},{"in":"1024\n5 2 -1 7\n4095","out":"Fizik manzil: 8191","nom":"oxirgi bayt"}]</script>
+  <script type="text/plain" class="yechim">
+sahifa = int(input())
+jadval = [int(x) for x in input().split()]
+manzil = int(input())
+p = manzil // sahifa
+d = manzil % sahifa
+if p >= len(jadval):
+    print("Segmentation fault")
+elif jadval[p] == -1:
+    print("Page fault: sahifa", p)
+else:
+    print("Fizik manzil:", jadval[p] * sahifa + d)
+  </script></div>
+
+  <div class="w-py" data-title="3. Segment jadvali" data-desc="1-qator: segmentlar soni k. Keyingi k qatorda «base limit». Oxirgi qatorda «s d». Segment yo‘q yoki d ≥ limit bo‘lsa — «Segmentation fault», aks holda «Fizik manzil: X»." data-stdin="5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n2 53">
+  <script type="text/plain" class="kod">
+k = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n2 53","out":"Fizik manzil: 4353"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n3 852","out":"Fizik manzil: 4052"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n0 1222","out":"Segmentation fault","nom":"limitdan katta"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n1 400","out":"Segmentation fault","nom":"aynan limit"},{"in":"2\n100 50\n900 10\n5 0","out":"Segmentation fault","nom":"segment yo‘q"}]</script>
+  <script type="text/plain" class="yechim">
+k = int(input())
+jadval = []
+for _ in range(k):
+    base, limit = map(int, input().split())
+    jadval.append((base, limit))
+s, d = map(int, input().split())
+if s >= k or d >= jadval[s][1]:
+    print("Segmentation fault")
+else:
+    print("Fizik manzil:", jadval[s][0] + d)
+  </script></div>
+
+  <div class="w-py" data-title="4. LRU page fault" data-desc="1-qator: ramkalar soni, 2-qator: murojaatlar qatori. LRU bo‘yicha page fault sonini «LRU: k ta page fault» ko‘rinishida chiqaring." data-stdin="3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1">
+  <script type="text/plain" class="kod">
+n = int(input())
+qator = [int(x) for x in input().split()]
+# maslahat: ro‘yxat oxiri — eng yaqinda ishlatilgan sahifa
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"LRU: 12 ta page fault","nom":"klassik, 3 ramka"},{"in":"4\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"LRU: 8 ta page fault","nom":"klassik, 4 ramka"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"LRU: 10 ta page fault"},{"in":"2\n1 1 1 1","out":"LRU: 1 ta page fault","nom":"bir xil sahifa"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+qator = [int(x) for x in input().split()]
+ramkalar = []
+fault = 0
+for p in qator:
+    if p in ramkalar:
+        ramkalar.remove(p)
+    else:
+        fault += 1
+        if len(ramkalar) == n:
+            ramkalar.pop(0)
+    ramkalar.append(p)
+print("LRU:", fault, "ta page fault")
+  </script></div>
+
+  <div class="w-py" data-title="5. Optimal algoritm" data-desc="Kirish avvalgidek. Optimal (OPT) algoritm bo‘yicha page fault sonini «OPT: k ta page fault» ko‘rinishida chiqaring. Qurbon — kelajakda eng kech murojaat qilinadigan yoki umuman murojaat qilinmaydigan sahifa." data-stdin="3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1">
+  <script type="text/plain" class="kod">
+n = int(input())
+qator = [int(x) for x in input().split()]
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"OPT: 9 ta page fault","nom":"klassik"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"OPT: 7 ta page fault"},{"in":"4\n1 2 3 4 1 2 5 1 2 3 4 5","out":"OPT: 6 ta page fault"},{"in":"1\n1 2 1 2","out":"OPT: 4 ta page fault","nom":"1 ramka"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+qator = [int(x) for x in input().split()]
+ramkalar = []
+fault = 0
+for i, p in enumerate(qator):
+    if p in ramkalar:
+        continue
+    fault += 1
+    if len(ramkalar) < n:
+        ramkalar.append(p)
+        continue
+    kelajak = qator[i + 1:]
+    qurbon = None
+    eng_uzoq = -1
+    for r in ramkalar:
+        if r not in kelajak:
+            qurbon = r
+            break
+        j = kelajak.index(r)
+        if j > eng_uzoq:
+            eng_uzoq = j
+            qurbon = r
+    ramkalar[ramkalar.index(qurbon)] = p
+print("OPT:", fault, "ta page fault")
+  </script></div>
+
+  <div class="w-py" data-title="6. TLB samaradorligi" data-desc="Kiritiladi: RAM’ga murojaat vaqti m (ns, butun) va TLB’da topilish ulushi foizda h (butun). EAT = h·m + (1 − h)·2m formulasi bo‘yicha samarali vaqtni bir xonali kasr bilan «EAT = X ns» ko‘rinishida chiqaring." data-stdin="100\n80">
+  <script type="text/plain" class="kod">
+m = int(input())
+h = int(input()) / 100
+  </script>
+  <script type="application/json" class="testlar">[{"in":"100\n80","out":"EAT = 120.0 ns"},{"in":"100\n99","out":"EAT = 101.0 ns"},{"in":"60\n95","out":"EAT = 63.0 ns"},{"in":"80\n0","out":"EAT = 160.0 ns","nom":"TLB yo‘q"}]</script>
+  <script type="text/plain" class="yechim">
+m = int(input())
+h = int(input()) / 100
+eat = h * m + (1 - h) * 2 * m
+print(f"EAT = {eat:.1f} ns")
+  </script></div>
+
+  <div class="boss">
+    <h3>Boss level: Belady anomaliyasi detektori</h3>
+    <p>Murojaatlar qatori va eng katta ramkalar soni <b>M</b> kiritiladi. 1 dan M gacha har bir ramkalar soni uchun FIFO page fault sonini <code>n=1: 12</code> ko‘rinishida chiqaring. Oxirida ramka qo‘shilganda fault ko‘paygan holatlarni <code>Belady: 3-&gt;4</code> ko‘rinishida (bir nechta bo‘lsa, vergul va bo‘sh joy bilan) yoki <code>Belady: yo‘q</code> deb chiqaring. <span class="xp">+50 XP</span></p>
+    <div class="w-py" data-title="Belady detektori" data-stdin="1 2 3 4 1 2 5 1 2 3 4 5\n5" data-rows="16">
+    <script type="text/plain" class="kod">
+qator = [int(x) for x in input().split()]
+M = int(input())
+
+def fifo(n):
+    # FIFO page fault sonini qaytaring
+    return 0
+
+# n = 1..M uchun natijalar va Belady holatlarini chiqaring
+    </script>
+    <script type="application/json" class="testlar">[{"in":"1 2 3 4 1 2 5 1 2 3 4 5\n5","out":"n=1: 12\nn=2: 12\nn=3: 9\nn=4: 10\nn=5: 5\nBelady: 3->4","nom":"Belady qatori"},{"in":"7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1\n4","out":"n=1: 20\nn=2: 15\nn=3: 15\nn=4: 10\nBelady: yo‘q","nom":"klassik qator"},{"in":"1 2 3 1 2 3\n2","out":"n=1: 6\nn=2: 6\nBelady: yo‘q","nom":"teng — anomaliya emas"}]</script>
+    <script type="text/plain" class="yechim">
+qator = [int(x) for x in input().split()]
+M = int(input())
+
+def fifo(n):
+    ramkalar = []
+    fault = 0
+    for p in qator:
+        if p not in ramkalar:
+            fault += 1
+            if len(ramkalar) == n:
+                ramkalar.pop(0)
+            ramkalar.append(p)
+    return fault
+
+natija = [fifo(n) for n in range(1, M + 1)]
+for n in range(1, M + 1):
+    print(f"n={n}: {natija[n - 1]}")
+holatlar = [f"{n}->{n + 1}" for n in range(1, M) if natija[n] > natija[n - 1]]
+if holatlar:
+    print("Belady:", ", ".join(holatlar))
+else:
+    print("Belady: yo‘q")
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Yakuniy test" data-sub="Nazorat">
+  <h2>Yakuniy test</h2>
+  <div class="w-quiz" data-title="7-ma’ruza bo‘yicha yakuniy test"><script type="application/json">
+  [{"q":"Mantiqiy manzilni fizik manzilga aylantiruvchi apparat qurilma qaysi?","o":["MMU","ALU","DMA kontroller","BIOS"],"a":0,"e":"Memory Management Unit — xotirani boshqarish bloki."},
+   {"q":"Tashqi fragmentatsiya nima?","o":["Bo‘sh joy yetarli, lekin uzluksiz katta bo‘lak yo‘q","Ajratilgan blok ichida foydalanilmagan joy","Diskdagi bo‘sh joy tugashi","TLB’ning to‘lib qolishi"],"a":0,"e":"Bo‘sh xotira mayda bo‘laklarga sochilib ketadi."},
+   {"q":"Segment jadvalidagi base = 3200, limit = 1100. <code>d = 852</code> uchun fizik manzil?","o":["4052","2348","4300","Segmentation fault"],"a":0,"e":"852 &lt; 1100, 3200 + 852 = 4052."},
+   {"q":"Sahifa 4 KiB, virtual manzil 12 300. Sahifa raqami p va siljish d?","o":["p = 3, d = 12","p = 3, d = 300","p = 12, d = 3","p = 2, d = 4108"],"a":0,"e":"12300 // 4096 = 3, 12300 − 12288 = 12."},
+   {"q":"Sahifa jadvalidagi valid (present) bit 0 bo‘lsa, murojaatda nima sodir bo‘ladi?","o":["Page fault","TLB hit","Segment xatosi har doim","Hech narsa"],"a":0,"e":"Sahifa RAM’da yo‘q — OT uni yuklashi kerak."},
+   {"q":"TLB nima uchun kerak?","o":["Manzil tarjimasini tezlashtirish uchun","Disk o‘qishini tezlashtirish uchun","Jarayonlarni rejalashtirish uchun","Fayllarni shifrlash uchun"],"a":0,"e":"Oxirgi tarjimalar keshi — jadvalga har safar borish shart emas."},
+   {"q":"Qaysi algoritm kelajakdagi murojaatlarni bilishni talab qiladi?","o":["Optimal (OPT)","FIFO","LRU","Clock"],"a":0,"e":"Shuning uchun u faqat etalon sifatida ishlatiladi."},
+   {"q":"<code>1 2 3 4 1 2 5 1 2 3 4 5</code> qatorida FIFO 3 ramkada 9, 4 ramkada 10 fault beradi. Bu hodisa nomi?","o":["Belady anomaliyasi","Thrashing","Ichki fragmentatsiya","Lokallik tamoyili"],"a":0,"e":"Ramka qo‘shilganda fault ko‘paydi."},
+   {"q":"Dirty bit 1 bo‘lgan sahifani RAM’dan chiqarishda nima qilinadi?","o":["Avval diskka yoziladi","Shunchaki tashlab yuboriladi","TLB’ga ko‘chiriladi","Jarayon to‘xtatiladi"],"a":0,"e":"Sahifa o‘zgargan — yangi nusxasi faqat RAM’da."},
+   {"q":"Tizim vaqtining ko‘p qismini sahifalarni diskka chiqarib-qaytarishga sarflasa, bu …","o":["thrashing","demand paging","swapping out","kompaksiya"],"a":0,"e":"Ishchi to‘plam RAM’ga sig‘maganda yuz beradi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Fizik va mantiqiy (virtual) manzil o‘rtasidagi farq nimada?</summary><p>Mantiqiy manzilni dastur (protsessor) hosil qiladi; fizik manzil — RAM mikrosxemasiga boradigan haqiqiy manzil. Ularni MMU har bir murojaatda bog‘laydi.</p></details>
+    <details class="qa"><summary>Xotira iyerarxiyasi nima uchun kerak?</summary><p>Tez xotira qimmat va kichik, katta xotira sekin va arzon. Iyerarxiya ko‘p ishlatiladigan ma’lumotni tez darajada ushlab, o‘rtacha murojaat vaqtini kamaytiradi.</p></details>
+    <details class="qa"><summary>Ichki va tashqi fragmentatsiyani misol bilan tushuntiring.</summary><p>Tashqi — bo‘sh joy jami yetarli, lekin bo‘laklarga sochilgan (uzluksiz taqsimlash, segmentatsiya). Ichki — ajratilgan blok so‘ralganidan katta (paging’da oxirgi sahifaning bo‘sh qismi).</p></details>
+    <details class="qa"><summary>Segmentatsiyada manzil qanday tarjima qilinadi?</summary><p>Manzil <code>&lt;s, d&gt;</code>. Segment jadvalidan s-yozuvning base va limiti olinadi; d &lt; limit bo‘lsa fizik = base + d, aks holda uzilish (Segmentation fault).</p></details>
+    <details class="qa"><summary>Sahifa va ramka nima? Nima uchun ularning o‘lchami bir xil?</summary><p>Sahifa — virtual manzil maydoni bo‘lagi, ramka — RAM bo‘lagi. O‘lcham bir xil bo‘lgani uchun istalgan sahifa istalgan bo‘sh ramkaga sig‘adi va tashqi fragmentatsiya bo‘lmaydi.</p></details>
+    <details class="qa"><summary>Sahifa jadvali yozuvida qanday bitlar bor?</summary><p>Ramka raqami, valid (present), dirty (modified), referenced (accessed) va himoya (o‘qish/yozish/bajarish, foydalanuvchi/yadro) bitlari.</p></details>
+    <details class="qa"><summary>TLB qanday ishlaydi va samarali murojaat vaqtiga qanday ta’sir qiladi?</summary><p>TLB oxirgi «sahifa → ramka» juftlarini saqlaydi. Topilsa (hit), jadvalga borilmaydi. EAT = h·m + (1−h)·2m: h yuqori bo‘lsa, EAT deyarli m ga teng.</p></details>
+    <details class="qa"><summary>Page fault qanday qayta ishlanadi?</summary><p>Uzilish → OT manzilni tekshiradi → bo‘sh ramka topadi yoki qurbonni chiqaradi (dirty bo‘lsa diskka yozadi) → sahifani diskdan yuklaydi → jadvalni yangilaydi → buyruqni qayta bajaradi.</p></details>
+    <details class="qa"><summary>FIFO, LRU va Optimal algoritmlarini solishtiring.</summary><p>FIFO — eng oldin kelganini chiqaradi, sodda, lekin Belady anomaliyasi bor. LRU — eng uzoq ishlatilmaganini, natijasi yaxshi, amalga oshirish qimmatroq. Optimal — eng kech kerak bo‘ladiganini, eng kam fault, lekin real tizimda imkonsiz.</p></details>
+    <details class="qa"><summary>Thrashing nima va undan qanday qutulish mumkin?</summary><p>Ishchi to‘plamlar RAM’ga sig‘maganda tizim asosan sahifa almashtirish bilan band bo‘ladi. Yechim: bir vaqtdagi jarayonlarni kamaytirish, RAM qo‘shish, ishchi to‘plam modeli asosida boshqarish.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Xotira boshqaruvi asoslari»</b> (6 soat). Mavzu bo‘yicha qisqa referat (2–3 bet) tayyorlang va variantingiz bo‘yicha hisob-kitob hamda Python modelini bajaring.</p>
+  <ol class="num-list">
+    <li>O‘z kompyuteringizda RAM va swap holatini o‘rganing: Windows’da Task Manager (Performance → Memory), Linux’da <code>free -h</code>, <code>swapon --show</code>, <code>getconf PAGESIZE</code>. Ekran rasmlarini izohlang.</li>
+    <li>Variantingizdagi masalani avval qo‘lda (jadval chizib), keyin Python dasturi bilan yeching va natijalarni solishtiring.</li>
+    <li>Xulosada qaysi algoritm/usul nima uchun yaxshiroq ekanini 4–5 gapda asoslang.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Murojaatlar qatori 1 2 3 4 2 1 5 6 2 1 2 3 7 6 3 2 1 2 3 6 uchun 3 va 4 ramkada FIFO, LRU, Optimal fault sonlarini toping.",
+   "Sahifa 2 KiB, sahifa jadvali [6, 4, -1, 9, 1]. Virtual manzillar 1000, 4500, 6200, 9000 uchun fizik manzil yoki page fault/segmentation fault ni aniqlang.",
+   "32 bitli manzil va 8 KiB sahifa uchun: siljish bitlari, sahifalar soni, PTE 4 bayt bo‘lsa bir darajali jadval hajmini hisoblang.",
+   "Segment jadvali: (0: 219, 600), (1: 2300, 14), (2: 90, 100), (3: 1327, 580), (4: 1952, 96). Manzillar &lt;0,430&gt;, &lt;1,10&gt;, &lt;2,500&gt;, &lt;3,400&gt;, &lt;4,112&gt; ni tarjima qiling.",
+   "TLB hit ulushi 70%, 85%, 95%, 99% va m = 100 ns uchun EAT ni hisoblang va grafik chizing (Python yoki Excel).",
+   "Belady anomaliyasini ko‘rsatadigan o‘zingizning murojaatlar qatoringizni toping (Boss level dasturidan foydalaning) va izohlang.",
+   "First fit, Best fit va Worst fit: bo‘sh bloklar 100, 500, 200, 300, 600 KB; so‘rovlar 212, 417, 112, 426 KB. Har bir strategiya natijasini jadvalda ko‘rsating.",
+   "Murojaatlar qatori 0 1 2 3 0 1 4 0 1 2 3 4 uchun 1 dan 6 gacha ramkada FIFO va LRU fault grafiklarini chizing va solishtiring.",
+   "Linux’da biror jarayonning /proc/&lt;pid&gt;/maps faylini o‘rganing: kod, heap, stek va kutubxona hududlarini ruxsatlari bilan jadvalga kiriting.",
+   "Ikkinchi imkoniyat (Clock) algoritmini o‘rganing va 7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1 qatori uchun 3 ramkada qo‘lda modellashtiring.",
+   "Ikki darajali sahifa jadvali: 32 bitli manzil 10+10+12 bitga bo‘lingan. 0x00403A7C manzili uchun har bir daraja indekslari va siljishni toping.",
+   "Windows’da pagefile.sys sozlamalarini (System Properties → Advanced → Performance → Virtual memory) o‘rganing va avtomatik/qo‘lda rejimlar farqini tavsiflang."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Qo‘lda bajarilgan hisob-kitob (jadval/sxema) to‘g‘ri va tushunarli</td><td>2</td></tr>
+    <tr><td>Python modeli ishlaydi va qo‘lda olingan natijani tasdiqlaydi</td><td>1</td></tr>
+    <tr><td>Kompyuteringizdagi xotira holati bo‘yicha kuzatuv va ekran rasmlari</td><td>1</td></tr>
+    <tr><td>Xulosa asoslangan, atamalar to‘g‘ri ishlatilgan</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Ikki xil manzil</b>Dastur mantiqiy manzilni ko‘radi, RAM fizik manzilni; ularni MMU bog‘laydi va himoya qiladi.</div>
+    <div><b>Iyerarxiya</b>Registr → kesh → RAM → disk: yuqorisi tez va kichik, pasti sekin va katta.</div>
+    <div><b>Fragmentatsiya</b>Tashqi — sochilgan teshiklar; ichki — blok ichidagi isrof.</div>
+    <div><b>Segmentatsiya</b>&lt;s, d&gt;, d &lt; limit tekshiruvi, base + d; mantiqiy qismlarga mos, lekin tashqi fragmentatsiya bor.</div>
+    <div><b>Paging</b>p = manzil // sahifa, d = manzil % sahifa, fizik = f × sahifa + d.</div>
+    <div><b>TLB va page fault</b>TLB tarjimani tezlashtiradi; page fault — sahifani diskdan yuklash uchun normal uzilish.</div>
+    <div><b>Almashtirish</b>FIFO sodda, LRU amaliy, Optimal — nazariy minimum; FIFO’da Belady anomaliyasi bor.</div>
+    <div><b>Thrashing</b>Ishchi to‘plam RAM’ga sig‘masa, tizim «qotadi» — jarayonlarni kamaytiring yoki RAM qo‘shing.</div>
+  </div>
+</section>

@@ -1,0 +1,750 @@
+<!--meta
+{
+  "lead": "Terminalda <code>ls | wc -l</code> deb yozib Enter bosganingizda bash bir zumda to‘rtta tizim chaqiruvi «raqsi»ni ijro etadi: <b>pipe()</b> bilan quvur ochadi, ikki marta <b>fork()</b> qilib bola jarayonlar tug‘diradi, ularning har birida <b>exec()</b> bilan ls va wc ni yuklaydi, so‘ng <b>wait()</b> bilan ikkalasining tugashini kutadi. Bu laboratoriyada shu to‘rt funksiyani C va Python’dagi haqiqiy kod va terminal natijalari orqali o‘rganasiz, fork daraxti va quvur (pipe) simulyatorlarida sinaysiz, keyin jarayonlar daraxti, wait tartibi, chiqish holati va chegaralangan bufer modellarini Python’da o‘zingiz yozasiz.",
+  "goals": [
+    "fork() qaytaradigan qiymatlarni (ota: bola PID, bola: 0, xato: −1) va jarayonlar daraxti qanday o‘sishini tushuntira olasiz",
+    "berilgan kod nechta jarayon yaratishi va necha qator chiqarishini oldindan hisoblay olasiz",
+    "exec() oilasi jarayon tasvirini almashtirishini va fork + exec + wait andozasi (shell qanday ishlashi)ni izohlay olasiz",
+    "wait()/waitpid() orqali bola chiqish holatini (WIFEXITED, WEXITSTATUS, signallar) o‘qiy olasiz, zombi va yetim jarayonlarni farqlay olasiz",
+    "pipe() va dup2() bilan jarayonlar o‘rtasida ma’lumot uzatishni, quvurni chegaralangan bufer (ishlab chiqaruvchi–iste’molchi) sifatida tushuntira olasiz",
+    "Linux’da C va Python (os.fork, os.pipe) dasturlarini kompilyatsiya qilib ishga tushira va natijasini tahlil qila olasiz"
+  ],
+  "z": "Jarayonlar oilasi",
+  "pyto": "Muhim eslatma: brauzerdagi Python (Pyodide) jarayon yarata olmaydi — unda <code>os.fork()</code> yo‘q. Shuning uchun haqiqiy C va Python kodini va uning <b>haqiqiy terminal natijasini</b> ko‘rsatamiz (o‘zingiz Linux VM’da ishga tushirasiz), brauzerda esa xuddi shu mexanizmlarning <b>simulyatsiyasini</b> yozib, testdan o‘tkazasiz. Shahar tilida: fork — oilada egizak tug‘ilishi, exec — bolaning kasb tanlashi, wait — ota-onaning farzandini kutishi, pipe — ikki uy orasidagi pnevmopochta trubasi."
+}
+-->
+<div class="hook"><b class="q">Bitta <code>fork()</code> chaqiruvi nega ikki marta «qaytadi»?</b><p>Oddiy funksiya bir marta chaqiriladi va bir marta qaytadi. <code>fork()</code> esa bir marta chaqiriladi, lekin <b>ikki jarayonda</b> qaytadi: ota jarayonda bola PID’i bilan, yangi tug‘ilgan bola jarayonda esa <b>0</b> bilan. Shundan keyin ikkalasi bir xil koddan, bir xil o‘zgaruvchilar nusxasi bilan, lekin endi mustaqil ravishda davom etadi. Agar shu chaqiruvni siklga qo‘ysangiz-chi? 10 marta fork — 1024 ta jarayon. Shuning uchun ham bugungi birinchi qoida: <b>fork’ni sikl ichida ehtiyotkorlik bilan ishlating</b>.</p></div>
+
+<section class="sec" data-toc="Laboratoriya haqida" data-sub="Yo‘riqnoma">
+  <h2>Laboratoriya ishi haqida</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Ish maqsadi</h4><p style="margin:0">UNIX/Linux’da jarayonlarni yaratish va boshqarishning asosiy tizim chaqiriqlari — fork(), exec() oilasi, wait()/waitpid() va jarayonlararo aloqa vositasi pipe() — ishlash prinsipini C va Python dasturlari orqali amalda o‘rganish, ularning natijalarini tahlil qilish va mexanizmlarni modellashtiruvchi dasturlar yozish ko‘nikmasini hosil qilish.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">Linux (Ubuntu) virtual mashinasi yoki WSL: <code>gcc</code> (<code>sudo apt install build-essential</code>), <code>python3</code>, <code>ps</code>, <code>pstree</code>, <code>strace</code>; matn muharriri (nano, VS Code). Shu sahifadagi fork daraxti vizualizatori, quvur simulyatori va Python vidjetlari (simulyatsiyalar uchun).</p></div>
+  </div>
+  <div class="callout warn"><b>Xavfsizlik texnikasi.</b> Hech qachon «fork bomb» (cheksiz o‘z-o‘zini ko‘paytiruvchi kod, masalan <code>:(){ :|:&amp; };:</code> yoki <code>while(1) fork();</code>) ishga tushirmang — tizim bir necha soniyada qotib qoladi. Sikldagi fork’lar sonini kichik saqlang (n ≤ 4). Sinovdan oldin terminalda jarayonlar sonini cheklang: <code>ulimit -u 200</code>. Tajribalarni faqat o‘quv VM’ida bajaring. Har bir fork’dan keyin bola <code>exit</code>/<code>_exit</code> bilan tugashini va ota <code>wait</code> qilishini tekshiring — aks holda zombi va «adashgan» jarayonlar qoladi.</div>
+  <h3>Bajarish tartibi</h3>
+  <ol class="num-list">
+    <li>Nazariy eslatma: jarayon hayot sikli, to‘rt tizim chaqiruvi va qaytariladigan qiymatlar (10 daqiqa).</li>
+    <li>Namunaviy topshiriq 1: fork() — C va Python’da, PID/PPID, chiqish tartibi; fork daraxti vizualizatorida 8 ta andoza.</li>
+    <li>Namunaviy topshiriq 2: exec() va wait()/waitpid() — chiqish holati, zombi va yetim jarayonlar.</li>
+    <li>Namunaviy topshiriq 3: pipe() va dup2() — ota-bola aloqasi va <code>ls | wc -l</code> ni qo‘lda yig‘ish; quvur simulyatori.</li>
+    <li>Mustaqil topshiriqlar (7 ta simulyatsiya), Boss level (shell konveyerining tizim chaqiruvlari), Mustahkamlash; hisobotni Discord’dagi dars postiga yuborish.</li>
+  </ol>
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Titul: F.I.Sh., guruh, ish nomi, sana; OT va gcc/python versiyalari (<code>uname -r</code>, <code>gcc --version</code>)</li>
+    <li data-pts="2">fork1.c, exec_wait.c, pipe1.c dasturlari matni va o‘z kompyuteringizdagi natijalari (ekran rasmi), PID’lar izohi bilan</li>
+    <li data-pts="1">fork daraxti: kamida 3 ta andoza uchun chizilgan daraxt va hisoblangan jarayonlar soni</li>
+    <li data-pts="1">Zombi jarayon tajribasi: <code>ps -o pid,ppid,stat,cmd</code> natijasi va izohi</li>
+    <li data-pts="2"><code>ls | wc -l</code> ning C’dagi qo‘lda yig‘ilgan versiyasi va <code>strace -f</code> parchasi</li>
+    <li data-pts="1">Python simulyatsiyalari (7/7) va Boss level natijasi</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="10 ta atama"><script type="application/json">
+  [
+   {"t":"fork()","d":"Joriy jarayonning deyarli to‘liq nusxasini (bola) yaratadi. Otaga bola PID’ini, bolaga 0 ni, xatoda −1 ni qaytaradi."},
+   {"t":"PID va PPID","d":"Jarayon identifikatori va ota jarayon identifikatori: <code>getpid()</code>, <code>getppid()</code>."},
+   {"t":"exec() oilasi","d":"execl, execlp, execv, execvp, execve… Jarayon tasvirini yangi dastur bilan almashtiradi; PID o‘zgarmaydi. Muvaffaqiyatli bo‘lsa — qaytmaydi."},
+   {"t":"wait() / waitpid()","d":"Ota bola jarayon tugashini kutadi va uning chiqish holatini oladi; bola yozuvini tizimdan «tozalaydi»."},
+   {"t":"Chiqish holati (status)","d":"waitpid qaytargan butun son: WIFEXITED/WEXITSTATUS — oddiy tugash va kod, WIFSIGNALED/WTERMSIG — signal bilan tugash."},
+   {"t":"Zombi (defunct)","d":"Tugagan, lekin otasi hali wait qilmagan jarayon. Resurslari bo‘shatilgan, faqat jarayonlar jadvalidagi yozuvi qolgan (ps’da STAT = Z)."},
+   {"t":"Yetim jarayon (orphan)","d":"Otasi undan oldin tugagan jarayon. Uni init (PID 1) yoki «subreaper» asrab oladi va keyin wait qiladi."},
+   {"t":"pipe()","d":"Bir tomonlama yadro buferi: <code>fd[0]</code> — o‘qish uchi, <code>fd[1]</code> — yozish uchi. Linux’da sukut sig‘imi 64 KiB."},
+   {"t":"Fayl deskriptori va dup2()","d":"Ochiq faylning butun son raqami: 0 — stdin, 1 — stdout, 2 — stderr. <code>dup2(a, b)</code> b ni a ning nusxasiga aylantiradi (qayta yo‘naltirish)."},
+   {"t":"EOF va SIGPIPE","d":"Barcha yozish uchlari yopilsa, o‘quvchi read() da 0 (EOF) oladi. Barcha o‘qish uchlari yopilgan quvurga yozish — SIGPIPE/EPIPE."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 680 230" role="img" aria-label="fork exec wait hayot sikli">
+      <defs><marker id="a15ar" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#FB923C"/></marker></defs>
+      <g font-family="Nunito Sans, sans-serif" font-size="13">
+        <rect x="10" y="20" width="120" height="40" rx="10" fill="#60A5FA" fill-opacity=".2" stroke="#60A5FA"/><text x="70" y="45" text-anchor="middle" fill="currentColor">Ota (bash)</text>
+        <line x1="130" y1="40" x2="200" y2="40" stroke="#FB923C" stroke-width="2" marker-end="url(#a15ar)"/><text x="165" y="32" text-anchor="middle" fill="currentColor">fork()</text>
+        <rect x="205" y="20" width="130" height="40" rx="10" fill="#60A5FA" fill-opacity=".2" stroke="#60A5FA"/><text x="270" y="45" text-anchor="middle" fill="currentColor">Ota: pid = 4022</text>
+        <line x1="335" y1="40" x2="520" y2="40" stroke="#FB923C" stroke-width="2" marker-end="url(#a15ar)"/><text x="428" y="32" text-anchor="middle" fill="currentColor">wait(&amp;status) — kutadi</text>
+        <rect x="525" y="20" width="145" height="40" rx="10" fill="#4ADE80" fill-opacity=".2" stroke="#4ADE80"/><text x="597" y="45" text-anchor="middle" fill="currentColor">status olindi, davom</text>
+        <line x1="140" y1="45" x2="215" y2="130" stroke="#FB923C" stroke-width="2" marker-end="url(#a15ar)"/>
+        <rect x="205" y="130" width="130" height="40" rx="10" fill="#F472B6" fill-opacity=".2" stroke="#F472B6"/><text x="270" y="155" text-anchor="middle" fill="currentColor">Bola: pid = 0</text>
+        <line x1="335" y1="150" x2="395" y2="150" stroke="#FB923C" stroke-width="2" marker-end="url(#a15ar)"/><text x="365" y="142" text-anchor="middle" fill="currentColor">exec()</text>
+        <rect x="400" y="130" width="120" height="40" rx="10" fill="#F472B6" fill-opacity=".2" stroke="#F472B6"/><text x="460" y="155" text-anchor="middle" fill="currentColor">ls (yangi tasvir)</text>
+        <line x1="520" y1="150" x2="580" y2="150" stroke="#FB923C" stroke-width="2" marker-end="url(#a15ar)"/><text x="550" y="142" text-anchor="middle" fill="currentColor">exit(0)</text>
+        <rect x="585" y="130" width="85" height="40" rx="10" fill="#94A3B8" fill-opacity=".25" stroke="#94A3B8"/><text x="627" y="155" text-anchor="middle" fill="currentColor">zombi</text>
+        <line x1="627" y1="130" x2="610" y2="64" stroke="#4ADE80" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a15ar)"/>
+        <text x="340" y="205" text-anchor="middle" fill="currentColor" font-size="12">Bola tugagach, ota wait() bilan holatni olguncha u «zombi» bo‘lib turadi; wait’dan keyin yozuv tozalanadi.</text>
+      </g>
+    </svg>
+    <figcaption><b>15.1-rasm.</b> Shell buyruqni bajarishi: fork → (bolada) exec → exit; (otada) wait</figcaption>
+  </figure>
+  <div class="table-wrap"><div class="cap">15.1-jadval. To‘rt tizim chaqiruvi va qaytariladigan qiymatlar</div>
+  <table><thead><tr><th>Chaqiruv</th><th>Muvaffaqiyatda</th><th>Xatoda</th><th>Python ekvivalenti</th></tr></thead><tbody>
+    <tr><td><code>pid_t fork(void)</code></td><td>otada — bola PID (&gt; 0), bolada — 0</td><td>−1 (masalan, jarayonlar chegarasi)</td><td><code>os.fork()</code></td></tr>
+    <tr><td><code>execlp(fayl, arg0, …, NULL)</code></td><td><b>qaytmaydi</b> — yangi dastur ishlaydi</td><td>−1 (fayl topilmadi va h.k.)</td><td><code>os.execlp()</code>, <code>os.execvp()</code></td></tr>
+    <tr><td><code>pid_t wait(int *status)</code></td><td>tugagan bola PID’i</td><td>−1 (bola yo‘q: ECHILD)</td><td><code>os.wait()</code></td></tr>
+    <tr><td><code>pid_t waitpid(pid, &amp;status, opts)</code></td><td>tanlangan bola PID’i (WNOHANG bilan — 0 bo‘lishi mumkin)</td><td>−1</td><td><code>os.waitpid()</code></td></tr>
+    <tr><td><code>int pipe(int fd[2])</code></td><td>0; fd[0] — o‘qish, fd[1] — yozish</td><td>−1</td><td><code>r, w = os.pipe()</code></td></tr>
+    <tr><td><code>int dup2(int eski, int yangi)</code></td><td>yangi deskriptor raqami</td><td>−1</td><td><code>os.dup2()</code></td></tr>
+  </tbody></table></div>
+  <p>Bola otadan nimani meros oladi? Xotiraning nusxasi (zamonaviy yadrolarda <b>copy-on-write</b> — sahifalar faqat kimdir yozganda nusxalanadi), ochiq fayl deskriptorlari (shuning uchun pipe ishlaydi!), joriy katalog, muhit o‘zgaruvchilari. Nima farq qiladi: PID, PPID, fork() qaytargan qiymat, kutilayotgan signallar va resurs hisoblagichlari.</p>
+  <div class="w-tf" data-title="Isinish: 4 ta fikr"><script type="application/json">
+  [{"s":"fork() bolada 0 qaytaradi, chunki bolaning PID’i 0 ga teng.","a":false,"e":"Bolaning PID’i oddiy musbat son (getpid() bilan ko‘rish mumkin). 0 — faqat «sen bolasan» degan belgi."},
+   {"s":"exec() muvaffaqiyatli bo‘lsa, undan keyingi qatorlar bajarilmaydi.","a":true,"e":"Jarayon tasviri butunlay almashadi; keyingi kod faqat exec xato bilan qaytganda ishlaydi."},
+   {"s":"Bola o‘zgaruvchini o‘zgartirsa, otadagi qiymat ham o‘zgaradi.","a":false,"e":"Har birida xotira nusxasi; o‘zgarish faqat o‘ziga ta’sir qiladi. Ma’lumot almashish uchun pipe kabi IPC kerak."},
+   {"s":"Ota wait() qilmasa, tugagan bola zombi bo‘lib qoladi.","a":true,"e":"Ota tugaguncha yoki wait qilguncha yozuv saqlanadi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="fork, exec, wait, pipe" data-sub="15.1-mavzu">
+  <h2>fork(), exec(), wait(), pipe() funksiyalarini amalda</h2>
+  <p class="lead-p">Har bir namunaviy topshiriqda avval haqiqiy kod va uning Linux’dagi natijasi, so‘ng tushuntirish va simulyator. Kodlarni Linux VM’da <code>~/lab15</code> papkasida yarating va ishga tushiring — PID’lar sizda boshqacha bo‘ladi, bu normal.</p>
+
+  <h3>Namunaviy topshiriq 1. fork(): bitta chaqiruv — ikki qaytish</h3>
+  <pre class="code"><span class="code-cap">fork1.c</span><span class="tk">#include</span> &lt;stdio.h&gt;
+<span class="tk">#include</span> &lt;unistd.h&gt;
+<span class="tk">#include</span> &lt;sys/wait.h&gt;
+
+<span class="tk">int</span> main(<span class="tk">void</span>) {
+    <span class="tb">printf</span>(<span class="ts">"Boshlandi: PID=%d\n"</span>, getpid());
+    pid_t pid = fork();
+    <span class="tk">if</span> (pid &lt; <span class="tn">0</span>) { perror(<span class="ts">"fork"</span>); <span class="tk">return</span> <span class="tn">1</span>; }
+    <span class="tk">if</span> (pid == <span class="tn">0</span>) {                                  <span class="tc">/* bola */</span>
+        <span class="tb">printf</span>(<span class="ts">"Bola: PID=%d, PPID=%d, fork() qaytardi %d\n"</span>, getpid(), getppid(), pid);
+    } <span class="tk">else</span> {                                          <span class="tc">/* ota */</span>
+        <span class="tb">printf</span>(<span class="ts">"Ota: PID=%d, bola PID=%d\n"</span>, getpid(), pid);
+        wait(NULL);
+        <span class="tb">printf</span>(<span class="ts">"Ota: bola tugadi\n"</span>);
+    }
+    <span class="tk">return</span> <span class="tn">0</span>;
+}</pre>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — Ubuntu VM (PID’lar har safar boshqacha)</span></div><pre>$ gcc -Wall fork1.c -o fork1 &amp;&amp; ./fork1
+Boshlandi: PID=4021
+Ota: PID=4021, bola PID=4022
+Bola: PID=4022, PPID=4021, fork() qaytardi 0
+Ota: bola tugadi
+$ ./fork1
+Boshlandi: PID=4025
+Bola: PID=4026, PPID=4025, fork() qaytardi 0
+Ota: PID=4025, bola PID=4026
+Ota: bola tugadi</pre></div>
+  <p>Ikki marta ishga tushirdik — «Ota» va «Bola» qatorlari tartibi har xil! fork’dan keyin qaysi jarayon birinchi ishlashini <b>rejalashtiruvchi</b> hal qiladi; dastur bunga tayanmasligi kerak. Faqat «Ota: bola tugadi» har doim oxirida — chunki u <code>wait()</code> dan keyin.</p>
+  <pre class="code"><span class="code-cap">fork1.py — xuddi shu Python’da (Linux’da, brauzerda emas!)</span><span class="tk">import</span> os
+
+<span class="tb">print</span>(<span class="ts">"Boshlandi, PID"</span>, os.getpid(), flush=<span class="tk">True</span>)
+pid = os.fork()
+<span class="tk">if</span> pid == <span class="tn">0</span>:
+    <span class="tb">print</span>(<span class="ts">f"Bola: PID={os.getpid()}, PPID={os.getppid()}"</span>)
+    os._exit(<span class="tn">7</span>)                                   <span class="tc"># bola 7 kodi bilan chiqadi</span>
+<span class="tk">else</span>:
+    _, holat = os.waitpid(pid, <span class="tn">0</span>)
+    <span class="tb">print</span>(<span class="ts">f"Ota: bola {pid} tugadi, kod {os.waitstatus_to_exitcode(holat)}"</span>)</pre>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — python3 fork1.py</span></div><pre>$ python3 fork1.py
+Boshlandi, PID 5210
+Bola: PID=5211, PPID=5210
+Ota: bola 5211 tugadi, kod 7</pre></div>
+
+  <h3>fork daraxti vizualizatori</h3>
+  <p>Andozani tanlang, avval jarayonlar sonini <b>o‘zingiz bashorat qiling</b>, keyin daraxtni chizdiring. Simulyator «ota birinchi» tartibida bajaradi: har bir jarayon oxirigacha ishlaydi, keyin navbatdagi bola (haqiqiy tizimda tartib har xil bo‘lishi mumkin, lekin daraxt va sanoq bir xil).</p>
+  <div class="card" id="a15-fk">
+    <style>
+      #a15-fk .a15f-g{display:grid;grid-template-columns:1fr 1.4fr;gap:12px}
+      @media (max-width:720px){#a15-fk .a15f-g{grid-template-columns:1fr}}
+      #a15-fk select,#a15-fk input[type=number]{padding:6px 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font:inherit}
+      #a15-fk pre{margin:8px 0;font-size:.86rem}
+      #a15-fk svg.a15f-svg{width:100%;height:auto;background:var(--surface-2);border-radius:12px;border:1px solid var(--line)}
+      #a15-fk .a15f-out{font-family:var(--f-mono);font-size:.82rem;background:var(--code-bg);color:#D6E2F5;border-radius:10px;padding:8px 10px;max-height:150px;overflow:auto;white-space:pre-wrap;margin-top:8px}
+      #a15-fk .a15f-res{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--surface-2);font-size:.92rem}
+    </style>
+    <h4 style="margin-top:0">:ik-daraxt: fork daraxti</h4>
+    <div class="a15f-g">
+      <div>
+        <label>Andoza: <select class="a15f-s"></select></label>
+        <label class="a15f-nl" style="margin-left:8px">N = <input type="number" class="a15f-n" min="1" max="5" value="3" style="width:60px"></label>
+        <pre class="code a15f-code"></pre>
+        <div class="row" style="gap:6px;display:flex;flex-wrap:wrap;align-items:center"><label>Bashoratingiz: <input type="number" class="a15f-p" min="1" max="64" style="width:70px"> ta jarayon</label><button class="btn sm primary a15f-go" type="button">:ik-ijro: Daraxtni chizish</button></div>
+        <div class="a15f-res">Bashorat qiling va bosing.</div>
+      </div>
+      <div><svg class="a15f-svg" viewBox="0 0 520 300"></svg><div class="a15f-out"></div></div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a15-fk'); if(!w) return;
+    var A=[
+      {t:'1. Bitta fork',c:'fork();\nprintf("Salom\\n");',o:function(){return ['fork','print Salom'];}},
+      {t:'2. Ikki fork',c:'fork();\nfork();\nprintf("Salom\\n");',o:function(){return ['fork','fork','print Salom'];}},
+      {t:'3. Siklda N ta fork',c:'for (int i = 0; i < N; i++)\n    fork();\nprintf("Salom\\n");',n:1,o:function(n){var r=[];for(var i=0;i<n;i++)r.push('fork');r.push('print Salom');return r;}},
+      {t:'4. Sikl ichida fork va printf',c:'for (int i = 0; i < N; i++) {\n    fork();\n    printf("%d\\n", i);\n}',n:1,o:function(n){var r=[];for(var i=0;i<n;i++){r.push('fork');r.push('print '+i);}return r;}},
+      {t:'5. Faqat bola fork qiladi',c:'if (fork() == 0)\n    fork();\nprintf("Salom\\n");',o:function(){return ['fork','ifc 1','fork','print Salom'];}},
+      {t:'6. fork() && fork()',c:'fork() && fork();\nprintf("Salom\\n");',o:function(){return ['fork','ifp 1','fork','print Salom'];}},
+      {t:'7. fork() || fork()',c:'fork() || fork();\nprintf("Salom\\n");',o:function(){return ['fork','ifc 1','fork','print Salom'];}},
+      {t:'8. fork() && fork() || fork()',c:'fork() && fork() || fork();\nprintf("Salom\\n");',o:function(){return ['fork','ifp 1','fork','ifc 1','fork','print Salom'];}}
+    ];
+    var s=w.querySelector('.a15f-s'), nIn=w.querySelector('.a15f-n');
+    s.innerHTML=A.map(function(a,i){return '<option value="'+i+'">'+a.t+'</option>';}).join('');
+    function cur(){ var a=A[+s.value], n=Math.max(1,Math.min(5,+nIn.value||1)); w.querySelector('.a15f-nl').style.display=a.n?'':'none'; w.querySelector('.a15f-code').textContent=a.c.replace('N',a.n?n:'N'); return {a:a,n:n}; }
+    function sim(ops){ var q=[{pid:100,ppid:0,pc:0,r:0,d:0}], all=[], next=101, out=[];
+      while(q.length){ var p=q.shift(); all.push(p); var pc=p.pc;
+        while(pc<ops.length){ var o=ops[pc].split(' ');
+          if(o[0]==='fork'){ var b={pid:next++,ppid:p.pid,pc:pc+1,r:0,d:p.d+1}; p.r=b.pid; q.push(b); out.push('['+p.pid+'] fork() -> '+b.pid+'   ['+b.pid+'] fork() -> 0'); }
+          else if(o[0]==='print'){ out.push('['+p.pid+'] chiqardi: '+o.slice(1).join(' ')); }
+          else if(o[0]==='ifp'){ if(p.r===0) pc+=+o[1]; }
+          else if(o[0]==='ifc'){ if(p.r!==0) pc+=+o[1]; }
+          pc++; } }
+      return {all:all,out:out}; }
+    function draw(res){
+      var ch={}, P={}; res.all.forEach(function(p){ P[p.pid]=p; (ch[p.ppid]=ch[p.ppid]||[]).push(p.pid); });
+      var x=0, pos={}, md=0; (function lay(id){ var c=ch[id]||[]; md=Math.max(md,P[id].d); if(!c.length){ pos[id]=x++; return pos[id]; } var xs=c.map(lay); pos[id]=(xs[0]+xs[xs.length-1])/2; return pos[id]; })(100);
+      var W=520, H=Math.max(160,(md+1)*70+30), dx=W/Math.max(1,x), h='';
+      res.all.forEach(function(p){ if(p.ppid){ h+='<line x1="'+(pos[p.ppid]*dx+dx/2)+'" y1="'+(P[p.ppid].d*70+30)+'" x2="'+(pos[p.pid]*dx+dx/2)+'" y2="'+(p.d*70+30)+'" stroke="#FB923C" stroke-width="2"/>'; } });
+      res.all.forEach(function(p){ var cx=pos[p.pid]*dx+dx/2, cy=p.d*70+30, r=Math.min(20,dx/2-2); h+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="'+(p.pid===100?'#60A5FA':'#F472B6')+'" fill-opacity=".85"/><text x="'+cx+'" y="'+(cy+4)+'" text-anchor="middle" font-size="'+(r<14?9:12)+'" fill="#111" font-family="Ubuntu Mono, monospace">'+p.pid+'</text>'; });
+      var svg=w.querySelector('.a15f-svg'); svg.setAttribute('viewBox','0 0 '+W+' '+H); svg.innerHTML=h;
+    }
+    s.addEventListener('change',function(){cur();}); nIn.addEventListener('input',function(){cur();});
+    w.querySelector('.a15f-go').addEventListener('click',function(){
+      var c=cur(), res=sim(c.a.o(c.n)), k=res.all.length, pr=res.out.filter(function(x){return x.indexOf('chiqardi')>0;}).length, g=+w.querySelector('.a15f-p').value;
+      draw(res); w.querySelector('.a15f-out').textContent=res.out.join('\n');
+      w.querySelector('.a15f-res').innerHTML=(g?(g===k?':ik-ok: To‘g‘ri bashorat! ':':ik-xato: Bashoratingiz '+g+', aslida '):'')+'<b>'+k+'</b> ta jarayon (ildiz bilan), <b>'+pr+'</b> ta chiqish qatori.'+(c.a.n&&+s.value===2?' Formula: 2<sup>N</sup>.':'')+(c.a.n&&+s.value===3?' Formula: 2<sup>N+1</sup> − 2 qator.':'');
+    });
+    cur();
+  })();
+  </script>
+  <div class="w-trials" data-title="Bashorat qiling, keyin Linux’da tekshiring"><script type="application/json">
+  [{"t":"printf va bufer — klassik tuzoq","task":"<p><code>fork1.c</code> ni natijani faylga yo‘naltirib ishga tushiring: <code>./fork1 &gt; natija.txt; cat natija.txt</code></p>","predict":{"q":"«Boshlandi» qatori necha marta chiqadi?","o":["1 marta","2 marta","0 marta","Har safar har xil"],"a":1},"result":"<b>2 marta</b>","why":"Terminalga chiqishda stdout qatorma-qator buferlanadi va «\\n» da darhol chiqadi. Faylga yo‘naltirilganda esa to‘liq buferlanadi: «Boshlandi…» fork paytida hali buferda edi va bola buferning nusxasini oldi — ikkalasi ham uni chiqardi.","more":"Yechim: fork’dan oldin <code>fflush(stdout)</code> (Python’da <code>flush=True</code>) — shuning uchun fork1.py da shunday yozilgan."},
+   {"t":"O‘zgaruvchi nusxasi","task":"<pre class=\"code\">int x = 10;\nif (fork() == 0) { x = 99; exit(0); }\nwait(NULL);\nprintf(\"%d\\n\", x);</pre>","predict":{"q":"Ota nimani chiqaradi?","o":["99","10","0","Aniqlab bo‘lmaydi"],"a":1},"result":"<code>10</code>","why":"Bola o‘z xotira nusxasini o‘zgartirdi (copy-on-write). Otaning x i o‘zgarmaydi.","more":"Natijani otaga qaytarish uchun — exit kodi (0–255), pipe yoki umumiy xotira."},
+   {"t":"Siklda fork","task":"<pre class=\"code\">for (int i = 0; i &lt; 3; i++) {\n    fork();\n    printf(\"%d\\n\", i);\n}</pre>","predict":{"q":"Jami nechta qator chiqadi?","o":["3","8","14","6"],"a":2},"result":"<b>14</b> qator","why":"i=0 da 2 jarayon chiqaradi, i=1 da 4 ta, i=2 da 8 ta: 2 + 4 + 8 = 14. Jarayonlar soni oxirida 8 ta.","more":"Vizualizatorda 4-andozani N=3 bilan tekshiring."}]
+  </script></div>
+
+  <h3>Namunaviy topshiriq 2. exec() va wait(): shell qanday ishlaydi</h3>
+  <pre class="code"><span class="code-cap">exec_wait.c</span><span class="tk">#include</span> &lt;stdio.h&gt;
+<span class="tk">#include</span> &lt;stdlib.h&gt;
+<span class="tk">#include</span> &lt;unistd.h&gt;
+<span class="tk">#include</span> &lt;sys/wait.h&gt;
+
+<span class="tk">int</span> main(<span class="tk">void</span>) {
+    pid_t pid = fork();
+    <span class="tk">if</span> (pid == <span class="tn">0</span>) {
+        execlp(<span class="ts">"ls"</span>, <span class="ts">"ls"</span>, <span class="ts">"-l"</span>, <span class="ts">"/yoq_papka"</span>, (<span class="tk">char</span> *)NULL);
+        perror(<span class="ts">"execlp"</span>);          <span class="tc">/* faqat exec xato bo‘lsa yetib keladi */</span>
+        _exit(<span class="tn">127</span>);
+    }
+    <span class="tk">int</span> status;
+    waitpid(pid, &amp;status, <span class="tn">0</span>);
+    <span class="tk">if</span> (WIFEXITED(status))
+        <span class="tb">printf</span>(<span class="ts">"Bola %d tugadi, chiqish kodi %d\n"</span>, pid, WEXITSTATUS(status));
+    <span class="tk">else if</span> (WIFSIGNALED(status))
+        <span class="tb">printf</span>(<span class="ts">"Bola %d signal bilan o‘ldirildi: %d\n"</span>, pid, WTERMSIG(status));
+    <span class="tk">return</span> <span class="tn">0</span>;
+}</pre>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — gcc exec_wait.c -o exec_wait &amp;&amp; ./exec_wait</span></div><pre>$ ./exec_wait
+ls: cannot access '/yoq_papka': No such file or directory
+Bola 4310 tugadi, chiqish kodi 2
+$ echo $?
+0</pre></div>
+  <p>exec muvaffaqiyatli bo‘ldi (ls topildi), shuning uchun <code>perror</code> qatori bajarilmadi. <code>ls</code> papka topilmagani uchun 2 kodi bilan chiqdi — ota buni <code>WEXITSTATUS</code> bilan o‘qidi. Agar <code>"ls"</code> o‘rniga mavjud bo‘lmagan <code>"lss"</code> yozsangiz: <code>execlp: No such file or directory</code> va kod 127 (shell’dagi «command not found» kodi ham 127).</p>
+  <div class="callout info"><span class="ct">exec oilasi nomlari</span><p><b>l</b> — argumentlar ro‘yxat (list) ko‘rinishida: <code>execl("/bin/ls", "ls", "-l", NULL)</code>; <b>v</b> — massiv (vector): <code>execv("/bin/ls", argv)</code>; <b>p</b> — dastur PATH bo‘yicha qidiriladi: <code>execlp("ls", …)</code>; <b>e</b> — muhit o‘zgaruvchilari alohida beriladi: <code>execve</code> (haqiqiy tizim chaqiruvi; qolganlari uning ustidagi kutubxona funksiyalari).</p></div>
+  <h4>Zombi va yetim jarayonlar</h4>
+  <pre class="code"><span class="code-cap">zombi.c — ota wait qilmaydi</span><span class="tk">int</span> main(<span class="tk">void</span>) {
+    <span class="tk">if</span> (fork() == <span class="tn">0</span>) _exit(<span class="tn">0</span>);   <span class="tc">/* bola darhol tugaydi */</span>
+    sleep(<span class="tn">30</span>);                    <span class="tc">/* ota 30 s davomida wait qilmaydi */</span>
+    <span class="tk">return</span> <span class="tn">0</span>;
+}</pre>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — ./zombi &amp; keyin ps</span></div><pre>$ ./zombi &amp;
+[1] 4410
+$ ps -o pid,ppid,stat,cmd
+    PID    PPID STAT CMD
+   3120    3015 Ss   bash
+   4410    3120 S    ./zombi
+   4411    4410 Z    [zombi] &lt;defunct&gt;
+   4415    3120 R+   ps -o pid,ppid,stat,cmd</pre></div>
+  <p><code>Z</code> va <code>&lt;defunct&gt;</code> — zombi. U CPU va xotira yemaydi, lekin jarayonlar jadvalida joy egallaydi; minglab zombi to‘plansa, yangi jarayon yaratib bo‘lmay qoladi. 30 soniyadan keyin ota tugaydi, zombi yetimga aylanadi, uni init (PID 1) asrab olib darhol tozalaydi. Agar aksincha ota birinchi tugasa, hali ishlayotgan bola <b>yetim</b> bo‘ladi va uning PPID’i 1 ga (yoki systemd’ning «subreaper» jarayoniga) o‘zgaradi.</p>
+
+  <h3>Namunaviy topshiriq 3. pipe(): jarayonlar o‘rtasidagi quvur</h3>
+  <pre class="code"><span class="code-cap">pipe1.c — ota yozadi, bola o‘qiydi</span><span class="tk">int</span> fd[<span class="tn">2</span>];
+pipe(fd);                                   <span class="tc">/* fd[0] — o‘qish, fd[1] — yozish */</span>
+<span class="tk">if</span> (fork() == <span class="tn">0</span>) {
+    close(fd[<span class="tn">1</span>]);                            <span class="tc">/* bola yozmaydi */</span>
+    <span class="tk">char</span> buf[<span class="tn">64</span>]; ssize_t n;
+    <span class="tk">while</span> ((n = read(fd[<span class="tn">0</span>], buf, <span class="tk">sizeof</span> buf)) &gt; <span class="tn">0</span>)
+        write(STDOUT_FILENO, buf, n);
+    close(fd[<span class="tn">0</span>]);
+    _exit(<span class="tn">0</span>);                                <span class="tc">/* read() 0 qaytardi = EOF */</span>
+}
+close(fd[<span class="tn">0</span>]);                                <span class="tc">/* ota o‘qimaydi */</span>
+<span class="tk">const char</span> *m = <span class="ts">"Andijon\nNamangan\nFarg‘ona\n"</span>;
+write(fd[<span class="tn">1</span>], m, strlen(m));
+close(fd[<span class="tn">1</span>]);                                <span class="tc">/* MUHIM: bolaga EOF signali */</span>
+wait(NULL);</pre>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — ./pipe1</span></div><pre>$ ./pipe1
+Andijon
+Namangan
+Farg‘ona</pre></div>
+  <h4><code>ls | wc -l</code> ni qo‘lda yig‘ish</h4>
+  <pre class="code"><span class="code-cap">konveyer.c — shell aynan shunday qiladi</span><span class="tk">int</span> fd[<span class="tn">2</span>];
+pipe(fd);
+<span class="tk">if</span> (fork() == <span class="tn">0</span>) {                     <span class="tc">/* 1-bola: ls */</span>
+    dup2(fd[<span class="tn">1</span>], STDOUT_FILENO);            <span class="tc">/* stdout -> quvurning yozish uchi */</span>
+    close(fd[<span class="tn">0</span>]); close(fd[<span class="tn">1</span>]);
+    execlp(<span class="ts">"ls"</span>, <span class="ts">"ls"</span>, (<span class="tk">char</span> *)NULL);
+    _exit(<span class="tn">127</span>);
+}
+<span class="tk">if</span> (fork() == <span class="tn">0</span>) {                     <span class="tc">/* 2-bola: wc -l */</span>
+    dup2(fd[<span class="tn">0</span>], STDIN_FILENO);             <span class="tc">/* stdin -> quvurning o‘qish uchi */</span>
+    close(fd[<span class="tn">0</span>]); close(fd[<span class="tn">1</span>]);
+    execlp(<span class="ts">"wc"</span>, <span class="ts">"wc"</span>, <span class="ts">"-l"</span>, (<span class="tk">char</span> *)NULL);
+    _exit(<span class="tn">127</span>);
+}
+close(fd[<span class="tn">0</span>]); close(fd[<span class="tn">1</span>]);           <span class="tc">/* ota ham ikkala uchni yopadi! */</span>
+wait(NULL); wait(NULL);</pre>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — ./konveyer va strace (qisqartirilgan)</span></div><pre>$ ls
+exec_wait  exec_wait.c  fork1  fork1.c  fork1.py  konveyer  konveyer.c  pipe1  pipe1.c
+$ ./konveyer
+9
+$ strace -f -e trace=pipe2,clone,dup2,execve,wait4 ./konveyer 2&gt;&amp;1 | grep -v '^9'
+execve("./konveyer", ["./konveyer"], 0x7ffd...) = 0
+pipe2([3, 4], 0)                        = 0
+clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, ...) = 4501
+clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, ...) = 4502
+[pid  4501] dup2(4, 1)                  = 1
+[pid  4501] execve("/usr/bin/ls", ["ls"], 0x7ffd...) = 0
+[pid  4502] dup2(3, 0)                  = 0
+[pid  4502] execve("/usr/bin/wc", ["wc", "-l"], 0x7ffd...) = 0
+wait4(-1, NULL, 0, NULL)                = 4501
+wait4(-1, NULL, 0, NULL)                = 4502</pre></div>
+  <p>E’tibor bering: zamonaviy glibc’da <code>fork()</code> yadro darajasida <code>clone()</code> tizim chaqiruvi, <code>pipe()</code> esa <code>pipe2()</code> orqali bajariladi; quvur uchlari 3 va 4-deskriptorlar (0, 1, 2 band). Linux’da quvur sig‘imi sukut bo‘yicha 65 536 bayt; to‘la quvurga yozuvchi <b>bloklanadi</b>, bo‘sh quvurdan o‘quvchi ham bloklanadi — bu klassik <b>chegaralangan bufer</b> (ishlab chiqaruvchi–iste’molchi) masalasi. 4096 baytgacha (PIPE_BUF) yozuvlar atomar: boshqa yozuvchilar bilan aralashib ketmaydi.</p>
+
+  <h3>Quvur simulyatori: chegaralangan bufer</h3>
+  <p>Yozuvchi (ls) va o‘quvchi (wc) tezligini o‘zgartiring. Kim, qachon bloklanishini kuzating. So‘ng yozish uchini yoping: o‘quvchi qolganini o‘qib, EOF oladi. «Ota fd[1] ni yopmagan» belgisini qo‘yib takrorlang — nima bo‘ladi?</p>
+  <div class="card" id="a15-pp">
+    <style>
+      #a15-pp .a15p-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:.9rem}
+      #a15-pp input[type=range]{accent-color:var(--accent);width:120px}
+      #a15-pp .a15p-pipe{display:flex;align-items:center;gap:10px;margin:14px 0}
+      #a15-pp .a15p-end{width:110px;padding:10px 6px;border-radius:12px;text-align:center;font-size:.85rem;border:2px solid var(--line-2);transition:.2s}
+      #a15-pp .a15p-end.blk{border-color:var(--bad);background:rgba(220,38,38,.12)}
+      #a15-pp .a15p-end.run{border-color:var(--ok)}
+      #a15-pp .a15p-end.off{opacity:.5;border-style:dashed}
+      #a15-pp .a15p-tube{flex:1;display:flex;gap:3px;padding:6px;border-radius:14px;background:var(--surface-2);border:2px solid var(--line-2);min-height:40px;align-items:center}
+      #a15-pp .a15p-tube i{flex:1;height:26px;border-radius:5px;background:var(--surface);border:1px dashed var(--line-2)}
+      #a15-pp .a15p-tube i.f{background:var(--accent);border-style:solid;border-color:var(--accent)}
+      #a15-pp .a15p-log{font-family:var(--f-mono);font-size:.8rem;background:var(--code-bg);color:#D6E2F5;border-radius:10px;padding:8px 10px;max-height:130px;overflow:auto;white-space:pre-wrap}
+    </style>
+    <h4 style="margin-top:0">:ik-strelka: pipe() — yadro ichidagi bufer</h4>
+    <div class="a15p-row">
+      <label>Sig‘im: <b class="a15p-cv">8</b> <input type="range" min="2" max="16" value="8" class="a15p-cap"></label>
+      <label>Yozuvchi tezligi: <b class="a15p-wv">2</b> <input type="range" min="0" max="4" value="2" class="a15p-w"></label>
+      <label>O‘quvchi tezligi: <b class="a15p-rv">1</b> <input type="range" min="0" max="4" value="1" class="a15p-r"></label>
+      <label><input type="checkbox" class="a15p-leak"> Ota fd[1] ni yopmagan</label>
+    </div>
+    <div class="a15p-pipe"><div class="a15p-end a15p-we">Yozuvchi<br><small>ls → fd[1]</small></div><div class="a15p-tube"></div><div class="a15p-end a15p-re">O‘quvchi<br><small>fd[0] → wc</small></div></div>
+    <div class="row" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm primary a15p-go" type="button">:ik-ijro: Boshlash / pauza</button><button class="btn sm a15p-cw" type="button">close(fd[1]) — yozuvchi tugadi</button><button class="btn sm a15p-cr" type="button">close(fd[0]) — o‘quvchi tugadi</button><button class="btn sm a15p-rs" type="button">:ik-takror: Boshidan</button></div>
+    <div class="a15p-log">Tayyor.</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a15-pp'); if(!w) return;
+    var cap=8, used=0, wOpen=true, rOpen=true, run=false, t=0, timer=null, written=0, readN=0, eof=false;
+    var tube=w.querySelector('.a15p-tube'), log=w.querySelector('.a15p-log'), we=w.querySelector('.a15p-we'), re=w.querySelector('.a15p-re');
+    function L(s){ log.textContent+='\n'+s; log.scrollTop=log.scrollHeight; }
+    function draw(ws,rs){ var h=''; for(var i=0;i<cap;i++) h+='<i class="'+(i<used?'f':'')+'"></i>'; tube.innerHTML=h; we.className='a15p-end a15p-we '+(wOpen?(ws||''):'off'); re.className='a15p-end a15p-re '+(rOpen?(rs||''):'off'); }
+    function reset(){ cap=+w.querySelector('.a15p-cap').value; used=0; wOpen=true; rOpen=true; t=0; written=0; readN=0; eof=false; log.textContent='Tayyor. pipe(fd) -> [3, 4]; sig‘im '+cap+' birlik.'; draw(); }
+    function step(){
+      t++; var ws='', rs='', wr=+w.querySelector('.a15p-w').value, rr=+w.querySelector('.a15p-r').value, leak=w.querySelector('.a15p-leak').checked;
+      if(wOpen && wr>0){
+        if(!rOpen){ L('t='+t+': write() -> EPIPE: o‘qish uchi yopiq, yozuvchiga SIGPIPE yuborildi (ls tugadi)'); wOpen=false; ws='blk'; }
+        else { var k=Math.min(wr,cap-used); used+=k; written+=k; if(k<wr){ ws='blk'; L('t='+t+': yozuvchi '+k+' yozdi va BLOKLANDI — quvur to‘la (o‘quvchini kutadi)'); } else ws='run'; }
+      }
+      if(rOpen && rr>0){
+        if(used>0){ var r=Math.min(rr,used); used-=r; readN+=r; rs='run'; }
+        else if(!wOpen && !leak){ if(!eof){ L('t='+t+': read() -> 0 (EOF): barcha yozish uchlari yopiq. wc natijani chiqarib tugadi. Jami o‘qildi: '+readN); eof=true; rOpen=false; } }
+        else { rs='blk'; if(!wOpen && leak){ if(!eof){ eof=true; L('t='+t+': read() BLOKLANDI — quvur bo‘sh, lekin otada fd[1] hali ochiq, shuning uchun EOF kelmaydi. wc ABADIY kutadi (osilib qoladi)!'); } } else if(t%3===0) L('t='+t+': o‘quvchi BLOKLANDI — quvur bo‘sh (yozuvchini kutadi)'); }
+      }
+      draw(ws,rs);
+    }
+    w.querySelector('.a15p-go').addEventListener('click',function(){ run=!run; if(run){ timer=setInterval(step,500); } else { clearInterval(timer); } });
+    w.querySelector('.a15p-cw').addEventListener('click',function(){ if(!wOpen) return; wOpen=false; L('t='+t+': close(fd[1]) — yozuvchi yozishni tugatdi. Jami yozildi: '+written); draw(); });
+    w.querySelector('.a15p-cr').addEventListener('click',function(){ if(!rOpen) return; rOpen=false; L('t='+t+': close(fd[0]) — o‘quvchi chiqib ketdi (masalan, head -1 kerakli qatorni oldi)'); draw(); });
+    w.querySelector('.a15p-rs').addEventListener('click',function(){ run=false; clearInterval(timer); reset(); });
+    ['.a15p-cap','.a15p-w','.a15p-r'].forEach(function(c,i){ var el=w.querySelector(c); el.addEventListener('input',function(){ w.querySelector(['.a15p-cv','.a15p-wv','.a15p-rv'][i]).textContent=el.value; if(i===0){ run=false; clearInterval(timer); reset(); } }); });
+    reset();
+  })();
+  </script>
+  <div class="w-trials" data-title="Quvur bo‘yicha bashoratlar"><script type="application/json">
+  [{"t":"Ota yozish uchini yopmadi","task":"<p><code>konveyer.c</code> da otaning <code>close(fd[1])</code> qatorini o‘chirib, qayta kompilyatsiya qiling va ishga tushiring.</p>","predict":{"q":"Nima bo‘ladi?","o":["Natija avvalgidek: 9","Dastur osilib qoladi — wc tugamaydi","Xato chiqib to‘xtaydi","wc 0 chiqaradi"],"a":1},"result":"<b>Osilib qoladi</b>","why":"wc EOF ni faqat quvurning <i>barcha</i> yozish uchlari yopilganda oladi. Ota hali fd[1] ni ushlab turibdi — demak wc yana ma’lumot kelishini kutadi, ota esa wc’ni wait qiladi: o‘zaro kutish.","more":"Ctrl+C bilan to‘xtating. Qoida: har bir jarayon o‘ziga kerak bo‘lmagan quvur uchlarini darhol yopadi."},
+   {"t":"O‘quvchi erta chiqib ketdi","task":"<p><code>yes | head -3</code> buyrug‘ini bajaring. <code>yes</code> cheksiz «y» yozadi.</p>","predict":{"q":"yes qachon to‘xtaydi?","o":["Hech qachon — Ctrl+C kerak","head 3 qatorni olib chiqqach, yes keyingi yozishda SIGPIPE oladi va tugaydi","64 KiB yozgach","Darhol"],"a":1},"result":"head chiqqandan keyin, SIGPIPE bilan","why":"O‘qish uchi yopilgach quvurga yozish SIGPIPE yuboradi; uning sukut harakati — jarayonni tugatish.","more":"<code>echo ${PIPESTATUS[@]}</code> — 141 0 (141 = 128 + 13, SIGPIPE)."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">Brauzerda fork qilib bo‘lmaydi, lekin yadro aynan nima qilishini <b>modellashtira</b> olamiz. Yetti topshiriqda fork daraxti, wait tartibi, chiqish holati, zombi/yetimlar va quvurni simulyatsiya qilasiz. Har birini <b>Tekshirish</b> tugmasi bilan sinang.</p>
+
+  <div class="w-py" data-title="1. fork() qaytaradigan qiymatlar" data-desc="1-qator: ildiz jarayon PID’i R va birinchi yangi PID N0 (keyingilari +1). 2-qator: k. Keyin k qator «fork X» — X jarayoni fork chaqiradi. X mavjud bo‘lmasa — «XATO: X yo‘q» (PID sarflanmaydi). Aks holda «fork() [X]: otaga Y, bolaga 0» (Y — yangi PID). Oxirida «Daraxt:» va PID o‘sish tartibida «PID PPID» qatorlari (ildizning PPID’i 1)." data-stdin="100 101\n4\nfork 100\nfork 101\nfork 100\nfork 205">
+  <script type="text/plain" class="kod">
+R, keyingi = map(int, input().split())
+ota = {R: 1}            # PID -> PPID
+k = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"100 101\n4\nfork 100\nfork 101\nfork 100\nfork 205","out":"fork() [100]: otaga 101, bolaga 0\nfork() [101]: otaga 102, bolaga 0\nfork() [100]: otaga 103, bolaga 0\nXATO: 205 yo‘q\nDaraxt:\n100 1\n101 100\n102 101\n103 100"},{"in":"3120 4021\n2\nfork 3120\nfork 4021","out":"fork() [3120]: otaga 4021, bolaga 0\nfork() [4021]: otaga 4022, bolaga 0\nDaraxt:\n3120 1\n4021 3120\n4022 4021","nom":"bash -> fork1 -> bola"}]</script>
+  <script type="text/plain" class="yechim">
+R, keyingi = map(int, input().split())
+ota = {R: 1}
+k = int(input())
+for _ in range(k):
+    x = int(input().split()[1])
+    if x not in ota:
+        print(f"XATO: {x} yo‘q")
+        continue
+    ota[keyingi] = x
+    print(f"fork() [{x}]: otaga {keyingi}, bolaga 0")
+    keyingi += 1
+print("Daraxt:")
+for p in sorted(ota):
+    print(p, ota[p])
+  </script></div>
+
+  <div class="w-py" data-title="2. fork daraxti simulyatori" data-desc="Mini-dastur: k va k ta buyruq: «fork», «print MATN», «ifp m» (oxirgi fork otada nol bo‘lmagan qiymat bergan bo‘lsa keyingi m buyruqni bajar, aks holda o‘tkazib yubor), «ifc m» (oxirgi fork 0 qaytargan bo‘lsa bajar, aks holda o‘tkazib yubor), «exit». Ildiz PID 100, yangi PID’lar 101 dan. Bajarish tartibi: navbat (ildizdan boshlab); jarayon oxirigacha ishlaydi, fork’da bola navbat oxiriga qo‘shiladi (bola fork’dan keyingi buyruqdan boshlaydi, uning «oxirgi fork» qiymati 0). Chiqish: «Jarayonlar: N», «Chiqishlar: M», «Daraxt:» va yaratilish tartibida «BOLA <- OTA»." data-stdin="3\nfork\nfork\nprint Salom">
+  <script type="text/plain" class="kod">
+from collections import deque
+k = int(input())
+ops = [input().split() for _ in range(k)]
+navbat = deque([{"pid": 100, "pc": 0, "r": 0}])
+yangi = 101
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\nfork\nfork\nprint Salom","out":"Jarayonlar: 4\nChiqishlar: 4\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 101","nom":"fork(); fork();"},{"in":"6\nfork\nifp 1\nfork\nifc 1\nfork\nprint X","out":"Jarayonlar: 5\nChiqishlar: 5\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 101\n104 <- 102","nom":"fork() && fork() || fork()"},{"in":"6\nfork\nifc 2\nprint bola\nexit\nfork\nprint ota","out":"Jarayonlar: 3\nChiqishlar: 3\nDaraxt:\n101 <- 100\n102 <- 100","nom":"bola chiqib ketadi"},{"in":"6\nfork\nprint 0\nfork\nprint 1\nfork\nprint 2","out":"Jarayonlar: 8\nChiqishlar: 14\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 100\n104 <- 101\n105 <- 101\n106 <- 102\n107 <- 104","nom":"sikl ichida print"}]</script>
+  <script type="text/plain" class="yechim">
+from collections import deque
+k = int(input())
+ops = [input().split() for _ in range(k)]
+navbat = deque([{"pid": 100, "pc": 0, "r": 0}])
+yangi = 101
+soni, chiq, daraxt = 0, 0, []
+while navbat:
+    p = navbat.popleft()
+    soni += 1
+    pc = p["pc"]
+    while pc < len(ops):
+        op = ops[pc]
+        if op[0] == "fork":
+            navbat.append({"pid": yangi, "pc": pc + 1, "r": 0})
+            daraxt.append((yangi, p["pid"]))
+            p["r"] = yangi
+            yangi += 1
+        elif op[0] == "print":
+            chiq += 1
+        elif op[0] == "ifp" and p["r"] == 0:
+            pc += int(op[1])
+        elif op[0] == "ifc" and p["r"] != 0:
+            pc += int(op[1])
+        elif op[0] == "exit":
+            break
+        pc += 1
+print("Jarayonlar:", soni)
+print("Chiqishlar:", chiq)
+print("Daraxt:")
+for b, o in daraxt:
+    print(f"{b} <- {o}")
+  </script></div>
+
+  <div class="w-py" data-title="3. wait() qaysi tartibda qaytadi?" data-desc="1-qator: n. Keyin n qator «PID vaqt kod» — bola shu vaqtda (ms) shu kod bilan tugaydi. Oxirgi qator: ota necha marta wait() chaqiradi (w). wait() eng oldin tugagan, hali tozalanmagan bolani qaytaradi (teng vaqtda — kichik PID). Har bir chaqiruv uchun «wait() -> PID p, kod c (t=vaqt)» yoki bola qolmagan bo‘lsa «wait() -> -1 (ECHILD)». Oxirida tozalanmay qolganlar: «Zombi: p1 p2 …» (tugash tartibida) yoki «Zombi: yo‘q»." data-stdin="3\n4022 300 0\n4023 100 1\n4024 300 2\n2">
+  <script type="text/plain" class="kod">
+n = int(input())
+bolalar = [tuple(map(int, input().split())) for _ in range(n)]
+w = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\n4022 300 0\n4023 100 1\n4024 300 2\n2","out":"wait() -> PID 4023, kod 1 (t=100)\nwait() -> PID 4022, kod 0 (t=300)\nZombi: 4024"},{"in":"2\n501 50 0\n502 20 3\n4","out":"wait() -> PID 502, kod 3 (t=20)\nwait() -> PID 501, kod 0 (t=50)\nwait() -> -1 (ECHILD)\nwait() -> -1 (ECHILD)\nZombi: yo‘q","nom":"ortiqcha wait"},{"in":"3\n10 5 0\n11 1 0\n12 3 0\n0","out":"Zombi: 11 12 10","nom":"ota umuman kutmaydi"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+bolalar = [tuple(map(int, input().split())) for _ in range(n)]
+w = int(input())
+tartib = sorted(bolalar, key=lambda b: (b[1], b[0]))
+for i in range(w):
+    if i < len(tartib):
+        p, t, c = tartib[i]
+        print(f"wait() -> PID {p}, kod {c} (t={t})")
+    else:
+        print("wait() -> -1 (ECHILD)")
+qolgan = tartib[w:]
+print("Zombi:", " ".join(str(b[0]) for b in qolgan) if qolgan else "yo‘q")
+  </script></div>
+
+  <div class="w-py" data-title="4. Chiqish holatini ochish (WEXITSTATUS)" data-desc="Bitta qatorda waitpid() qaytargan status butun sonlari. Linux kodlashi: (s &amp; 0x7F) == 0 → «s: chiqdi, kod K» (K = (s &gt;&gt; 8) &amp; 0xFF); (s &amp; 0xFF) == 0x7F → «s: to‘xtatilgan, NOM (N)» (N = (s &gt;&gt; 8) &amp; 0xFF); aks holda «s: signal bilan tugadi, NOM (N)» (N = s &amp; 0x7F) va s &amp; 0x80 bo‘lsa oxiriga « (core dump)». Nomlar: 1 SIGHUP, 2 SIGINT, 6 SIGABRT, 9 SIGKILL, 11 SIGSEGV, 13 SIGPIPE, 15 SIGTERM, 19 SIGSTOP; boshqasi — «SIG?»." data-stdin="0 256 1792 9 139 15 4991">
+  <script type="text/plain" class="kod">
+NOM = {1: "SIGHUP", 2: "SIGINT", 6: "SIGABRT", 9: "SIGKILL", 11: "SIGSEGV", 13: "SIGPIPE", 15: "SIGTERM", 19: "SIGSTOP"}
+for s in map(int, input().split()):
+    pass  # ochib chiqaring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"0 256 1792 9 139 15 4991","out":"0: chiqdi, kod 0\n256: chiqdi, kod 1\n1792: chiqdi, kod 7\n9: signal bilan tugadi, SIGKILL (9)\n139: signal bilan tugadi, SIGSEGV (11) (core dump)\n15: signal bilan tugadi, SIGTERM (15)\n4991: to‘xtatilgan, SIGSTOP (19)"},{"in":"32512 13 134 5","out":"32512: chiqdi, kod 127\n13: signal bilan tugadi, SIGPIPE (13)\n134: signal bilan tugadi, SIGABRT (6) (core dump)\n5: signal bilan tugadi, SIG? (5)","nom":"127, SIGPIPE, abort"}]</script>
+  <script type="text/plain" class="yechim">
+NOM = {1: "SIGHUP", 2: "SIGINT", 6: "SIGABRT", 9: "SIGKILL", 11: "SIGSEGV", 13: "SIGPIPE", 15: "SIGTERM", 19: "SIGSTOP"}
+for s in map(int, input().split()):
+    if s & 0x7F == 0:
+        print(f"{s}: chiqdi, kod {(s >> 8) & 0xFF}")
+    elif s & 0xFF == 0x7F:
+        n = (s >> 8) & 0xFF
+        print(f"{s}: to‘xtatilgan, {NOM.get(n, 'SIG?')} ({n})")
+    else:
+        n = s & 0x7F
+        print(f"{s}: signal bilan tugadi, {NOM.get(n, 'SIG?')} ({n})" + (" (core dump)" if s & 0x80 else ""))
+  </script></div>
+
+  <div class="w-py" data-title="5. Zombi va yetimlar" data-desc="1-qator: shell PID’i S (otasi init, PID 1). 2-qator: k. Keyin k ta hodisa: «fork P C» — P bola C ni yaratadi; «exit X» — X tugaydi: otasi init bo‘lsa darhol tozalanadi, aks holda zombi; X ning barcha bolalari yetim bo‘lib PPID’i 1 ga o‘zgaradi, ulardan zombilari init tomonidan darhol tozalanadi; «wait P» — P ning eng oldin tugagan zombi bolasi tozalanadi va «wait P -> C» chiqadi; zombi bolasi yo‘q, lekin ishlayotgan bolasi bor bo‘lsa «wait P -> kutadi»; bolasi umuman yo‘q bo‘lsa «wait P -> -1». Oxirida PID tartibida «PID PPID holat» (holat: ishlayapti, zombi, tozalandi)." data-stdin="200\n6\nfork 200 300\nfork 300 301\nexit 301\nwait 300\nfork 300 302\nexit 300">
+  <script type="text/plain" class="kod">
+S = int(input())
+ppid = {S: 1}
+holat = {S: "ishlayapti"}
+tugash = {}          # PID -> tugash tartib raqami (zombilar uchun)
+k = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"200\n6\nfork 200 300\nfork 300 301\nexit 301\nwait 300\nfork 300 302\nexit 300","out":"wait 300 -> 301\n200 1 ishlayapti\n300 200 zombi\n301 300 tozalandi\n302 1 ishlayapti"},{"in":"10\n7\nfork 10 11\nfork 10 12\nwait 10\nexit 12\nexit 11\nwait 10\nwait 10","out":"wait 10 -> kutadi\nwait 10 -> 12\nwait 10 -> 11\n10 1 ishlayapti\n11 10 tozalandi\n12 10 tozalandi","nom":"tugash tartibida tozalash"},{"in":"10\n6\nfork 10 20\nfork 20 21\nexit 21\nexit 20\nwait 10\nwait 20","out":"wait 10 -> 20\nwait 20 -> -1\n10 1 ishlayapti\n20 10 tozalandi\n21 1 tozalandi","nom":"zombi bola yetim bo‘lib init tomonidan tozalandi"}]</script>
+  <script type="text/plain" class="yechim">
+S = int(input())
+ppid = {S: 1}
+holat = {S: "ishlayapti"}
+tugash = {}
+k = int(input())
+for i in range(k):
+    q = input().split()
+    if q[0] == "fork":
+        p, c = int(q[1]), int(q[2])
+        ppid[c] = p
+        holat[c] = "ishlayapti"
+    elif q[0] == "exit":
+        x = int(q[1])
+        if ppid[x] == 1:
+            holat[x] = "tozalandi"
+        else:
+            holat[x] = "zombi"
+            tugash[x] = i
+        for c in ppid:
+            if ppid[c] == x and holat[c] != "tozalandi":
+                ppid[c] = 1
+                if holat[c] == "zombi":
+                    holat[c] = "tozalandi"
+    else:
+        p = int(q[1])
+        bolalar = [c for c in ppid if ppid[c] == p and holat[c] != "tozalandi"]
+        zombilar = sorted((c for c in bolalar if holat[c] == "zombi"), key=lambda c: tugash[c])
+        if zombilar:
+            holat[zombilar[0]] = "tozalandi"
+            print(f"wait {p} -> {zombilar[0]}")
+        elif bolalar:
+            print(f"wait {p} -> kutadi")
+        else:
+            print(f"wait {p} -> -1")
+for p in sorted(ppid):
+    print(p, ppid[p], holat[p])
+  </script></div>
+
+  <div class="w-py" data-title="6. pipe() amallari modeli" data-desc="1-qator: quvur sig‘imi C (bayt). 2-qator: k. Keyin k amal: «write n», «read n», «close_w», «close_r». Qoidalar: write — o‘qish uchi yopiq bo‘lsa «write: EPIPE (SIGPIPE)»; yozish uchi yopiq bo‘lsa «write: EBADF»; aks holda m = min(n, bo‘sh joy) yoziladi: m = n → «write: n bayt», 0 &lt; m &lt; n → «write: m bayt, qolgani BLOK (to‘la)», m = 0 → «write: BLOK (to‘la)». read — buferda bor bo‘lsa «read: m bayt» (m = min(n, bor)); bo‘sh va yozish uchi yopiq → «read: 0 (EOF)»; bo‘sh va ochiq → «read: BLOK (bo‘sh)». close_w/close_r → «close: yozish uchi yopildi» / «close: o‘qish uchi yopildi». Oxirida «Buferda: u bayt»." data-stdin="10\n7\nwrite 6\nwrite 6\nread 3\nread 20\nread 1\nclose_w\nread 1">
+  <script type="text/plain" class="kod">
+C = int(input())
+k = int(input())
+bor = 0
+w_ochiq = r_ochiq = True
+  </script>
+  <script type="application/json" class="testlar">[{"in":"10\n7\nwrite 6\nwrite 6\nread 3\nread 20\nread 1\nclose_w\nread 1","out":"write: 6 bayt\nwrite: 4 bayt, qolgani BLOK (to‘la)\nread: 3 bayt\nread: 7 bayt\nread: BLOK (bo‘sh)\nclose: yozish uchi yopildi\nread: 0 (EOF)\nBuferda: 0 bayt"},{"in":"4\n6\nwrite 4\nwrite 1\nclose_r\nwrite 2\nclose_w\nwrite 1","out":"write: 4 bayt\nwrite: BLOK (to‘la)\nclose: o‘qish uchi yopildi\nwrite: EPIPE (SIGPIPE)\nclose: yozish uchi yopildi\nwrite: EPIPE (SIGPIPE)\nBuferda: 4 bayt","nom":"SIGPIPE"},{"in":"65536\n3\nwrite 70000\nread 4096\nwrite 5000","out":"write: 65536 bayt, qolgani BLOK (to‘la)\nread: 4096 bayt\nwrite: 4096 bayt, qolgani BLOK (to‘la)\nBuferda: 65536 bayt","nom":"Linux sukut sig‘imi"}]</script>
+  <script type="text/plain" class="yechim">
+C = int(input())
+k = int(input())
+bor = 0
+w_ochiq = r_ochiq = True
+for _ in range(k):
+    q = input().split()
+    if q[0] == "write":
+        n = int(q[1])
+        if not r_ochiq:
+            print("write: EPIPE (SIGPIPE)")
+        elif not w_ochiq:
+            print("write: EBADF")
+        else:
+            m = min(n, C - bor)
+            bor += m
+            if m == n:
+                print(f"write: {n} bayt")
+            elif m > 0:
+                print(f"write: {m} bayt, qolgani BLOK (to‘la)")
+            else:
+                print("write: BLOK (to‘la)")
+    elif q[0] == "read":
+        n = int(q[1])
+        if bor > 0:
+            m = min(n, bor)
+            bor -= m
+            print(f"read: {m} bayt")
+        elif not w_ochiq:
+            print("read: 0 (EOF)")
+        else:
+            print("read: BLOK (bo‘sh)")
+    elif q[0] == "close_w":
+        w_ochiq = False
+        print("close: yozish uchi yopildi")
+    else:
+        r_ochiq = False
+        print("close: o‘qish uchi yopildi")
+print(f"Buferda: {bor} bayt")
+  </script></div>
+
+  <div class="w-py" data-title="7. Ishlab chiqaruvchi – iste’molchi" data-desc="1-qator: sig‘im C va o‘quvchi har tikda o‘qiydigan maksimal hajm r. 2-qator: yozuvchining bo‘laklari (har biri ≤ C) yoki «-» (shu tikda yozuvchi hisoblash bilan band). Har tikda: avval yozuvchi — bo‘lak bo‘sh joyga to‘liq sig‘sa yozadi («Y+k»), sig‘masa — «Y blok» (bo‘lak keyingi tikka qoladi, atomar yozish); «-» bo‘lsa «Y band»; bo‘laklar tugagan bo‘lsa «Y yopilgan». So‘ng o‘quvchi: buferda bor bo‘lsa min(r, bor) o‘qiydi («O-k»), yo‘q bo‘lsa «O blok». Bo‘laklar tugab, bufer bo‘shaganda to‘xtang. Har tik: «t: Y… O… [bufer]». Oxirida «Yozuvchi blok: a, O‘quvchi blok: b»." data-stdin="6 1\n5 5">
+  <script type="text/plain" class="kod">
+C, r = map(int, input().split())
+bolaklar = input().split()
+bor, t, i = 0, 0, 0
+  </script>
+  <script type="application/json" class="testlar">[{"in":"6 1\n5 5","out":"1: Y+5 O-1 [4]\n2: Y blok O-1 [3]\n3: Y blok O-1 [2]\n4: Y blok O-1 [1]\n5: Y+5 O-1 [5]\n6: Y yopilgan O-1 [4]\n7: Y yopilgan O-1 [3]\n8: Y yopilgan O-1 [2]\n9: Y yopilgan O-1 [1]\n10: Y yopilgan O-1 [0]\nYozuvchi blok: 3, O‘quvchi blok: 0","nom":"sekin o‘quvchi"},{"in":"8 4\n2 - - 3 -","out":"1: Y+2 O-2 [0]\n2: Y band O blok [0]\n3: Y band O blok [0]\n4: Y+3 O-3 [0]\n5: Y band O blok [0]\nYozuvchi blok: 0, O‘quvchi blok: 3","nom":"sekin yozuvchi"},{"in":"8 3\n4 4 4 2","out":"1: Y+4 O-3 [1]\n2: Y+4 O-3 [2]\n3: Y+4 O-3 [3]\n4: Y+2 O-3 [2]\n5: Y yopilgan O-2 [0]\nYozuvchi blok: 0, O‘quvchi blok: 0","nom":"muvozanat"}]</script>
+  <script type="text/plain" class="yechim">
+C, r = map(int, input().split())
+bolaklar = input().split()
+bor, t, i = 0, 0, 0
+yb = ob = 0
+while i < len(bolaklar) or bor > 0:
+    t += 1
+    if i >= len(bolaklar):
+        a = "Y yopilgan"
+    elif bolaklar[i] == "-":
+        a = "Y band"
+        i += 1
+    elif int(bolaklar[i]) <= C - bor:
+        bor += int(bolaklar[i])
+        a = "Y+" + bolaklar[i]
+        i += 1
+    else:
+        a = "Y blok"
+        yb += 1
+    if bor > 0:
+        m = min(r, bor)
+        bor -= m
+        b = f"O-{m}"
+    else:
+        b = "O blok"
+        ob += 1
+    print(f"{t}: {a} {b} [{bor}]")
+print(f"Yozuvchi blok: {yb}, O‘quvchi blok: {ob}")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td>fork() natijasini tekshirmaslik (−1)</td><td>Jarayonlar chegarasida dastur o‘zini «ota» deb o‘ylab davom etadi</td><td><code>if (pid &lt; 0) { perror("fork"); … }</code></td></tr>
+    <tr><td>Bolada exit/_exit yo‘q</td><td>Bola ham ota kodini davom ettirib, yana fork qiladi — jarayonlar ko‘payib ketadi</td><td>Bola ishi oxirida <code>_exit()</code> yoki exec</td></tr>
+    <tr><td>Ota wait() qilmaydi</td><td>Zombi jarayonlar to‘planadi</td><td>Har bir fork’ga bitta wait/waitpid (yoki SIGCHLD ishlovchisi)</td></tr>
+    <tr><td>fork’dan oldin stdout buferini bo‘shatmaslik</td><td>Faylga yo‘naltirilganda qatorlar takrorlanadi</td><td><code>fflush(stdout)</code> / <code>flush=True</code></td></tr>
+    <tr><td>exec’dan keyin kod «ishlaydi» deb kutish</td><td>Mantiqiy xato: u faqat exec muvaffaqiyatsiz bo‘lsa ishlaydi</td><td>exec’dan keyin faqat xato ishlovi va <code>_exit(127)</code></td></tr>
+    <tr><td>Keraksiz quvur uchlarini yopmaslik</td><td>O‘quvchi EOF olmaydi — dastur osilib qoladi</td><td>Har bir jarayon foydalanmaydigan uchni darhol yopadi</td></tr>
+    <tr><td>Exit kodini 255 dan katta qaytarish (<code>exit(300)</code>)</td><td>Ota 300 &amp; 0xFF = 44 ni oladi</td><td>Kodlar 0–255; 0 — muvaffaqiyat</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: shell konveyerining tizim chaqiruvlari</h3>
+    <p>O‘zingizning kichik shell’ingiz <code>cmd1 | cmd2 | … | cmdN</code> qatorini bajarganda qanday tizim chaqiruvlarini qilishini aniq ro‘yxat sifatida chiqaring (strace kabi). <span class="xp">+70 XP</span></p>
+    <p><b>Qoidalar:</b> buyruqlar <code> | </code> bilan ajratilgan. Avval N−1 ta quvur: k-quvur (0 dan) deskriptorlari <code>[3+2k, 4+2k]</code> → <code>pipe() -&gt; [a, b]</code>. So‘ng har bir buyruq i (0 dan) uchun: <code>fork() -&gt; P (buyruq)</code>, P = 101 + i; bola qatorlari 2 bo‘sh joy chekinish bilan: i &gt; 0 bo‘lsa <code>  [P] dup2(oldingi_quvur_o‘qish, 0)</code>; i &lt; N−1 bo‘lsa <code>  [P] dup2(joriy_quvur_yozish, 1)</code>; quvurlar bo‘lsa <code>  [P] close(barcha quvur deskriptorlari vergul va bo‘sh joy bilan)</code>; <code>  [P] exec(buyruq)</code>. Oxirida ota: quvurlar bo‘lsa <code>close(…)</code>, so‘ng <code>wait() xN</code>.</p>
+    <div class="w-py" data-title="Mini-shell konveyeri" data-stdin="ls -l | grep txt | wc -l" data-rows="16">
+    <script type="text/plain" class="kod">
+buyruqlar = [b.strip() for b in input().split("|")]
+N = len(buyruqlar)
+quvurlar = [(3 + 2 * k, 4 + 2 * k) for k in range(N - 1)]
+for a, b in quvurlar:
+    print(f"pipe() -> [{a}, {b}]")
+# fork, dup2, close, exec ...
+    </script>
+    <script type="application/json" class="testlar">[{"in":"ls | wc -l","out":"pipe() -> [3, 4]\nfork() -> 101 (ls)\n  [101] dup2(4, 1)\n  [101] close(3, 4)\n  [101] exec(ls)\nfork() -> 102 (wc -l)\n  [102] dup2(3, 0)\n  [102] close(3, 4)\n  [102] exec(wc -l)\nclose(3, 4)\nwait() x2","nom":"ls | wc -l"},{"in":"ls -l | grep txt | wc -l","out":"pipe() -> [3, 4]\npipe() -> [5, 6]\nfork() -> 101 (ls -l)\n  [101] dup2(4, 1)\n  [101] close(3, 4, 5, 6)\n  [101] exec(ls -l)\nfork() -> 102 (grep txt)\n  [102] dup2(3, 0)\n  [102] dup2(6, 1)\n  [102] close(3, 4, 5, 6)\n  [102] exec(grep txt)\nfork() -> 103 (wc -l)\n  [103] dup2(5, 0)\n  [103] close(3, 4, 5, 6)\n  [103] exec(wc -l)\nclose(3, 4, 5, 6)\nwait() x3","nom":"uch buyruq"},{"in":"date","out":"fork() -> 101 (date)\n  [101] exec(date)\nwait() x1","nom":"quvursiz"}]</script>
+    <script type="text/plain" class="yechim">
+buyruqlar = [b.strip() for b in input().split("|")]
+N = len(buyruqlar)
+quvurlar = [(3 + 2 * k, 4 + 2 * k) for k in range(N - 1)]
+for a, b in quvurlar:
+    print(f"pipe() -> [{a}, {b}]")
+hammasi = ", ".join(str(x) for q in quvurlar for x in q)
+for i, cmd in enumerate(buyruqlar):
+    P = 101 + i
+    print(f"fork() -> {P} ({cmd})")
+    if i > 0:
+        print(f"  [{P}] dup2({quvurlar[i - 1][0]}, 0)")
+    if i < N - 1:
+        print(f"  [{P}] dup2({quvurlar[i][1]}, 1)")
+    if quvurlar:
+        print(f"  [{P}] close({hammasi})")
+    print(f"  [{P}] exec({cmd})")
+if quvurlar:
+    print(f"close({hammasi})")
+print(f"wait() x{N}")
+    </script></div>
+    <p><b>Tekshiruv uchun:</b> natijangizni Linux’da <code>strace -f -e trace=pipe2,clone,dup2,close,execve,wait4 bash -c 'ls | wc -l'</code> bilan solishtiring. Haqiqiy bash ba’zan quvurlarni boshqacha tartibda yaratadi (har bir fork’dan oldin bittadan) — mohiyat bir xil.</p>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"<code>fork(); fork(); fork();</code> dan keyin jami nechta jarayon bo‘ladi?","o":["8","3","6","4"],"a":0,"e":"Har bir fork jarayonlar sonini ikki baravar oshiradi: 2³ = 8."},
+   {"q":"fork() bola jarayonda nimani qaytaradi?","o":["0","Bola PID’ini","Ota PID’ini","−1"],"a":0,"e":"Bolada 0; otada bola PID’i; xatoda −1."},
+   {"q":"execlp(\"ls\", \"ls\", NULL) muvaffaqiyatli bajarildi. Undan keyingi printf nima qiladi?","o":["Hech qachon bajarilmaydi","Ls’dan keyin bajariladi","Ls’dan oldin bajariladi","Xato beradi"],"a":0,"e":"Jarayon tasviri ls bilan almashdi — eski kod endi yo‘q."},
+   {"q":"ps’da STAT ustunida Z — bu…","o":["Zombi: tugagan, lekin ota wait qilmagan","Uxlayotgan jarayon","Yuqori ustuvorlik","Yetim jarayon"],"a":0,"e":"&lt;defunct&gt; bilan ko‘rinadi."},
+   {"q":"Quvurdan o‘qiyotgan jarayon qachon EOF (read() = 0) oladi?","o":["Quvurning barcha yozish uchlari yopilganda va bufer bo‘shaganda","Bufer bo‘shaganda","Yozuvchi bir marta close qilganda, boshqalar ochiq bo‘lsa ham","Hech qachon"],"a":0,"e":"Bitta bo‘lsa ham ochiq yozish uchi qolsa — o‘quvchi kutaveradi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>fork() qanday ishlaydi va nima qaytaradi?</summary><p>Joriy jarayonning nusxasini yaratadi (copy-on-write). Otaga bola PID’ini, bolaga 0 ni, xatoda −1 ni qaytaradi; ikkalasi fork’dan keyingi qatordan davom etadi.</p></details>
+    <details class="qa"><summary>Bola otadan nimalarni meros oladi?</summary><p>Xotira nusxasi, ochiq fayl deskriptorlari, joriy katalog, muhit o‘zgaruvchilari, signal ishlovchilari; PID, PPID va fork qiymati farq qiladi.</p></details>
+    <details class="qa"><summary>exec() oilasi nima qiladi va nega muvaffaqiyatda qaytmaydi?</summary><p>Jarayon tasvirini (kod, ma’lumot, stek) yangi dastur bilan almashtiradi; PID saqlanadi. Eski kod yo‘qolgani uchun qaytadigan joy qolmaydi.</p></details>
+    <details class="qa"><summary>Shell buyruqni qanday bajaradi?</summary><p>fork → bolada (kerak bo‘lsa dup2 bilan qayta yo‘naltirish) exec → otada wait; chiqish kodi $? ga yoziladi.</p></details>
+    <details class="qa"><summary>wait() va waitpid() farqi nimada?</summary><p>wait() istalgan tugagan bolani kutadi; waitpid() aniq PID’ni, WNOHANG bilan kutmasdan tekshirish imkonini beradi.</p></details>
+    <details class="qa"><summary>Chiqish holatini qanday tahlil qilasiz?</summary><p>WIFEXITED → WEXITSTATUS (0–255); WIFSIGNALED → WTERMSIG; WIFSTOPPED → WSTOPSIG. Masalan, 139 = SIGSEGV + core dump.</p></details>
+    <details class="qa"><summary>Zombi va yetim jarayonlar qanday paydo bo‘ladi?</summary><p>Zombi — bola tugadi, ota hali wait qilmadi. Yetim — ota bola tugashidan oldin tugadi; uni init (PID 1) asrab oladi.</p></details>
+    <details class="qa"><summary>pipe() qanday ishlaydi va nega keraksiz uchlarni yopish kerak?</summary><p>Yadroda bir tomonlama bufer, fd[0] o‘qish, fd[1] yozish. Ochiq qolgan yozish uchi o‘quvchini EOF’siz kutishga majbur qiladi; ochiq o‘qish uchi esa yozuvchiga SIGPIPE kelishiga to‘sqinlik qiladi.</p></details>
+    <details class="qa"><summary>Quvur nima uchun chegaralangan bufer masalasining namunasi?</summary><p>Sig‘imi cheklangan (Linux’da 64 KiB): to‘la bo‘lsa yozuvchi, bo‘sh bo‘lsa o‘quvchi bloklanadi — ishlab chiqaruvchi va iste’molchi tezliklari avtomatik muvofiqlashadi.</p></details>
+    <details class="qa"><summary>dup2() nima uchun kerak?</summary><p>Standart oqimlarni (0, 1, 2) quvur yoki faylga qayta yo‘naltirish uchun: dup2(fd[1], 1) — stdout quvurga yoziladi, dastur buni bilmaydi.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzulari: <b>«Jarayonlararo muloqot (IPC)»</b> va <b>«Tizim chaqiriqlari (System calls)»</b> (har biri 6 soat). Variantingizdagi dasturni C (yoki Linux’da Python <code>os</code> moduli) bilan yozing, VM’da ishga tushiring, natijani <code>ps</code>/<code>pstree</code>/<code>strace</code> bilan tahlil qiling va jarayonlar daraxti sxemasini chizing.</p>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Ota 3 ta bola yaratsin; har bir bola o‘z raqamini va PID’ini chiqarib, raqami bilan chiqsin; ota barcha chiqish kodlarini yig‘ib chiqarsin.",
+   "Bola 1 dan N gacha sonlar yig‘indisini hisoblab, natijani pipe orqali otaga yuborsin.",
+   "Ikki bola: biri faylni o‘qib quvurga yozsin, ikkinchisi qatorlarni sanab chiqarsin (cat | wc -l ning qo‘lda versiyasi).",
+   "«ls | sort | head -5» konveyerini fork, pipe, dup2, exec bilan yig‘ing.",
+   "Zombi jarayon yarating, ps bilan ko‘rsating, so‘ng SIGCHLD ishlovchisida waitpid bilan tozalang.",
+   "Yetim jarayon yarating: ota tugagach bolaning PPID’i o‘zgarishini getppid() bilan kuzating.",
+   "Ota bolaga ikki tomonlama aloqa uchun ikki quvur ochsin: savol yuborib, javob olsin (ping-pong 5 marta).",
+   "Kichik shell: foydalanuvchi kiritgan buyruqni fork + execvp + waitpid bilan bajarib, chiqish kodini chiqarsin; «exit» bilan tugasin.",
+   "waitpid(..., WNOHANG) bilan 3 ta har xil vaqt uxlaydigan bolani so‘rov (polling) usulida kuzating.",
+   "Bola SIGSEGV bilan qulasin (NULL ko‘rsatkich); ota WIFSIGNALED/WTERMSIG bilan buni aniqlasin.",
+   "Quvur sig‘imini o‘lchang: bola o‘qimasa, ota nechta baytdan keyin bloklanadi (fcntl O_NONBLOCK yoki taymer bilan).",
+   "Python’da (Linux) os.fork, os.pipe va os.waitpid bilan parallel 4 ta bola — har biri ro‘yxatning choragini yig‘ib, otaga yuborsin."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Dastur Linux’da xatosiz kompilyatsiya qilinadi va ishlaydi; fork/exec/pipe xatolari tekshirilgan</td><td>2</td></tr>
+    <tr><td>Zombi qolmaydi (wait), keraksiz quvur uchlari yopilgan</td><td>1</td></tr>
+    <tr><td>Jarayonlar daraxti sxemasi va ps/pstree/strace natijalari izohlangan</td><td>1</td></tr>
+    <tr><td>Hisobot tartibli, kod izohlangan</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>fork()</b>Bir chaqiruv — ikki qaytish: otada bola PID, bolada 0, xatoda −1.</div>
+    <div><b>Daraxt</b>n ta ketma-ket fork → 2ⁿ jarayon; && va || shartli fork’larni cheklaydi.</div>
+    <div><b>exec()</b>Tasvirni almashtiradi, PID saqlanadi; muvaffaqiyatda qaytmaydi.</div>
+    <div><b>wait()</b>Bola holatini oladi va zombini tozalaydi; WEXITSTATUS, WTERMSIG.</div>
+    <div><b>Zombi va yetim</b>Zombi — wait qilinmagan; yetim — otasiz qolgan, init asrab oladi.</div>
+    <div><b>pipe()</b>Yadrodagi chegaralangan bufer: to‘la — yozuvchi kutadi, bo‘sh — o‘quvchi kutadi.</div>
+    <div><b>dup2 + yopish</b>Qayta yo‘naltirish va keraksiz uchlarni yopish — EOF va SIGPIPE to‘g‘ri ishlashi uchun.</div>
+    <div><b>Shell</b>pipe → fork → dup2 → close → exec; ota close va wait.</div>
+  </div>
+</section>

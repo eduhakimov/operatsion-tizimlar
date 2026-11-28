@@ -1,0 +1,511 @@
+<!--meta
+{
+  "lead": "Telegram akkauntingizni o‘g‘irlash uchun hacker kompyuteringizni «buzishi» shart emas — SMS kodni so‘rab yozsa kifoya. Lekin agar u kompyuteringizga kirib olsa, operatsion tizim oxirgi himoya chizig‘i bo‘ladi: kim qaysi faylni o‘qiy oladi, qaysi dastur tizimni o‘zgartira oladi, kim qachon kirdi. Bu darsda OT xavfsizligining asosiy tushunchalari (maxfiylik, yaxlitlik, foydalanish imkoniyati), himoya usullari (autentifikatsiya, ruxsatlar, shifrlash, audit) va Windows hamda Linux’dagi tayyor himoya vositalari bilan tanishasiz. Parol kuchini o‘lchaysiz, ruxsatlar matritsasini boshqarasiz va kompyuteringiz xavfsizligini audit qilasiz.",
+  "goals": [
+    "axborot xavfsizligining uch asosiy xususiyatini (CIA) va OT’dagi himoya hamda xavfsizlik tushunchalarini farqlay olasiz",
+    "OT’ga xos tahdidlar (zararli dasturlar, huquqni oshirish, fishing, bufer to‘lishi) va ularning oqibatlarini tushuntira olasiz",
+    "autentifikatsiya omillari, parollarni xeshlash va «tuz» (salt) mohiyatini izohlay olasiz",
+    "kirishni boshqarish modellarini (DAC, MAC, RBAC), ruxsatlar matritsasi, ACL va imkoniyatlar ro‘yxatini farqlay olasiz",
+    "Windows va Linux’ning o‘rnatilgan himoya vositalarini (hisob qaydnomalari, UAC/sudo, fayervol, antivirus, shifrlash, yangilanishlar, audit jurnallari) sanab bera olasiz",
+    "o‘z kompyuteringiz uchun asosiy xavfsizlik choralarini tanlab, asoslay olasiz"
+  ],
+  "z": "Shahar darvozasi qo‘riqchisi",
+  "pyto": "Shahar tilida: <b>autentifikatsiya</b> — darvozada pasport tekshirish («siz kimsiz?»), <b>avtorizatsiya</b> — ruxsatnoma («qaysi binolarga kira olasiz?»), <b>audit</b> — kim qachon qayerga kirganini yozib boruvchi kamera. Uchalasidan biri bo‘lmasa, shahar xavfsiz emas."
+}
+-->
+<div class="hook"><b class="q">Kompyuteringizni o‘g‘irlashsa, eng katta yo‘qotish nima: noutbukning o‘zimi yoki undagi ma’lumotlarmi?</b><p>Noutbukni yangisiga almashtirish mumkin. Lekin unda saqlangan pasport nusxasi, kurs ishi, oilaviy rasmlar, brauzerda saqlangan parollar… Agar disk shifrlanmagan bo‘lsa, o‘g‘ri uni boshqa kompyuterga ulab, Windows parolini umuman so‘ramasdan hamma fayllarni o‘qiydi. Parol — eshik qulfi, shifrlash — seyf. Bugun ikkalasi ham, ular orasidagi boshqa himoya qatlamlari ham haqida gaplashamiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="10 ta asosiy atama"><script type="application/json">
+  [
+   {"t":"Maxfiylik (Confidentiality)","d":"Ma’lumotni faqat ruxsati borlar o‘qiy olishi. Buziladi: ma’lumot sizib chiqsa."},
+   {"t":"Yaxlitlik (Integrity)","d":"Ma’lumot ruxsatsiz o‘zgartirilmaganligi. Buziladi: baho bazasida ball «tuzatilsa»."},
+   {"t":"Foydalanish imkoniyati (Availability)","d":"Ruxsati borlar kerak paytda tizimdan foydalana olishi. Buziladi: DDoS, shifrlovchi virus."},
+   {"t":"Autentifikatsiya","d":"Foydalanuvchi kimligini tasdiqlash: parol, SMS kod, barmoq izi, kalit."},
+   {"t":"Avtorizatsiya","d":"Tasdiqlangan foydalanuvchiga nimalarga ruxsat borligini aniqlash: o‘qish, yozish, bajarish."},
+   {"t":"Eng kam imtiyoz tamoyili","d":"Principle of least privilege — har bir foydalanuvchi va dasturga ishi uchun zarur bo‘lgan minimal huquq beriladi."},
+   {"t":"ACL (Access Control List)","d":"Obyektga biriktirilgan ro‘yxat: qaysi subyekt qanday huquqqa ega. NTFS ruxsatlari — ACL."},
+   {"t":"Xesh (hash) va tuz (salt)","d":"Parol o‘rniga saqlanadigan bir tomonlama «barmoq izi». Tuz — har foydalanuvchiga tasodifiy qo‘shimcha, bir xil parollar har xil xesh beradi."},
+   {"t":"Huquqni oshirish (privilege escalation)","d":"Oddiy foydalanuvchi huquqidan administrator/root huquqiga noqonuniy o‘tish hujumi."},
+   {"t":"Audit jurnali","d":"Xavfsizlik hodisalari qaydi: kim, qachon, qayerdan kirdi, nima o‘zgartirdi. Windows Event Viewer, Linux journalctl."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Xavfsizlik tushunchasi" data-sub="12.1-mavzu">
+  <h2>Operatsion tizimlarda axborot xavfsizligi haqida tushuncha</h2>
+  <p class="lead-p">Kompyuter shahrida OT — nafaqat mer, balki politsiya ham. U har bir jarayon faqat o‘ziga ruxsat berilgan «binolar»ga (fayllar, xotira, qurilmalar) kirishini nazorat qiladi. Bu nazorat buzilsa, bitta yuqtirilgan dastur butun shaharni egallab oladi.</p>
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>OT’da axborot xavfsizligi</strong> — operatsion tizim boshqaradigan ma’lumotlar va resurslarni ruxsatsiz o‘qish, o‘zgartirish, yo‘q qilish va ulardan foydalanishga to‘sqinlik qilishdan himoyalash holati hamda buni ta’minlovchi choralar majmui. Darsliklarda (Silberschatz) ikki tushuncha farqlanadi: <b>himoya</b> (protection) — OT ichidagi resurslarga kirishni boshqarish <i>mexanizmlari</i>; <b>xavfsizlik</b> (security) — tizimni ichki va tashqi hujumlardan saqlash <i>siyosati va choralari</i>.</p></div>
+
+  <h3>Axborot xavfsizligining uch ustuni (CIA triadasi)</h3>
+  <figure class="fig">
+    <svg viewBox="0 0 640 240" role="img" aria-label="CIA triadasi">
+      <g font-family="Nunito Sans, sans-serif" font-size="14">
+        <polygon points="320,20 560,215 80,215" fill="#FB923C" fill-opacity=".08" stroke="#FB923C" stroke-width="2"/>
+        <circle cx="320" cy="40" r="34" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="320" y="45" text-anchor="middle" fill="currentColor" font-weight="700">C</text>
+        <circle cx="110" cy="200" r="34" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="110" y="205" text-anchor="middle" fill="currentColor" font-weight="700">I</text>
+        <circle cx="530" cy="200" r="34" fill="#F472B6" fill-opacity=".25" stroke="#F472B6"/><text x="530" y="205" text-anchor="middle" fill="currentColor" font-weight="700">A</text>
+        <text x="370" y="35" fill="currentColor">Maxfiylik: faqat ruxsati borlar o‘qiydi</text>
+        <text x="150" y="170" fill="currentColor">Yaxlitlik: ruxsatsiz o‘zgarmaydi</text>
+        <text x="330" y="170" fill="currentColor">Foydalanish imkoniyati: kerak paytda ishlaydi</text>
+        <text x="320" y="130" text-anchor="middle" fill="currentColor" font-size="13">+ haqiqiylik, javobgarlik (kim nima qildi)</text>
+      </g>
+    </svg>
+    <figcaption><b>12.1-rasm.</b> CIA triadasi — har qanday himoya chorasi shu uch xususiyatdan kamida bittasini saqlaydi</figcaption>
+  </figure>
+  <div class="table-wrap"><div class="cap">12.1-jadval. CIA buzilishiga hayotiy misollar</div>
+  <table><thead><tr><th>Xususiyat</th><th>Buzilish misoli</th><th>OT darajasidagi himoya</th></tr></thead><tbody>
+    <tr><td>Maxfiylik</td><td>Kursdoshingiz umumiy kompyuterda sizning hujjatlar papkangizni ochdi</td><td>Alohida hisob qaydnomalari, fayl ruxsatlari, disk shifrlash</td></tr>
+    <tr><td>Yaxlitlik</td><td>Zararli dastur <code>hosts</code> faylini o‘zgartirib, bank saytini soxta saytga yo‘naltirdi</td><td>Tizim fayllarini faqat administrator o‘zgartira oladi (UAC/sudo), imzolar</td></tr>
+    <tr><td>Foydalanish imkoniyati</td><td>Shifrlovchi virus (ransomware) barcha fayllarni qulfladi va pul talab qildi</td><td>Yangilanishlar, zaxira nusxalar, antivirus, fayervol</td></tr>
+  </tbody></table></div>
+
+  <h3>OT’ga qaratilgan asosiy tahdidlar</h3>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">:ik-bosh-suyak: Zararli dasturlar (malware)</h4><p style="margin:0"><b>Virus</b> — boshqa fayllarga yopishib ko‘payadi; <b>chuvalchang</b> (worm) — tarmoq orqali o‘zi tarqaladi; <b>troyan</b> — foydali dastur niqobida; <b>shifrlovchi</b> (ransomware) — fayllarni shifrlab, to‘lov talab qiladi; <b>josus dastur</b> (spyware) — parol va xabarlarni o‘g‘irlaydi; <b>rootkit</b> — o‘zini OT ichida yashiradi.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-ayg-oqchi: Huquqni oshirish</h4><p style="margin:0">Oddiy foydalanuvchi sifatida kirgan hujumchi OT yoki drayverdagi zaiflikdan foydalanib administrator/root bo‘ladi. Shundan keyin u istalgan narsani qila oladi.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-xat: Ijtimoiy muhandislik va fishing</h4><p style="margin:0">«Stipendiyangiz bloklandi, havolaga kirib kartangizni tasdiqlang» — eng zaif bo‘g‘in ko‘pincha inson. OT bu yerda yordam bera oladi: noma’lum fayllarni ishga tushirishda ogohlantirish, SmartScreen, makroslarni bloklash.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-kod: Dasturiy zaifliklar</h4><p style="margin:0"><b>Bufer to‘lishi</b> (buffer overflow) — dastur ajratilgan joydan ortiq ma’lumot yozib, stekdagi qaytish manzilini o‘zgartirishga imkon beradi. 2017-yilgi WannaCry shifrlovchisi Windows’ning SMB xizmatidagi zaiflik orqali yangilanmagan kompyuterlarga butun dunyoda tarqalgan.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-qulf-ochiq: Kuchsiz autentifikatsiya</h4><p style="margin:0">«123456», «qwerty», tug‘ilgan sana, barcha saytlarda bitta parol, sizib chiqqan parollar bazasi bo‘yicha tanlash (credential stuffing).</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-odam: Ichki tahdid va jismoniy kirish</h4><p style="margin:0">Kompyuterni bloklamasdan qoldirish, fleshkadan noma’lum fayllarni ochish, diskni olib boshqa kompyuterga ulash, sobiq xodimning yopilmagan akkaunti.</p></div>
+  </div>
+
+  <h3>Xavfsizlik tamoyillari</h3>
+  <div class="table-wrap"><div class="cap">12.2-jadval. OT xavfsizligining asosiy tamoyillari</div>
+  <table><thead><tr><th>Tamoyil</th><th>Mazmuni</th><th>OT’dagi misol</th></tr></thead><tbody>
+    <tr><td>Eng kam imtiyoz</td><td>Faqat zarur huquq</td><td>Kundalik ish uchun oddiy (standart) foydalanuvchi; administrator faqat kerak bo‘lganda</td></tr>
+    <tr><td>Chuqur himoya (defense in depth)</td><td>Bir nechta mustaqil qatlam</td><td>Fayervol + antivirus + ruxsatlar + shifrlash + zaxira</td></tr>
+    <tr><td>Sukut bo‘yicha rad etish</td><td>Ruxsat berilmagan narsa taqiqlangan</td><td>Fayervol kiruvchi ulanishlarni sukut bo‘yicha bloklaydi</td></tr>
+    <tr><td>Huquqlarni ajratish</td><td>Muhim amal uchun bir nechta shart</td><td>Parol + SMS kod (ikki omilli autentifikatsiya)</td></tr>
+    <tr><td>To‘liq nazorat (complete mediation)</td><td>Har bir murojaat tekshiriladi</td><td>Yadro har bir <code>open()</code> da ruxsatni tekshiradi</td></tr>
+  </tbody></table></div>
+
+  <div class="w-match" data-title="Hodisa → CIA’ning qaysi xususiyati buzildi?"><script type="application/json">
+  [["Talabalar bazasi Telegram kanalda e’lon qilindi","Maxfiylik"],["Elektron jurnaldagi baho ruxsatsiz o‘zgartirildi","Yaxlitlik"],["Imtihon kuni universitet sayti DDoS tufayli ochilmadi","Foydalanish imkoniyati"],["Shifrlovchi virus kafedra serveridagi fayllarni qulfladi","Foydalanish imkoniyati"],["Zararli dastur tizim faylini almashtirdi","Yaxlitlik"]]
+  </script></div>
+  <div class="w-tf" data-title="Tez tekshiruv: 12.1-mavzu"><script type="application/json">
+  [{"s":"Troyan dasturi o‘zini foydali dastur qilib ko‘rsatadi.","a":true,"e":"Masalan, «bepul o‘yin» yoki «crack» niqobidagi zararli dastur."},
+   {"s":"Eng kam imtiyoz tamoyili bo‘yicha har kuni administrator hisobidan ishlash xavfsizroq.","a":false,"e":"Aksincha: kundalik ish standart hisobdan; zararli dastur ham shu cheklangan huquq bilan ishlaydi."},
+   {"s":"Chuqur himoya — bitta juda kuchli himoya vositasiga tayanish degani.","a":false,"e":"Bir nechta mustaqil qatlam: biri o‘tkazib yuborsa, keyingisi ushlaydi."},
+   {"s":"Shifrlovchi virus avvalo foydalanish imkoniyatini buzadi.","a":true,"e":"Fayllar bor, lekin ulardan foydalanib bo‘lmaydi; ko‘pincha ma’lumot o‘g‘irlab, maxfiylikni ham buzadi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Himoyalash usullari" data-sub="12.2-mavzu">
+  <h2>Axborotni himoyalash usullari</h2>
+  <p class="lead-p">OT axborotni to‘rtta asosiy usul bilan himoyalaydi: <b>kimligingizni tekshiradi</b> (autentifikatsiya), <b>ruxsatlaringizni tekshiradi</b> (kirishni boshqarish), <b>ma’lumotni tushunarsiz qiladi</b> (kriptografiya) va <b>hammasini yozib boradi</b> (audit). Har birini ko‘rib chiqamiz.</p>
+
+  <h3>1. Autentifikatsiya: «Siz kimsiz?»</h3>
+  <div class="grid c3">
+    <div class="feature"><div class="ic">1</div><h4>Biladigan narsa</h4><p>Parol, PIN-kod, maxfiy savol javobi.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Egalik qiladigan narsa</h4><p>Telefon (SMS, autentifikator ilovasi), smart-karta, USB kalit (FIDO2).</p></div>
+    <div class="feature"><div class="ic">3</div><h4>O‘zingiz</h4><p>Biometrika: barmoq izi, yuz (Windows Hello, Face ID), ko‘z qorachig‘i.</p></div>
+  </div>
+  <p>Ikki yoki undan ortiq <b>har xil</b> omil birga ishlatilsa — <b>ko‘p omilli autentifikatsiya</b> (MFA). Parol + SMS kod — 2FA. Telegram’dagi «Ikki bosqichli tasdiqlash» paroli ham shunday himoya: SMS kodni o‘g‘irlagan odam ham akkauntga kira olmaydi.</p>
+
+  <h4>OT parolni qanday saqlaydi?</h4>
+  <p>To‘g‘ri tuzilgan OT parolning o‘zini <b>hech qachon</b> saqlamaydi. U paroldan <b>xesh</b> hisoblaydi va faqat xeshni saqlaydi. Kirishda siz kiritgan paroldan yana xesh hisoblanib, saqlangani bilan solishtiriladi. Linux’da xeshlar <code>/etc/shadow</code> faylida (faqat root o‘qiy oladi), Windows’da — SAM bazasida.</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — /etc/shadow qatori (namunaviy, xesh qisqartirilgan)</span></div><pre>$ sudo grep aziz /etc/shadow
+aziz:$y$j9T$Fq1kD3vR8sL2pX$Zt0m...k1Qa:20055:0:99999:7:::
+     │  │    │               └─ xesh
+     │  │    └─ tuz (salt) — tasodifiy, har foydalanuvchida har xil
+     │  └─ algoritm parametrlari
+     └─ $y$ = yescrypt (zamonaviy Ubuntu/Debian), $6$ = SHA-512 crypt</pre></div>
+  <div class="callout info"><span class="ct">Nega tuz (salt) kerak?</span><p>Tuzsiz bir xil parollar bir xil xesh beradi: hujumchi oldindan hisoblangan jadval bilan millionlab parolni bir zumda «ochadi». Tuz qo‘shilsa, «Andijon2026» paroli ikki foydalanuvchida har xil xesh beradi va har birini alohida tanlashga to‘g‘ri keladi. Parol xeshlash uchun maxsus <b>sekin</b> algoritmlar (bcrypt, scrypt, yescrypt, PBKDF2, Argon2) ishlatiladi — taxmin qilish narxini oshirish uchun.</p></div>
+  <div class="w-py" data-title="Xesh va tuz amalda" data-desc="Ishga tushiring: bir xil parol har xil tuz bilan butunlay boshqa xesh beradi, bitta harf o‘zgarsa ham xesh tubdan o‘zgaradi.">
+  <script type="text/plain" class="kod">
+import hashlib
+
+def xesh(parol, tuz):
+    return hashlib.sha256((tuz + parol).encode()).hexdigest()[:24]
+
+print("Tuzsiz, bir xil parol:")
+print("  aziz  :", hashlib.sha256(b"Andijon2026").hexdigest()[:24])
+print("  malika:", hashlib.sha256(b"Andijon2026").hexdigest()[:24], " <- bir xil!")
+
+print("Har xil tuz bilan:")
+print("  aziz  :", xesh("Andijon2026", "Fq1kD3"))
+print("  malika:", xesh("Andijon2026", "p9Xw0Z"))
+
+print("Bitta harf farq:")
+print("  Andijon2026:", xesh("Andijon2026", "Fq1kD3"))
+print("  Andijon2027:", xesh("Andijon2027", "Fq1kD3"))
+
+# Sekin xesh: PBKDF2 parolni 100 000 marta xeshlaydi
+sekin = hashlib.pbkdf2_hmac("sha256", b"Andijon2026", b"Fq1kD3", 100000)
+print("PBKDF2 (100 000 iteratsiya):", sekin.hex()[:24])
+  </script></div>
+
+  <h3>Simulyator: parol qanchalik kuchli?</h3>
+  <p>Parol yozing (u hech qayerga yuborilmaydi — hisob shu sahifada bajariladi, lekin baribir haqiqiy parolingizni yozmang!). Simulyator belgilar to‘plami va uzunlikdan <b>entropiya</b> (bitlarda) hisoblaydi va ikki hujum ssenariysi uchun to‘liq tanlash vaqtini baholaydi.</p>
+  <div class="card" id="m12-pw">
+    <style>
+      #m12-pw input[type=text]{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font:1.05rem var(--f-mono)}
+      #m12-pw .m12p-m{height:14px;border-radius:7px;background:var(--surface-2);overflow:hidden;margin:10px 0;border:1px solid var(--line)}
+      #m12-pw .m12p-m i{display:block;height:100%;width:0;transition:.3s}
+      #m12-pw .m12p-g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+      @media (max-width:640px){#m12-pw .m12p-g{grid-template-columns:repeat(2,1fr)}}
+      #m12-pw .m12p-g div{padding:8px;border-radius:10px;background:var(--surface-2);font-size:.85rem}
+      #m12-pw .m12p-g b{display:block;font-family:var(--f-mono);font-size:1.05rem}
+      #m12-pw .m12p-w{margin-top:10px;font-size:.92rem}
+      #m12-pw .m12p-w div{margin:3px 0}
+    </style>
+    <h4 style="margin-top:0">:ik-qulf: Parol laboratoriyasi</h4>
+    <input type="text" class="m12p-in" value="aziz2006" aria-label="sinov paroli" autocomplete="off" spellcheck="false">
+    <div class="m12p-m"><i></i></div>
+    <div class="m12p-g">
+      <div>Uzunlik<b class="m12p-l">0</b></div>
+      <div>Belgilar to‘plami<b class="m12p-n">0</b></div>
+      <div>Entropiya<b class="m12p-e">0</b></div>
+      <div>Baho<b class="m12p-b">—</b></div>
+    </div>
+    <div class="m12p-w"></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m12-pw'); if(!w) return;
+    var inp=w.querySelector('.m12p-in');
+    var LUG=['123456','password','qwerty','parol','salom','andijon','toshkent','uzbekistan','admin','iloveyou','111111','dragon','football','12345678','abc123'];
+    function vaqt(s){ if(s<1) return 'bir zumda'; var b=[[31536000*1e9,'mlrd yil'],[31536000*1e6,'mln yil'],[31536000*1e3,'ming yil'],[31536000,'yil'],[86400,'kun'],[3600,'soat'],[60,'daqiqa'],[1,'soniya']];
+      for(var i=0;i<b.length;i++) if(s>=b[i][0]) { var v=s/b[i][0]; return (v>=1000?'1000+ ':Math.round(v)+' ')+b[i][1]; } }
+    function upd(){
+      var p=inp.value, n=0, low=/[a-z]/.test(p), up=/[A-Z]/.test(p), dig=/[0-9]/.test(p), sym=/[^A-Za-z0-9]/.test(p);
+      if(low)n+=26; if(up)n+=26; if(dig)n+=10; if(sym)n+=33;
+      var e = p.length&&n ? p.length*Math.log2(n) : 0, izoh=[];
+      var pl=p.toLowerCase(), topildi=LUG.filter(function(x){return pl.indexOf(x)>=0;});
+      if(topildi.length){ e=Math.min(e, 10+ (p.length-topildi[0].length)*Math.log2(Math.max(n,10))); izoh.push(':ik-xato: Mashhur so‘z/parol bor: «'+topildi[0]+'» — lug‘at hujumi uni birinchi sinaydi.'); }
+      if(/(19|20)\d\d/.test(p)) { e=Math.max(0,e-6); izoh.push(':ik-ogoh: Yil ko‘rinishidagi raqamlar (tug‘ilgan yil?) — taxmin qilish oson.'); }
+      if(/(.)\1\1/.test(p)) { e=Math.max(0,e-5); izoh.push(':ik-ogoh: Bir belgi ketma-ket takrorlangan.'); }
+      if(p.length<12) izoh.push(':ik-info: 12 belgidan qisqa. Uzunlik — eng kuchli omil: har bir qo‘shimcha belgi tanlashni o‘nlab marta qiyinlashtiradi.');
+      if(p.length>=16 && !topildi.length) izoh.push(':ik-ok: Uzun parol-ibora (passphrase) — eslab qolish oson, tanlash qiyin.');
+      var tez=Math.pow(2,e)/2/1e10, sekin=Math.pow(2,e)/2/1e4;
+      w.querySelector('.m12p-l').textContent=p.length; w.querySelector('.m12p-n').textContent=n; w.querySelector('.m12p-e').textContent=e.toFixed(0)+' bit';
+      var baho=e<36?['juda zaif','var(--bad)',15]:e<60?['zaif','var(--warn)',40]:e<80?['o‘rtacha','var(--info)',65]:['kuchli','var(--ok)',100];
+      w.querySelector('.m12p-b').textContent=baho[0]; var m=w.querySelector('.m12p-m i'); m.style.width=baho[2]+'%'; m.style.background=baho[1];
+      izoh.unshift('Tez xesh, GPU bilan oflayn (shartli: sekundiga 10 mlrd taxmin): <b>'+vaqt(tez)+'</b>; sekin xesh (bcrypt kabi, sekundiga 10 ming taxmin): <b>'+vaqt(sekin)+'</b> (o‘rtacha).');
+      w.querySelector('.m12p-w').innerHTML=izoh.map(function(x){return '<div>'+x+'</div>';}).join('');
+    }
+    inp.addEventListener('input',upd); upd();
+  })();
+  </script>
+  <p>Sinab ko‘ring: <code>aziz2006</code>, <code>Az!z2006</code>, <code>qovun-metro-oltin-bulut</code>. Ko‘rasizki, uzun parol-ibora murakkab belgilardan ko‘ra kuchliroq bo‘lishi mumkin. Shu bilan birga, hisob shartli: haqiqiy hujumchilar lug‘atlar va sizib chiqqan parollar ro‘yxatidan foydalanadi.</p>
+
+  <h3>2. Kirishni boshqarish: «Nimaga ruxsatingiz bor?»</h3>
+  <p>OT har bir murojaatda ikki savolga javob beradi: <b>kim</b> (subyekt: foydalanuvchi, jarayon) va <b>nimaga</b> (obyekt: fayl, qurilma, xotira sohasi) <b>qanday</b> (o‘qish, yozish, bajarish, o‘chirish) kirmoqchi. Javoblarni nazariy jihatdan <b>ruxsatlar matritsasi</b> (access matrix) shaklida tasavvur qilish mumkin.</p>
+  <div class="table-wrap"><div class="cap">12.3-jadval. Kirishni boshqarish modellari</div>
+  <table><thead><tr><th>Model</th><th>Kim belgilaydi?</th><th>Misol</th></tr></thead><tbody>
+    <tr><td><b>DAC</b> — ixtiyoriy (Discretionary)</td><td>Obyekt egasi o‘zi ruxsat beradi</td><td>Windows NTFS ruxsatlari, Linux <code>chmod</code>: faylingizni kursdoshingizga ochishingiz mumkin</td></tr>
+    <tr><td><b>MAC</b> — majburiy (Mandatory)</td><td>Tizim siyosati; egasi ham o‘zgartira olmaydi</td><td>SELinux, AppArmor; harbiy «maxfiy / mutlaqo maxfiy» darajalari</td></tr>
+    <tr><td><b>RBAC</b> — rolga asoslangan (Role-Based)</td><td>Ruxsatlar rollarga, foydalanuvchilar rollarga biriktiriladi</td><td>HEMIS: «talaba», «o‘qituvchi», «dekan» rollari; Windows guruhlari</td></tr>
+  </tbody></table></div>
+  <p>Matritsa juda katta va siyrak bo‘lgani uchun amalda ikki xil saqlanadi: <b>ustun bo‘yicha</b> — har bir obyektga ro‘yxat (<b>ACL</b>), yoki <b>qator bo‘yicha</b> — har bir subyektga «chiptalar» to‘plami (<b>imkoniyatlar ro‘yxati</b>, capability list). Quyidagi simulyatorda ikkalasini ham ko‘rasiz.</p>
+
+  <div class="card" id="m12-acl">
+    <style>
+      #m12-acl table{border-collapse:collapse;width:100%;font-size:.88rem}
+      #m12-acl th,#m12-acl td{border:1px solid var(--line);padding:6px;text-align:center}
+      #m12-acl td button{font:700 .8rem var(--f-mono);border:1px solid var(--line-2);background:var(--surface);color:var(--muted);border-radius:6px;padding:2px 6px;margin:1px;cursor:pointer}
+      #m12-acl td button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+      #m12-acl .m12a-q{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+      #m12-acl select{padding:5px 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font:inherit}
+      #m12-acl .m12a-out{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-family:var(--f-mono);font-size:.85rem;white-space:pre-wrap}
+      #m12-acl .m12a-tw{overflow-x:auto}
+    </style>
+    <h4 style="margin-top:0">:ik-kalit: Ruxsatlar matritsasi (r — o‘qish, w — yozish, x — bajarish)</h4>
+    <div class="m12a-tw"><table class="m12a-t"></table></div>
+    <div class="m12a-q">
+      <select class="m12a-s"></select><select class="m12a-r"><option value="r">o‘qimoqchi</option><option value="w">yozmoqchi</option><option value="x">ishga tushirmoqchi</option></select><select class="m12a-o"></select>
+      <button class="btn sm primary m12a-chk" type="button">:ik-tekshir: Yadro tekshiruvi</button>
+      <button class="btn sm m12a-acl" type="button">ACL ko‘rinishi</button>
+      <button class="btn sm m12a-cap" type="button">Imkoniyatlar ko‘rinishi</button>
+    </div>
+    <div class="m12a-out">Katakchadagi harflarni bosib ruxsat bering yoki oling, so‘ng so‘rovni tekshiring.</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m12-acl'); if(!w) return;
+    var S=['Aziz (talaba)','Dilnoza (o‘qituvchi)','admin','mehmon'], O=['baholar.xlsx','dars_rejasi.docx','/etc/shadow','kalkulyator.exe'];
+    var M=[['r','r','','x'],['rw','rw','','x'],['rw','rw','rw','x'],['','r','','']];
+    var t=w.querySelector('.m12a-t'), out=w.querySelector('.m12a-out');
+    function draw(){
+      var h='<tr><th>Subyekt \\ Obyekt</th>'+O.map(function(o){return '<th>'+o+'</th>';}).join('')+'</tr>';
+      S.forEach(function(s,i){ h+='<tr><th>'+s+'</th>'; O.forEach(function(o,j){ h+='<td>'+['r','w','x'].map(function(p){ return '<button type="button" data-i="'+i+'" data-j="'+j+'" data-p="'+p+'" class="'+(M[i][j].indexOf(p)>=0?'on':'')+'">'+p+'</button>'; }).join('')+'</td>'; }); h+='</tr>'; });
+      t.innerHTML=h;
+      t.querySelectorAll('button').forEach(function(b){ b.addEventListener('click',function(){ var i=+b.dataset.i,j=+b.dataset.j,p=b.dataset.p; M[i][j]= M[i][j].indexOf(p)>=0 ? M[i][j].replace(p,'') : M[i][j]+p; draw(); }); });
+    }
+    var ss=w.querySelector('.m12a-s'), so=w.querySelector('.m12a-o');
+    ss.innerHTML=S.map(function(s,i){return '<option value="'+i+'">'+s+'</option>';}).join(''); so.innerHTML=O.map(function(o,i){return '<option value="'+i+'">'+o+'</option>';}).join('');
+    w.querySelector('.m12a-chk').addEventListener('click',function(){
+      var i=+ss.value,j=+so.value,p=w.querySelector('.m12a-r').value, ok=M[i][j].indexOf(p)>=0;
+      var tav=''; if(ok && i===3 && p==='w') tav='\n:ik-ogoh: Mehmonga yozish huquqi? Eng kam imtiyoz tamoyilini eslang!'; if(ok && j===2 && i!==2) tav='\n:ik-ogoh: Parollar xeshlari fayliga oddiy foydalanuvchi kira olmasligi kerak!';
+      out.innerHTML=(ok?':ik-ok: RUXSAT BERILDI':':ik-taqiq: RAD ETILDI (Access denied / Permission denied)')+'\nso‘rov: '+S[i]+' -> '+p+' -> '+O[j]+'\nmatritsa katagi: ['+(M[i][j]||'bo‘sh')+']'+tav;
+    });
+    w.querySelector('.m12a-acl').addEventListener('click',function(){
+      out.textContent='ACL (har bir OBYEKTga biriktiriladi — NTFS, Linux ACL):\n'+O.map(function(o,j){ return o+': '+S.map(function(s,i){return M[i][j]?s.split(' ')[0]+'('+M[i][j]+')':null;}).filter(Boolean).join(', '); }).join('\n');
+    });
+    w.querySelector('.m12a-cap').addEventListener('click',function(){
+      out.textContent='Imkoniyatlar ro‘yxati (har bir SUBYEKTga biriktiriladi — «chiptalar»):\n'+S.map(function(s,i){ return s+': '+O.map(function(o,j){return M[i][j]?o+'('+M[i][j]+')':null;}).filter(Boolean).join(', '); }).join('\n');
+    });
+    draw();
+  })();
+  </script>
+  <p>Linux’dagi klassik ruxsatlar (<code>rwxr-x---</code>: egasi, guruh, boshqalar) — ACL’ning juda soddalashtirilgan ko‘rinishi. Windows NTFS’da esa har bir fayl va papkada to‘liq ACL bor: istalgan foydalanuvchi yoki guruh uchun «ruxsat berish» va «taqiqlash» yozuvlari. Buni laboratoriya ishlarida amalda bajarasiz.</p>
+
+  <h3>3. Kriptografiya</h3>
+  <div class="grid c3">
+    <div class="card"><h4 style="margin-top:0">Simmetrik shifrlash</h4><p style="margin:0">Bitta kalit bilan shifrlanadi va ochiladi (AES). Tez — disklarni shifrlash uchun: <b>BitLocker</b> (Windows), <b>LUKS</b> (Linux), FileVault (macOS).</p></div>
+    <div class="card"><h4 style="margin-top:0">Asimmetrik shifrlash</h4><p style="margin:0">Ochiq va yopiq kalit juftligi (RSA, ECC). Kalit almashish, SSH, HTTPS, <b>raqamli imzo</b> (drayverlar va yangilanishlar imzosi).</p></div>
+    <div class="card"><h4 style="margin-top:0">Xeshlash</h4><p style="margin:0">Bir tomonlama funksiya (SHA-256). Parollarni saqlash, fayl yaxlitligini tekshirish (yuklab olingan ISO faylning xeshini solishtirish).</p></div>
+  </div>
+
+  <h3>4. Audit va monitoring</h3>
+  <p>Himoya qanchalik kuchli bo‘lmasin, «kim nima qildi» yozib borilishi kerak — hujumni aniqlash va keyin tergov qilish uchun. Windows’da <b>Event Viewer → Windows Logs → Security</b>: 4624 — muvaffaqiyatli kirish, 4625 — muvaffaqiyatsiz kirish, 4740 — hisob bloklandi, 4720 — yangi foydalanuvchi yaratildi. Linux’da: <code>journalctl</code>, <code>/var/log/auth.log</code> (Debian/Ubuntu), <code>last</code>, <code>lastb</code>.</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — /var/log/auth.log’dan parcha (namunaviy, manzillar shartli)</span></div><pre>Nov 28 03:12:41 server sshd[2211]: Failed password for root from 203.0.113.45 port 51312 ssh2
+Nov 28 03:12:44 server sshd[2211]: Failed password for root from 203.0.113.45 port 51312 ssh2
+Nov 28 03:12:47 server sshd[2213]: Failed password for invalid user admin from 203.0.113.45 port 51320 ssh2
+Nov 28 09:05:10 server sshd[3120]: Accepted publickey for aziz from 192.168.1.25 port 50122 ssh2
+Nov 28 09:06:02 server sudo:     aziz : TTY=pts/0 ; PWD=/home/aziz ; USER=root ; COMMAND=/usr/bin/apt update</pre></div>
+  <p>Kechasi soat 3 da bitta manzildan ketma-ket «Failed password for root» — parol tanlash (brute force) hujumining klassik izi. Ertalabki kirish esa kalit bilan (publickey) va <code>sudo</code> orqali bajarilgan buyruq ham qayd etilgan — javobgarlik ta’minlangan.</p>
+
+  <div class="boss">
+    <h3>Mini-topshiriq: kirish tekshiruvi va bloklash</h3>
+    <p>OT’ning kirish modulini modellashtiring. Birinchi qatorda foydalanuvchilar soni <code>n</code>, keyin <code>n</code> qator: <code>login tuz xesh</code>, bu yerda xesh = SHA-256(tuz + parol) ning hex ko‘rinishi. Keyin urinishlar soni <code>k</code> va <code>k</code> qator: <code>login parol</code>. Har bir urinish uchun: foydalanuvchi yo‘q bo‘lsa — <code>NOMA’LUM</code>; hisob bloklangan bo‘lsa — <code>BLOKLANGAN</code>; parol to‘g‘ri bo‘lsa — <code>KIRISH</code> (xatolar hisoblagichi nolga tushadi); noto‘g‘ri bo‘lsa — <code>XATO</code>, va shu foydalanuvchida ketma-ket 3-xato bo‘lsa — <code>XATO, HISOB BLOKLANDI</code>. <span class="xp">+40 XP</span></p>
+    <div class="w-py" data-title="Kirish moduli" data-stdin="1\naziz s1 14d0d935e57d41930b28c5ecf569ac20933577e317782bb0031cb7ad28040ea0\n4\naziz 1234\naziz qovun\nvali 1\naziz 0000">
+    <script type="text/plain" class="kod">
+import hashlib
+
+def xesh(tuz, parol):
+    return hashlib.sha256((tuz + parol).encode()).hexdigest()
+
+n = int(input())
+baza = {}
+for _ in range(n):
+    login, tuz, h = input().split()
+    baza[login] = [tuz, h, 0]      # tuz, xesh, ketma-ket xatolar soni
+k = int(input())
+for _ in range(k):
+    login, parol = input().split()
+    # urinishni tekshiring
+    </script>
+    <script type="application/json" class="testlar">[{"in":"1\naziz s1 14d0d935e57d41930b28c5ecf569ac20933577e317782bb0031cb7ad28040ea0\n5\naziz 1111\naziz 2222\nvali 1\naziz 3333\naziz qovun","out":"XATO\nXATO\nNOMA’LUM\nXATO, HISOB BLOKLANDI\nBLOKLANGAN","nom":"3 xato -> blok"},{"in":"1\naziz s1 14d0d935e57d41930b28c5ecf569ac20933577e317782bb0031cb7ad28040ea0\n6\naziz 1\naziz 2\naziz qovun\naziz 3\naziz 4\naziz qovun","out":"XATO\nXATO\nKIRISH\nXATO\nXATO\nKIRISH","nom":"to‘g‘ri parol hisoblagichni nollaydi"},{"in":"2\naziz s1 14d0d935e57d41930b28c5ecf569ac20933577e317782bb0031cb7ad28040ea0\nmalika x9 d966b29cc0e0309f9cb92dd9c06e27c522892c7492a07734d4645cf3e5dfc64e\n3\nmalika Malika#2026\nmalika malika2026\naziz qovun","out":"KIRISH\nXATO\nKIRISH","nom":"ikki foydalanuvchi"}]</script>
+    <script type="text/plain" class="yechim">
+import hashlib
+
+def xesh(tuz, parol):
+    return hashlib.sha256((tuz + parol).encode()).hexdigest()
+
+n = int(input())
+baza = {}
+for _ in range(n):
+    login, tuz, h = input().split()
+    baza[login] = [tuz, h, 0]
+k = int(input())
+for _ in range(k):
+    login, parol = input().split()
+    if login not in baza:
+        print("NOMA’LUM")
+        continue
+    yozuv = baza[login]
+    if yozuv[2] >= 3:
+        print("BLOKLANGAN")
+    elif xesh(yozuv[0], parol) == yozuv[1]:
+        yozuv[2] = 0
+        print("KIRISH")
+    else:
+        yozuv[2] += 1
+        print("XATO, HISOB BLOKLANDI" if yozuv[2] == 3 else "XATO")
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Xavfsizlik vositalari" data-sub="12.3-mavzu">
+  <h2>Operatsion tizimlarda xavfsizlikni ta’minlash vositalari</h2>
+  <p class="lead-p">Zamonaviy Windows va Linux «qutidan» ko‘plab himoya vositalari bilan keladi. Ularning ko‘pi sukut bo‘yicha yoqilgan, lekin ba’zilarini o‘zingiz sozlashingiz kerak. Quyidagi jadval — OT himoyasining «xaritasi».</p>
+  <div class="table-wrap"><div class="cap">12.4-jadval. Windows va Linux’dagi asosiy himoya vositalari</div>
+  <table><thead><tr><th>Vazifa</th><th>Windows</th><th>Linux</th></tr></thead><tbody>
+    <tr><td>Hisob qaydnomalari</td><td>Lokal va Microsoft hisoblari, <code>lusrmgr.msc</code>, <code>net user</code></td><td><code>/etc/passwd</code>, <code>/etc/shadow</code>, <code>useradd</code>, <code>passwd</code></td></tr>
+    <tr><td>Huquqni vaqtincha oshirish</td><td><b>UAC</b> (User Account Control) — tasdiq oynasi</td><td><code>sudo</code>, <code>su</code>; <code>/etc/sudoers</code></td></tr>
+    <tr><td>Fayl ruxsatlari</td><td>NTFS ACL, <code>icacls</code></td><td><code>chmod</code>, <code>chown</code>, POSIX ACL (<code>setfacl</code>)</td></tr>
+    <tr><td>Majburiy nazorat / sandbox</td><td>Integrity levels, AppContainer, Windows Sandbox</td><td>SELinux, AppArmor, seccomp, namespaces</td></tr>
+    <tr><td>Fayervol</td><td>Windows Defender Firewall (<code>wf.msc</code>)</td><td>nftables/iptables, <code>ufw</code>, firewalld</td></tr>
+    <tr><td>Zararli dasturlarga qarshi</td><td>Microsoft Defender Antivirus, SmartScreen</td><td>ClamAV (asosan serverlarda), paket imzolari</td></tr>
+    <tr><td>Disk shifrlash</td><td>BitLocker / Device Encryption (TPM bilan)</td><td>LUKS (dm-crypt)</td></tr>
+    <tr><td>Yuklanish himoyasi</td><td>Secure Boot, TPM 2.0 (Windows 11 talabi)</td><td>Secure Boot (shim), imzolangan yadro</td></tr>
+    <tr><td>Xotira himoyasi</td><td>DEP, ASLR, CFG</td><td>NX, ASLR, stack protector</td></tr>
+    <tr><td>Yangilanishlar</td><td>Windows Update</td><td><code>apt</code>/<code>dnf</code>, unattended-upgrades</td></tr>
+    <tr><td>Audit</td><td>Event Viewer, Local Security Policy → Audit</td><td>journald, auditd, <code>/var/log/auth.log</code></td></tr>
+    <tr><td>Zaxira nusxa</td><td>File History, System Restore, Windows Backup</td><td>rsync, Timeshift, Borg</td></tr>
+  </tbody></table></div>
+
+  <h3>UAC va sudo: «eng kam imtiyoz» amalda</h3>
+  <p>Windows Vista’dan beri administrator hisobida ham dasturlar sukut bo‘yicha <b>standart huquq</b> bilan ishlaydi. Dastur tizimni o‘zgartirmoqchi bo‘lsa (dastur o‘rnatish, <code>C:\Windows</code> ga yozish), UAC ekranni xiralashtirib tasdiq so‘raydi. Linux’da ham xuddi shunday: oddiy foydalanuvchi <code>apt install</code> qila olmaydi — <code>sudo apt install</code> va o‘z parolini kiritishi kerak, harakat jurnalga yoziladi. Ikkala holatda ham maqsad bir: zararli dastur jimgina tizimni o‘zgartira olmasin.</p>
+
+  <h3>Xotira himoyasi: ASLR va DEP</h3>
+  <p>Bufer to‘lishi hujumida hujumchi xotiraga o‘z kodini yozib, unga boshqaruvni o‘tkazishga urinadi. Ikki mexanizm buni qiyinlashtiradi: <b>DEP/NX</b> — ma’lumot sohalari (stek, uyum) bajarilmaydi deb belgilanadi; <b>ASLR</b> — dastur, kutubxonalar va stek har ishga tushishda tasodifiy manzillarga joylashadi, hujumchi «qayerga sakrash»ni bilmaydi. Bular OT va protsessor hamkorligida ishlaydi (sahifa jadvallaridagi NX biti).</p>
+
+  <h3>Simulyator: kompyuter xavfsizligi auditi</h3>
+  <p>Kursdoshingizning noutbukini tekshiryapsiz. Har bir sozlamani to‘g‘ri holatga keltiring va xavf darajasi qanday kamayishini kuzating. Har bir bandni bosganda nima uchun muhimligi tushuntiriladi.</p>
+  <div class="card" id="m12-au">
+    <style>
+      #m12-au .m12u-l{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+      @media (max-width:640px){#m12-au .m12u-l{grid-template-columns:1fr}}
+      #m12-au label{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);cursor:pointer;font-size:.9rem}
+      #m12-au label.on{border-color:var(--ok)}
+      #m12-au .m12u-s{display:flex;align-items:center;gap:12px;margin:12px 0 6px}
+      #m12-au .m12u-bar{flex:1;height:16px;border-radius:8px;background:var(--surface-2);overflow:hidden;border:1px solid var(--line)}
+      #m12-au .m12u-bar i{display:block;height:100%;transition:.4s}
+      #m12-au .m12u-e{padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:.9rem;min-height:40px}
+    </style>
+    <h4 style="margin-top:0">:ik-qalqon: Noutbuk xavfsizligi auditi</h4>
+    <div class="m12u-l"></div>
+    <div class="m12u-s"><b class="m12u-t">Xavf: yuqori</b><div class="m12u-bar"><i></i></div><b class="m12u-p">0/10</b></div>
+    <div class="m12u-e">Bandni belgilang — tushuntirish shu yerda chiqadi.</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m12-au'); if(!w) return;
+    var B=[['Windows Update yoqilgan, so‘nggi yangilanishlar o‘rnatilgan','Ma’lum zaifliklarning aksariyati uchun yamoqlar allaqachon chiqqan. WannaCry yangilanmagan kompyuterlarga tarqalgan edi.'],
+      ['Kundalik ish standart hisobdan, administrator alohida','Zararli dastur foydalanuvchi huquqi bilan ishlaydi: standart hisobda u tizimni o‘zgartira olmaydi.'],
+      ['UAC sukut darajasida (o‘chirilmagan)','UAC o‘chirilsa, har qanday dastur jimgina administrator huquqini oladi.'],
+      ['Microsoft Defender va real vaqt himoyasi yoqilgan','Ma’lum zararli dasturlarni yuklanish paytidayoq ushlaydi.'],
+      ['Fayervol barcha profillarda yoqilgan','Kiruvchi so‘rovlar sukut bo‘yicha bloklanadi — tarmoqdagi zaif xizmatlarga hujum qiyinlashadi.'],
+      ['BitLocker / Device Encryption yoqilgan','Noutbuk o‘g‘irlansa, diskni boshqa kompyuterga ulab ham o‘qib bo‘lmaydi.'],
+      ['Parol 12+ belgi, PIN/Windows Hello bilan','Qisqa parollar oflayn tanlash hujumida tez «ochiladi».'],
+      ['Elektron pochta va Telegram’da 2FA yoqilgan','Parol sizib chiqsa ham ikkinchi omilsiz kirib bo‘lmaydi; pochta — boshqa akkauntlar paroli tiklanadigan joy.'],
+      ['Zaxira nusxa: 3-2-1 qoidasi','3 nusxa, 2 xil tashuvchi, 1 tasi boshqa joyda (bulut). Shifrlovchi virusga qarshi eng ishonchli chora.'],
+      ['Ekran qulfi: 5 daqiqa harakatsizlikdan keyin va Win+L odati','Kutubxonada qoldirilgan ochiq noutbuk — eng oson «hujum».']];
+    var st=B.map(function(){return false;}), l=w.querySelector('.m12u-l'), e=w.querySelector('.m12u-e');
+    l.innerHTML=B.map(function(b,i){return '<label data-i="'+i+'"><input type="checkbox"> <span>'+b[0]+'</span></label>';}).join('');
+    function upd(){ var n=st.filter(Boolean).length; var p=n*10; var i=w.querySelector('.m12u-bar i'); i.style.width=p+'%'; i.style.background= n<4?'var(--bad)':n<8?'var(--warn)':'var(--ok)';
+      w.querySelector('.m12u-p').textContent=n+'/10'; w.querySelector('.m12u-t').textContent='Xavf: '+(n<4?'yuqori':n<8?'o‘rtacha':n<10?'past':'minimal');
+      if(n===10) e.innerHTML='<b>Ajoyib!</b> Chuqur himoya: hech bir chora mukammal emas, lekin 10 qatlamni birdaniga yorib o‘tish juda qiyin.'; }
+    l.querySelectorAll('label').forEach(function(lb){ var cb=lb.querySelector('input'); cb.addEventListener('change',function(){ var i=+lb.dataset.i; st[i]=cb.checked; lb.classList.toggle('on',cb.checked); e.innerHTML='<b>'+B[i][0]+'.</b> '+B[i][1]; upd(); }); });
+    upd();
+  })();
+  </script>
+
+  <div class="w-match" data-title="Vosita → nimadan himoya qiladi?"><script type="application/json">
+  [["BitLocker / LUKS","O‘g‘irlangan diskdagi ma’lumotni o‘qishdan"],["Fayervol","Tarmoq orqali ruxsatsiz ulanishlardan"],["UAC / sudo","Dasturlarning jimgina tizimni o‘zgartirishidan"],["ASLR va DEP","Bufer to‘lishi orqali kod bajarishdan"],["Zaxira nusxa (3-2-1)","Shifrlovchi virus va disk nosozligi oqibatlaridan"],["Audit jurnali","Hujum izlarini yo‘qotishdan, javobgarlikni ta’minlash uchun"]]
+  </script></div>
+
+  <div class="w-trials" data-title="Bashorat qiling, keyin tekshiring"><script type="application/json">
+  [{"t":"Disk boshqa kompyuterda","task":"<p>Noutbuk o‘g‘irlandi. Windows paroli kuchli (16 belgi), lekin BitLocker o‘chirilgan. O‘g‘ri diskni chiqarib, boshqa kompyuterga uladi.</p>","predict":{"q":"Fayllaringizni o‘qiy oladimi?","o":["Yo‘q, parol kuchli","Ha, deyarli barcha fayllarni","Faqat rasmlarni","Faqat administrator ruxsati bilan"],"a":1},"result":"<b>Ha</b>","why":"Windows paroli faqat shu OT ishlayotganda kirishni nazorat qiladi. Disk boshqa tizimga ulanganda NTFS ruxsatlarini e’tiborsiz qoldirish mumkin. Ma’lumotni faqat shifrlash himoya qiladi.","more":"Shuning uchun noutbuklarda BitLocker/Device Encryption yoki LUKS majburiy deb hisoblanadi."},
+   {"t":"Administrator hisobida zararli fayl","task":"<p>Foydalanuvchi administrator hisobida ishlaydi, UAC o‘chirilgan. U Telegram’dan kelgan «stipendiya_royxati.exe» ni ochdi.</p>","predict":{"q":"Zararli dastur qanday huquqqa ega bo‘ladi?","o":["Hech qanday","Faqat o‘qish","To‘liq administrator huquqi","Faqat internetga chiqish"],"a":2},"result":"<b>To‘liq administrator huquqi</b>","why":"UAC o‘chirilgani uchun dastur so‘ramasdan yuqori huquq oladi: xizmat o‘rnatadi, antivirusni o‘chiradi, tizim fayllarini o‘zgartiradi.","more":"Standart hisob + UAC bo‘lganda u kamida tasdiq oynasiga duch kelardi."},
+   {"t":"Tuzsiz xeshlar sizib chiqdi","task":"<p>Sayt bazasi sizib chiqdi: 100 000 foydalanuvchi parolining tuzsiz SHA-256 xeshlari. 3 000 kishining paroli «123456».</p>","predict":{"q":"Hujumchi buni qanchalik tez biladi?","o":["Har birini alohida tanlash kerak — yillar","Bir zumda: bir xil xeshlar guruhlanadi va mashhur parollar jadvalidan topiladi","Umuman bilolmaydi","Faqat sayt egasi biladi"],"a":1},"result":"<b>Bir zumda</b>","why":"Tuz yo‘q — bir xil parol bir xil xesh. Mashhur parollarning xeshlari oldindan ma’lum.","more":"Tuz va sekin xesh (bcrypt, Argon2) bu hujumni deyarli foydasiz qiladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar va noto‘g‘ri tasavvurlar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Noto‘g‘ri fikr yoki odat</th><th>Nega xavfli / to‘g‘risi</th></tr></thead><tbody>
+    <tr><td>«Antivirus bor — demak xavfsizman»</td><td>Antivirus — bitta qatlam. Yangi zararli dasturlarni u darhol tanimasligi mumkin; yangilanishlar, huquqlar, zaxira nusxa ham kerak.</td></tr>
+    <tr><td>«Windows paroli diskni himoya qiladi»</td><td>Faqat OT ishlayotganda. Diskni olib boshqa kompyuterga ulasa — shifrlash bo‘lmasa, hammasi o‘qiladi.</td></tr>
+    <tr><td>UAC «xalaqit beradi» deb o‘chirish</td><td>Zararli dasturga jimgina administrator huquqini beradi.</td></tr>
+    <tr><td>Yangilanishni «keyinroq»ga cheksiz qoldirish</td><td>Ma’lum zaifliklar ochiq qoladi; hujumchilar aynan yangilanmagan tizimlarni qidiradi.</td></tr>
+    <tr><td>Barcha saytlarda bitta parol</td><td>Bitta sayt bazasi sizsa, hamma akkauntlar xavf ostida (credential stuffing). Parol menejeri ishlating.</td></tr>
+    <tr><td>«Linux’ga virus yuqmaydi»</td><td>Kamroq, lekin yuqadi: ayniqsa serverlarda zaif parol, eski paketlar va noto‘g‘ri sozlangan xizmatlar orqali.</td></tr>
+    <tr><td>Parolni xeshlash o‘rniga «shifrlab» saqlash</td><td>Shifrlangan parolni kalit bilan ochish mumkin. Parollar faqat tuzli, sekin xesh bilan saqlanadi.</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="minut"><h4>// 1 DAQIQADA ESLAB QOLING</h4><ol>
+    <li>CIA: maxfiylik, yaxlitlik, foydalanish imkoniyati (+ haqiqiylik, javobgarlik).</li>
+    <li>Himoya — mexanizm (kim nimaga kiradi); xavfsizlik — hujumlardan saqlash siyosati.</li>
+    <li>Autentifikatsiya omillari: biladigan, egalik qiladigan, o‘zingiz; MFA — har xil omillar.</li>
+    <li>Parollar tuzli, sekin xesh bilan saqlanadi (/etc/shadow, SAM).</li>
+    <li>Kirishni boshqarish: DAC, MAC, RBAC; matritsa → ACL (obyekt bo‘yicha) yoki capability (subyekt bo‘yicha).</li>
+    <li>Vositalar: hisoblar, UAC/sudo, ruxsatlar, fayervol, antivirus, shifrlash, Secure Boot, ASLR/DEP, yangilanish, audit, zaxira.</li>
+  </ol></div>
+  <div class="hayot">
+    <div><span class="e">:ik-telefon:</span><b>Telegram</b>«Kodni ayting» deb yozgan «do‘st» — ijtimoiy muhandislik. Ikki bosqichli tasdiqlash paroli akkauntni saqlab qoladi.</div>
+    <div><span class="e">:ik-pul:</span><b>To‘lov ilovalari</b>Ko‘pgina to‘lov ilovalarida kirish PIN yoki barmoq izi bilan, to‘lov SMS kod bilan tasdiqlanadi — ko‘p omilli autentifikatsiya.</div>
+    <div><span class="e">:ik-noutbuk:</span><b>Kutubxonadagi noutbuk</b>Win+L bir soniya oladi, lekin begona odamning ochiq akkauntingizdan foydalanishiga yo‘l qo‘ymaydi.</div>
+  </div>
+  <div class="w-tf" data-title="To‘g‘rimi yoki noto‘g‘rimi?"><script type="application/json">
+  [{"s":"Linux’da foydalanuvchilar parollarining xeshlari <code>/etc/passwd</code> faylida, hamma uchun ochiq saqlanadi.","a":false,"e":"Zamonaviy tizimlarda xeshlar <code>/etc/shadow</code> da, faqat root o‘qiy oladi; /etc/passwd da «x» belgisi turadi."},
+   {"s":"Tuz (salt) bir xil parollarning xeshlarini har xil qiladi.","a":true,"e":"Har foydalanuvchiga tasodifiy tuz qo‘shiladi."},
+   {"s":"RBAC’da ruxsatlar to‘g‘ridan-to‘g‘ri har bir foydalanuvchiga emas, rollarga beriladi.","a":true,"e":"Foydalanuvchi rolga qo‘shiladi va shu rol huquqlarini oladi."},
+   {"s":"ASLR dastur kodini shifrlaydi.","a":false,"e":"ASLR manzillarni tasodifiy qiladi, shifrlamaydi."},
+   {"s":"Windows Event ID 4625 — muvaffaqiyatsiz kirish urinishi.","a":true,"e":"4624 — muvaffaqiyatli, 4625 — muvaffaqiyatsiz kirish."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Yakuniy test" data-sub="Nazorat">
+  <h2>Yakuniy test</h2>
+  <div class="w-quiz" data-title="12-ma’ruza bo‘yicha yakuniy test"><script type="application/json">
+  [{"q":"CIA triadasidagi «I» nimani anglatadi?","o":["Yaxlitlik (Integrity)","Identifikatsiya","Interfeys","Internet"],"a":0,"e":"Ma’lumot ruxsatsiz o‘zgartirilmasligi."},
+   {"q":"Autentifikatsiya va avtorizatsiyaning farqi nimada?","o":["Autentifikatsiya — kimligini tasdiqlash, avtorizatsiya — ruxsatlarni aniqlash","Ikkalasi bir xil","Avtorizatsiya — parol kiritish","Autentifikatsiya — fayl ochish"],"a":0,"e":"Avval «siz kimsiz?», keyin «nimaga ruxsatingiz bor?»."},
+   {"q":"Qaysi biri ko‘p omilli autentifikatsiyaga misol?","o":["Parol + telefonga kelgan kod","Parol + maxfiy savol","Ikki xil parol","Uzun parol"],"a":0,"e":"Har xil turdagi omillar: biladigan + egalik qiladigan."},
+   {"q":"Parollarni saqlashda tuz (salt) nima uchun ishlatiladi?","o":["Bir xil parollar har xil xesh berishi uchun","Parolni qisqartirish uchun","Parolni shifrlab, keyin ochish uchun","Tezroq tekshirish uchun"],"a":0,"e":"Oldindan hisoblangan jadvallar hujumini foydasiz qiladi."},
+   {"q":"Obyekt egasi ruxsatlarni o‘zi belgilaydigan model qaysi?","o":["DAC","MAC","RBAC","ASLR"],"a":0,"e":"Discretionary — egasining ixtiyoriga ko‘ra."},
+   {"q":"Ruxsatlar matritsasini obyektlar bo‘yicha (ustunlar) saqlash qanday ataladi?","o":["ACL — kirishni boshqarish ro‘yxati","Imkoniyatlar ro‘yxati","Sahifalar jadvali","FAT"],"a":0,"e":"Capability list — subyektlar (qatorlar) bo‘yicha."},
+   {"q":"Noutbuk o‘g‘irlanganda ma’lumotni eng yaxshi nima himoya qiladi?","o":["Diskni to‘liq shifrlash (BitLocker/LUKS)","Kuchli Windows paroli","Fayervol","Antivirus"],"a":0,"e":"Shifrlanmagan diskni boshqa kompyuterda o‘qish mumkin."},
+   {"q":"UAC’ning asosiy vazifasi?","o":["Tizimni o‘zgartiruvchi amallarni foydalanuvchi tasdig‘isiz bajarilishiga yo‘l qo‘ymaslik","Internet tezligini oshirish","Disklarni defragmentatsiya qilish","Parollarni saqlash"],"a":0,"e":"Eng kam imtiyoz tamoyilini amalga oshiradi."},
+   {"q":"ASLR qanday hujumlarni qiyinlashtiradi?","o":["Bufer to‘lishi orqali ma’lum manzilga sakrash","Fishing","Parolni ko‘rib qolish","DDoS"],"a":0,"e":"Manzillar tasodifiy — hujumchi qayerga sakrashni bilmaydi."},
+   {"q":"Shifrlovchi virusdan keyin ma’lumotni tiklashning eng ishonchli yo‘li?","o":["Oflayn yoki alohida joydagi zaxira nusxa (3-2-1)","To‘lovni to‘lash","Kompyuterni qayta yuklash","Fayl nomlarini o‘zgartirish"],"a":0,"e":"To‘lov kalit berilishini kafolatlamaydi; zaxira esa kafolatlaydi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>OT’da axborot xavfsizligi deganda nima tushuniladi? Himoya va xavfsizlik farqi?</summary><p>Ma’lumot va resurslarni ruxsatsiz o‘qish, o‘zgartirish, yo‘q qilish va foydalanishga to‘sqinlikdan himoyalash. Himoya — ichki kirish nazorati mexanizmlari; xavfsizlik — ichki va tashqi hujumlarga qarshi siyosat va choralar.</p></details>
+    <details class="qa"><summary>CIA triadasini misollar bilan tushuntiring.</summary><p>Maxfiylik (baza sizib chiqmasligi), yaxlitlik (baho o‘zgartirilmasligi), foydalanish imkoniyati (sayt imtihon kuni ishlashi).</p></details>
+    <details class="qa"><summary>Zararli dasturlarning asosiy turlarini sanang.</summary><p>Virus, chuvalchang, troyan, shifrlovchi (ransomware), josus dastur, rootkit; shuningdek reklama dasturlari va botnet agentlari.</p></details>
+    <details class="qa"><summary>Huquqni oshirish hujumi nima?</summary><p>Oddiy huquq bilan kirgan hujumchi OT, drayver yoki xizmatdagi zaiflikdan foydalanib administrator/root huquqini olishi.</p></details>
+    <details class="qa"><summary>Autentifikatsiya omillarini va MFA’ni tushuntiring.</summary><p>Biladigan (parol), egalik qiladigan (telefon, kalit), o‘zingiz (biometrika). MFA — kamida ikki har xil omil birga.</p></details>
+    <details class="qa"><summary>OT parollarni qanday saqlaydi va nima uchun shunday?</summary><p>Tuzli, sekin xesh ko‘rinishida (/etc/shadow, SAM). Parolning o‘zi saqlanmaydi, baza sizsa ham parolni tiklash juda qiyin.</p></details>
+    <details class="qa"><summary>DAC, MAC va RBAC modellarini solishtiring.</summary><p>DAC — egasi belgilaydi; MAC — tizim siyosati majburiy belgilaydi; RBAC — ruxsatlar rollarga biriktiriladi.</p></details>
+    <details class="qa"><summary>ACL va imkoniyatlar ro‘yxati farqi nimada?</summary><p>ACL obyektga biriktiriladi (kim nimaga ega), imkoniyatlar ro‘yxati subyektga (u qaysi obyektlarga qanday huquqqa ega).</p></details>
+    <details class="qa"><summary>Windows va Linux’ning o‘rnatilgan himoya vositalarini sanang.</summary><p>Hisoblar, UAC/sudo, NTFS ACL/chmod, SELinux/AppArmor, fayervol, Defender, BitLocker/LUKS, Secure Boot, ASLR/DEP, yangilanishlar, Event Viewer/journald, zaxira.</p></details>
+    <details class="qa"><summary>Audit jurnali nima uchun kerak? Misol keltiring.</summary><p>Hujumni aniqlash va tergov qilish, javobgarlikni ta’minlash. Masalan, 4625 hodisalari ko‘payishi yoki auth.log’dagi ketma-ket «Failed password» parol tanlash hujumini ko‘rsatadi.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Xavfsizlik va ruxsatlar»</b> (6 soat).</p>
+  <ol class="num-list">
+    <li>O‘z kompyuteringizda 12.3-mavzudagi audit ro‘yxati bo‘yicha tekshiruv o‘tkazing (Windows Security, <code>wf.msc</code>, <code>manage-bde -status</code>, Settings → Accounts). Har bir band uchun holat va (kerak bo‘lsa) tuzatish choralarini jadvalga yozing. Shaxsiy ma’lumotlarni (parollar, kalitlar) hisobotga kiritmang.</li>
+    <li>Event Viewer → Security jurnalidan 4624 va 4625 hodisalarini topib, kamida 3 tasini tahlil qiling (vaqt, hisob, kirish turi).</li>
+    <li>Variantingiz bo‘yicha tahdid yoki himoya vositasini 1–2 sahifada yoritib, CIA’ning qaysi xususiyatlariga taalluqli ekanini ko‘rsating.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Shifrlovchi viruslar (ransomware): tarqalish yo‘llari, WannaCry misoli, himoya va tiklash.",
+   "Windows UAC: darajalari, «consent» va «credential» so‘rovlari, nega o‘chirmaslik kerak.",
+   "Linux sudo: /etc/sudoers tuzilishi, eng kam imtiyoz, jurnalga yozilishi.",
+   "BitLocker va TPM: qanday ishlaydi, tiklash kaliti nima uchun muhim.",
+   "LUKS: Linux’da diskni shifrlash tamoyillari va o‘rnatishdagi tanlov.",
+   "Parollarni xeshlash: MD5/SHA-1 dan bcrypt/Argon2 gacha — nega sekin xesh kerak.",
+   "Ikki omilli autentifikatsiya: SMS, TOTP ilovalari va FIDO2 kalitlarini solishtirish.",
+   "SELinux yoki AppArmor: majburiy kirish nazorati (MAC) amalda.",
+   "Windows Defender Firewall yoki ufw: qoidalar, profillar, misol sozlamalar.",
+   "Bufer to‘lishi hujumi va ASLR/DEP/stack canary himoyalari.",
+   "Fishing va ijtimoiy muhandislik: talabalarga qaratilgan 5 ta ssenariy va OT darajasidagi himoya.",
+   "Zaxira nusxa strategiyasi (3-2-1): Windows File History va Linux Timeshift/rsync."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Audit jadvali to‘liq va aniq, tuzatish choralari ko‘rsatilgan</td><td>2</td></tr>
+    <tr><td>Event Viewer hodisalari to‘g‘ri tahlil qilingan</td><td>1</td></tr>
+    <tr><td>Variant mavzusi to‘g‘ri yoritilgan, CIA bilan bog‘langan</td><td>1</td></tr>
+    <tr><td>Shaxsiy ma’lumotlar himoyalangan, manbalar ko‘rsatilgan</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>CIA</b>Maxfiylik, yaxlitlik, foydalanish imkoniyati — har bir chora shulardan birini saqlaydi.</div>
+    <div><b>Tahdidlar</b>Zararli dasturlar, huquqni oshirish, fishing, dasturiy zaifliklar, kuchsiz parollar.</div>
+    <div><b>Tamoyillar</b>Eng kam imtiyoz, chuqur himoya, sukut bo‘yicha rad etish.</div>
+    <div><b>Autentifikatsiya</b>Parol tuzli sekin xesh bilan saqlanadi; MFA — eng samarali qo‘shimcha.</div>
+    <div><b>Kirish nazorati</b>DAC, MAC, RBAC; ACL va imkoniyatlar ro‘yxati.</div>
+    <div><b>Shifrlash</b>Disk shifrlash — o‘g‘irlangan qurilmadagi ma’lumotning yagona himoyasi.</div>
+    <div><b>Vositalar</b>UAC/sudo, fayervol, Defender, BitLocker/LUKS, Secure Boot, ASLR/DEP, yangilanish.</div>
+    <div><b>Audit va zaxira</b>Kim nima qilgani yoziladi; 3-2-1 zaxira — oxirgi qutqaruv chizig‘i.</div>
+  </div>
+</section>

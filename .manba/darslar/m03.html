@@ -1,0 +1,649 @@
+<!--meta
+{
+  "lead": "Noutbukingizda Chrome’da 15 ta tab, Telegram, Spotify va VS Code ochiq. Protsessorda esa, aytaylik, 8 ta yadro. Qanday qilib 300 dan ortiq «ish» bir vaqtda bajarilayotgandek ko‘rinadi? Javob — <b>jarayonlar</b>, <b>oqimlar</b> va soniyasiga minglab marta bo‘ladigan <b>kontekst almashinuvi</b>. Bu darsda jarayonning «hayot yo‘li»ni holatlar mashinasi simulyatorida o‘zingiz boshqarasiz va kontekst almashinuvining narxini hisoblaysiz.",
+  "goals": [
+    "dastur, jarayon va oqim tushunchalarini farqlay olasiz va jarayonning xotiradagi tuzilishini (kod, ma’lumot, uyum, stek) tushuntira olasiz",
+    "jarayon boshqaruv bloki (PCB) tarkibini sanab bera olasiz",
+    "jarayonning beshta asosiy holati va ular orasidagi o‘tishlarni (admit, dispatch, timeout, wait, wakeup, exit) qo‘llay olasiz",
+    "Linux’dagi R, S, D, T, Z holat kodlarini ps va /proc orqali o‘qiy olasiz",
+    "kontekst almashinuvi bosqichlarini va uning bevosita hamda bilvosita narxini izohlay olasiz",
+    "holatlar mashinasi, kontekst almashinuvi samaradorligi va Round Robin navbatini Python’da modellashtira olasiz"
+  ],
+  "z": "Bitta chorraha, minglab mashina",
+  "pyto": "Shahar o‘xshatishi: <b>dastur</b> — garajdagi mashina, <b>jarayon</b> — yo‘lda harakatlanayotgan mashina, <b>oqim</b>lar — bitta avtobusdagi bir nechta haydovchi navbatchi, <b>protsessor</b> — chorraha, <b>kontekst almashinuvi</b> — chorrahada bir mashinani to‘xtatib, ikkinchisini o‘tkazish. To‘xtatishning ham vaqti bor!"
+}
+-->
+<div class="hook"><b class="q">Protsessor bitta ishni bajarsa, nega kompyuter bir vaqtda yuzlab ishni qilayotgandek tuyuladi?</b><p>Kinoda kadrlar soniyasiga 24 marta almashadi va ko‘zimiz uzluksiz harakatni ko‘radi. OT ham xuddi shunday «hiyla» qiladi: protsessor yadrosi har bir jarayonga bir necha millisekund beradi, keyin uni to‘xtatib, keyingisini ishga tushiradi. Bu almashinuv soniyasiga minglab marta sodir bo‘ladi va siz musiqa uzilmasdan chalinayotganini, xabar kelayotganini va kod kompilyatsiya bo‘layotganini «bir vaqtda» ko‘rasiz. Bugun shu hiylaning ichiga kiramiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <p class="lead-p">Avval o‘zingiz eslab ko‘ring, keyin kartani bosib tekshiring.</p>
+  <div class="w-flip" data-title="10 ta asosiy atama"><script type="application/json">
+  [
+   {"t":"Jarayon (process)","d":"Bajarilayotgan dastur nusxasi: kod, ma’lumotlar, stek, uyum, ochiq fayllar va protsessor holati. OT resurslarni jarayonlarga ajratadi."},
+   {"t":"Oqim (thread)","d":"Jarayon ichidagi mustaqil bajarilish yo‘li. Bitta jarayonning oqimlari kod, ma’lumot va fayllarni bo‘lishadi, lekin har birining o‘z steki va registrlari bor."},
+   {"t":"PID (process identifier)","d":"OT har bir jarayonga beradigan noyob raqam. Linux’da birinchi jarayon (systemd) — PID 1."},
+   {"t":"PCB (process control block)","d":"Jarayon boshqaruv bloki: OT yadrosidagi jarayon «pasporti» — PID, holat, registrlar, xotira xaritasi, ochiq fayllar, ustuvorlik."},
+   {"t":"Jarayon holati (state)","d":"Jarayonning ayni paytdagi vaziyati: yangi, tayyor, bajarilmoqda, kutish, tugagan."},
+   {"t":"Tayyor navbati (ready queue)","d":"Protsessorni kutayotgan, ishlashga to‘liq tayyor jarayonlar ro‘yxati."},
+   {"t":"Kontekst (context)","d":"Jarayonni keyinroq aynan to‘xtagan joyidan davom ettirish uchun kerak bo‘lgan barcha ma’lumot: registrlar, dastur hisoblagichi (PC), stek ko‘rsatkichi, xotira xaritasi."},
+   {"t":"Kontekst almashinuvi (context switch)","d":"Protsessorni bir jarayondan (oqimdan) boshqasiga o‘tkazish: joriy kontekstni PCB’ga saqlash va yangisini yuklash."},
+   {"t":"Dispetcher (dispatcher)","d":"Rejalashtiruvchi tanlagan jarayonga protsessorni amalda beruvchi yadro qismi: kontekstni almashtiradi va user rejimiga qaytaradi."},
+   {"t":"Zombi jarayon (zombie)","d":"Ishini tugatgan, lekin ota-jarayon hali uning chiqish kodini o‘qimagan jarayon. Linux’da holati Z."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Jarayon va oqim" data-sub="3.1-mavzu">
+  <h2>Jarayon va oqim haqida tushuncha</h2>
+  <p class="lead-p">Oshpazlik kitobidagi palov retsepti — bu <b>dastur</b>: qog‘ozdagi ko‘rsatmalar, o‘zi hech narsa qilmaydi. Oshxonada qozon qaynab, sabzi to‘g‘ralayotgan payt — bu <b>jarayon</b>: retsept + masalliqlar + «hozir qaysi qadamdamiz». Bir retsept bo‘yicha bir vaqtda uchta oshxonada palov pishirish mumkin — bitta dasturdan uchta jarayon.</p>
+
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Jarayon</strong> — bajarilish holatidagi dastur: uning kodi, ma’lumotlari, ajratilgan resurslari (xotira, ochiq fayllar, tarmoq ulanishlari) va protsessor holati (registrlar, dastur hisoblagichi) birgalikda. <strong>Oqim</strong> — jarayon ichida protsessor rejalashtiradigan eng kichik bajarilish birligi.</p></div>
+
+  <h3>Jarayon xotirada qanday joylashadi?</h3>
+  <div class="grid c2">
+    <figure class="fig" style="margin:0">
+      <svg viewBox="0 0 300 300" role="img" aria-label="Jarayonning manzil maydoni">
+        <g font-family="Nunito Sans, sans-serif" font-size="13" text-anchor="middle">
+          <rect x="60" y="10" width="180" height="60" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="150" y="36" fill="currentColor" font-weight="700">Stek (stack)</text><text x="150" y="54" fill="currentColor" font-size="11">↓ funksiya chaqiruvlari</text>
+          <rect x="60" y="70" width="180" height="70" rx="0" fill="none" stroke="#94A3B8" stroke-dasharray="4 4"/><text x="150" y="110" fill="currentColor" font-size="11">bo‘sh joy</text>
+          <rect x="60" y="140" width="180" height="55" rx="6" fill="#A78BFA" fill-opacity=".25" stroke="#A78BFA"/><text x="150" y="162" fill="currentColor" font-weight="700">Uyum (heap)</text><text x="150" y="180" fill="currentColor" font-size="11">↑ dinamik xotira</text>
+          <rect x="60" y="195" width="180" height="45" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="150" y="222" fill="currentColor" font-weight="700">Ma’lumotlar (data)</text>
+          <rect x="60" y="240" width="180" height="45" rx="6" fill="#34D399" fill-opacity=".25" stroke="#34D399"/><text x="150" y="267" fill="currentColor" font-weight="700">Kod (text)</text>
+          <text x="30" y="20" fill="currentColor" font-size="10">max</text><text x="30" y="285" fill="currentColor" font-size="10">0</text>
+        </g>
+      </svg>
+      <figcaption><b>3.1-rasm.</b> Jarayonning manzil maydoni</figcaption>
+    </figure>
+    <div>
+      <ul>
+        <li><b>Kod (text)</b> — dasturning mashina buyruqlari, faqat o‘qish uchun.</li>
+        <li><b>Ma’lumotlar (data)</b> — global va statik o‘zgaruvchilar.</li>
+        <li><b>Uyum (heap)</b> — dastur ishlash davomida so‘raydigan dinamik xotira (Python’dagi ro‘yxatlar, C’dagi <code>malloc</code>). Yuqoriga o‘sadi.</li>
+        <li><b>Stek (stack)</b> — funksiya chaqiruvlari, lokal o‘zgaruvchilar, qaytish manzillari. Pastga o‘sadi.</li>
+      </ul>
+      <p>Har bir jarayon <b>o‘z manzil maydoniga</b> ega: Chrome’ning bir tabi boshqa tabning xotirasini ko‘ra olmaydi. Bu izolyatsiyani OT va protsessorning xotira boshqaruv qurilmasi (MMU) ta’minlaydi (7-ma’ruzada batafsil).</p>
+    </div>
+  </div>
+
+  <h3>PCB — jarayonning pasporti</h3>
+  <p>OT har bir jarayon haqida yadroda bitta yozuv saqlaydi. Linux’da bu <code>task_struct</code> tuzilmasi, Windows’da <code>EPROCESS</code> va oqimlar uchun <code>ETHREAD</code>.</p>
+  <div class="table-wrap"><div class="cap">3.1-jadval. PCB’ning asosiy maydonlari</div>
+  <table><thead><tr><th>Maydon</th><th>Misol</th><th>Nima uchun kerak</th></tr></thead><tbody>
+    <tr><td>Identifikatorlar</td><td>PID = 2417, PPID = 1630, UID = 1000</td><td>Jarayonni, uning ota-jarayonini va egasini aniqlash</td></tr>
+    <tr><td>Holat</td><td>Tayyor, Bajarilmoqda, Kutish…</td><td>Rejalashtiruvchi kimni tanlashini bilishi uchun</td></tr>
+    <tr><td>Dastur hisoblagichi (PC)</td><td>0x55a3c2f1</td><td>Keyingi bajariladigan buyruq manzili</td></tr>
+    <tr><td>Registrlar</td><td>RAX, RBX, RSP, flaglar…</td><td>Kontekst almashinuvida saqlanadi va tiklanadi</td></tr>
+    <tr><td>Rejalashtirish ma’lumoti</td><td>ustuvorlik, sarflangan CPU vaqti</td><td>Kimga navbat berishni hal qilish</td></tr>
+    <tr><td>Xotira ma’lumoti</td><td>sahifalar jadvali ko‘rsatkichi, segmentlar</td><td>Jarayonning manzil maydonini tiklash</td></tr>
+    <tr><td>I/O va fayllar</td><td>ochiq fayllar ro‘yxati, soketlar</td><td>Jarayon tugaganda resurslarni yopish</td></tr>
+    <tr><td>Hisob ma’lumoti</td><td>ishga tushgan vaqt, CPU sarfi</td><td>Task Manager va <code>top</code> shu yerdan oladi</td></tr>
+  </tbody></table></div>
+
+  <h3>Oqimlar: bitta jarayon — bir nechta «qo‘l»</h3>
+  <p>Word’da matn yozayotganingizda u bir vaqtning o‘zida imloni tekshiradi, avtomatik saqlaydi va sahifalarni qayta hisoblaydi. Agar bularning hammasi bitta ketma-ket ijroda bo‘lsa, siz har saqlashda «qotib» qolgan bo‘lardingiz. Shuning uchun dastur bir nechta <b>oqim</b>ga bo‘linadi: ular bitta jarayonning xotirasini bo‘lishadi, lekin har biri o‘z ishini mustaqil bajaradi.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 680 190" role="img" aria-label="Bir oqimli va ko‘p oqimli jarayon">
+      <g font-family="Nunito Sans, sans-serif" font-size="12" text-anchor="middle">
+        <rect x="10" y="10" width="300" height="170" rx="14" fill="none" stroke="#94A3B8"/>
+        <text x="160" y="30" fill="currentColor" font-weight="700">Bir oqimli jarayon</text>
+        <rect x="30" y="42" width="80" height="30" rx="6" fill="#34D399" fill-opacity=".25" stroke="#34D399"/><text x="70" y="62" fill="currentColor">kod</text>
+        <rect x="120" y="42" width="80" height="30" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="160" y="62" fill="currentColor">ma’lumot</text>
+        <rect x="210" y="42" width="80" height="30" rx="6" fill="#A78BFA" fill-opacity=".25" stroke="#A78BFA"/><text x="250" y="62" fill="currentColor">fayllar</text>
+        <rect x="100" y="85" width="120" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="160" y="105" fill="currentColor">registrlar + stek</text>
+        <path d="M160 125 q 12 10 0 20 q -12 10 0 20" stroke="#FB923C" stroke-width="3" fill="none"/>
+        <rect x="370" y="10" width="300" height="170" rx="14" fill="none" stroke="#94A3B8"/>
+        <text x="520" y="30" fill="currentColor" font-weight="700">Ko‘p oqimli jarayon</text>
+        <rect x="390" y="42" width="80" height="30" rx="6" fill="#34D399" fill-opacity=".25" stroke="#34D399"/><text x="430" y="62" fill="currentColor">kod</text>
+        <rect x="480" y="42" width="80" height="30" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="520" y="62" fill="currentColor">ma’lumot</text>
+        <rect x="570" y="42" width="80" height="30" rx="6" fill="#A78BFA" fill-opacity=".25" stroke="#A78BFA"/><text x="610" y="62" fill="currentColor">fayllar</text>
+        <rect x="385" y="85" width="85" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="427" y="105" fill="currentColor" font-size="11">reg + stek 1</text>
+        <rect x="478" y="85" width="85" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="520" y="105" fill="currentColor" font-size="11">reg + stek 2</text>
+        <rect x="571" y="85" width="85" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="613" y="105" fill="currentColor" font-size="11">reg + stek 3</text>
+        <g stroke="#FB923C" stroke-width="3" fill="none"><path d="M427 125 q 12 10 0 20 q -12 10 0 20"/><path d="M520 125 q 12 10 0 20 q -12 10 0 20"/><path d="M613 125 q 12 10 0 20 q -12 10 0 20"/></g>
+      </g>
+    </svg>
+    <figcaption><b>3.2-rasm.</b> Oqimlar kod, ma’lumot va fayllarni bo‘lishadi; registrlar va stek — har birida o‘zining</figcaption>
+  </figure>
+
+  <div class="table-wrap"><div class="cap">3.2-jadval. Jarayon va oqimni solishtirish</div>
+  <table><thead><tr><th>Belgi</th><th>Jarayon</th><th>Oqim</th></tr></thead><tbody>
+    <tr><td>Manzil maydoni</td><td>O‘ziniki, boshqalardan ajratilgan</td><td>Jarayonniki bilan umumiy</td></tr>
+    <tr><td>Yaratish narxi</td><td>Qimmat (xotira xaritasi, resurslar)</td><td>Arzon (faqat stek va registrlar)</td></tr>
+    <tr><td>Almashtirish narxi</td><td>Yuqori: xotira xaritasi ham almashadi</td><td>Pastroq: manzil maydoni o‘zgarmaydi</td></tr>
+    <tr><td>Ma’lumot almashish</td><td>IPC orqali: quvur, soket, umumiy xotira</td><td>Umumiy o‘zgaruvchilar orqali (sinxronlash kerak!)</td></tr>
+    <tr><td>Bitta qulasa</td><td>Boshqa jarayonlar ishlashda davom etadi</td><td>Butun jarayon (barcha oqimlar) qulashi mumkin</td></tr>
+    <tr><td>Misol</td><td>Chrome’dagi har bir tab — alohida jarayon</td><td>O‘yindagi grafika, ovoz va tarmoq oqimlari</td></tr>
+  </tbody></table></div>
+  <div class="callout tip"><span class="ct">Nega Chrome ko‘p xotira yeydi?</span><p>Chrome xavfsizlik va barqarorlik uchun tablar va plaginlarni alohida <b>jarayon</b>larda ishga tushiradi. Bir sayt qulasa, boshqa tablar yopilmaydi. To‘lovi — har bir jarayonning o‘z manzil maydoni, demak, ko‘proq RAM. Bu dizayndagi ongli kelishuv (trade-off).</p></div>
+
+  <h3>Terminal: Linux’da jarayon va oqimlarni ko‘rish</h3>
+  <p>Bu — Ubuntu terminalining simulyatori. Buyruqni yozing yoki tugmani bosing. <code>help</code> — buyruqlar ro‘yxati. Haqiqiy Linux’da (yoki WSL’da) ham aynan shu buyruqlar ishlaydi.</p>
+  <div class="card" id="m03-term" style="padding:0;overflow:hidden">
+    <style>
+      #m03-term .m03-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#2C001E;color:#E8D9E3;font:600 12px var(--f-mono)}
+      #m03-term .m03-scr{background:#300A24;color:#EEEEEC;font:13.5px/1.45 var(--f-mono);padding:10px 12px;height:290px;overflow:auto;white-space:pre}
+      #m03-term .m03-ln{display:flex;gap:6px;align-items:center;background:#300A24;padding:0 12px 10px;font:13.5px var(--f-mono);color:#EEEEEC}
+      #m03-term .m03-ln b{color:#8AE234}#m03-term .m03-ln i{color:#729FCF;font-style:normal}
+      #m03-term .m03-ln input{flex:1;background:transparent;border:0;color:#FFFFFF;font:inherit;outline:none}
+      #m03-term .m03-btns{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;background:var(--surface-2)}
+      #m03-term .m03-btns button{font:600 12px var(--f-mono);padding:4px 8px;border-radius:7px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);cursor:pointer}
+    </style>
+    <div class="m03-bar">:ik-terminal: talaba@ot-lab: ~</div>
+    <div class="m03-scr" aria-live="polite">Ubuntu 24.04 LTS — jarayonlar simulyatori. help — buyruqlar ro‘yxati.
+</div>
+    <div class="m03-ln"><span><b>talaba@ot-lab</b>:<i>~</i>$</span><input aria-label="bash buyrug‘i" spellcheck="false" autocomplete="off"></div>
+    <div class="m03-btns"></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m03-term'); if(!w) return;
+    var scr=w.querySelector('.m03-scr'), inp=w.querySelector('input'), bt=w.querySelector('.m03-btns');
+    var ffState='S (sleeping)', ffStat='Sl', hist=[], hi=0;
+    function ps(){return "    PID STAT CMD\n      1 Ss   /sbin/init\n    612 Ss   /usr/sbin/sshd -D\n   1630 Ss   -bash\n   2417 "+(ffStat+'   ').slice(0,4)+" /usr/lib/firefox/firefox\n   2503 Sl   /usr/lib/firefox/firefox -contentproc -childID 1\n   2560 Sl   /usr/lib/firefox/firefox -contentproc -childID 2\n   3011 R+   python3 hisob.py\n   3044 D    cp katta_fayl.iso /media/fleshka/\n   3102 Z    [skript.sh] &lt;defunct&gt;\n   3150 R+   ps -e -o pid,stat,cmd\n";}
+    var O={
+      help:"Buyruqlar:\n  ps -e -o pid,stat,cmd     jarayonlar va ularning holati (STAT)\n  ps -o nlwp,cmd -p 2417    firefox nechta oqimdan iborat\n  ps -T -p 2417 | head      firefox oqimlari (SPID)\n  cat /proc/2417/status     PCB’ning bir qismi: holat, oqimlar, almashinuvlar\n  pstree -p 1630            jarayonlar daraxti\n  vmstat 1 3                cs ustuni — soniyasiga kontekst almashinuvlari\n  nproc                     yadrolar soni\n  kill -STOP 2417 / kill -CONT 2417   jarayonni to‘xtatish / davom ettirish\n  clear\n",
+      nlwp:"NLWP CMD\n  87 /usr/lib/firefox/firefox\n",
+      threads:"    PID    SPID TTY          TIME CMD\n   2417    2417 ?        00:02:11 firefox\n   2417    2421 ?        00:00:00 gmain\n   2417    2422 ?        00:00:03 gdbus\n   2417    2431 ?        00:00:14 IPC I/O Parent\n   2417    2433 ?        00:00:02 Timer\n   2417    2440 ?        00:00:09 Socket Thread\n   2417    2452 ?        00:00:31 Renderer\n   2417    2455 ?        00:00:04 AudioIPC\n   2417    2460 ?        00:00:01 DOM Worker\n",
+      pstree:"bash(1630)─┬─firefox(2417)─┬─firefox(2503)\n           │               └─firefox(2560)\n           ├─python3(3011)\n           ├─cp(3044)\n           └─skript.sh(3102)\n",
+      vmstat:"procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----\n r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st\n 2  1      0 412340  98212 2311040    0    0     5    21  612 1480  7  2 90  1  0\n 1  1      0 411980  98212 2311112    0    0     0  8840 1890 4215 12  5 70 13  0\n 2  0      0 411702  98220 2311190    0    0     0  9012 1934 4388 13  5 69 13  0\n",
+      nproc:"8\n"
+    };
+    function status(){return "Name:\tfirefox\nUmask:\t0022\nState:\t"+ffState+"\nTgid:\t2417\nPid:\t2417\nPPid:\t1630\nUid:\t1000\t1000\t1000\t1000\nVmPeak:\t 3412208 kB\nVmRSS:\t  512344 kB\nThreads:\t87\nvoluntary_ctxt_switches:\t15234\nnonvoluntary_ctxt_switches:\t842\n";}
+    function run(c){
+      var s=c.trim().replace(/\s+/g,' ');
+      if(!s) return '';
+      if(s==='clear'){scr.innerHTML='';return null;}
+      if(s==='help') return O.help;
+      if(/^ps -e -o pid,stat,cmd/.test(s)||s==='ps -e'||s==='ps ax'||s==='ps aux') return ps();
+      if(/^ps -o nlwp/.test(s)) return O.nlwp;
+      if(/^ps -T -p 2417/.test(s)||/^ps -Lf? -p 2417/.test(s)) return O.threads;
+      if(s==='cat /proc/2417/status') return status();
+      if(/^cat \/proc\/\d+\/status$/.test(s)) return "cat: "+s.slice(4)+": No such file or directory\n(Simulyatorda faqat 2417 bor)\n";
+      if(/^pstree/.test(s)) return O.pstree;
+      if(/^vmstat/.test(s)) return O.vmstat;
+      if(s==='nproc') return O.nproc;
+      if(s==='kill -STOP 2417'){ffState='T (stopped)';ffStat='Tl';return "[firefox to‘xtatildi: holat T. ps yoki cat /proc/2417/status bilan tekshiring]\n";}
+      if(s==='kill -CONT 2417'){ffState='S (sleeping)';ffStat='Sl';return "[firefox davom ettirildi: holat yana S]\n";}
+      return s.split(' ')[0]+": command not found (simulyator: help)\n";
+    }
+    function esc(t){return t.replace(/&(?!lt;|gt;)/g,'&amp;').replace(/</g,'&lt;');}
+    function exec(c){var r=run(c); if(r===null) return; scr.innerHTML+='<span style="color:#8AE234">talaba@ot-lab</span>:<span style="color:#729FCF">~</span>$ '+esc(c)+'\n'+r; scr.scrollTop=scr.scrollHeight; if(c.trim()){hist.push(c);hi=hist.length;}}
+    inp.addEventListener('keydown',function(e){ if(e.key==='Enter'){exec(inp.value);inp.value='';} else if(e.key==='ArrowUp'&&hi>0){hi--;inp.value=hist[hi];e.preventDefault();} });
+    [['ps','ps -e -o pid,stat,cmd'],['oqimlar soni','ps -o nlwp,cmd -p 2417'],['oqimlar','ps -T -p 2417 | head'],['/proc status','cat /proc/2417/status'],['pstree','pstree -p 1630'],['vmstat','vmstat 1 3'],['STOP','kill -STOP 2417'],['CONT','kill -CONT 2417'],['help','help']].forEach(function(b){var x=document.createElement('button');x.type='button';x.textContent=b[0];x.addEventListener('click',function(){exec(b[1]);});bt.appendChild(x);});
+  })();
+  </script>
+
+  <div class="w-trials" data-title="Terminal bilan bashorat"><script type="application/json">
+  [{"t":"Firefox nechta oqim?","task":"<p>Terminalda <b>oqimlar soni</b> tugmasini bosing.</p>","predict":{"q":"Brauzer jarayonida nechta oqim bo‘lishi mumkin?","o":["1 ta","Bir nechta o‘nlab","Aniq 8 ta — yadrolar soniga teng","0 ta"],"a":1},"result":"NLWP = 87","why":"NLWP — number of lightweight processes, ya’ni oqimlar soni. Oqimlar soni yadrolar soniga bog‘liq emas: ko‘pchiligi ko‘p vaqt kutish holatida bo‘ladi."},
+   {"t":"cp nega D holatida?","task":"<p><b>ps</b> tugmasini bosing va PID 3044 qatoriga qarang.</p>","predict":{"q":"D holati nimani bildiradi?","o":["Uzib bo‘lmaydigan kutish — disk/qurilma javobini kutmoqda","Jarayon o‘chirilgan (deleted)","Jarayon disk raskadrovka (debug) qilinmoqda","Jarayon eng yuqori ustuvorlikda"],"a":0},"result":"3044 D cp katta_fayl.iso /media/fleshka/","why":"Fleshkaga katta fayl yozilmoqda; jarayon qurilma javobini kutadi va bu vaqtda signal bilan ham uzib bo‘lmaydi."},
+   {"t":"Kontekst almashinuvlari","task":"<p><b>/proc status</b> tugmasini bosing, oxirgi ikki qatorga qarang.</p>","predict":{"q":"Qaysi almashinuvlar ko‘proq bo‘lishi kerak?","o":["voluntary (ixtiyoriy) — jarayon o‘zi kutishga o‘tgan","nonvoluntary (majburiy) — taymer to‘xtatgan","Ikkalasi doim teng","Ikkalasi 0"],"a":0},"result":"voluntary 15234, nonvoluntary 842","why":"Brauzer ko‘p vaqt tarmoq va foydalanuvchini kutadi — o‘zi protsessorni bo‘shatadi. Hisoblash dasturlarida esa majburiy almashinuvlar ko‘proq bo‘ladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Jarayon holatlari" data-sub="3.2-mavzu">
+  <h2>Jarayonlarning asosiy holatlari</h2>
+  <p class="lead-p">Jarayon yaratilgandan tugaguncha bir necha holatdan o‘tadi. Eng keng tarqalgan model — <b>besh holatli model</b>. Bitta yadroli protsessorda istalgan paytda faqat <b>bitta</b> jarayon «Bajarilmoqda» holatida bo‘la oladi; qolganlari navbatda yoki kutishda.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 700 260" role="img" aria-label="Jarayonning besh holatli modeli">
+      <defs><marker id="m03ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#FB923C"/></marker></defs>
+      <g font-family="Nunito Sans, sans-serif" font-size="13" text-anchor="middle">
+        <rect x="10" y="40" width="110" height="46" rx="23" fill="#94A3B8" fill-opacity=".25" stroke="#94A3B8"/><text x="65" y="68" fill="currentColor" font-weight="700">Yangi</text>
+        <rect x="200" y="40" width="120" height="46" rx="23" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="260" y="68" fill="currentColor" font-weight="700">Tayyor</text>
+        <rect x="420" y="40" width="140" height="46" rx="23" fill="#34D399" fill-opacity=".25" stroke="#34D399"/><text x="490" y="68" fill="currentColor" font-weight="700">Bajarilmoqda</text>
+        <rect x="600" y="40" width="90" height="46" rx="23" fill="#FB7185" fill-opacity=".25" stroke="#FB7185"/><text x="645" y="68" fill="currentColor" font-weight="700">Tugagan</text>
+        <rect x="300" y="190" width="140" height="46" rx="23" fill="#FBBF24" fill-opacity=".25" stroke="#FBBF24"/><text x="370" y="218" fill="currentColor" font-weight="700">Kutish</text>
+        <g stroke="#FB923C" stroke-width="2" fill="none" marker-end="url(#m03ar)">
+          <line x1="120" y1="63" x2="198" y2="63"/>
+          <path d="M320 52 Q 370 20 418 52"/>
+          <path d="M418 76 Q 370 108 320 76"/>
+          <line x1="560" y1="63" x2="598" y2="63"/>
+          <path d="M480 86 Q 470 160 430 192"/>
+          <path d="M320 200 Q 260 160 255 88"/>
+        </g>
+        <g fill="currentColor" font-size="11">
+          <text x="159" y="55">admit</text>
+          <text x="370" y="24">dispatch</text>
+          <text x="370" y="112">timeout (taymer)</text>
+          <text x="580" y="55">exit</text>
+          <text x="515" y="150">wait (I/O so‘rovi)</text>
+          <text x="245" y="150">wakeup (I/O tugadi)</text>
+        </g>
+      </g>
+    </svg>
+    <figcaption><b>3.3-rasm.</b> Besh holatli model. E’tibor bering: Kutish → Bajarilmoqda o‘tishi yo‘q — uyg‘ongan jarayon avval navbatga turadi.</figcaption>
+  </figure>
+
+  <div class="table-wrap"><div class="cap">3.3-jadval. Holatlar va o‘tishlar</div>
+  <table><thead><tr><th>O‘tish</th><th>Qayerdan → qayerga</th><th>Qachon sodir bo‘ladi</th><th>Hayotdan misol</th></tr></thead><tbody>
+    <tr><td><b>admit</b></td><td>Yangi → Tayyor</td><td>OT jarayonni yaratib, PCB va xotira ajratib bo‘ldi</td><td>Telegram ikonkasini bosdingiz</td></tr>
+    <tr><td><b>dispatch</b></td><td>Tayyor → Bajarilmoqda</td><td>Rejalashtiruvchi aynan shu jarayonni tanladi</td><td>Svetofor yashil yondi</td></tr>
+    <tr><td><b>timeout</b></td><td>Bajarilmoqda → Tayyor</td><td>Vaqt kvanti tugadi (taymer uzilishi) yoki ustuvorroq jarayon keldi</td><td>«Navbatni boshqalarga bering»</td></tr>
+    <tr><td><b>wait</b></td><td>Bajarilmoqda → Kutish</td><td>Jarayon I/O, tarmoq, foydalanuvchi kiritishi yoki boshqa hodisani kutmoqda</td><td><code>input()</code> — klaviaturani kutish</td></tr>
+    <tr><td><b>wakeup</b></td><td>Kutish → Tayyor</td><td>Kutilgan hodisa sodir bo‘ldi (uzilish keldi)</td><td>Fayl diskdan o‘qib bo‘lindi</td></tr>
+    <tr><td><b>exit</b></td><td>Bajarilmoqda → Tugagan</td><td>Jarayon ishini tugatdi yoki o‘ldirildi</td><td><code>sys.exit()</code>, «End task»</td></tr>
+  </tbody></table></div>
+
+  <h3>Simulyator: jarayonlar shahridagi chorraha</h3>
+  <p>Sizda bitta yadroli protsessor (bitta chorraha) va to‘rtta jarayon bor. Jarayonni tanlang (jadvaldagi qatorni bosing), keyin hodisa tugmasini bosing. Noto‘g‘ri o‘tish rad etiladi va sababi tushuntiriladi. Pastdagi missiyalarni bajaring.</p>
+  <div class="card" id="m03-fsm">
+    <style>
+      #m03-fsm .m03-top{display:grid;grid-template-columns:1.2fr 1fr;gap:12px}
+      @media (max-width:720px){#m03-fsm .m03-top{grid-template-columns:1fr}}
+      #m03-fsm table{width:100%;border-collapse:collapse;font-size:.92rem}
+      #m03-fsm td,#m03-fsm th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+      #m03-fsm tr.p{cursor:pointer}
+      #m03-fsm tr.p:hover td{background:var(--surface-2)}
+      #m03-fsm tr.sel td{background:rgba(var(--accent-rgb),.16)}
+      #m03-fsm .st{display:inline-block;padding:2px 9px;border-radius:999px;font:700 .78rem var(--f-mono);color:#0F172A}
+      #m03-fsm .s0{background:#CBD5E1}#m03-fsm .s1{background:#93C5FD}#m03-fsm .s2{background:#6EE7B7}#m03-fsm .s3{background:#FCD34D}#m03-fsm .s4{background:#FDA4AF}
+      #m03-fsm .m03-cpu{border:2px dashed var(--line-2);border-radius:14px;padding:10px;text-align:center}
+      #m03-fsm .m03-cpu b{font:700 1.4rem var(--f-mono);color:var(--accent)}
+      #m03-fsm .m03-q{font:.9rem var(--f-mono);margin-top:8px}
+      #m03-fsm .m03-ev{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+      #m03-fsm .m03-ev button{padding:7px 10px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);cursor:pointer;font:600 .88rem var(--f-mono)}
+      #m03-fsm .m03-ev button:hover{border-color:var(--accent)}
+      #m03-fsm .m03-msg{padding:9px 12px;border-radius:12px;background:var(--surface-2);min-height:42px}
+      #m03-fsm .m03-msg.bad{border:1px solid var(--bad)}#m03-fsm .m03-msg.ok{border:1px solid var(--ok)}
+      #m03-fsm .m03-log{font:.82rem var(--f-mono);color:var(--text-2);max-height:120px;overflow:auto;margin-top:8px;white-space:pre-wrap}
+      #m03-fsm .m03-mis{margin-top:10px;display:grid;gap:4px;font-size:.92rem}
+      #m03-fsm .m03-mis div.ok{color:var(--ok);font-weight:700}
+    </style>
+    <h4 style="margin-top:0">:ik-mashina: Holatlar mashinasi — 1 yadro, 4 jarayon</h4>
+    <div class="m03-top">
+      <div><table><thead><tr><th>PID</th><th>Dastur</th><th>Holat</th></tr></thead><tbody class="m03-tb"></tbody></table></div>
+      <div>
+        <div class="m03-cpu">Protsessor (chorraha)<br><b class="m03-run">bo‘sh</b></div>
+        <div class="m03-q"></div>
+        <div class="m03-q m03-cs"></div>
+      </div>
+    </div>
+    <div class="m03-ev"></div>
+    <div class="m03-msg">Jarayonni tanlang, so‘ng hodisani bosing.</div>
+    <div class="m03-mis"></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm m03-auto" type="button">:ik-robot: Rejalashtiruvchi bitta qadam qilsin</button><button class="btn sm m03-rs" type="button">:ik-takror: Qaytadan</button></div>
+    <div class="m03-log"></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m03-fsm'); if(!w) return;
+    var SN=['Yangi','Tayyor','Bajarilmoqda','Kutish','Tugagan'];
+    var EV=[['admit','admit',0,1],['dispatch','dispatch',1,2],['timeout','timeout',2,1],['wait','wait (I/O)',2,3],['wakeup','wakeup (I/O tugadi)',3,1],['exit','exit',2,4]];
+    var P,sel,run,last,cs,ready,log,did;
+    function reset(){P=[{id:101,n:'telegram'},{id:102,n:'spotify'},{id:103,n:'python3 hisob.py'},{id:104,n:'chrome'}].map(function(x){x.s=0;return x;});sel=0;run=-1;last=-1;cs=0;ready=[];log=[];did={wait:0,term:0};draw();msg('Jarayonni tanlang, so‘ng hodisani bosing. Boshlash uchun barcha jarayonlarga admit qiling.','');}
+    var tb=w.querySelector('.m03-tb'), m=w.querySelector('.m03-msg');
+    function msg(t,c){m.className='m03-msg'+(c?' '+c:'');m.innerHTML=t;}
+    function draw(){
+      tb.innerHTML='';
+      P.forEach(function(p,i){var tr=document.createElement('tr');tr.className='p'+(i===sel?' sel':'');tr.innerHTML='<td>'+p.id+'</td><td>'+p.n+'</td><td><span class="st s'+p.s+'">'+SN[p.s]+'</span></td>';tr.addEventListener('click',function(){sel=i;draw();});tb.appendChild(tr);});
+      w.querySelector('.m03-run').textContent=run<0?'bo‘sh':(P[run].id+' '+P[run].n);
+      w.querySelector('.m03-q').textContent='Tayyor navbati: ['+ready.map(function(i){return P[i].id;}).join(', ')+']   Kutishda: ['+P.filter(function(p){return p.s===3;}).map(function(p){return p.id;}).join(', ')+']';
+      w.querySelector('.m03-cs').textContent='Kontekst almashinuvlari: '+cs;
+      w.querySelector('.m03-log').textContent=log.slice(-8).join('\n');
+      var M=[['Barcha 4 jarayonni Tayyor holatiga o‘tkazing',P.every(function(p){return p.s>0;})],['Kamida 3 ta kontekst almashinuvi qiling',cs>=3],['Bir jarayonni Kutish holatiga o‘tkazib, yana Tayyor qiling',did.wait>0],['Kamida 2 ta jarayonni Tugagan holatiga yetkazing',P.filter(function(p){return p.s===4;}).length>=2]];
+      w.querySelector('.m03-mis').innerHTML=M.map(function(x){return '<div class="'+(x[1]?'ok':'')+'">'+(x[1]?'✓ ':'– ')+x[0]+'</div>';}).join('');
+    }
+    function apply(i,k,quiet){
+      var p=P[i], e=EV[k];
+      if(p.s!==e[2]){ if(!quiet) msg(':ik-xato: <b>'+e[0]+'</b> faqat «'+SN[e[2]]+'» holatidan mumkin, '+p.id+' esa hozir «'+SN[p.s]+'».'+(k===1&&p.s===3?' Kutayotgan jarayon to‘g‘ridan-to‘g‘ri protsessorga chiqa olmaydi — avval wakeup bilan Tayyor bo‘lishi kerak.':'')+(p.s===4?' Tugagan jarayon qayta tirilmaydi.':''),'bad'); return false; }
+      if(k===1&&run>=0){ if(!quiet) msg(':ik-taqiq: Protsessor band: '+P[run].id+' ishlayapti. Bitta yadroda bir vaqtda faqat bitta jarayon bajariladi. Avval uni timeout, wait yoki exit bilan bo‘shating.','bad'); return false; }
+      p.s=e[3];
+      if(k===0) ready.push(i);
+      if(k===1){ ready.splice(ready.indexOf(i),1); if(last>=0&&last!==i){cs++;} run=i; last=i; }
+      if(k===2){ run=-1; ready.push(i); }
+      if(k===3){ run=-1; did.w=1; }
+      if(k===4){ ready.push(i); if(did.w) did.wait=1; }
+      if(k===5){ run=-1; }
+      log.push(p.id+': '+e[0]+' → '+SN[p.s]);
+      if(!quiet) msg(':ik-ok: '+p.id+' ('+p.n+'): '+SN[e[2]]+' → <b>'+SN[e[3]]+'</b>.'+(k===1&&cs>0?' Kontekst almashdi: oldingi jarayon registrlari PCB’ga saqlandi, yangisiniki yuklandi.':''),'ok');
+      draw(); return true;
+    }
+    var evb=w.querySelector('.m03-ev');
+    EV.forEach(function(e,k){var b=document.createElement('button');b.type='button';b.textContent=e[1];b.addEventListener('click',function(){apply(sel,k,false);});evb.appendChild(b);});
+    w.querySelector('.m03-auto').addEventListener('click',function(){
+      var n=P.findIndex(function(p){return p.s===0;});
+      if(n>=0){apply(n,0,false);return;}
+      if(run>=0){ var r=Math.random(); apply(run, r<0.55?2:(r<0.8?3:5), false); return; }
+      var wt=P.findIndex(function(p){return p.s===3;});
+      if(wt>=0&&Math.random()<0.5){apply(wt,4,false);return;}
+      if(ready.length){apply(ready[0],1,false);return;}
+      if(wt>=0){apply(wt,4,false);return;}
+      msg(':ik-tabrik: Barcha jarayonlar tugadi. Qaytadan boshlash uchun «Qaytadan» ni bosing.','ok');
+    });
+    w.querySelector('.m03-rs').addEventListener('click',reset);
+    reset();
+  })();
+  </script>
+
+  <h3>Linux’dagi real holatlar</h3>
+  <p>Real OTlarda holatlar biroz boshqacha nomlanadi va ko‘proq. <code>ps</code> va <code>top</code> buyruqlarining STAT/S ustunida quyidagi harflarni ko‘rasiz:</p>
+  <div class="table-wrap"><div class="cap">3.4-jadval. Linux jarayon holati kodlari</div>
+  <table><thead><tr><th>Kod</th><th>Nomi</th><th>Besh holatli modeldagi mosligi</th></tr></thead><tbody>
+    <tr><td><code>R</code></td><td>Running yoki runnable</td><td>Bajarilmoqda <b>yoki</b> Tayyor (Linux ularni ajratmaydi)</td></tr>
+    <tr><td><code>S</code></td><td>Interruptible sleep — uyg‘otish mumkin bo‘lgan kutish</td><td>Kutish (masalan, tarmoq yoki klaviatura)</td></tr>
+    <tr><td><code>D</code></td><td>Uninterruptible sleep — uzib bo‘lmaydigan kutish</td><td>Kutish (odatda disk yoki qurilma I/O)</td></tr>
+    <tr><td><code>T</code></td><td>Stopped — to‘xtatilgan (Ctrl+Z yoki SIGSTOP)</td><td>To‘xtatilgan (suspended) holat</td></tr>
+    <tr><td><code>Z</code></td><td>Zombie</td><td>Tugagan, lekin ota-jarayon chiqish kodini hali olmagan</td></tr>
+  </tbody></table></div>
+  <div class="callout warn"><span class="ct">Zombi va yetim jarayonlar</span><p>Jarayon tugaganda uning PCB’si darhol o‘chirilmaydi: ota-jarayon <code>wait()</code> chaqirib, bolaning chiqish kodini olishi kerak. Olmaguncha bola — <b>zombi</b> (Z). Agar ota-jarayon bolasidan oldin tugasa, bola <b>yetim</b> (orphan) bo‘lib qoladi va uni <code>systemd</code> (PID 1) «asrab oladi». 15-laboratoriya ishida <code>fork()</code> va <code>wait()</code> bilan buni amalda ko‘rasiz.</p></div>
+
+  <div class="w-match" data-title="Vaziyat va o‘tishni moslang"><script type="application/json">
+  [["Python dasturi input() ga yetdi","wait: Bajarilmoqda → Kutish"],["Foydalanuvchi Enter bosdi","wakeup: Kutish → Tayyor"],["Taymer uzilishi: kvant tugadi","timeout: Bajarilmoqda → Tayyor"],["Rejalashtiruvchi Spotify’ni tanladi","dispatch: Tayyor → Bajarilmoqda"],["Task Manager’da «End task»","exit: Bajarilmoqda → Tugagan"],["Ikonkani bosib dasturni ochdingiz","admit: Yangi → Tayyor"]]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Kontekst almashinuvi" data-sub="3.3-mavzu">
+  <h2>Kontekst almashinuvi va uning ahamiyati</h2>
+  <p class="lead-p">Kitob o‘qiyotganingizda telefon jiringlasa, xatcho‘p qo‘yasiz, gaplashasiz, keyin xatcho‘pdan davom etasiz. Xatcho‘p — bu <b>kontekst</b>: qayerda to‘xtaganingiz. Protsessor ham har bir jarayon uchun shunday «xatcho‘p»ni PCB’ga yozib qo‘yadi.</p>
+
+  <h3>Kontekst almashinuvi qanday bajariladi?</h3>
+  <ol class="steps">
+    <li><div class="st-title">Sabab paydo bo‘ladi</div><p>Taymer uzilishi (kvant tugadi), tizim chaqiruvi (jarayon I/O so‘radi — wait), ustuvorroq jarayon tayyor bo‘ldi yoki jarayon tugadi.</p></li>
+    <li><div class="st-title">Yadroga o‘tish</div><p>Protsessor user rejimidan kernel rejimiga o‘tadi; joriy dastur hisoblagichi va flaglar avtomatik saqlanadi.</p></li>
+    <li><div class="st-title">Kontekstni saqlash</div><p>Joriy jarayonning barcha registrlari, stek ko‘rsatkichi va boshqa holati uning PCB’siga yoziladi. Holati Tayyor yoki Kutish qilib belgilanadi.</p></li>
+    <li><div class="st-title">Rejalashtiruvchi tanlaydi</div><p>Tayyor navbatidan keyingi jarayon tanlanadi (qanday tanlash — 5-ma’ruzaning mavzusi).</p></li>
+    <li><div class="st-title">Yangi kontekstni yuklash</div><p>Tanlangan jarayonning PCB’sidan registrlar tiklanadi. Agar bu <b>boshqa jarayon</b> bo‘lsa, xotira xaritasi (sahifalar jadvali) ham almashadi.</p></li>
+    <li><div class="st-title">User rejimiga qaytish</div><p>Dispetcher boshqaruvni yangi jarayonga beradi — u aynan to‘xtagan joyidan davom etadi va hech narsani «sezmaydi».</p></li>
+  </ol>
+
+  <h3>Kontekst almashinuvining narxi</h3>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">Bevosita narx</h4><p style="margin:0">Registrlarni saqlash va yuklash, yadroga kirib-chiqish, rejalashtiruvchini ishga tushirish. Zamonaviy protsessorlarda bu odatda <b>bir necha mikrosekund</b>. Bu vaqtda hech qanday foydali ish bajarilmaydi.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">Bilvosita narx</h4><p style="margin:0">Yangi jarayonning ma’lumotlari keshda yo‘q, manzil tarjimasi buferi (TLB) yangilanadi — jarayon bir muddat «sovuq» ishlaydi. Ko‘pincha bilvosita narx bevositadan ham katta bo‘ladi.</p></div>
+  </div>
+  <div class="callout info"><span class="ct">Oqim almashinuvi arzonroq</span><p>Bir jarayonning ikki oqimi orasida almashganda manzil maydoni o‘zgarmaydi: sahifalar jadvali va TLB saqlanib qoladi, kesh ham ko‘proq «issiq» bo‘ladi. Shuning uchun web-serverlar va o‘yinlar ishni jarayonlar emas, oqimlar orasida taqsimlashni afzal ko‘radi.</p></div>
+
+  <h3>Laboratoriya: kvant va almashinuv narxi</h3>
+  <p>Har bir jarayonga <b>q</b> ms kvant beriladi, har almashinuv <b>c</b> ms oladi. Foydali ish ulushi (samaradorlik) = <code>q / (q + c)</code>. Lekin kvantni juda katta qilsangiz, n ta jarayon bo‘lganda foydalanuvchi navbatini <code>(n − 1)·(q + c)</code> ms kutadi. Slayderlarni surib, «oltin o‘rtalik»ni toping.</p>
+  <div class="card" id="m03-cs">
+    <style>
+      #m03-cs .m03-sl{display:grid;grid-template-columns:150px 1fr 90px;gap:8px;align-items:center;margin:6px 0}
+      #m03-cs input[type=range]{width:100%;accent-color:var(--accent)}
+      #m03-cs .m03-v{font:700 1rem var(--f-mono);color:var(--accent);text-align:right}
+      #m03-cs .m03-tl{display:flex;height:34px;border-radius:8px;overflow:hidden;margin:12px 0 4px;border:1px solid var(--line-2)}
+      #m03-cs .m03-tl i{display:block;height:100%}
+      #m03-cs .m03-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:10px}
+      #m03-cs .m03-k div{padding:10px;border-radius:12px;background:var(--surface-2);text-align:center}
+      #m03-cs .m03-k b{display:block;font:700 1.35rem var(--f-mono)}
+      #m03-cs .m03-verd{margin-top:10px;padding:9px 12px;border-radius:12px;border:1px solid var(--line-2)}
+    </style>
+    <h4 style="margin-top:0">:ik-soat: Kontekst almashinuvi kalkulyatori</h4>
+    <div class="m03-sl"><span>Kvant q (ms)</span><input type="range" class="m03-q" min="1" max="100" value="10"><span class="m03-v m03-qv"></span></div>
+    <div class="m03-sl"><span>Almashinuv c (ms)</span><input type="range" class="m03-c" min="1" max="50" value="5"><span class="m03-v m03-cv"></span></div>
+    <div class="m03-sl"><span>Jarayonlar soni n</span><input type="range" class="m03-n" min="2" max="40" value="10"><span class="m03-v m03-nv"></span></div>
+    <div style="font-size:.85rem;color:var(--text-2)">Vaqt chizig‘i (birinchi 100 ms): rangli — foydali ish, qizil — almashinuv</div>
+    <div class="m03-tl"></div>
+    <div class="m03-k"><div>Samaradorlik<b class="m03-ef"></b></div><div>Isrof (overhead)<b class="m03-ov"></b></div><div>Eng yomon javob kutish<b class="m03-rt"></b></div><div>Almashinuv / soniya<b class="m03-ps"></b></div></div>
+    <div class="m03-verd"></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m03-cs'); if(!w) return;
+    var Q=w.querySelector('.m03-q'),C=w.querySelector('.m03-c'),N=w.querySelector('.m03-n'),tl=w.querySelector('.m03-tl');
+    var col=['#60A5FA','#34D399','#FBBF24','#A78BFA','#F472B6','#2DD4BF'];
+    function upd(){
+      var q=+Q.value, c=+C.value/10, n=+N.value;
+      w.querySelector('.m03-qv').textContent=q+' ms'; w.querySelector('.m03-cv').textContent=c.toFixed(1)+' ms'; w.querySelector('.m03-nv').textContent=n;
+      var ef=q/(q+c), rt=(n-1)*(q+c);
+      w.querySelector('.m03-ef').textContent=(ef*100).toFixed(1)+'%';
+      w.querySelector('.m03-ov').textContent=((1-ef)*100).toFixed(1)+'%';
+      w.querySelector('.m03-rt').textContent=rt.toFixed(1)+' ms';
+      w.querySelector('.m03-ps').textContent=Math.round(1000/(q+c));
+      tl.innerHTML=''; var t=0,k=0;
+      while(t<100){ var a=Math.min(q,100-t); var i=document.createElement('i'); i.style.width=a+'%'; i.style.background=col[k%col.length]; i.title='P'+(k%n+1)+': '+a+' ms'; tl.appendChild(i); t+=a; if(t>=100) break; var b=Math.min(c,100-t); var j=document.createElement('i'); j.style.width=b+'%'; j.style.background='#EF4444'; j.title='almashinuv '+b+' ms'; tl.appendChild(j); t+=b; k++; }
+      var v=w.querySelector('.m03-verd');
+      if(ef<0.8) v.innerHTML=':ik-xato: Kvant juda kichik: protsessor vaqtining '+((1-ef)*100).toFixed(0)+'% i almashinuvga ketmoqda. Tizim «tirbandlikda» — foydali ish kam.';
+      else if(rt>200) v.innerHTML=':ik-kutish: Samaradorlik yaxshi, lekin javob kutish '+rt.toFixed(0)+' ms — foydalanuvchi «qotish»ni sezadi (taxminan 100–200 ms dan ortiq kechikish seziladi).';
+      else v.innerHTML=':ik-ok: Muvozanat: samaradorlik '+(ef*100).toFixed(0)+'%, javob '+rt.toFixed(0)+' ms. Real OTlar kvantni ham shunday murosa bilan tanlaydi.';
+    }
+    [Q,C,N].forEach(function(x){x.addEventListener('input',upd);}); upd();
+  })();
+  </script>
+
+  <h3>Kontekst almashinuvini o‘lchash</h3>
+  <div class="table-wrap"><div class="cap">3.5-jadval. Almashinuvlarni kuzatish vositalari</div>
+  <table><thead><tr><th>Vosita</th><th>Nima ko‘rsatadi</th></tr></thead><tbody>
+    <tr><td><code>vmstat 1</code> (Linux)</td><td><code>cs</code> ustuni — butun tizimda soniyasiga kontekst almashinuvlari</td></tr>
+    <tr><td><code>/proc/PID/status</code></td><td><code>voluntary_ctxt_switches</code> (jarayon o‘zi kutishga o‘tgan) va <code>nonvoluntary_ctxt_switches</code> (majburan to‘xtatilgan)</td></tr>
+    <tr><td><code>pidstat -w 1</code> (sysstat paketi)</td><td>Har bir jarayon uchun soniyasiga almashinuvlar</td></tr>
+    <tr><td>Windows: Performance Monitor</td><td>System → Context Switches/sec hisoblagichi; Task Manager → Details’da qo‘shimcha ustunlar</td></tr>
+  </tbody></table></div>
+
+  <div class="w-tf" data-title="Tez tekshiruv: 3.3-mavzu"><script type="application/json">
+  [{"s":"Kontekst almashinuvi vaqtida protsessor foydali ish bajaradi.","a":false,"e":"Almashinuv — sof isrof (overhead): u faqat keyingi foydali ishga tayyorgarlik."},
+   {"s":"Bir jarayonning oqimlari orasidagi almashinuv odatda jarayonlar orasidagidan arzonroq.","a":true,"e":"Manzil maydoni almashmaydi — sahifalar jadvali, TLB va kesh saqlanadi."},
+   {"s":"Kvantni qancha kichik qilsak, tizim shuncha samarali bo‘ladi.","a":false,"e":"Kichik kvant — ko‘p almashinuv, ko‘p isrof. Katta kvant — sekin javob. Murosa kerak."},
+   {"s":"Taymer uzilishi majburiy (nonvoluntary) almashinuvga sabab bo‘ladi.","a":true,"e":"Jarayon o‘zi xohlamasa ham kvant tugagani uchun to‘xtatiladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Noto‘g‘ri tasavvur</th><th>Aslida</th></tr></thead><tbody>
+    <tr><td>«Dastur va jarayon — bir narsa»</td><td>Dastur — diskdagi fayl (passiv). Jarayon — uning bajarilayotgan nusxasi (faol). Bir dasturdan bir necha jarayon bo‘lishi mumkin.</td></tr>
+    <tr><td>«Kutish holatidagi jarayon wakeup’dan keyin darhol ishlaydi»</td><td>Yo‘q: u avval Tayyor navbatiga turadi va dispetcher tanlashini kutadi.</td></tr>
+    <tr><td>«8 yadroli protsessorda faqat 8 ta oqim bo‘lishi mumkin»</td><td>Oqimlar minglab bo‘ladi; bir vaqtda <b>bajarilayotgan</b>i ko‘pi bilan 8 ta (yoki Hyper-Threading bilan 16 ta).</td></tr>
+    <tr><td>«Oqimlar xotirani bo‘lishgani uchun xavfsiz»</td><td>Aksincha: umumiy o‘zgaruvchiga bir vaqtda yozish poyga holatiga (race condition) olib keladi — sinxronlash kerak.</td></tr>
+    <tr><td>«Zombi jarayon xotirani yeb ketadi»</td><td>Zombi faqat PCB yozuvini band qiladi; xavfi — PID’lar tugab qolishi. Yechim — ota-jarayon <code>wait()</code> chaqirishi.</td></tr>
+    <tr><td>«Kontekst almashinuvi bepul»</td><td>Har almashinuv mikrosekundlar va kesh/TLB yo‘qotishlarini talab qiladi; soniyasiga o‘n minglab almashinuv sezilarli yuklama.</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="minut"><h4>// 1 DAQIQADA ESLAB QOLING</h4><ol>
+    <li>Jarayon = bajarilayotgan dastur + resurslar + holat; manzil maydoni: kod, ma’lumot, uyum, stek.</li>
+    <li>PCB — jarayon pasporti: PID, holat, registrlar, PC, xotira xaritasi, fayllar, ustuvorlik.</li>
+    <li>Oqimlar jarayon xotirasini bo‘lishadi; har birida o‘z stek va registrlari.</li>
+    <li>5 holat: Yangi → Tayyor ⇄ Bajarilmoqda → Tugagan; Bajarilmoqda → Kutish → Tayyor.</li>
+    <li>Kontekst almashinuvi: saqlash → tanlash → yuklash; narxi bevosita (µs) va bilvosita (kesh, TLB).</li>
+  </ol></div>
+  <div class="hayot">
+    <div><span class="e">:ik-musiqa:</span><b>Spotify</b>Musiqa uzilmasligi uchun audio oqimiga yuqoriroq ustuvorlik beriladi va u tez-tez, qisqa ishlaydi.</div>
+    <div><span class="e">:ik-oyin:</span><b>O‘yinlar</b>Grafika, fizika, ovoz va tarmoq — alohida oqimlar; ko‘p yadroli protsessorda parallel ishlaydi.</div>
+    <div><span class="e">:ik-globus:</span><b>Brauzer</b>Har bir tab — alohida jarayon: bitta sayt qulasa, qolganlari ishlayveradi.</div>
+  </div>
+  <div class="w-tf" data-title="To‘g‘rimi yoki noto‘g‘rimi?"><script type="application/json">
+  [{"s":"Bitta yadroli protsessorda bir vaqtda ikkita jarayon Bajarilmoqda holatida bo‘lishi mumkin.","a":false,"e":"Bir yadro — bir vaqtda bitta bajarilayotgan oqim."},
+   {"s":"PCB yadro xotirasida saqlanadi.","a":true,"e":"Foydalanuvchi dasturlari PCB’ni o‘zgartira olmaydi — bu himoya uchun muhim."},
+   {"s":"Linux’dagi R holati jarayon aynan hozir protsessorda ekanini bildiradi.","a":false,"e":"R — bajarilmoqda yoki bajarilishga tayyor (navbatda)."},
+   {"s":"Bir jarayonning oqimlari bitta umumiy stekdan foydalanadi.","a":false,"e":"Har bir oqimning o‘z steki bor; kod, ma’lumot va fayllar umumiy."},
+   {"s":"Kontekst almashinuvida boshqa jarayonga o‘tilsa, xotira xaritasi ham almashadi.","a":true,"e":"Har jarayonning o‘z sahifalar jadvali bor."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Python laboratoriyasi" data-sub="Amaliyot">
+  <h2>Python laboratoriyasi: jarayonlarni modellashtiramiz</h2>
+  <p class="lead-p">To‘rtta topshiriq: holatlar mashinasi, almashinuv samaradorligi, Round Robin navbati va <code>ps</code> chiqishini tahlil qilish. <code>input()</code> ni taklifsiz yozing, chiqish namunadagidek bo‘lsin, so‘ng <b>Tekshirish</b>ni bosing.</p>
+
+  <div class="w-py" data-title="Namuna: holatlar mashinasi lug‘at bilan" data-desc="O‘tishlar jadvali lug‘atda saqlangan: (holat, hodisa) → yangi holat. Hodisalar ro‘yxatini o‘zgartirib ko‘ring.">
+  <script type="text/plain" class="kod">
+OTISH = {
+    ("Yangi", "admit"): "Tayyor",
+    ("Tayyor", "dispatch"): "Bajarilmoqda",
+    ("Bajarilmoqda", "timeout"): "Tayyor",
+    ("Bajarilmoqda", "wait"): "Kutish",
+    ("Kutish", "wakeup"): "Tayyor",
+    ("Bajarilmoqda", "exit"): "Tugagan",
+}
+holat = "Yangi"
+for h in ["admit", "dispatch", "wait", "wakeup", "dispatch", "exit"]:
+    holat = OTISH.get((holat, h), "XATO")
+    print(f"{h:9} -> {holat}")
+  </script></div>
+
+  <div class="w-py" data-title="1. Holatlar mashinasi validatori" data-desc="Jarayon «Yangi» holatidan boshlanadi. Birinchi qatorda hodisalar soni n, keyingi n qatorda hodisalar (admit, dispatch, timeout, wait, wakeup, exit). Har to‘g‘ri hodisadan keyin «hodisa: yangi_holat» chiqaring. Noto‘g‘ri hodisa uchradi — «Xato: HOLAT holatida hodisa mumkin emas» deb chiqarib, to‘xtang." data-stdin="4\nadmit\ndispatch\nwait\ndispatch">
+  <script type="text/plain" class="kod">
+OTISH = {
+    ("Yangi", "admit"): "Tayyor",
+    ("Tayyor", "dispatch"): "Bajarilmoqda",
+    ("Bajarilmoqda", "timeout"): "Tayyor",
+    ("Bajarilmoqda", "wait"): "Kutish",
+    ("Kutish", "wakeup"): "Tayyor",
+    ("Bajarilmoqda", "exit"): "Tugagan",
+}
+n = int(input())
+holat = "Yangi"
+# davom ettiring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"4\nadmit\ndispatch\nwait\ndispatch","out":"admit: Tayyor\ndispatch: Bajarilmoqda\nwait: Kutish\nXato: Kutish holatida dispatch mumkin emas","nom":"kutishdan to‘g‘ri protsessorga — xato"},{"in":"5\nadmit\ndispatch\ntimeout\ndispatch\nexit","out":"admit: Tayyor\ndispatch: Bajarilmoqda\ntimeout: Tayyor\ndispatch: Bajarilmoqda\nexit: Tugagan","nom":"to‘liq hayot"},{"in":"2\ndispatch\nadmit","out":"Xato: Yangi holatida dispatch mumkin emas","nom":"admitsiz"},{"in":"7\nadmit\ndispatch\nwait\nwakeup\ndispatch\nexit\nadmit","out":"admit: Tayyor\ndispatch: Bajarilmoqda\nwait: Kutish\nwakeup: Tayyor\ndispatch: Bajarilmoqda\nexit: Tugagan\nXato: Tugagan holatida admit mumkin emas","nom":"tugagandan keyin"}]</script>
+  <script type="text/plain" class="yechim">
+OTISH = {
+    ("Yangi", "admit"): "Tayyor",
+    ("Tayyor", "dispatch"): "Bajarilmoqda",
+    ("Bajarilmoqda", "timeout"): "Tayyor",
+    ("Bajarilmoqda", "wait"): "Kutish",
+    ("Kutish", "wakeup"): "Tayyor",
+    ("Bajarilmoqda", "exit"): "Tugagan",
+}
+n = int(input())
+holat = "Yangi"
+for _ in range(n):
+    h = input().strip()
+    if (holat, h) in OTISH:
+        holat = OTISH[(holat, h)]
+        print(f"{h}: {holat}")
+    else:
+        print(f"Xato: {holat} holatida {h} mumkin emas")
+        break
+  </script></div>
+
+  <div class="w-py" data-title="2. Almashinuv samaradorligi" data-desc="Kvant q va almashinuv vaqti c (ms, kasr bo‘lishi mumkin) kiritiladi. Ikki qatorda chiqaring: «Samaradorlik: X%» va «Isrof: Y%» (bir xona aniqlikda). Samaradorlik = q / (q + c)." data-stdin="10\n0.5">
+  <script type="text/plain" class="kod">
+q = float(input())
+c = float(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"10\n0.5","out":"Samaradorlik: 95.2%\nIsrof: 4.8%"},{"in":"1\n1","out":"Samaradorlik: 50.0%\nIsrof: 50.0%","nom":"kvant = almashinuv"},{"in":"100\n0.01","out":"Samaradorlik: 100.0%\nIsrof: 0.0%"},{"in":"4\n1","out":"Samaradorlik: 80.0%\nIsrof: 20.0%"}]</script>
+  <script type="text/plain" class="yechim">
+q = float(input())
+c = float(input())
+ef = q / (q + c) * 100
+print(f"Samaradorlik: {ef:.1f}%")
+print(f"Isrof: {100 - ef:.1f}%")
+  </script></div>
+
+  <div class="w-py" data-title="3. Round Robin va almashinuv narxi" data-desc="Kiritish: kvant q, almashinuv vaqti c, jarayonlar soni n, keyin n qatorda har jarayonning CPU vaqti. Hammasi t = 0 da navbatda (P1, P2, …). Jarayon kvantdan ko‘p ishlashi kerak bo‘lsa, navbat oxiriga o‘tadi. CPU boshqa jarayonga o‘tganda c vaqt sarflanadi (birinchi ishga tushirish bepul; bitta jarayon o‘zidan keyin davom etsa — almashinuv yo‘q). Har jarayon uchun «Pk: tugash_vaqti», so‘ng «Almashinuvlar: k» va «Jami: T» chiqaring." data-stdin="4\n1\n3\n10\n4\n6">
+  <script type="text/plain" class="kod">
+from collections import deque
+q = int(input())
+c = int(input())
+n = int(input())
+qoldi = [int(input()) for _ in range(n)]
+navbat = deque(range(n))
+# davom ettiring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"4\n1\n3\n10\n4\n6","out":"P1: 25\nP2: 9\nP3: 22\nAlmashinuvlar: 5\nJami: 25","nom":"3 jarayon"},{"in":"5\n0\n2\n3\n3","out":"P1: 3\nP2: 6\nAlmashinuvlar: 1\nJami: 6","nom":"almashinuv bepul"},{"in":"2\n1\n1\n5","out":"P1: 5\nAlmashinuvlar: 0\nJami: 5","nom":"yolg‘iz jarayon"},{"in":"3\n2\n4\n2\n7\n4\n1","out":"P1: 2\nP2: 26\nP3: 23\nP4: 15\nAlmashinuvlar: 6\nJami: 26","nom":"4 jarayon"}]</script>
+  <script type="text/plain" class="yechim">
+from collections import deque
+q = int(input())
+c = int(input())
+n = int(input())
+qoldi = [int(input()) for _ in range(n)]
+navbat = deque(range(n))
+t = 0
+k = 0
+oldingi = None
+tugash = [0] * n
+while navbat:
+    p = navbat.popleft()
+    if oldingi is not None and oldingi != p:
+        t += c
+        k += 1
+    ish = min(q, qoldi[p])
+    t += ish
+    qoldi[p] -= ish
+    if qoldi[p] > 0:
+        navbat.append(p)
+    else:
+        tugash[p] = t
+    oldingi = p
+for i in range(n):
+    print(f"P{i + 1}: {tugash[i]}")
+print("Almashinuvlar:", k)
+print("Jami:", t)
+  </script></div>
+
+  <div class="w-py" data-title="4. ps chiqishini tahlil qilish" data-desc="Birinchi qatorda n, keyingi n qatorda «PID STAT CMD» (STAT birinchi harfi — holat: R, S, D, T yoki Z). Har holat sonini «R: a», «S: b», «D: c», «T: d», «Z: e» tartibida chiqaring. Zombi bo‘lsa, oxirida «Diqqat: zombi jarayonlar bor» qo‘shing." data-stdin="5\n1 Ss systemd\n2417 Sl firefox\n3011 R+ python3\n3044 D cp\n3102 Z skript.sh">
+  <script type="text/plain" class="kod">
+n = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"5\n1 Ss systemd\n2417 Sl firefox\n3011 R+ python3\n3044 D cp\n3102 Z skript.sh","out":"R: 1\nS: 2\nD: 1\nT: 0\nZ: 1\nDiqqat: zombi jarayonlar bor"},{"in":"3\n10 R python3\n11 R+ gcc\n12 T vim","out":"R: 2\nS: 0\nD: 0\nT: 1\nZ: 0","nom":"zombisiz"},{"in":"1\n1 Ss systemd","out":"R: 0\nS: 1\nD: 0\nT: 0\nZ: 0"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+son = {"R": 0, "S": 0, "D": 0, "T": 0, "Z": 0}
+for _ in range(n):
+    pid, stat, cmd = input().split(maxsplit=2)
+    son[stat[0]] += 1
+for h in "RSDTZ":
+    print(f"{h}: {son[h]}")
+if son["Z"] > 0:
+    print("Diqqat: zombi jarayonlar bor")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Yakuniy test" data-sub="Nazorat">
+  <h2>Yakuniy test</h2>
+  <div class="w-quiz" data-title="3-ma’ruza bo‘yicha yakuniy test"><script type="application/json">
+  [{"q":"Jarayon nima?","o":["Bajarilish holatidagi dastur: kod, ma’lumot, resurslar va protsessor holati","Diskdagi .exe fayl","Protsessorning bitta yadrosi","Foydalanuvchi paroli"],"a":0,"e":"Dastur — passiv, jarayon — faol."},
+   {"q":"Bir jarayonning oqimlari nimani bo‘lishmaydi?","o":["Stek va registrlarni","Kodni","Global ma’lumotlarni","Ochiq fayllarni"],"a":0,"e":"Har oqimning o‘z steki va registrlari bor."},
+   {"q":"PCB’da nima saqlanmaydi?","o":["Foydalanuvchining ish stoli rasmi","PID va holat","Registrlar va dastur hisoblagichi","Ochiq fayllar ro‘yxati"],"a":0,"e":"PCB — jarayonni boshqarish uchun kerakli ma’lumotlar."},
+   {"q":"Bajarilayotgan jarayon diskdan o‘qishni so‘radi. U qaysi holatga o‘tadi?","o":["Kutish","Tayyor","Tugagan","Yangi"],"a":0,"e":"wait: Bajarilmoqda → Kutish."},
+   {"q":"Kutilgan I/O tugadi. Jarayon qayerga o‘tadi?","o":["Tayyor","Bajarilmoqda","Tugagan","Yangi"],"a":0,"e":"wakeup: Kutish → Tayyor; protsessorni hali dispetcher berishi kerak."},
+   {"q":"Bajarilmoqda → Tayyor o‘tishiga odatda nima sabab bo‘ladi?","o":["Taymer uzilishi (kvant tugadi)","Fayl o‘qilishi","Jarayonning tugashi","Jarayonning yaratilishi"],"a":0,"e":"timeout — majburiy (preemptive) to‘xtatish."},
+   {"q":"Linux’da <code>ps</code> chiqishidagi <code>Z</code> nimani bildiradi?","o":["Zombi: tugagan, lekin ota-jarayon chiqish kodini olmagan","Uxlayotgan","To‘xtatilgan","Eng tez jarayon"],"a":0,"e":"Ota-jarayon wait() chaqirishi kerak."},
+   {"q":"Kontekst almashinuvida avval nima bajariladi?","o":["Joriy jarayon kontekstini PCB’ga saqlash","Yangi jarayon registrlarini yuklash","Diskni formatlash","Foydalanuvchidan ruxsat so‘rash"],"a":0,"e":"Saqlash → tanlash → yuklash."},
+   {"q":"Nima uchun oqimlar orasidagi almashinuv arzonroq?","o":["Manzil maydoni (sahifalar jadvali, TLB) almashmaydi","Oqimlarda registrlar yo‘q","Oqimlar diskda ishlaydi","Oqimlar kvantsiz ishlaydi"],"a":0,"e":"Bir jarayon ichidagi oqimlar bitta xotira xaritasida."},
+   {"q":"q = 4 ms, c = 1 ms bo‘lsa, samaradorlik q/(q+c) qancha?","o":["80%","75%","96%","25%"],"a":0,"e":"4 / 5 = 0.8."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Dastur va jarayonning farqi nimada?</summary><p>Dastur — diskdagi buyruqlar to‘plami (passiv). Jarayon — uning bajarilayotgan nusxasi: kod, ma’lumot, stek, uyum, resurslar va protsessor holati (faol).</p></details>
+    <details class="qa"><summary>Jarayonning manzil maydoni qanday qismlardan iborat?</summary><p>Kod (text), ma’lumotlar (data), uyum (heap, yuqoriga o‘sadi), stek (stack, pastga o‘sadi).</p></details>
+    <details class="qa"><summary>PCB nima va unda qanday ma’lumotlar bor?</summary><p>Jarayon boshqaruv bloki: PID, PPID, holat, registrlar, dastur hisoblagichi, rejalashtirish ma’lumoti, xotira xaritasi, ochiq fayllar, hisob ma’lumotlari.</p></details>
+    <details class="qa"><summary>Oqim nima va u jarayondan nimasi bilan farq qiladi?</summary><p>Jarayon ichidagi bajarilish yo‘li. Kod, ma’lumot va fayllarni jarayon bilan bo‘lishadi; o‘z steki va registrlari bor; yaratish va almashtirish arzonroq.</p></details>
+    <details class="qa"><summary>Besh holatli modeldagi holatlar va o‘tishlarni ayting.</summary><p>Yangi, Tayyor, Bajarilmoqda, Kutish, Tugagan; admit, dispatch, timeout, wait, wakeup, exit.</p></details>
+    <details class="qa"><summary>Nega Kutish → Bajarilmoqda o‘tishi yo‘q?</summary><p>Hodisa sodir bo‘lganda protsessorda boshqa jarayon ishlayotgan bo‘lishi mumkin; uyg‘ongan jarayon navbatga turadi va rejalashtiruvchi qarorini kutadi.</p></details>
+    <details class="qa"><summary>Linux’dagi R, S, D, T, Z holatlarini tushuntiring.</summary><p>R — bajarilmoqda/tayyor; S — uzilishi mumkin bo‘lgan kutish; D — uzib bo‘lmaydigan kutish (odatda disk I/O); T — to‘xtatilgan; Z — zombi.</p></details>
+    <details class="qa"><summary>Kontekst almashinuvi qanday bosqichlardan iborat?</summary><p>Sabab (uzilish yoki tizim chaqiruvi) → kernel rejimi → joriy kontekstni PCB’ga saqlash → rejalashtiruvchi tanlovi → yangi kontekstni (kerak bo‘lsa xotira xaritasini) yuklash → user rejimiga qaytish.</p></details>
+    <details class="qa"><summary>Kontekst almashinuvining bevosita va bilvosita narxi nima?</summary><p>Bevosita — registrlar saqlash/yuklash, yadroga kirib-chiqish, rejalashtiruvchi ishi. Bilvosita — kesh va TLB «sovishi» sababli keyingi ishning sekinlashuvi.</p></details>
+    <details class="qa"><summary>Kvant hajmini tanlashda qanday murosa bor?</summary><p>Kichik kvant — tez javob, lekin ko‘p almashinuv (isrof). Katta kvant — yuqori samaradorlik, lekin sekin javob. Samaradorlik q/(q+c), eng yomon kutish (n−1)(q+c).</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Jarayonlar (process) va oqimlar (threads)»</b> (6 soat).</p>
+  <ol class="num-list">
+    <li>O‘z kompyuteringizda variantingizdagi dasturni ishga tushiring. Windows’da Task Manager → Details (ustunlarga «Threads» qo‘shing) yoki Linux/WSL’da <code>ps -o pid,nlwp,stat,cmd</code> va <code>cat /proc/PID/status</code> orqali uning jarayonlari, oqimlar soni va holatini aniqlang.</li>
+    <li>Dasturni turli rejimlarda (bo‘sh turibdi / faol ishlayapti / fayl yuklayapti) kuzatib, holat va kontekst almashinuvlari qanday o‘zgarishini jadvalga yozing.</li>
+    <li>Kuzatishlaringizni besh holatli model bilan izohlang va 1 sahifalik hisobot tayyorlang (ekran rasmlari bilan).</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Google Chrome: 5 ta tab ochilganda jarayonlar va oqimlar soni","Mozilla Firefox: jarayonlar daraxti va oqimlar nomlari","Telegram Desktop: bo‘sh turganda va fayl yuborayotganda holati","VS Code: tahrirlovchi, kengaytmalar va terminal jarayonlari","Python skripti: cheksiz hisoblash sikli (R holati) va input() kutishi (S holati)","Spotify yoki boshqa musiqa pleyeri: ovoz oqimi va kontekst almashinuvlari","Microsoft Word: avtomatik saqlash vaqtidagi oqimlar","Zoom yoki Google Meet: video qo‘ng‘iroq paytida CPU va oqimlar","Katta faylni fleshkaga nusxalash: D holati va I/O kutish","Kompyuter o‘yini (yoki uning launcheri): oqimlar soni va CPU yuklanishi","Windows Explorer: papka ochilganda va qidiruv paytida","Linux’da sleep 100 va yes > /dev/null buyruqlari: S va R holatlarini solishtirish"]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Jarayonlar, oqimlar soni va holatlari to‘g‘ri aniqlangan (ekran rasmlari)</td><td>2</td></tr>
+    <tr><td>Uch rejimdagi kuzatish jadvali</td><td>1</td></tr>
+    <tr><td>Besh holatli model bilan to‘g‘ri izoh</td><td>1</td></tr>
+    <tr><td>Kontekst almashinuvlari haqida xulosa, atamalar to‘g‘ri</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Jarayon</b>Bajarilayotgan dastur: kod, ma’lumot, uyum, stek + resurslar + holat.</div>
+    <div><b>PCB</b>Yadrodagi jarayon pasporti: PID, holat, registrlar, xotira xaritasi, fayllar.</div>
+    <div><b>Oqim</b>Jarayon ichidagi bajarilish yo‘li; xotira umumiy, stek va registrlar alohida.</div>
+    <div><b>5 holat</b>Yangi, Tayyor, Bajarilmoqda, Kutish, Tugagan — 6 ta o‘tish.</div>
+    <div><b>Linux kodlari</b>R, S, D, T, Z — ps va /proc orqali ko‘rinadi.</div>
+    <div><b>Kontekst almashinuvi</b>Saqlash → tanlash → yuklash; soniyasiga minglab marta.</div>
+    <div><b>Narx</b>Bevosita (µs) + bilvosita (kesh, TLB); oqimlar orasida arzonroq.</div>
+    <div><b>Murosa</b>Kvant: samaradorlik q/(q+c) va javob vaqti (n−1)(q+c) o‘rtasida.</div>
+  </div>
+</section>

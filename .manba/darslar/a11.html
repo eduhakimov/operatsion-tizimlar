@@ -1,0 +1,1079 @@
+<!--meta
+{
+  "lead": "Universitet serveri xonada emas, boshqa binoda. VPS’dagi Telegram botingiz esa umuman boshqa davlatdagi ma’lumotlar markazida. Ularni qanday boshqarasiz? Javob — <b>SSH</b>: shifrlangan «masofaviy terminal». Bugun Ubuntu virtual mashinasida SSH serverini o‘rnatasiz, Windows’dan ulanasiz, parolni <b>kalit</b> bilan almashtirasiz va serverni <b>sshd_config</b> orqali mustahkamlaysiz.",
+  "goals": [
+    "SSH protokolining vazifasini, mijoz-server tuzilishini va Telnet/RDP’dan farqini tushuntira olasiz",
+    "Ubuntu’da openssh-server’ni, Windows’da OpenSSH Server komponentini o‘rnatib, xizmatni ishga tushira va avtoyuklashga qo‘ya olasiz",
+    "ssh, scp, sftp buyruqlari bilan serverga ulanib, fayl almasha olasiz; known_hosts va host kaliti barmoq izining ma’nosini bilasiz",
+    "ssh-keygen bilan Ed25519 kalit juftini yaratib, ochiq kalitni authorized_keys’ga joylay va parolsiz kirishni sozlay olasiz",
+    "sshd_config’da PermitRootLogin, PasswordAuthentication, AllowUsers, MaxAuthTries kabi sozlamalarni o‘zgartirib, sshd -t bilan tekshira olasiz",
+    "~/.ssh/config taxalluslari, port yo‘naltirish (-L), PuTTY/PuTTYgen va auth.log jurnalidan foydalana olasiz"
+  ],
+  "z": "Parol emas — kalit",
+  "pyto": "Laboratoriyaning oltin qoidasi: sshd_config’ni o‘zgartirib qayta ishga tushirishdan oldin <b>ikkinchi SSH sessiyasini ochiq qoldiring</b>. Xato qilsangiz — o‘sha sessiya orqali tuzatasiz. Aks holda serverga faqat «qo‘l bilan» (konsol orqali) borishga to‘g‘ri keladi."
+}
+-->
+<div class="hook"><b class="q">Botingiz yarim tunda «yiqildi». Serverga qanday kirasiz?</b><p>Telegram botingiz Germaniyadagi VPS’da ishlaydi. Soat 02:00 da foydalanuvchilar «bot javob bermayapti» deb yozishyapti. Monitor ham, klaviatura ham yo‘q — server minglab kilometr narida. Siz noutbukni ochib bitta qator yozasiz: <code>ssh bot@vps</code>, va bir soniyadan keyin serverning terminali xuddi oldingizda turgandek ishlaydi: jurnalni o‘qiysiz, xizmatni qayta ishga tushirasiz. Bu sehr emas — bu <b>SSH</b>. Lekin xuddi shu eshikni internetdagi botlar ham sutkasiga minglab marta taqillatadi. Bugun eshikni ochishni ham, uni to‘g‘ri qulflashni ham o‘rganamiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <p class="lead-p">Kartani bosishdan oldin ma’nosini eslab ko‘ring.</p>
+  <div class="w-flip" data-title="8 ta atama"><script type="application/json">
+  [
+   {"t":"SSH (Secure Shell)","d":"Tarmoq orqali boshqa kompyuterga xavfsiz (shifrlangan) ulanib, buyruq bajarish va fayl uzatish protokoli. Standart port — <b>TCP 22</b>."},
+   {"t":"sshd","d":"SSH server dasturi (daemon). Ubuntu’da xizmat nomi — <code>ssh</code>, konfiguratsiyasi — <code>/etc/ssh/sshd_config</code>."},
+   {"t":"Host kaliti (host key)","d":"Serverning «pasporti». Mijoz birinchi ulanishda uning barmoq izini (fingerprint) <code>~/.ssh/known_hosts</code>’ga yozib qo‘yadi va keyin har safar solishtiradi."},
+   {"t":"Kalit jufti (key pair)","d":"Shaxsiy kalit (<code>id_ed25519</code>) — faqat sizda, sir. Ochiq kalit (<code>id_ed25519.pub</code>) — serverga beriladi, uni hamma ko‘rsa ham xavfsiz."},
+   {"t":"authorized_keys","d":"Serverdagi <code>~/.ssh/authorized_keys</code> fayli: shu foydalanuvchi nomidan kirishga ruxsat berilgan ochiq kalitlar ro‘yxati (har qatorda bittadan)."},
+   {"t":"known_hosts","d":"Mijozdagi fayl: avval ulangan serverlarning host kalitlari. Kalit o‘zgarsa, SSH «REMOTE HOST IDENTIFICATION HAS CHANGED!» deb ogohlantiradi."},
+   {"t":"Passphrase","d":"Shaxsiy kalitni diskda shifrlab turuvchi parol. Kalit fayli o‘g‘irlansa ham, passphrase’siz undan foydalanib bo‘lmaydi."},
+   {"t":"Port yo‘naltirish (tunnel)","d":"SSH ichidan boshqa TCP ulanishni o‘tkazish: <code>ssh -L 8080:localhost:80 user@server</code> — serverdagi 80-portni sizning 8080-portingizga «olib keladi»."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ish tartibi" data-sub="Laboratoriya">
+  <h2>Laboratoriya ishi tartibi</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Ish maqsadi</h4><p style="margin:0">Linux va Windows operatsion tizimlarida masofaviy ulanish xizmati — OpenSSH serverini o‘rnatish, ishga tushirish va sozlash; kalit asosidagi autentifikatsiyani joriy qilish, server konfiguratsiyasini xavfsizlik talablariga moslab mustahkamlash hamda SSH orqali fayl uzatish va jurnalni tahlil qilish ko‘nikmasini hosil qilish.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">Windows 10/11 kompyuter (mijoz; ichida OpenSSH Client bor), <b>VirtualBox</b> va Ubuntu Server/Desktop 22.04 yoki 24.04 virtual mashinasi (server; 4-laboratoriya ishida o‘rnatilgan). Tarmoq: <b>Host-only</b> adapter (masalan, VM manzili <code>192.168.56.10</code>) yoki <b>NAT + port forwarding</b> (xost 2222 → VM 22). Ixtiyoriy: PuTTY va PuTTYgen, WinSCP.</p></div>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 680 190" role="img" aria-label="Laboratoriya stendi: Windows mijoz va Ubuntu server">
+      <g font-family="Ubuntu Mono, monospace" font-size="13">
+        <rect x="14" y="30" width="210" height="130" rx="14" fill="none" stroke="#60A5FA" stroke-width="2"/>
+        <text x="119" y="54" text-anchor="middle" fill="#60A5FA" font-weight="700">Windows (mijoz)</text>
+        <text x="30" y="84" fill="currentColor">PowerShell: ssh, scp</text>
+        <text x="30" y="106" fill="currentColor">~\.ssh\id_ed25519</text>
+        <text x="30" y="128" fill="currentColor">~\.ssh\known_hosts</text>
+        <text x="30" y="150" fill="#9CA3AF">PuTTY / WinSCP</text>
+        <rect x="456" y="30" width="210" height="130" rx="14" fill="none" stroke="#FB923C" stroke-width="2"/>
+        <text x="561" y="54" text-anchor="middle" fill="#FB923C" font-weight="700">Ubuntu VM (server)</text>
+        <text x="472" y="84" fill="currentColor">sshd  :22</text>
+        <text x="472" y="106" fill="currentColor">/etc/ssh/sshd_config</text>
+        <text x="472" y="128" fill="currentColor">~/.ssh/authorized_keys</text>
+        <text x="472" y="150" fill="#9CA3AF">/var/log/auth.log</text>
+        <line x1="230" y1="80" x2="450" y2="80" stroke="#34D399" stroke-width="3"/>
+        <polygon points="450,80 438,73 438,87" fill="#34D399"/>
+        <text x="340" y="70" text-anchor="middle" fill="#34D399">Host-only: 192.168.56.10:22</text>
+        <line x1="230" y1="125" x2="450" y2="125" stroke="#FBBF24" stroke-width="3" stroke-dasharray="7 5"/>
+        <polygon points="450,125 438,118 438,132" fill="#FBBF24"/>
+        <text x="340" y="115" text-anchor="middle" fill="#FBBF24">NAT: 127.0.0.1:2222 → VM:22</text>
+        <text x="340" y="150" text-anchor="middle" fill="#9CA3AF">shifrlangan TCP kanal</text>
+      </g>
+    </svg>
+    <figcaption><b>11.1-rasm.</b> Laboratoriya stendi. NAT rejimida ulanish: <code>ssh -p 2222 talaba@127.0.0.1</code>; Host-only rejimida: <code>ssh talaba@192.168.56.10</code>.</figcaption>
+  </figure>
+  <h3>Bajarish tartibi</h3>
+  <ol class="num-list">
+    <li>Nazariy eslatmani o‘qing va SSH ulanish ketma-ketligi animatsiyasini barcha ssenariylarda ko‘rib chiqing.</li>
+    <li>1-namuna: Ubuntu VM’da <code>openssh-server</code>’ni o‘rnating, xizmatni yoqing, tarmoq ekranida (ufw) 22-portni oching.</li>
+    <li>2-namuna: Windows’dan parol bilan ulaning, birinchi ulanishdagi barmoq izini VM’dagi haqiqiy barmoq izi bilan solishtiring.</li>
+    <li>3-namuna: Ed25519 kalit juftini yarating, ochiq kalitni serverga joylang va parolsiz kiring.</li>
+    <li>4-namuna: <code>sshd_config</code>’ni mustahkamlang (root va parol bilan kirishni o‘chiring), <code>sshd -t</code> bilan tekshirib, xizmatni qayta ishga tushiring.</li>
+    <li>5-namuna: <code>~/.ssh/config</code> taxallusini yozing, <code>scp</code> bilan fayl yuboring, jurnalni o‘qing.</li>
+    <li>Terminal trenajoridagi barcha missiyalarni bajaring, so‘ng mustaqil topshiriqlar va boss level’ni yeching.</li>
+    <li>Hisobotni tayyorlab, Discord’dagi dars postiga yuboring.</li>
+  </ol>
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Titul, ish maqsadi, stend sxemasi (VM tarmoq rejimi va IP manzili)</li>
+    <li data-pts="1">Ubuntu’da <code>systemctl status ssh</code> va <code>sudo ufw status</code> natijalari (ekran rasmi)</li>
+    <li data-pts="1">Birinchi ulanishdagi barmoq izi va serverdagi <code>ssh-keygen -lf</code> natijasining mosligi</li>
+    <li data-pts="2">Kalit bilan parolsiz kirish isboti; <code>~/.ssh</code> va <code>authorized_keys</code> huquqlari (<code>ls -la</code>)</li>
+    <li data-pts="2">O‘zgartirilgan <code>sshd_config</code> qatorlari, <code>sshd -t</code> natijasi va parol bilan kirish rad etilganining isboti</li>
+    <li data-pts="1"><code>scp</code> bilan uzatilgan fayl va <code>~/.ssh/config</code> namunasi</li>
+    <li data-pts="1">Mustaqil topshiriqlar natijalari va <code>auth.log</code>’dan 3 ta xulosa</li>
+    <li data-pts="1">Xulosa: SSH xavfsizligini ta’minlovchi 5 ta chora</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <p class="lead-p">SSH — mijoz-server protokoli. Serverda <b>sshd</b> xizmati 22-portni tinglaydi, mijoz (<code>ssh</code>, PuTTY) unga ulanadi. Ulanishning birinchi soniyalaridayoq ikki tomon shifrlash kalitlarini kelishib oladi, shundan keyin parol ham, buyruqlar ham, fayllar ham tarmoqda faqat shifrlangan holda yuradi.</p>
+  <div class="table-wrap"><div class="cap">11.1-jadval. Masofaviy boshqaruv protokollari</div>
+  <table><thead><tr><th>Protokol</th><th>Port</th><th>Nima uzatiladi</th><th>Shifrlash</th><th>Qachon ishlatiladi</th></tr></thead><tbody>
+    <tr><td><b>Telnet</b></td><td>TCP 23</td><td>matnli terminal</td><td>yo‘q — parol ham ochiq matnda</td><td>faqat eski uskunalar, laboratoriya tarmog‘i ichida</td></tr>
+    <tr><td><b>SSH</b></td><td>TCP 22</td><td>terminal, fayllar (scp/sftp), tunnellar</td><td>ha</td><td>Linux serverlar, routerlar, Git (GitHub), bulut VPS</td></tr>
+    <tr><td><b>RDP</b></td><td>TCP 3389</td><td>to‘liq grafik ish stoli</td><td>ha (TLS)</td><td>Windows server/ish stolini grafik boshqarish</td></tr>
+  </tbody></table></div>
+  <div class="grid c3">
+    <div class="feature"><div class="ic">1</div><h4>Server autentifikatsiyasi</h4><p>Mijoz serverning <b>host kalitini</b> tekshiradi: «men haqiqatan o‘sha serverga ulandimmi?» (<code>known_hosts</code>).</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Shifrlangan kanal</h4><p>Diffie–Hellman (ECDH) kalit almashinuvi: sessiya kaliti tarmoqda hech qachon uzatilmaydi, ikki tomon uni <b>o‘zlari hisoblab chiqaradi</b>.</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Foydalanuvchi autentifikatsiyasi</h4><p>Parol yoki <b>ochiq kalit</b>: mijoz shaxsiy kalit bilan imzo qo‘yadi, server uni <code>authorized_keys</code>’dagi ochiq kalit bilan tekshiradi.</p></div>
+  </div>
+  <div class="callout info"><span class="ct">Bilasizmi?</span><p>SSH’ni 1995-yilda finlandiyalik tadqiqotchi Tatu Ylönen universitet tarmog‘ida parollar «tinglab» o‘g‘irlanganidan keyin yaratgan. Hozir eng keng tarqalgan amalga oshirilishi — OpenBSD jamoasining <b>OpenSSH</b>’i; u Linux, macOS va Windows 10/11 tarkibida keladi.</p></div>
+  <div class="w-tf" data-title="Isinish: 4 ta fikr"><script type="application/json">
+  [{"s":"Telnet orqali kiritilgan parolni tarmoqni tinglagan odam ko‘ra oladi.","a":true,"e":"Telnet hech narsani shifrlamaydi. Wireshark’da parol harfma-harf ko‘rinadi."},
+   {"s":"SSH’da sessiya kaliti mijozdan serverga shifrlab yuboriladi.","a":false,"e":"Diffie–Hellman (ECDH) tufayli kalit umuman uzatilmaydi: har bir tomon o‘z sirli qismi va boshqa tomonning ochiq qismidan bir xil natijani hisoblaydi."},
+   {"s":"Ochiq kalitni (<code>.pub</code>) boshqalarga ko‘rsatish xavfsiz.","a":true,"e":"Ochiq kalit faqat imzoni tekshirish uchun. Sir — shaxsiy kalit, u hech qachon kompyuteringizdan chiqmasligi kerak."},
+   {"s":"Ubuntu’da SSH server xizmatining nomi — <code>sshd</code>, shuning uchun <code>systemctl restart sshd</code> yoziladi.","a":false,"e":"Ubuntu/Debian’da xizmat nomi <code>ssh</code> (<code>ssh.service</code>); <code>sshd</code> nomi u yerda faqat taxallus sifatida bo‘lishi mumkin. RHEL/Fedora va Windows’da esa xizmat — <code>sshd</code>."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="SSH’ni sozlash" data-sub="11-laboratoriya">
+  <h2>Masofaviy ulanish xizmatlarini sozlash (SSH)</h2>
+  <p class="lead-p">Avval SSH ulanishi «ichida» nima bo‘lishini ko‘ramiz, keyin besh namunaviy topshiriqni qadamma-qadam bajaramiz. Buyruqlarni VM’da haqiqatan yozing — ekran rasmlari hisobotga kerak bo‘ladi.</p>
+
+  <h3>Ulanish ichida nima bo‘ladi? SSH ketma-ketligi animatsiyasi</h3>
+  <p>Chapda — mijoz (Windows noutbuk), o‘ngda — server (Ubuntu VM). Har bir strelka — tarmoqdan o‘tadigan bitta xabar. Ssenariyni tanlang va <b>Keyingi</b> tugmasi bilan qadamma-qadam yuring: pastdagi terminalda foydalanuvchi aynan shu paytda nimani ko‘rishi chiqadi. «Host kaliti o‘zgargan» va «Noto‘g‘ri kalit» ssenariylarida ulanish qayerda va nega uzilishiga e’tibor bering.</p>
+  <div class="card" id="a11-hs">
+    <style>
+      #a11-hs .a11-sc{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+      #a11-hs .a11-sc button{font:600 .82rem var(--f-body);padding:6px 10px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);cursor:pointer}
+      #a11-hs .a11-sc button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+      #a11-hs .a11-head,#a11-hs .a11-r{display:grid;grid-template-columns:1fr 2.2fr 1fr;gap:6px;align-items:center}
+      #a11-hs .a11-head div{font:700 .85rem var(--f-mono);text-align:center;padding:6px;border-radius:10px;background:var(--surface-2)}
+      #a11-hs .a11-head .h1{color:#2563EB}#a11-hs .a11-head .h3{color:var(--accent)}
+      #a11-hs .a11-rows{max-height:330px;overflow-y:auto;padding:4px 2px;border-left:3px solid rgba(37,99,235,.35);border-right:3px solid rgba(var(--accent-rgb),.45);margin-top:6px}
+      #a11-hs .a11-r{padding:3px 0;animation:a11in .35s ease}
+      @keyframes a11in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+      #a11-hs .a11-ar{position:relative;display:block;text-align:center;font:600 .78rem var(--f-mono);padding:2px 14px 3px;border-bottom:2px solid var(--text-2);color:var(--text);word-break:break-word}
+      #a11-hs .a11-ar.c2s:after{content:"\25B6";position:absolute;right:-4px;bottom:-9px;font-size:.8rem;color:var(--text-2)}
+      #a11-hs .a11-ar.s2c:before{content:"\25C0";position:absolute;left:-4px;bottom:-9px;font-size:.8rem;color:var(--text-2)}
+      #a11-hs .a11-r.enc .a11-ar{border-bottom-color:var(--ok);color:var(--ok)}
+      #a11-hs .a11-r.enc .a11-ar:after,#a11-hs .a11-r.enc .a11-ar:before{color:var(--ok)}
+      #a11-hs .a11-r.cur .a11-ar,#a11-hs .a11-r.cur .a11-nt{background:rgba(var(--accent-rgb),.14);border-radius:6px}
+      #a11-hs .a11-r.bad .a11-ar,#a11-hs .a11-r.bad .a11-nt{color:var(--bad);border-color:var(--bad)}
+      #a11-hs .a11-nt{font:600 .76rem var(--f-mono);padding:4px 6px;border:1px dashed var(--line-2);border-radius:8px;text-align:center}
+      #a11-hs .a11-st{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px;font:600 .85rem var(--f-body)}
+      #a11-hs .a11-st span{padding:4px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line)}
+      #a11-hs .a11-st .a11-lk.on{color:var(--ok);border-color:var(--ok)}
+      #a11-hs .a11-st .a11-lk.off{color:var(--warn);border-color:var(--warn)}
+      #a11-hs .a11-ex{padding:10px 14px;border-radius:12px;background:var(--surface-2);border-left:4px solid var(--accent);min-height:66px}
+      #a11-hs .a11-tm{margin-top:10px;background:#05080F;color:#CFFFE3;border-radius:12px;padding:10px 14px;font:13px/1.5 var(--f-mono);white-space:pre-wrap;min-height:70px;max-height:220px;overflow-y:auto}
+      #a11-hs .a11-tm .w{color:#FCA5A5}
+      @media (max-width:640px){#a11-hs .a11-head,#a11-hs .a11-r{grid-template-columns:.8fr 2fr .8fr}#a11-hs .a11-ar{font-size:.68rem}}
+    </style>
+    <h4 style="margin-top:0">:ik-qulf: SSH ulanishi: TCP → kalit almashinuvi → autentifikatsiya → kanal</h4>
+    <div class="a11-sc">
+      <button type="button" data-s="key" class="on">Kalit bilan (oddiy)</button>
+      <button type="button" data-s="pass">Parol bilan</button>
+      <button type="button" data-s="first">Birinchi ulanish</button>
+      <button type="button" data-s="mitm">Host kaliti o‘zgargan</button>
+      <button type="button" data-s="wrong">Noto‘g‘ri kalit</button>
+    </div>
+    <div class="a11-head"><div class="h1">Mijoz<br>Windows · ssh</div><div>tarmoq</div><div class="h3">Server<br>Ubuntu · sshd :22</div></div>
+    <div class="a11-rows"></div>
+    <div class="a11-st"><span class="a11-n">0 / 0</span><span class="a11-ph">Bosqich: —</span><span class="a11-lk off">Kanal hali shifrlanmagan</span></div>
+    <div class="a11-ex">Ssenariyni tanlang va «Keyingi» tugmasini bosing.</div>
+    <div class="a11-tm"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn sm a11-bk" type="button">◀ Orqaga</button>
+      <button class="btn sm primary a11-nx" type="button">Keyingi ▶</button>
+      <button class="btn sm a11-pl" type="button">:ik-ijro: Avtomatik</button>
+      <button class="btn sm a11-rs" type="button">:ik-takror: Boshidan</button>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a11-hs'); if(!w) return;
+    var rowsEl=w.querySelector('.a11-rows'), ex=w.querySelector('.a11-ex'), tm=w.querySelector('.a11-tm');
+    var sc='key', S=[], cur=-1, tmr=null;
+    var FP='SHA256:Vq3pK8f1yXc0QhZ2mR7tL5wN9sE4aB6dJ0uG1oP3iYk';
+    function build(s){
+      var A=[], enc=false;
+      function a(f,m,d,ph,t,x){A.push({f:f,m:m,d:d,ph:ph,t:t||'',x:x||'',e:enc});}
+      a('c','SYN','Mijoz 192.168.56.10 manzilining 22-portiga TCP ulanish so‘rovini yuboradi.','TCP ulanish','PS C:\\Users\\aziz> ssh aziz@192.168.56.10');
+      a('s','SYN-ACK','Server roziligini bildiradi. Agar sshd ishlamayotgan bo‘lsa, bu yerda «Connection refused», tarmoq ekrani bloklasa — «Connection timed out» bo‘lardi.','TCP ulanish');
+      a('c','ACK','Uch bosqichli TCP qo‘l siqishuvi tugadi. Endi SSH protokoli boshlanadi.','TCP ulanish');
+      a('s','SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13','Server protokol versiyasi va dastur nomini yuboradi. Bu satr hali shifrlanmagan — shuning uchun skanerlar server versiyasini bilib oladi.','Versiya almashinuvi');
+      a('c','SSH-2.0-OpenSSH_for_Windows_9.5','Mijoz ham versiyasini aytadi. Ikkalasi SSH-2.0 bo‘yicha gaplashadi (SSH-1 eskirgan va xavfli, zamonaviy OpenSSH uni umuman qo‘llamaydi).','Versiya almashinuvi');
+      a('c','KEXINIT','Mijoz biladigan algoritmlar ro‘yxati: kalit almashinuvi (masalan, curve25519-sha256), host kaliti turi (ssh-ed25519), shifr (chacha20-poly1305, aes256-gcm), MAC va siqish.','Algoritm kelishuvi');
+      a('s','KEXINIT','Server ham o‘z ro‘yxatini yuboradi. Har bir toifada mijoz ro‘yxatidagi, serverda ham bor birinchi algoritm tanlanadi. Umumiy algoritm topilmasa, ulanish «no matching ... found» xatosi bilan tugaydi.','Algoritm kelishuvi');
+      a('c','KEX_ECDH_INIT (Q_C)','Mijoz bir martalik (efemer) kalit juftini yaratib, faqat ochiq qismini yuboradi. Sirli qismi mijozda qoladi.','Kalit almashinuvi');
+      a('s','KEX_ECDH_REPLY (K_S, Q_S, imzo)','Server o‘z efemer ochiq qismini (Q_S), host kalitini (K_S) va almashinuv xeshiga host kaliti bilan qo‘ygan imzosini yuboradi. Endi har ikki tomon bir xil umumiy sirni hisoblaydi — u tarmoqda hech qachon ko‘rinmaydi.','Kalit almashinuvi');
+      if(s==='first'){
+        a('cn','known_hosts’da bu server yo‘q','Bu serverga birinchi ulanish: mijoz barmoq izini ko‘rsatib, tasdiq so‘raydi. To‘g‘ri odat — «yes» deyishdan oldin barmoq izini server konsolida <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> natijasi bilan solishtirish. Tasdiqlangach, kalit known_hosts’ga yoziladi.','Host tekshiruvi',"The authenticity of host '192.168.56.10 (192.168.56.10)' can't be established.\nED25519 key fingerprint is "+FP+".\nThis key is not known by any other names.\nAre you sure you want to continue connecting (yes/no/[fingerprint])? yes\nWarning: Permanently added '192.168.56.10' (ED25519) to the list of known hosts.");
+      } else if(s==='mitm'){
+        a('cn','HOST KALITI MOS EMAS','Serverning host kaliti known_hosts’dagidan farq qiladi. Bu o‘rtadagi odam hujumi (MITM) bo‘lishi mumkin — yoki server qayta o‘rnatilgan. SSH ulanishni darhol to‘xtatadi va parol/kalitni yubormaydi. Server qayta o‘rnatilgani aniq bo‘lsa: <code>ssh-keygen -R 192.168.56.10</code> bilan eski yozuvni o‘chirib, barmoq izini qayta tekshiring.','Host tekshiruvi',"@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\n@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\nIT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!\nSomeone could be eavesdropping on you right now (man-in-the-middle attack)!\nIt is also possible that a host key has just been changed.\nHost key for 192.168.56.10 has changed and you have requested strict checking.\nHost key verification failed.",'fail');
+        return A;
+      } else {
+        a('cn','K_S known_hosts bilan mos','Mijoz host kalitini known_hosts’dagi yozuv bilan solishtiradi va imzoni tekshiradi. Mos keldi — demak bu aynan o‘sha server, o‘rtada begona yo‘q.','Host tekshiruvi');
+      }
+      a('c','NEWKEYS','Mijoz: «Bundan keyin men yangi kalitlar bilan shifrlayman».','Kalit almashinuvi');
+      enc=true;
+      a('s','NEWKEYS','Server ham tasdiqlaydi. Shu paytdan barcha paketlar shifrlangan va MAC bilan himoyalangan. Tarmoqni tinglagan odam endi faqat «tasodifiy baytlar»ni ko‘radi.','Shifrlangan kanal');
+      a('c','SERVICE_REQUEST ssh-userauth','Shifrlangan kanal tayyor. Endi foydalanuvchini tekshirish xizmati so‘raladi.','Autentifikatsiya');
+      a('s','SERVICE_ACCEPT','Server foydalanuvchi autentifikatsiyasiga tayyor.','Autentifikatsiya');
+      if(s==='pass'){
+        a('c','USERAUTH_REQUEST password','Parol shifrlangan kanal ichida yuboriladi; server uni PAM orqali /etc/shadow’dagi xesh bilan solishtiradi. Zaif joyi: hujumchi parolni minglab marta taxmin qilib ko‘rishi (brute force) mumkin.','Autentifikatsiya',"aziz@192.168.56.10's password: ");
+        a('sn','PAM: parol to‘g‘ri','Parol mos keldi. Har bir urinish /var/log/auth.log’ga yoziladi: «Accepted password for aziz from 192.168.56.1 ...».','Autentifikatsiya');
+      } else {
+        a('c','USERAUTH_REQUEST publickey (imzosiz)','Mijoz «menda shunday ochiq kalit bor, uni qabul qilasanmi?» deb so‘raydi. Hali imzo yo‘q.','Autentifikatsiya');
+        if(s==='wrong'){
+          a('s','USERAUTH_FAILURE: publickey','Bu ochiq kalit serverdagi ~/.ssh/authorized_keys’da yo‘q. Serverda PasswordAuthentication no bo‘lgani uchun boshqa usul ham taklif qilinmaydi — ulanish tugaydi.','Autentifikatsiya',"aziz@192.168.56.10: Permission denied (publickey).",'fail');
+          return A;
+        }
+        a('sn','authorized_keys’da bor','Server ~/.ssh/authorized_keys faylida aynan shu ochiq kalitni topdi.','Autentifikatsiya');
+        a('s','USERAUTH_PK_OK','«Bu kalit menga ma’qul — endi uni sizda haqiqatan borligini isbotlang».','Autentifikatsiya');
+        a('c','USERAUTH_REQUEST publickey + imzo','Mijoz shaxsiy kalit bilan sessiya identifikatori (kalit almashinuvi xeshi) va so‘rov maydonlarini imzolaydi. Bu SSH’dagi «chaqiriq» (challenge): sessiya identifikatori har ulanishda yangi, shuning uchun eski imzoni qayta ishlatib bo‘lmaydi. Shaxsiy kalitning o‘zi hech qachon yuborilmaydi!','Autentifikatsiya');
+        a('sn','Imzo ochiq kalit bilan tekshirildi','Server authorized_keys’dagi ochiq kalit bilan imzoni tekshiradi. To‘g‘ri — demak mijozda mos shaxsiy kalit bor.','Autentifikatsiya');
+      }
+      a('s','USERAUTH_SUCCESS','Foydalanuvchi tasdiqlandi.','Autentifikatsiya');
+      a('c','CHANNEL_OPEN session','Bitta SSH ulanishi ichida bir nechta «kanal» bo‘lishi mumkin: terminal, fayl uzatish (sftp), tunnel.','Kanal');
+      a('s','CHANNEL_OPEN_CONFIRMATION','Server kanalni ochdi.','Kanal');
+      a('c','CHANNEL_REQUEST pty-req, shell','Mijoz psevdoterminal (pty) va interaktiv qobiq (bash) so‘raydi.','Kanal');
+      a('s','CHANNEL_DATA: bash taklifi','Tayyor! Endi siz yozgan har bir belgi shifrlangan holda serverga boradi, javob ham shifrlangan holda qaytadi.','Kanal',"Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-45-generic x86_64)\naziz@ubuntu-srv:~$ ",'ok');
+      return A;
+    }
+    function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+    function draw(){
+      var h='', term='';
+      for(var i=0;i<=cur && i<S.length;i++){
+        var st=S[i], cls='a11-r'+(st.e?' enc':'')+(i===cur?' cur':'')+(st.x==='fail'?' bad':'');
+        var lab=(st.e?':ik-qulf: ':'')+esc(st.m), L='<div></div>', M='<div></div>', R='<div></div>';
+        if(st.f==='c') M='<div><span class="a11-ar c2s">'+lab+'</span></div>';
+        else if(st.f==='s') M='<div><span class="a11-ar s2c">'+lab+'</span></div>';
+        else if(st.f==='cn') L='<div class="a11-nt">'+esc(st.m)+'</div>';
+        else R='<div class="a11-nt">'+esc(st.m)+'</div>';
+        h+='<div class="'+cls+'">'+L+M+R+'</div>';
+        if(st.t) term+=(st.x==='fail'?'<span class="w">'+esc(st.t)+'</span>':esc(st.t))+'\n';
+      }
+      rowsEl.innerHTML=h; rowsEl.scrollTop=rowsEl.scrollHeight;
+      tm.innerHTML=term||'<span style="color:#7A84A8">(terminal hali bo‘sh)</span>'; tm.scrollTop=tm.scrollHeight;
+      w.querySelector('.a11-n').textContent=(cur+1)+' / '+S.length;
+      var lk=w.querySelector('.a11-lk');
+      if(cur>=0){
+        var c=S[cur]; ex.innerHTML='<b>'+(cur+1)+'. '+esc(c.m)+'</b><br>'+c.d+(c.x==='fail'?'<br><b style="color:var(--bad)">Ulanish shu yerda uzildi.</b>':'')+(c.x==='ok'?'<br><b style="color:var(--ok)">Ulanish muvaffaqiyatli o‘rnatildi.</b>':'');
+        w.querySelector('.a11-ph').textContent='Bosqich: '+c.ph;
+        lk.className='a11-lk '+(c.e?'on':'off'); lk.textContent=c.e?'Kanal shifrlangan':'Kanal hali shifrlanmagan';
+      } else { ex.textContent='Ssenariyni tanlang va «Keyingi» tugmasini bosing.'; w.querySelector('.a11-ph').textContent='Bosqich: —'; lk.className='a11-lk off'; lk.textContent='Kanal hali shifrlanmagan'; }
+    }
+    function stop(){ if(tmr){clearInterval(tmr);tmr=null;} w.querySelector('.a11-pl').textContent='Avtomatik'; }
+    function next(){ if(cur<S.length-1){cur++;draw();} else stop(); }
+    function setSc(s){ stop(); sc=s; S=build(s); cur=-1; draw();
+      [].forEach.call(w.querySelectorAll('.a11-sc button'),function(b){b.className=(b.getAttribute('data-s')===s?'on':'');}); }
+    [].forEach.call(w.querySelectorAll('.a11-sc button'),function(b){ b.addEventListener('click',function(){setSc(b.getAttribute('data-s'));}); });
+    w.querySelector('.a11-nx').addEventListener('click',function(){stop();next();});
+    w.querySelector('.a11-bk').addEventListener('click',function(){stop(); if(cur>-1){cur--;draw();}});
+    w.querySelector('.a11-rs').addEventListener('click',function(){stop();cur=-1;draw();});
+    w.querySelector('.a11-pl').addEventListener('click',function(){
+      if(tmr){stop();return;}
+      if(cur>=S.length-1){cur=-1;}
+      this.textContent='Pauza'; tmr=setInterval(next,1500); next();
+    });
+    setSc('key');
+  })();
+  </script>
+  <div class="callout tip"><span class="ct">E’tibor bering</span><p>«Parol bilan» ssenariyda ham parol tarmoqda <b>shifrlangan</b> holda yuradi — muammo shifrlashda emas, balki parolni taxmin qilish mumkinligida. Kalit bilan kirishda esa server hech qachon sirni ko‘rmaydi: u faqat imzoni tekshiradi. Shuning uchun internetga ochiq serverlarda parol bilan kirish odatda o‘chiriladi.</p></div>
+
+  <h3>Namunaviy topshiriq 1. Ubuntu’da SSH serverini o‘rnatish va yoqish</h3>
+  <p><b>Vaziyat:</b> kafedraning yangi Ubuntu serveri (bizda — VM) tarmoqqa ulandi. Uni masofadan boshqarish uchun SSH server kerak.</p>
+  <ol class="steps">
+    <li><div class="st-title">Paketni o‘rnating</div><p>Ubuntu Desktop’da SSH server sukut bo‘yicha yo‘q (Ubuntu Server o‘rnatishda esa «Install OpenSSH server» belgisi bor). Paket nomi — <code>openssh-server</code>.</p></li>
+    <li><div class="st-title">Xizmatni yoqing va avtoyuklashga qo‘ying</div><p><code>enable --now</code> ikki ishni birdan qiladi: xizmatni hozir ishga tushiradi va kompyuter qayta yoqilganda ham avtomatik ishga tushadigan qiladi.</p></li>
+    <li><div class="st-title">Holatini tekshiring</div><p><code>Active: active (running)</code> yozuvi va <code>ss -tlnp</code> natijasida <code>0.0.0.0:22</code> tinglanayotgani ko‘rinishi kerak.</p></li>
+    <li><div class="st-title">Tarmoq ekranini (ufw) sozlang</div><p>Ubuntu’da ufw sukut bo‘yicha o‘chiq bo‘ladi. Yoqsangiz, <b>avval</b> SSH’ga ruxsat bering, keyin yoqing — aks holda masofadagi serverda o‘z eshigingizni o‘zingiz yopib qo‘yasiz.</p></li>
+    <li><div class="st-title">IP manzilni va host kaliti barmoq izini yozib oling</div><p>Ular 2-namunada kerak bo‘ladi.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>talaba@ubuntu-srv: ~ (VM konsoli)</span></div><pre>talaba@ubuntu-srv:~$ sudo apt update
+talaba@ubuntu-srv:~$ sudo apt install -y openssh-server
+talaba@ubuntu-srv:~$ sudo systemctl enable --now ssh
+talaba@ubuntu-srv:~$ systemctl status ssh
+● ssh.service - OpenBSD Secure Shell server
+     Loaded: loaded (/usr/lib/systemd/system/ssh.service; enabled; preset: enabled)
+     Active: active (running) since Fri 2026-11-27 10:12:41 +05; 4s ago
+talaba@ubuntu-srv:~$ sudo ss -tlnp | grep :22
+LISTEN 0  4096   0.0.0.0:22   0.0.0.0:*   users:(("sshd",pid=1342,fd=3))
+talaba@ubuntu-srv:~$ sudo ufw allow OpenSSH
+Rules updated
+talaba@ubuntu-srv:~$ sudo ufw enable
+Firewall is active and enabled on system startup
+talaba@ubuntu-srv:~$ hostname -I
+192.168.56.10 10.0.2.15
+talaba@ubuntu-srv:~$ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+256 SHA256:Vq3pK8f1yXc0QhZ2mR7tL5wN9sE4aB6dJ0uG1oP3iYk root@ubuntu-srv (ED25519)</pre></div>
+  <div class="callout note"><span class="ct">Windows server varianti</span><p>Windows 10/11 va Windows Server’da ham OpenSSH Server bor — «Ixtiyoriy komponentlar» (Optional features) orqali yoki administrator PowerShell’da o‘rnatiladi. Xizmat nomi — <code>sshd</code>, konfiguratsiya — <code>C:\ProgramData\ssh\sshd_config</code>. O‘rnatishda tarmoq ekrani qoidasi (<code>OpenSSH-Server-In-TCP</code>) odatda avtomatik yaratiladi.</p></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Administrator: Windows PowerShell</span></div><pre>PS C:\&gt; Get-WindowsCapability -Online | Where-Object Name -like 'OpenSSH*'
+Name  : OpenSSH.Client~~~~0.0.1.0
+State : Installed
+Name  : OpenSSH.Server~~~~0.0.1.0
+State : NotPresent
+PS C:\&gt; Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+PS C:\&gt; Start-Service sshd
+PS C:\&gt; Set-Service -Name sshd -StartupType 'Automatic'
+PS C:\&gt; Get-Service sshd
+Status   Name    DisplayName
+------   ----    -----------
+Running  sshd    OpenSSH SSH Server</pre></div>
+
+  <h3>Namunaviy topshiriq 2. Windows’dan ulanish va barmoq izini tekshirish</h3>
+  <ol class="steps">
+    <li><div class="st-title">Mijoz borligini tekshiring</div><p>PowerShell’da <code>ssh -V</code> — versiya chiqsa, OpenSSH Client o‘rnatilgan (Windows 10 1809 dan beri sukut bo‘yicha bor).</p></li>
+    <li><div class="st-title">Ulaning</div><p>Host-only: <code>ssh talaba@192.168.56.10</code>. NAT + port forwarding: <code>ssh -p 2222 talaba@127.0.0.1</code>. <code>-p</code> — kichik harf, port raqami.</p></li>
+    <li><div class="st-title">Barmoq izini solishtiring</div><p>Ekrandagi <code>SHA256:…</code> qatorini 1-namunadagi <code>ssh-keygen -lf</code> natijasi bilan solishtiring. Bir xil bo‘lsagina <code>yes</code> yozing.</p></li>
+    <li><div class="st-title">Ishlab ko‘ring va chiqing</div><p><code>whoami</code>, <code>uptime</code>, <code>exit</code>. Mijozdagi <code>~\.ssh\known_hosts</code> fayliga yangi qator qo‘shilganini ko‘ring.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Windows PowerShell</span></div><pre>PS C:\Users\aziz&gt; ssh talaba@192.168.56.10
+The authenticity of host '192.168.56.10 (192.168.56.10)' can't be established.
+ED25519 key fingerprint is SHA256:Vq3pK8f1yXc0QhZ2mR7tL5wN9sE4aB6dJ0uG1oP3iYk.
+This key is not known by any other names.
+Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+Warning: Permanently added '192.168.56.10' (ED25519) to the list of known hosts.
+talaba@192.168.56.10's password:
+Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-45-generic x86_64)
+talaba@ubuntu-srv:~$ whoami
+talaba
+talaba@ubuntu-srv:~$ exit
+logout
+Connection to 192.168.56.10 closed.</pre></div>
+
+  <h3>Namunaviy topshiriq 3. Kalit jufti: parolsiz va xavfsizroq kirish</h3>
+  <p><b>Hayotiy misol:</b> GitHub’ga SSH orqali <code>git push</code> qilish ham aynan shu kalit bilan ishlaydi: ochiq kalitni GitHub sozlamalaridagi «SSH keys» bo‘limiga qo‘yasiz, shaxsiy kalit esa noutbukingizda qoladi.</p>
+  <ol class="steps">
+    <li><div class="st-title">Kalit yarating (mijozda!)</div><p><code>ssh-keygen -t ed25519 -C "aziz@noutbuk"</code>. Ed25519 — qisqa, tez va zamonaviy algoritm; <code>-C</code> — izoh (kimning kaliti ekanini bilish uchun). So‘ralganda <b>passphrase</b> kiriting.</p></li>
+    <li><div class="st-title">Ochiq kalitni serverga joylang</div><p>Linux/macOS/Git Bash’da: <code>ssh-copy-id talaba@192.168.56.10</code>. Windows PowerShell’da <code>ssh-copy-id</code> yo‘q, shuning uchun quvur (pipe) ishlatiladi (pastda). Natijada ochiq kalit serverdagi <code>~/.ssh/authorized_keys</code> oxiriga qo‘shiladi.</p></li>
+    <li><div class="st-title">Huquqlarni tekshiring (serverda)</div><p><code>~/.ssh</code> → <code>700</code> (drwx------), <code>authorized_keys</code> → <code>600</code>. Agar katalog yoki fayl guruh/boshqalar uchun yozuvchan bo‘lsa, sshd (<code>StrictModes yes</code>) kalitni rad etadi.</p></li>
+    <li><div class="st-title">Kalit bilan kiring</div><p>Endi <code>ssh talaba@192.168.56.10</code> server parolini so‘ramaydi (faqat kalitingizning passphrase’ini so‘raydi). Passphrase’ni har safar yozmaslik uchun <code>ssh-agent</code> va <code>ssh-add</code> ishlatiladi.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Windows PowerShell</span></div><pre>PS C:\Users\aziz&gt; ssh-keygen -t ed25519 -C "aziz@noutbuk"
+Generating public/private ed25519 key pair.
+Enter file in which to save the key (C:\Users\aziz/.ssh/id_ed25519):
+Enter passphrase (empty for no passphrase):
+Enter same passphrase again:
+Your identification has been saved in C:\Users\aziz/.ssh/id_ed25519
+Your public key has been saved in C:\Users\aziz/.ssh/id_ed25519.pub
+PS C:\Users\aziz&gt; type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh talaba@192.168.56.10 "mkdir -p ~/.ssh &amp;&amp; chmod 700 ~/.ssh &amp;&amp; cat &gt;&gt; ~/.ssh/authorized_keys &amp;&amp; chmod 600 ~/.ssh/authorized_keys"
+talaba@192.168.56.10's password:
+PS C:\Users\aziz&gt; Get-Service ssh-agent | Set-Service -StartupType Automatic   # administrator sifatida
+PS C:\Users\aziz&gt; Start-Service ssh-agent
+PS C:\Users\aziz&gt; ssh-add $env:USERPROFILE\.ssh\id_ed25519
+Enter passphrase for C:\Users\aziz\.ssh\id_ed25519:
+Identity added: C:\Users\aziz\.ssh\id_ed25519 (aziz@noutbuk)
+PS C:\Users\aziz&gt; ssh talaba@192.168.56.10
+talaba@ubuntu-srv:~$</pre></div>
+  <div class="callout warn"><span class="ct">Diqqat</span><p>Shaxsiy kalitni (<code>id_ed25519</code>, <code>.pub</code>’siz) hech qachon serverga, Telegram’ga yoki GitHub’ga yubormang. Serverga faqat <code>.pub</code> boradi. Kalit o‘g‘irlangan deb gumon qilsangiz — uning qatorini barcha <code>authorized_keys</code>’dan o‘chirib, yangi juft yarating.</p></div>
+
+  <h3>Namunaviy topshiriq 4. sshd_config’ni mustahkamlash</h3>
+  <p><b>Vaziyat:</b> VPS’dagi Telegram botingiz serverining <code>auth.log</code>’ida sutkasiga minglab «Failed password for root» yozuvlari bor — bu internetdagi botlarning parol terish hujumi. Kalit bilan kirish ishlayotganiga ishonch hosil qilgach, parolni o‘chiramiz.</p>
+  <ol class="steps">
+    <li><div class="st-title">Ikkinchi sessiyani oching</div><p>Bitta SSH sessiyasi ochiq tursin. Sozlamada xato qilsangiz ham, u uzilmaydi va tuzatish imkonini beradi.</p></li>
+    <li><div class="st-title">Konfiguratsiyani tahrirlang</div><p><code>sudo nano /etc/ssh/sshd_config</code>. Sozlamani o‘zgartirish uchun qator boshidagi <code>#</code> ni olib tashlang. Ubuntu’da <code>/etc/ssh/sshd_config.d/*.conf</code> fayllari ham o‘qiladi va ular faylning boshida ulanadi: <b>birinchi uchragan qiymat ustun</b>.</p></li>
+    <li><div class="st-title">Sintaksisni tekshiring</div><p><code>sudo sshd -t</code> — hech narsa chiqmasa, xato yo‘q. Xato bo‘lsa, fayl nomi va qator raqami chiqadi.</p></li>
+    <li><div class="st-title">Qayta ishga tushiring va boshqa oynadan sinang</div><p><code>sudo systemctl restart ssh</code>, keyin yangi oynada ulanib ko‘ring. <code>ssh -o PubkeyAuthentication=no talaba@…</code> endi <code>Permission denied (publickey).</code> berishi kerak.</p></li>
+  </ol>
+  <div class="grid c2">
+    <pre class="code"><span class="code-cap">/etc/ssh/sshd_config (o‘zgartirilgan qatorlar)</span>Port 22
+PermitRootLogin no
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+MaxAuthTries 3
+AllowUsers talaba aziz
+X11Forwarding no</pre>
+    <div class="table-wrap"><div class="cap">11.2-jadval. Asosiy sozlamalar</div><table><thead><tr><th>Sozlama</th><th>Ma’nosi</th></tr></thead><tbody>
+      <tr><td><code>PermitRootLogin no</code></td><td>root nomidan to‘g‘ridan-to‘g‘ri kirish taqiqlanadi (sukut: <code>prohibit-password</code> — root faqat kalit bilan)</td></tr>
+      <tr><td><code>PasswordAuthentication no</code></td><td>faqat kalit bilan kirish; parol terish hujumi befoyda</td></tr>
+      <tr><td><code>MaxAuthTries 3</code></td><td>bitta ulanishda ko‘pi bilan 3 urinish (sukut: 6)</td></tr>
+      <tr><td><code>AllowUsers</code></td><td>faqat ro‘yxatdagi foydalanuvchilar kira oladi</td></tr>
+      <tr><td><code>Port 2222</code></td><td>nostandart port: bot «shovqini» kamayadi, lekin bu himoya emas, faqat yashirish</td></tr>
+    </tbody></table></div>
+  </div>
+
+  <h3>Namunaviy topshiriq 5. Taxallus, fayl uzatish va jurnal</h3>
+  <p>Har safar <code>ssh -p 2222 talaba@127.0.0.1</code> yozish zerikarli. Mijozdagi <code>~/.ssh/config</code> fayliga taxallus (alias) yozamiz, keyin fayl uzatamiz va serverda kim, qachon kirganini ko‘ramiz.</p>
+  <div class="grid c2">
+    <pre class="code"><span class="code-cap">~/.ssh/config (mijozda)</span>Host labvm
+    HostName 127.0.0.1
+    Port 2222
+    User talaba
+    IdentityFile ~/.ssh/id_ed25519
+
+Host vps-bot
+    HostName 203.0.113.25
+    User bot</pre>
+    <pre class="code"><span class="code-cap">foydalanish</span>ssh labvm                         <span class="tc"># = ssh -p 2222 talaba@127.0.0.1</span>
+scp hisobot.pdf labvm:~/          <span class="tc"># faylni serverga</span>
+scp -P 2222 talaba@127.0.0.1:/etc/hostname .
+scp -r ./sayt labvm:/tmp/        <span class="tc"># katalog: -r</span>
+sftp labvm                        <span class="tc"># interaktiv: put, get, ls</span>
+ssh -L 8080:localhost:80 labvm   <span class="tc"># tunnel</span></pre>
+  </div>
+  <div class="callout info"><span class="ct">-p va -P</span><p><code>ssh</code> va <code>sftp</code>’da port boshqacha: <code>ssh -p 2222</code>, <code>sftp -P 2222</code>, <code>scp -P 2222</code> (scp’da kichik <code>-p</code> — fayl vaqtlarini saqlash). Tunnel misolida <code>ssh -L 8080:localhost:80</code> ochiq turgan paytda brauzerda <code>http://localhost:8080</code> — serverning ichki 80-portidagi sayt; port tashqi dunyoga ochilmaydi.</p></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>talaba@ubuntu-srv: ~ (jurnal)</span></div><pre>talaba@ubuntu-srv:~$ sudo tail -n 4 /var/log/auth.log
+2026-11-27T10:31:02 ubuntu-srv sshd[2210]: Accepted publickey for talaba from 192.168.56.1 port 50122 ssh2: ED25519 SHA256:Xh2...
+2026-11-27T10:33:47 ubuntu-srv sshd[2251]: Failed password for invalid user admin from 192.168.56.1 port 50140 ssh2
+2026-11-27T10:33:51 ubuntu-srv sshd[2251]: Failed password for invalid user admin from 192.168.56.1 port 50140 ssh2
+2026-11-27T10:35:09 ubuntu-srv sshd[2290]: Connection closed by authenticating user root 192.168.56.1 port 50161 [preauth]
+talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
+  <div class="card"><h4 style="margin-top:0">:ik-qalqon: Fail2ban — avtomatik «qorovul»</h4><p style="margin:0"><code>sudo apt install fail2ban</code> — jurnalni kuzatib, belgilangan vaqt ichida ko‘p marta noto‘g‘ri kirishga uringan IP manzillarni tarmoq ekrani orqali vaqtincha bloklaydi. Ubuntu’da <code>sshd</code> himoyasi (jail) odatda o‘rnatilgandan keyin yoqilgan bo‘ladi; holatni <code>sudo fail2ban-client status sshd</code> ko‘rsatadi.</p></div>
+
+  <div class="table-wrap"><div class="cap">11.3-jadval. PuTTY yoki o‘rnatilgan OpenSSH?</div>
+  <table><thead><tr><th>Vazifa</th><th>PuTTY to‘plami</th><th>Windows OpenSSH (PowerShell)</th></tr></thead><tbody>
+    <tr><td>Ulanish</td><td>PuTTY: Host Name, Port, «Saved Sessions»</td><td><code>ssh user@host</code></td></tr>
+    <tr><td>Kalit yaratish</td><td>PuTTYgen → Ed25519 → Generate → <code>.ppk</code> formatda saqlash</td><td><code>ssh-keygen -t ed25519</code></td></tr>
+    <tr><td>Kalitni xotirada saqlash</td><td>Pageant</td><td><code>ssh-agent</code> + <code>ssh-add</code></td></tr>
+    <tr><td>Fayl uzatish</td><td>PSCP, PSFTP (yoki WinSCP)</td><td><code>scp</code>, <code>sftp</code></td></tr>
+    <tr><td>Kalit formati</td><td><code>.ppk</code> (PuTTYgen OpenSSH formatiga eksport qila oladi)</td><td>OpenSSH formati</td></tr>
+  </tbody></table></div>
+  <p>PuTTYgen oynasining yuqorisidagi «Public key for pasting into OpenSSH authorized_keys file» maydonidagi qator — aynan serverdagi <code>authorized_keys</code>’ga qo‘yiladigan ochiq kalit. PuTTY’da kalitni ko‘rsatish: <b>Connection → SSH → Auth → Credentials → Private key file</b>.</p>
+
+  <h3>Laboratoriya trenajori: ikki terminal, o‘nta missiya</h3>
+  <p>Quyida ikkita «kompyuter»: <b>Server</b> — Ubuntu VM konsoli (<code>talaba@ubuntu-srv</code>, IP <code>192.168.56.10</code>) va <b>Mijoz</b> — Linux noutbuk terminali (<code>aziz@noutbuk</code>; Windows PowerShell’da buyruqlar deyarli bir xil, faqat <code>ssh-copy-id</code> o‘rniga 3-namunadagi quvur ishlatiladi). Yorliqlar orasida almashib, missiyalarni tartib bilan bajaring. <code>help</code> — buyruqlar ro‘yxati, ↑ — oldingi buyruq. VM paroli sifatida istalgan matnni kiritish mumkin (parol ekranda ko‘rinmaydi — xuddi haqiqiy terminaldagidek).</p>
+  <div class="card" id="a11-tr">
+    <style>
+      #a11-tr .a11-g{display:grid;grid-template-columns:1fr 250px;gap:12px}
+      @media (max-width:760px){#a11-tr .a11-g{grid-template-columns:1fr}}
+      #a11-tr .a11-tabs{display:flex;gap:6px;margin-bottom:-1px}
+      #a11-tr .a11-tabs button{font:700 .82rem var(--f-mono);padding:7px 12px;border-radius:10px 10px 0 0;border:1px solid var(--line-2);border-bottom:0;background:var(--surface-2);color:var(--text-2);cursor:pointer}
+      #a11-tr .a11-tabs button.on{background:#05080F;color:#CFFFE3}
+      #a11-tr .a11-pane{display:none;background:#05080F;border-radius:0 12px 12px 12px;border:1px solid #1B2440;padding:10px 12px;cursor:text}
+      #a11-tr .a11-pane.on{display:block}
+      #a11-tr .a11-out{margin:0;color:#D7E3F4;font:13px/1.5 var(--f-mono);white-space:pre-wrap;word-break:break-word;height:330px;overflow-y:auto}
+      #a11-tr .a11-in{display:flex;align-items:center;gap:6px;font:13px var(--f-mono);color:#7CF0A8}
+      #a11-tr .a11-in input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#F8FAFC;font:13px var(--f-mono);caret-color:#7CF0A8}
+      #a11-tr .a11-ms{list-style:none;margin:0;padding:0;font-size:.86rem}
+      #a11-tr .a11-ms li{padding:6px 8px;border-radius:8px;border:1px solid var(--line);margin-bottom:5px;background:var(--surface)}
+      #a11-tr .a11-ms li.ok{border-color:var(--ok);color:var(--ok)}
+      #a11-tr .a11-ms li b{font-family:var(--f-mono);font-size:.75rem;color:var(--text-2)}
+      #a11-tr .a11-ms li.ok b{color:var(--ok)}
+      #a11-tr .a11-pr{font:700 .95rem var(--f-mono);margin-bottom:6px}
+      #a11-tr .a11-ed{display:none;margin-top:8px;border:2px solid #FBBF24;border-radius:12px;overflow:hidden;background:#0B1020}
+      #a11-tr .a11-ed.on{display:block}
+      #a11-tr .a11-ed .t{background:#D1D5DB;color:#111;font:700 12px var(--f-mono);padding:4px 10px;text-align:center}
+      #a11-tr .a11-ed textarea{width:100%;height:300px;box-sizing:border-box;background:#0B1020;color:#E5E7EB;border:0;outline:0;font:13px/1.45 var(--f-mono);padding:8px 10px;resize:vertical}
+      #a11-tr .a11-ed .b{display:flex;gap:8px;padding:6px 10px;background:#111827}
+    </style>
+    <div class="a11-g">
+      <div>
+        <div class="a11-tabs"><button type="button" data-p="srv" class="on">Server: talaba@ubuntu-srv</button><button type="button" data-p="cli">Mijoz: aziz@noutbuk</button></div>
+        <div class="a11-pane on" data-p="srv"><pre class="a11-out"></pre><div class="a11-in"><span class="a11-pt"></span><input type="text" autocomplete="off" spellcheck="false" aria-label="Server buyrug‘i"></div></div>
+        <div class="a11-pane" data-p="cli"><pre class="a11-out"></pre><div class="a11-in"><span class="a11-pt"></span><input type="text" autocomplete="off" spellcheck="false" aria-label="Mijoz buyrug‘i"></div></div>
+        <div class="a11-ed"><div class="t">GNU nano 7.2 &nbsp; /etc/ssh/sshd_config</div><textarea spellcheck="false" aria-label="sshd_config muharriri"></textarea><div class="b"><button class="btn sm primary a11-sv" type="button">Saqlash (Ctrl+O)</button><button class="btn sm a11-qt" type="button">Chiqish (Ctrl+X)</button></div></div>
+      </div>
+      <div>
+        <div class="a11-pr">Missiyalar: <span class="a11-cnt">0</span> / 10<span class="a11-dn" style="color:var(--ok)"></span></div>
+        <ul class="a11-ms"></ul>
+        <button class="btn sm a11-rst" type="button" style="margin-top:6px">:ik-takror: Stendni qayta tiklash</button>
+      </div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var W=document.getElementById('a11-tr'); if(!W) return;
+    var IP='192.168.56.10', FP='SHA256:Vq3pK8f1yXc0QhZ2mR7tL5wN9sE4aB6dJ0uG1oP3iYk';
+    var PUB='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g aziz@noutbuk';
+    var CFG0=['# This is the sshd server system-wide configuration file.  See','# sshd_config(5) for more information.','','Include /etc/ssh/sshd_config.d/*.conf','','#Port 22','#AddressFamily any','#ListenAddress 0.0.0.0','','#LoginGraceTime 2m','#PermitRootLogin prohibit-password','#StrictModes yes','#MaxAuthTries 6','#MaxSessions 10','','#PubkeyAuthentication yes','','#AuthorizedKeysFile\t.ssh/authorized_keys .ssh/authorized_keys2','','# To disable tunneled clear text passwords, change to no here!','#PasswordAuthentication yes','#PermitEmptyPasswords no','','KbdInteractiveAuthentication no','','UsePAM yes','','X11Forwarding yes','PrintMotd no','','AcceptEnv LANG LC_*','','Subsystem\tsftp\t/usr/lib/openssh/sftp-server',''].join('\n');
+    var MS=[['inst','Server','openssh-server paketini o‘rnating'],['st','Server','systemctl bilan xizmat ishlayotganini tekshiring'],['fw','Server','ufw’da SSH’ga ruxsat bering, keyin ufw’ni yoqing'],['kg','Mijoz','Ed25519 kalit juftini yarating'],['cp','Mijoz','Ochiq kalitni serverga nusxalang'],['cn','Mijoz','Serverga kalit bilan (server parolisiz) ulaning'],['ed','Server','sshd_config’da PasswordAuthentication no qiling'],['tt','Server','sshd -t bilan sintaksisni tekshiring'],['rs','Server','ssh xizmatini qayta ishga tushiring'],['vf','Mijoz','Parol bilan kirish rad etilishini isbotlang (-o PubkeyAuthentication=no)']];
+    var KW='include port addressfamily listenaddress logingracetime permitrootlogin strictmodes maxauthtries maxsessions pubkeyauthentication authorizedkeysfile passwordauthentication permitemptypasswords kbdinteractiveauthentication challengeresponseauthentication usepam x11forwarding printmotd acceptenv subsystem allowusers allowgroups denyusers denygroups clientaliveinterval clientalivecountmax loglevel hostkey banner usedns allowtcpforwarding permittunnel maxstartups'.split(' ');
+    var YN='pubkeyauthentication passwordauthentication permitemptypasswords kbdinteractiveauthentication challengeresponseauthentication usepam x11forwarding printmotd strictmodes usedns'.split(' ');
+    var S, done, P={};
+    function reset(){
+      S={inst:false,active:false,ufwOn:false,ufwSSH:false,key:false,pp:false,agent:false,copied:false,known:false,cfg:CFG0,edited:false,app:eff(CFG0),remote:false,log:[]};
+      done={};
+      ['srv','cli'].forEach(function(k){ var p=P[k]; p.out.textContent=''; p.pend=null; p.hid=false; p.hist=[]; p.hi=0; });
+      P.srv.out.textContent='Ubuntu 24.04.1 LTS ubuntu-srv tty1\n(VM konsoli. «help» — buyruqlar ro‘yxati)\n\n';
+      P.cli.out.textContent='aziz@noutbuk terminali. «help» — buyruqlar ro‘yxati.\n\n';
+      W.querySelector('.a11-ed').className='a11-ed';
+      prompts(); drawMs();
+    }
+    function eff(t){
+      var r={pa:'yes',pk:'yes',prl:'prohibit-password',port:'22'}, seen={};
+      t.split('\n').forEach(function(l){ var s=l.trim(); if(!s||s[0]==='#') return; var p=s.split(/\s+/), k=p[0].toLowerCase(), v=(p[1]||'').toLowerCase();
+        var m={passwordauthentication:'pa',pubkeyauthentication:'pk',permitrootlogin:'prl',port:'port'}[k]; if(m && !seen[m]){ seen[m]=1; r[m]=v; } });
+      return r;
+    }
+    function check(t){
+      var e=[], ls=t.split('\n');
+      ls.forEach(function(l,i){ var s=l.trim(); if(!s||s[0]==='#') return; var p=s.split(/\s+/), k=p[0].toLowerCase();
+        if(KW.indexOf(k)<0) e.push('/etc/ssh/sshd_config line '+(i+1)+': Bad configuration option: '+p[0]);
+        else if(p.length<2) e.push('/etc/ssh/sshd_config line '+(i+1)+': missing argument.');
+        else if(YN.indexOf(k)>=0 && ['yes','no'].indexOf(p[1].toLowerCase())<0) e.push('/etc/ssh/sshd_config line '+(i+1)+': unsupported option "'+p[1]+'".');
+        else if(k==='permitrootlogin' && ['yes','no','prohibit-password','without-password','forced-commands-only'].indexOf(p[1].toLowerCase())<0) e.push('/etc/ssh/sshd_config line '+(i+1)+': unsupported option "'+p[1]+'".');
+      });
+      if(e.length) e.push('/etc/ssh/sshd_config: terminating, '+e.length+' bad configuration options');
+      return e;
+    }
+    function mark(id){ if(!done[id]){ done[id]=1; drawMs(); } }
+    function drawMs(){
+      var h='', n=0; MS.forEach(function(m,i){ var ok=!!done[m[0]]; if(ok)n++; h+='<li class="'+(ok?'ok':'')+'"><b>'+(ok?'✓ ':(i+1)+'. ')+m[1]+'</b><br>'+m[2]+'</li>'; });
+      W.querySelector('.a11-ms').innerHTML=h; W.querySelector('.a11-cnt').textContent=n;
+      W.querySelector('.a11-dn').textContent=(n===10?' — stend tayyor!':'');
+    }
+    function pr(k,t){ var o=P[k].out; o.textContent+=t; o.scrollTop=o.scrollHeight; }
+    function ln(k,t){ pr(k,t+'\n'); }
+    function ptxt(k){ if(k==='srv') return 'talaba@ubuntu-srv:~$ '; return S.remote?'talaba@ubuntu-srv:~$ ':'aziz@noutbuk:~$ '; }
+    function prompts(){ ['srv','cli'].forEach(function(k){ var p=P[k]; p.pt.textContent=p.pend?'':ptxt(k); p.inp.type=p.hid?'password':'text'; }); }
+    function ask(k,q,hid,fn){ pr(k,q); P[k].pend=fn; P[k].hid=!!hid; prompts(); }
+    function now(){ var d=new Date(); function z(x){return (x<10?'0':'')+x;} return '2026-11-28T'+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds()); }
+    function lg(t){ S.log.push(now()+' ubuntu-srv sshd['+(2200+S.log.length*7)+']: '+t); }
+    function reach(k,port){
+      if(port!=='22' || !S.inst || !S.active){ ln(k,'ssh: connect to host '+IP+' port '+port+': Connection refused'); return false; }
+      if(S.ufwOn && !S.ufwSSH){ ln(k,'ssh: connect to host '+IP+' port '+port+': Connection timed out'); return false; }
+      return true;
+    }
+    function hostKey(k,then){
+      if(S.known){ then(); return; }
+      ln(k,"The authenticity of host '"+IP+" ("+IP+")' can't be established.\nED25519 key fingerprint is "+FP+".\nThis key is not known by any other names.");
+      ask(k,'Are you sure you want to continue connecting (yes/no/[fingerprint])? ',false,function(a){
+        if(a==='yes'||a===FP){ S.known=true; ln(k,"Warning: Permanently added '"+IP+"' (ED25519) to the list of known hosts."); then(); }
+        else if(a==='no'){ ln(k,'Host key verification failed.'); }
+        else { ln(k,'Please type \'yes\', \'no\' or the fingerprint.'); hostKey(k,then); }
+      });
+    }
+    function login(k,how){
+      S.remote=true; lg('Accepted '+how+' for talaba from 192.168.56.1 port '+(50100+S.log.length)+' ssh2'+(how==='publickey'?': ED25519 SHA256:Xh2Lk9...':''));
+      ln(k,'Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-45-generic x86_64)\n\nLast login: Fri Nov 27 10:31:02 2026 from 192.168.56.1');
+      if(how==='publickey') mark('cn');
+    }
+    function sshCmd(k,c){
+      var m=c.match(/^ssh\s+(.*)$/), a=m[1], port='22', nopk=false;
+      var pm=a.match(/-p\s*(\d+)/); if(pm) port=pm[1];
+      if(/-o\s*PubkeyAuthentication=no/i.test(a)) nopk=true;
+      var tm=a.match(/(?:^|\s)([A-Za-z0-9_.-]+)@([A-Za-z0-9_.-]+)\s*$/);
+      if(!tm){ if(/^\S+$/.test(a)&&a.indexOf('-')!==0){ ln(k,'ssh: Could not resolve hostname '+a+': Name or service not known'); } else ln(k,'usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-p port] [-o option] destination [command]'); return; }
+      var user=tm[1], host=tm[2];
+      if(host!==IP){ if(/^[\d.]+$/.test(host)) ln(k,'ssh: connect to host '+host+' port '+port+': Connection timed out'); else ln(k,'ssh: Could not resolve hostname '+host+': Name or service not known'); return; }
+      if(!reach(k,port)) return;
+      hostKey(k,function(){
+        var A=S.app;
+        if(user==='talaba' && S.key && S.copied && !nopk && A.pk!=='no'){
+          if(S.pp && !S.agent){ ask(k,"Enter passphrase for key '/home/aziz/.ssh/id_ed25519': ",true,function(){ login(k,'publickey'); }); }
+          else login(k,'publickey');
+          return;
+        }
+        if(A.pa==='no'){ lg('Connection closed by authenticating user '+user+' 192.168.56.1 port 50190 [preauth]'); ln(k,user+'@'+IP+': Permission denied (publickey).'); if(nopk && user==='talaba') mark('vf'); return; }
+        ask(k,user+'@'+IP+"'s password: ",true,function(pw){
+          if(user==='talaba' && pw){ login(k,'password'); }
+          else { lg('Failed password for '+((user==='talaba'||user==='root')?'':'invalid user ')+user+' from 192.168.56.1 port 50177 ssh2'); ln(k,'Permission denied, please try again.\n'+user+'@'+IP+': Permission denied (publickey,password).'); }
+        });
+      });
+    }
+    function copyId(k,c){
+      var tm=c.match(/([A-Za-z0-9_.-]+)@([\d.]+)\s*$/);
+      if(!tm){ ln(k,'Usage: /usr/bin/ssh-copy-id [-h|-?|-f|-n|-s|-x] [-i [identity_file]] [-p port] [-F alternative ssh_config file] [-t target_path] [[-o <ssh -o options>] ...] [user@]hostname'); return; }
+      if(!S.key){ ln(k,'/usr/bin/ssh-copy-id: ERROR: No identities found'); return; }
+      if(tm[2]!==IP){ ln(k,'ssh: connect to host '+tm[2]+' port 22: Connection timed out'); return; }
+      ln(k,'/usr/bin/ssh-copy-id: INFO: Source of key(s) to be installed: "/home/aziz/.ssh/id_ed25519.pub"');
+      if(!reach(k,'22')) return;
+      hostKey(k,function(){
+        if(S.copied && tm[1]==='talaba'){ ln(k,'/usr/bin/ssh-copy-id: INFO: attempting to log in with the new key(s), to filter out any that are already installed\n\n/usr/bin/ssh-copy-id: WARNING: All keys were skipped because they already exist on the remote system.\n\t\t(if you think this is a mistake, you may want to use -f option)'); return; }
+        ln(k,'/usr/bin/ssh-copy-id: INFO: attempting to log in with the new key(s), to filter out any that are already installed\n/usr/bin/ssh-copy-id: INFO: 1 key(s) remain to be installed -- if you are prompted now it is to install the new keys');
+        if(S.app.pa==='no'){ ln(k,tm[1]+'@'+IP+': Permission denied (publickey).'); return; }
+        ask(k,tm[1]+'@'+IP+"'s password: ",true,function(pw){
+          if(tm[1]!=='talaba'||!pw){ ln(k,'Permission denied, please try again.'); return; }
+          S.copied=true; mark('cp');
+          ln(k,"\nNumber of key(s) added: 1\n\nNow try logging into the machine, with:   \"ssh '"+tm[1]+"@"+IP+"'\"\nand check to make sure that only the key(s) you wanted were added.\n");
+        });
+      });
+    }
+    function keygen(k,c){
+      if(/-t\s+(?!ed25519)\S+/.test(c) && !/-t\s+rsa/.test(c)){ ln(k,'unknown key type '+c.match(/-t\s+(\S+)/)[1]); return; }
+      if(/-t\s+rsa/.test(c)){ ln(k,'(Trenajorda Ed25519 kalitidan foydalaning: ssh-keygen -t ed25519 -C "aziz@noutbuk")'); return; }
+      function gen(){
+        ask(k,'Enter passphrase for "/home/aziz/.ssh/id_ed25519" (empty for no passphrase): ',true,function(p1){
+          ask(k,'Enter same passphrase again: ',true,function(p2){
+            if(p1!==p2){ ln(k,'Passphrases do not match.  Try again.'); gen(); return; }
+            S.key=true; S.pp=!!p1; S.copied=false; S.agent=false; mark('kg');
+            var cm=(c.match(/-C\s+"?([^"]+)"?/)||[0,'aziz@noutbuk'])[1];
+            PUB='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g '+cm;
+            ln(k,'Your identification has been saved in /home/aziz/.ssh/id_ed25519\nYour public key has been saved in /home/aziz/.ssh/id_ed25519.pub\nThe key fingerprint is:\nSHA256:Xh2Lk9cQe3VbT7nP0aR5sW8yZ1mD4fG6jH2kL9qU0oE '+cm+'\nThe key\'s randomart image is:\n+--[ED25519 256]--+\n|      .o+=*B=o.  |\n|     . o+o*=+.   |\n|      o .=+o.    |\n|       o  =o     |\n|        S o.+    |\n|         + +.o   |\n|        . E.o .  |\n|         o.=.o   |\n|          ++*o.  |\n+----[SHA256]-----+');
+          });
+        });
+      }
+      ln(k,'Generating public/private ed25519 key pair.');
+      ask(k,'Enter file in which to save the key (/home/aziz/.ssh/id_ed25519): ',false,function(){
+        if(S.key){ ask(k,'/home/aziz/.ssh/id_ed25519 already exists.\nOverwrite (y/n)? ',false,function(a){ if(a==='y') gen(); }); }
+        else { ln(k,'Created directory \'/home/aziz/.ssh\'.'); gen(); }
+      });
+    }
+    var HELP_S='Server buyruqlari: sudo apt update | sudo apt install openssh-server | systemctl status ssh | sudo systemctl enable --now ssh |\nsudo systemctl restart ssh | sudo ufw allow OpenSSH | sudo ufw enable | sudo ufw status | hostname -I |\nsudo nano /etc/ssh/sshd_config | grep -i password /etc/ssh/sshd_config | sudo sshd -t | ls -la ~/.ssh |\ncat ~/.ssh/authorized_keys | sudo tail /var/log/auth.log | whoami | clear';
+    var HELP_C='Mijoz buyruqlari: ssh-keygen -t ed25519 -C "aziz@noutbuk" | ls -la ~/.ssh | cat ~/.ssh/id_ed25519.pub | ssh-copy-id talaba@'+IP+' |\nssh talaba@'+IP+' | ssh -o PubkeyAuthentication=no talaba@'+IP+' | ssh-add | ping -c 2 '+IP+' | exit | clear';
+    function srv(k,c){
+      var sudo=/^sudo\s+/.test(c), b=c.replace(/^sudo\s+/,'');
+      if(c==='help'||c==='yordam'){ ln(k,HELP_S); return; }
+      if(b==='whoami'){ ln(k,sudo?'root':'talaba'); return; }
+      if(b==='hostname'){ ln(k,'ubuntu-srv'); return; }
+      if(b==='hostname -I'||b==='ip -4 a'||b==='ip a'||b==='ip addr'){ ln(k,b==='hostname -I'?IP+' 10.0.2.15':'2: enp0s3: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500\n    inet 10.0.2.15/24 brd 10.0.2.255 scope global dynamic enp0s3\n3: enp0s8: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500\n    inet '+IP+'/24 brd 192.168.56.255 scope global enp0s8'); return; }
+      if(/^apt(-get)? (update|install)/.test(b) && !sudo){ ln(k,'E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)\nE: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root?'); return; }
+      if(/^apt(-get)? update$/.test(b)){ ln(k,'Hit:1 http://uz.archive.ubuntu.com/ubuntu noble InRelease\nGet:2 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]\nReading package lists... Done'); return; }
+      if(/^apt(-get)? install( -y)? openssh-server( -y)?$/.test(b)){
+        if(S.inst){ ln(k,'Reading package lists... Done\nopenssh-server is already the newest version (1:9.6p1-3ubuntu13.5).\n0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.'); return; }
+        ln(k,'Reading package lists... Done\nBuilding dependency tree... Done\nThe following NEW packages will be installed:\n  ncurses-term openssh-server openssh-sftp-server ssh-import-id\n0 upgraded, 4 newly installed, 0 to remove and 0 not upgraded.\nSetting up openssh-sftp-server (1:9.6p1-3ubuntu13.5) ...\nSetting up openssh-server (1:9.6p1-3ubuntu13.5) ...\nCreating SSH2 ECDSA key; this may take some time ...\nCreating SSH2 ED25519 key; this may take some time ...\nCreated symlink /etc/systemd/system/sockets.target.wants/ssh.socket → /usr/lib/systemd/system/ssh.socket.\nCreated symlink /etc/systemd/system/ssh.service.requires/ssh.socket → /usr/lib/systemd/system/ssh.socket.');
+        S.inst=true; S.active=true; mark('inst'); return;
+      }
+      var sm=b.match(/^systemctl (status|start|stop|restart|reload|enable --now|enable|disable) (ssh|sshd)(\.service)?$/);
+      if(sm){
+        if(!S.inst){ ln(k,sm[1]==='status'?'Unit ssh.service could not be found.':'Failed to '+sm[1].split(' ')[0]+' ssh.service: Unit ssh.service not found.'); return; }
+        if(sm[1]==='status'){
+          ln(k,'● ssh.service - OpenBSD Secure Shell server\n     Loaded: loaded (/usr/lib/systemd/system/ssh.service; enabled; preset: enabled)\n     Active: '+(S.active?'active (running) since Sat 2026-11-28 09:41:12 +05; 3min ago':'failed (Result: exit-code)')+'\nTriggeredBy: ● ssh.socket\n       Docs: man:sshd(8)\n             man:sshd_config(5)\n   Main PID: 1342 (sshd)\n     CGroup: /system.slice/ssh.service\n             └─1342 "sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups"');
+          if(S.active) mark('st'); return;
+        }
+        if(!sudo){ ln(k,'Failed to '+sm[1].split(' ')[0]+' ssh.service: Interactive authentication required.\nSee system logs and \'systemctl status ssh.service\' for details.'); return; }
+        if(sm[1]==='stop'){ S.active=false; return; }
+        if(sm[1]==='disable'){ ln(k,'Removed "/etc/systemd/system/sshd.service".'); return; }
+        if(sm[1]==='enable'){ ln(k,'Synchronizing state of ssh.service with SysV service script with /usr/lib/systemd/systemd-sysv-install.\nExecuting: /usr/lib/systemd/systemd-sysv-install enable ssh'); return; }
+        var e=check(S.cfg);
+        if(e.length){ S.active=false; ln(k,'Job for ssh.service failed because the control process exited with error code.\nSee "systemctl status ssh.service" and "journalctl -xeu ssh.service" for details.'); return; }
+        S.active=true; S.app=eff(S.cfg);
+        if(sm[1].indexOf('enable')===0) ln(k,'Synchronizing state of ssh.service with SysV service script with /usr/lib/systemd/systemd-sysv-install.\nExecuting: /usr/lib/systemd/systemd-sysv-install enable ssh');
+        if((sm[1]==='restart'||sm[1]==='reload') && S.app.pa==='no') mark('rs');
+        return;
+      }
+      var um=b.match(/^ufw (allow|status|enable|disable)\s*(.*)$/);
+      if(um){
+        if(!sudo){ ln(k,'ERROR: You need to be root to run this script'); return; }
+        if(um[1]==='allow'){ if(/^(openssh|ssh|22|22\/tcp)$/i.test(um[2])){ S.ufwSSH=true; ln(k,'Rules updated\nRules updated (v6)'); if(S.ufwOn) mark('fw'); } else ln(k,'ERROR: Could not find a profile matching \''+um[2]+'\''); return; }
+        if(um[1]==='disable'){ S.ufwOn=false; ln(k,'Firewall stopped and disabled on system startup'); return; }
+        if(um[1]==='enable'){ ask(k,'Command may disrupt existing ssh connections. Proceed with operation (y|n)? ',false,function(a){ if(a==='y'){ S.ufwOn=true; ln(k,'Firewall is active and enabled on system startup'); if(S.ufwSSH) mark('fw'); } else ln(k,'Aborted'); }); return; }
+        if(!S.ufwOn){ ln(k,'Status: inactive'); return; }
+        ln(k,'Status: active\n\nTo                         Action      From\n--                         ------      ----'+(S.ufwSSH?'\nOpenSSH                    ALLOW       Anywhere\nOpenSSH (v6)               ALLOW       Anywhere (v6)':'')); return;
+      }
+      if(/^(nano|vim|vi) \/etc\/ssh\/sshd_config$/.test(b)){
+        if(!S.inst){ ln(k,'(fayl hali yo‘q: avval openssh-server o‘rnating)'); return; }
+        if(!sudo){ ln(k,"[ File '/etc/ssh/sshd_config' is unwritable ]  (sudo bilan oching)"); return; }
+        var ed=W.querySelector('.a11-ed'); ed.className='a11-ed on'; var ta=ed.querySelector('textarea'); ta.value=S.cfg; ta.focus(); ed.setAttribute('data-k',k); return;
+      }
+      if(/^sed -i /.test(b) && /\/etc\/ssh\/sshd_config\s*$/.test(b)){
+        if(!sudo){ ln(k,'sed: couldn\'t open temporary file /etc/ssh/sedXXXXXX: Permission denied'); return; }
+        var pvs=b.match(/PasswordAuthentication\s+(yes|no)/ig), pv=pvs?pvs[pvs.length-1].match(/(yes|no)$/i):null;
+        if(pv){ S.cfg=S.cfg.replace(/^#?\s*PasswordAuthentication.*$/m,'PasswordAuthentication '+pv[1].toLowerCase()); S.edited=true; if(eff(S.cfg).pa==='no') mark('ed'); }
+        return;
+      }
+      var gm=b.match(/^(?:cat \/etc\/ssh\/sshd_config(?:\s*\|\s*grep (-i )?(\S+))?|grep (-i )?(\S+) \/etc\/ssh\/sshd_config)$/);
+      if(gm){ var pat=gm[2]||gm[4], ci=!!(gm[1]||gm[3]); var L=S.cfg.split('\n'); if(pat){ pat=pat.replace(/^["']|["']$/g,''); L=L.filter(function(l){ return ci?l.toLowerCase().indexOf(pat.toLowerCase())>=0:l.indexOf(pat)>=0; }); } ln(k,L.join('\n')); return; }
+      if(b==='sshd -t' || b==='/usr/sbin/sshd -t'){
+        if(!sudo){ ln(k,'sshd: no hostkeys available -- exiting.'); return; }
+        var er=check(S.cfg); if(er.length){ ln(k,er.join('\n')); return; }
+        if(eff(S.cfg).pa==='no') mark('tt'); return;
+      }
+      if(b==='ls -la ~/.ssh'||b==='ls -l ~/.ssh'||b==='ls ~/.ssh'){ if(!S.copied){ ln(k,'ls: cannot access \'/home/talaba/.ssh\': No such file or directory'); return; } ln(k,b==='ls ~/.ssh'?'authorized_keys':'total 12\ndrwx------ 2 talaba talaba 4096 Nov 28 09:52 .\ndrwxr-x--- 5 talaba talaba 4096 Nov 28 09:52 ..\n-rw------- 1 talaba talaba  94 Nov 28 09:52 authorized_keys'); return; }
+      if(b==='cat ~/.ssh/authorized_keys'){ ln(k,S.copied?PUB:'cat: /home/talaba/.ssh/authorized_keys: No such file or directory'); return; }
+      if(/^tail( -n \d+)? \/var\/log\/auth\.log$/.test(b) || /^journalctl -u ssh/.test(b)){
+        if(/^tail/.test(b) && !sudo){ ln(k,'tail: cannot open \'/var/log/auth.log\' for reading: Permission denied'); return; }
+        ln(k,S.log.length?S.log.slice(-10).join('\n'):'(hali SSH yozuvlari yo‘q)'); return;
+      }
+      if(b==='exit'||b==='logout'){ ln(k,'(Bu VM konsoli — undan chiqmang. Mijoz yorlig‘ida ishlang.)'); return; }
+      if(b==='clear'){ P[k].out.textContent=''; return; }
+      if(sudo && b===''){ ln(k,'usage: sudo -h | -K | -k | -V'); return; }
+      ln(k,b.split(' ')[0]+': command not found');
+    }
+    function cli(k,c){
+      if(S.remote){
+        if(c==='exit'||c==='logout'){ S.remote=false; ln(k,'logout\nConnection to '+IP+' closed.'); return; }
+        if(c==='help'){ ln(k,'(Siz serverdasiz: server buyruqlari ishlaydi. «exit» — mijozga qaytish)'); return; }
+        if(c==='clear'){ P[k].out.textContent=''; return; }
+        srv(k,c); return;
+      }
+      if(c==='help'||c==='yordam'){ ln(k,HELP_C); return; }
+      if(c==='clear'){ P[k].out.textContent=''; return; }
+      if(c==='whoami'){ ln(k,'aziz'); return; }
+      if(c==='hostname'){ ln(k,'noutbuk'); return; }
+      if(c==='exit'){ ln(k,'(Bu mahalliy terminal. Masofaviy sessiya ochiq emas.)'); return; }
+      if(/^ssh-keygen\s+-lf\s/.test(c)){ ln(k,S.key?'256 SHA256:Xh2Lk9cQe3VbT7nP0aR5sW8yZ1mD4fG6jH2kL9qU0oE aziz@noutbuk (ED25519)':'ssh-keygen: No such file or directory'); return; }
+      if(/^ssh-keygen\s+-R\s/.test(c)){ S.known=false; ln(k,'# Host '+IP+' found: line 1\n/home/aziz/.ssh/known_hosts updated.\nOriginal contents retained as /home/aziz/.ssh/known_hosts.old'); return; }
+      if(/^ssh-keygen(\s|$)/.test(c)){ keygen(k,c); return; }
+      if(/^ssh-copy-id(\s|$)/.test(c)){ copyId(k,c); return; }
+      if(c==='ssh-add'||/^ssh-add\s+~\/\.ssh\/id_ed25519$/.test(c)){ if(!S.key){ ln(k,'Could not open a connection to your authentication agent.'); return; } if(!S.pp){ S.agent=true; ln(k,'Identity added: /home/aziz/.ssh/id_ed25519 (aziz@noutbuk)'); return; } ask(k,'Enter passphrase for /home/aziz/.ssh/id_ed25519: ',true,function(){ S.agent=true; ln(k,'Identity added: /home/aziz/.ssh/id_ed25519 (aziz@noutbuk)'); }); return; }
+      if(/^ssh\s+/.test(c)){ sshCmd(k,c); return; }
+      if(c==='ssh'){ ln(k,'usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-p port] [-o option] destination [command]'); return; }
+      if(c==='ls -la ~/.ssh'||c==='ls ~/.ssh'||c==='ls -l ~/.ssh'){
+        if(!S.key&&!S.known){ ln(k,'ls: cannot access \'/home/aziz/.ssh\': No such file or directory'); return; }
+        var f=[]; if(S.key){ f.push('-rw------- 1 aziz aziz  464 Nov 28 09:50 id_ed25519'); f.push('-rw-r--r-- 1 aziz aziz  94 Nov 28 09:50 id_ed25519.pub'); } if(S.known) f.push('-rw-r--r-- 1 aziz aziz  142 Nov 28 09:51 known_hosts');
+        ln(k,c==='ls ~/.ssh'?f.map(function(x){return x.split(' ').pop();}).join('  '):'total '+(f.length*4)+'\ndrwx------ 2 aziz aziz 4096 Nov 28 09:50 .\n'+f.join('\n')); return;
+      }
+      if(c==='cat ~/.ssh/id_ed25519.pub'){ ln(k,S.key?PUB:'cat: /home/aziz/.ssh/id_ed25519.pub: No such file or directory'); return; }
+      if(c==='cat ~/.ssh/id_ed25519'){ ln(k,S.key?'-----BEGIN OPENSSH PRIVATE KEY-----\n(sir! Bu faylni hech kimga ko‘rsatmang va yubormang)\n-----END OPENSSH PRIVATE KEY-----':'cat: /home/aziz/.ssh/id_ed25519: No such file or directory'); return; }
+      if(/^ping( -c \d+)? /.test(c)){ var h=c.split(' ').pop(); if(h!==IP){ ln(k,'ping: '+h+': Name or service not known'); return; } ln(k,'PING '+IP+' ('+IP+') 56(84) bytes of data.\n64 bytes from '+IP+': icmp_seq=1 ttl=64 time=0.412 ms\n64 bytes from '+IP+': icmp_seq=2 ttl=64 time=0.388 ms\n\n--- '+IP+' ping statistics ---\n2 packets transmitted, 2 received, 0% packet loss, time 1002ms'); return; }
+      if(/^(sudo |apt|systemctl|ufw|nano)/.test(c)){ ln(k,'(Bu buyruq serverda bajarilishi kerak: «Server» yorlig‘iga o‘ting yoki avval ssh bilan ulaning.)'); return; }
+      ln(k,c.split(' ')[0]+': command not found');
+    }
+    ['srv','cli'].forEach(function(k){
+      var pane=W.querySelector('.a11-pane[data-p="'+k+'"]');
+      P[k]={pane:pane,out:pane.querySelector('.a11-out'),inp:pane.querySelector('input'),pt:pane.querySelector('.a11-pt'),pend:null,hid:false,hist:[],hi:0};
+      pane.addEventListener('click',function(){ if(!window.getSelection || String(window.getSelection())==='') P[k].inp.focus(); });
+      P[k].inp.addEventListener('keydown',function(ev){
+        var p=P[k];
+        if(ev.key==='ArrowUp'&&!p.pend){ if(p.hi>0){p.hi--; this.value=p.hist[p.hi];} ev.preventDefault(); return; }
+        if(ev.key==='ArrowDown'&&!p.pend){ if(p.hi<p.hist.length){p.hi++; this.value=p.hist[p.hi]||'';} ev.preventDefault(); return; }
+        if(ev.key!=='Enter') return;
+        ev.preventDefault();
+        var v=this.value; this.value='';
+        if(p.pend){ var fn=p.pend; ln(k,p.hid?'':v); p.pend=null; p.hid=false; try{ fn(v.trim()); }catch(e){ ln(k,'xato: '+e.message); } prompts(); return; }
+        var c=v.trim().replace(/\s+/g,' ');
+        pr(k,ptxt(k)+v+'\n');
+        if(c){ p.hist.push(c); }
+        p.hi=p.hist.length;
+        try{ if(c){ if(k==='srv') srv(k,c); else cli(k,c); } }catch(e){ ln(k,'xato: '+e.message); }
+        prompts();
+      });
+    });
+    [].forEach.call(W.querySelectorAll('.a11-tabs button'),function(b){ b.addEventListener('click',function(){
+      var p=b.getAttribute('data-p');
+      [].forEach.call(W.querySelectorAll('.a11-tabs button'),function(x){ x.className=(x===b?'on':''); });
+      [].forEach.call(W.querySelectorAll('.a11-pane'),function(x){ x.className='a11-pane'+(x.getAttribute('data-p')===p?' on':''); });
+      P[p].inp.focus();
+    }); });
+    var ED=W.querySelector('.a11-ed'), TA=ED.querySelector('textarea');
+    function save(){ var k=ED.getAttribute('data-k')||'srv'; S.cfg=TA.value; S.edited=true; ln(k,'[ Wrote '+S.cfg.split('\n').length+' lines ]'); if(eff(S.cfg).pa==='no') mark('ed'); }
+    function quit(){ ED.className='a11-ed'; var k=ED.getAttribute('data-k')||'srv'; P[k].inp.focus(); }
+    W.querySelector('.a11-sv').addEventListener('click',save);
+    W.querySelector('.a11-qt').addEventListener('click',quit);
+    TA.addEventListener('keydown',function(ev){ if(ev.ctrlKey&&(ev.key==='o'||ev.key==='O')){ev.preventDefault();save();} else if(ev.ctrlKey&&(ev.key==='x'||ev.key==='X')){ev.preventDefault();quit();} });
+    W.querySelector('.a11-rst').addEventListener('click',reset);
+    reset();
+  })();
+  </script>
+  <div class="callout note"><span class="ct">Sinab ko‘ring</span><p>Trenajorda ataylab xato qiling: <code>sshd_config</code>’ga <code>PasswordAuthentcation no</code> (harf tushib qolgan) yozib, <code>sudo sshd -t</code> ni ishga tushiring; ufw’ni SSH’ga ruxsat bermasdan yoqib, mijozdan ulanib ko‘ring («Connection timed out»); xizmatni to‘xtatib ulaning («Connection refused»). Bu uch xabarni farqlay olish — tarmoq muammolarini tez topishning yarmi.</p></div>
+
+  <h3>Sinov ishlari: avval bashorat, keyin tekshiruv</h3>
+  <div class="w-trials" data-title="Natijani oldindan ayting"><script type="application/json">
+  [{"t":"Ekran avval yoqildi","task":"<p>Serverda <code>sudo ufw enable</code> bajarildi, lekin <code>sudo ufw allow OpenSSH</code> unutildi. Mijozdan <code>ssh talaba@192.168.56.10</code> yozildi (trenajorda ham sinang).</p>","predict":{"q":"Qanday xabar chiqadi?","o":["Connection refused","Connection timed out","Permission denied (publickey)","Host key verification failed"],"a":1},"result":"<code>ssh: connect to host 192.168.56.10 port 22: Connection timed out</code>","why":"ufw sukut bo‘yicha kiruvchi paketlarni jimgina tashlab yuboradi (deny). Mijoz javob kutadi va vaqt tugaydi. «Refused» esa xost javob berib, «bu portda hech kim tinglamayapti» deganda chiqadi.","more":"Xulosa: refused — xizmat ishlamayapti yoki port noto‘g‘ri; timed out — yo‘lda filtr (ekran) yoki xost umuman yetib bo‘lmaydi."},
+   {"t":"Huquqi keng authorized_keys","task":"<p>Talaba serverda <code>chmod 777 ~/.ssh</code> qildi («hamma narsaga ruxsat — muammo bo‘lmaydi»). Kalit to‘g‘ri nusxalangan.</p>","predict":{"q":"Kalit bilan kirish nima bo‘ladi?","o":["Ishlaydi — huquq qancha ko‘p bo‘lsa, shuncha yaxshi","Rad etiladi: sshd parol so‘raydi yoki Permission denied","Server xizmati to‘xtaydi","known_hosts xatosi chiqadi"],"a":1},"result":"Kalit qabul qilinmaydi; auth.log’da: <code>Authentication refused: bad ownership or modes for directory /home/talaba/.ssh</code>","why":"<code>StrictModes yes</code> (sukut) bo‘lganda sshd foydalanuvchi katalogi, <code>~/.ssh</code> va <code>authorized_keys</code> boshqalar uchun yozuvchan bo‘lsa, kalitga ishonmaydi: begona odam u yerga o‘z kalitini qo‘shib qo‘yishi mumkin.","more":"To‘g‘risi: <code>chmod 700 ~/.ssh &amp;&amp; chmod 600 ~/.ssh/authorized_keys</code>."},
+   {"t":"Birinchi uchragan qiymat","task":"<pre class=\"code\">PasswordAuthentication yes\n...\nPasswordAuthentication no</pre><p>Fayl oxiriga yangi qator qo‘shildi, yuqoridagisi o‘chirilmadi. <code>sudo systemctl restart ssh</code> bajarildi.</p>","predict":{"q":"Parol bilan kirish o‘chdimi?","o":["Ha, oxirgi qator ustun","Yo‘q, birinchi qator ustun","sshd -t xato beradi","Xizmat ishga tushmaydi"],"a":1},"result":"Parol bilan kirish <b>ishlayveradi</b>.","why":"sshd_config’da (Match bloklaridan tashqari) har bir kalit so‘z uchun <b>birinchi</b> uchragan qiymat olinadi. Shuning uchun Ubuntu fayl boshida <code>Include /etc/ssh/sshd_config.d/*.conf</code> qo‘yadi — u yerdagi sozlamalar ustun bo‘ladi.","more":"Haqiqiy qo‘llanilayotgan qiymatni ko‘rish: <code>sudo sshd -T | grep -i passwordauthentication</code>."},
+   {"t":"scp va port","task":"<p>Server 2222-portda. Talaba yozdi: <code>scp -p 2222 hisobot.pdf talaba@127.0.0.1:~/</code></p>","predict":{"q":"Nima bo‘ladi?","o":["Fayl 2222-port orqali yuboriladi","scp «2222» ni fayl nomi deb tushunadi va 22-portga ulanadi","scp port qabul qilmaydi","Fayl huquqlari 2222 bo‘ladi"],"a":1},"result":"<code>2222: No such file or directory</code> va 22-portga ulanish urinishi","why":"scp’da kichik <code>-p</code> — «fayl vaqtlari va huquqlarini saqlash» bayrog‘i, argument olmaydi. Port uchun katta <code>-P</code> kerak.","more":"Eslab qolish: ssh -p, scp -P, sftp -P."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">Tizim administratori ishining bir qismi — konfiguratsiya va jurnallarni avtomatik tekshirish. Quyidagi topshiriqlarda shunday kichik «audit» skriptlarini Python’da yozasiz. <code>input()</code> ni taklif matnisiz ishlating; chiqish namunadagidek bo‘lishi shart. :ik-tekshir: Tekshirish tugmasi yechimingizni bir nechta test bilan sinaydi.</p>
+
+  <div class="w-order" data-title="1. Kalit bilan kirishni sozlash tartibi" data-desc="Qadamlarni to‘g‘ri tartibga keltiring."><script type="application/json">
+  ["Mijozda <code>ssh-keygen -t ed25519 -C \"aziz@noutbuk\"</code> bilan kalit jufti yaratish","Passphrase kiritish va kalitni <code>~/.ssh/id_ed25519</code> ga saqlash","Ochiq kalitni serverga nusxalash (<code>ssh-copy-id</code> yoki quvur)","Serverda <code>~/.ssh</code> → 700, <code>authorized_keys</code> → 600 ekanini tekshirish","Yangi oynada kalit bilan kirishni sinash","Ikkinchi sessiya ochiq turganda <code>PasswordAuthentication no</code> qilib, <code>sshd -t</code> va <code>systemctl restart ssh</code>"]
+  </script></div>
+
+  <div class="w-match" data-title="2. Xabar va uning sababi"><script type="application/json">
+  [["<code>Connection refused</code>","sshd ishlamayapti yoki port noto‘g‘ri"],["<code>Connection timed out</code>","tarmoq ekrani paketni tashlab yubormoqda yoki xost yetib bo‘lmaydi"],["<code>Permission denied (publickey)</code>","kalit authorized_keys’da yo‘q, parol bilan kirish esa o‘chirilgan"],["<code>REMOTE HOST IDENTIFICATION HAS CHANGED!</code>","serverning host kaliti known_hosts’dagidan farq qiladi"],["<code>UNPROTECTED PRIVATE KEY FILE!</code>","shaxsiy kalit fayliga boshqalar ham kira oladi (huquqlar keng)"],["<code>Could not resolve hostname</code>","host nomi DNS orqali topilmadi"]]
+  </script></div>
+
+  <div class="w-py" data-title="3. sshd_config auditori" data-desc="Birinchi qatorda n, keyin sshd_config’ning n ta qatori. Izoh (#) va bo‘sh qatorlarni o‘tkazib yuboring; kalit so‘zni katta-kichik harfga qaramay solishtiring. Xavfli sozlamalar: PermitRootLogin yes, PasswordAuthentication yes, PermitEmptyPasswords yes (qiymat ham harfga qaramay) va MaxAuthTries 3 dan katta. Har birini uchragan tartibda «XAVF: KalitSo‘z qiymat» (fayldagi yozilishida) chiqaring, oxirida «Jami: k». Xavf yo‘q bo‘lsa — «Xavfsiz konfiguratsiya»." data-stdin="5\n# komment\nPort 22\nPermitRootLogin yes\nPasswordAuthentication yes\nMaxAuthTries 6">
+  <script type="text/plain" class="kod">
+n = int(input())
+for _ in range(n):
+    qator = input().strip()
+    # davom ettiring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"5\n# komment\nPort 22\nPermitRootLogin yes\nPasswordAuthentication yes\nMaxAuthTries 6","out":"XAVF: PermitRootLogin yes\nXAVF: PasswordAuthentication yes\nXAVF: MaxAuthTries 6\nJami: 3","nom":"uchta xavf"},{"in":"3\nPermitRootLogin no\nPasswordAuthentication no\nMaxAuthTries 3","out":"Xavfsiz konfiguratsiya","nom":"mustahkamlangan"},{"in":"2\npermitemptypasswords yes\nPermitRootLogin prohibit-password","out":"XAVF: permitemptypasswords yes\nJami: 1","nom":"kichik harflar"},{"in":"3\n\nPort 2222\nPasswordAuthentication YES","out":"XAVF: PasswordAuthentication YES\nJami: 1","nom":"bo‘sh qator, YES"},{"in":"2\n#PasswordAuthentication yes\nMaxAuthTries 4","out":"XAVF: MaxAuthTries 4\nJami: 1","nom":"izohdagi qator hisoblanmaydi"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+xavf = []
+for _ in range(n):
+    qator = input().strip()
+    if not qator or qator.startswith("#"):
+        continue
+    p = qator.split()
+    k = p[0].lower()
+    v = p[1].lower() if len(p) > 1 else ""
+    if k in ("permitrootlogin", "passwordauthentication", "permitemptypasswords") and v == "yes":
+        xavf.append(p[0] + " " + p[1])
+    elif k == "maxauthtries" and int(v) > 3:
+        xavf.append(p[0] + " " + p[1])
+if xavf:
+    for x in xavf:
+        print("XAVF:", x)
+    print("Jami:", len(xavf))
+else:
+    print("Xavfsiz konfiguratsiya")
+  </script></div>
+
+  <div class="w-py" data-title="4. ~/.ssh/config taxallusini ochish" data-desc="1-qatorda taxallus, 2-qatorda n, keyin config faylining n ta qatori (chekinish bo‘lishi mumkin). «Host nom» blok boshlaydi; blok ichida HostName, Port, User bo‘lishi mumkin (kalit so‘z harfga sezgir emas). Taxallus uchun «ssh -p PORT USER@HOST» chiqaring: Port yo‘q bo‘lsa 22, HostName yo‘q bo‘lsa taxallusning o‘zi, User yo‘q bo‘lsa «ssh -p PORT HOST». Taxallus topilmasa — «Host topilmadi»." data-stdin="labvm\n8\nHost vps-bot\n    HostName 203.0.113.25\n    User bot\n\nHost labvm\n    HostName 127.0.0.1\n    Port 2222\n    User talaba">
+  <script type="text/plain" class="kod">
+alias = input().strip()
+n = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"labvm\n8\nHost vps-bot\n    HostName 203.0.113.25\n    User bot\n\nHost labvm\n    HostName 127.0.0.1\n    Port 2222\n    User talaba","out":"ssh -p 2222 talaba@127.0.0.1","nom":"labvm"},{"in":"vps-bot\n8\nHost vps-bot\n    HostName 203.0.113.25\n    User bot\n\nHost labvm\n    HostName 127.0.0.1\n    Port 2222\n    User talaba","out":"ssh -p 22 bot@203.0.113.25","nom":"port sukut bo‘yicha"},{"in":"github\n3\nHost github.com\n  User git\n  IdentityFile ~/.ssh/id_ed25519","out":"Host topilmadi","nom":"topilmadi"},{"in":"server1\n2\nhost server1\n  port 2200","out":"ssh -p 2200 server1","nom":"User va HostName yo‘q"}]</script>
+  <script type="text/plain" class="yechim">
+alias = input().strip()
+n = int(input())
+cfg = {}
+joriy = None
+for _ in range(n):
+    p = input().split()
+    if not p:
+        continue
+    k = p[0].lower()
+    if k == "host":
+        joriy = p[1]
+        cfg[joriy] = {}
+    elif joriy is not None:
+        cfg[joriy][k] = p[1]
+if alias not in cfg:
+    print("Host topilmadi")
+else:
+    c = cfg[alias]
+    host = c.get("hostname", alias)
+    port = c.get("port", "22")
+    user = c.get("user")
+    if user:
+        print(f"ssh -p {port} {user}@{host}")
+    else:
+        print(f"ssh -p {port} {host}")
+  </script></div>
+
+  <div class="w-py" data-title="5. ~/.ssh huquqlari tekshiruvchisi" data-desc="n, keyin n ta «yo‘l huquq» qatori (huquq — 3 ta sakkizlik raqam). Fayl nomi — yo‘lning oxirgi qismi. Qoidalar: nomi «.ssh» bo‘lsa faqat 700 to‘g‘ri (tavsiya 700); nomi «id_» bilan boshlanib «.pub» bilan tugamasa — shaxsiy kalit: guruh va boshqalar raqamlari 0 bo‘lishi shart (tavsiya 600); qolgan fayllar: guruh va boshqalarda yozish biti (2) bo‘lmasligi kerak (tavsiya 644). Har qator uchun «yo‘l: OK» yoki «yo‘l: XATO (tavsiya N)»." data-stdin="4\n~/.ssh 755\n~/.ssh/id_ed25519 644\n~/.ssh/id_ed25519.pub 644\n~/.ssh/authorized_keys 664">
+  <script type="text/plain" class="kod">
+n = int(input())
+for _ in range(n):
+    yol, huquq = input().split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"4\n~/.ssh 755\n~/.ssh/id_ed25519 644\n~/.ssh/id_ed25519.pub 644\n~/.ssh/authorized_keys 664","out":"~/.ssh: XATO (tavsiya 700)\n~/.ssh/id_ed25519: XATO (tavsiya 600)\n~/.ssh/id_ed25519.pub: OK\n~/.ssh/authorized_keys: XATO (tavsiya 644)","nom":"aralash"},{"in":"4\n/home/talaba/.ssh 700\n/home/talaba/.ssh/authorized_keys 600\n/home/talaba/.ssh/id_rsa 400\n/home/talaba/.ssh/config 644","out":"/home/talaba/.ssh: OK\n/home/talaba/.ssh/authorized_keys: OK\n/home/talaba/.ssh/id_rsa: OK\n/home/talaba/.ssh/config: OK","nom":"hammasi to‘g‘ri"},{"in":"3\n~/.ssh/id_ed25519 640\n~/.ssh/known_hosts 646\n~/.ssh 777","out":"~/.ssh/id_ed25519: XATO (tavsiya 600)\n~/.ssh/known_hosts: XATO (tavsiya 644)\n~/.ssh: XATO (tavsiya 700)","nom":"guruh o‘qiy oladi, boshqalar yoza oladi"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+for _ in range(n):
+    yol, huquq = input().split()
+    nom = yol.split("/")[-1]
+    g, o = int(huquq[1]), int(huquq[2])
+    if nom == ".ssh":
+        ok, tavsiya = huquq == "700", "700"
+    elif nom.startswith("id_") and not nom.endswith(".pub"):
+        ok, tavsiya = g == 0 and o == 0, "600"
+    else:
+        ok, tavsiya = not (g & 2) and not (o & 2), "644"
+    print(f"{yol}: OK" if ok else f"{yol}: XATO (tavsiya {tavsiya})")
+  </script></div>
+
+  <div class="w-py" data-title="6. auth.log: kimni bloklash kerak?" data-desc="1-qatorda chegara t, 2-qatorda n, keyin n ta jurnal qatori. «Failed password» bo‘lgan qatorlarda IP — «from» so‘zidan keyingi so‘z. Urinishlar soni t dan kam bo‘lmagan IP’larni «IP soni» ko‘rinishida, soni bo‘yicha kamayish, teng bo‘lsa IP bo‘yicha (satr sifatida) o‘sish tartibida chiqaring. Bunday IP bo‘lmasa — «Bloklanadigan IP yo‘q»." data-stdin="3\n6\nsshd[901]: Failed password for root from 203.0.113.5 port 52211 ssh2\nsshd[902]: Failed password for invalid user admin from 198.51.100.7 port 4000 ssh2\nsshd[903]: Failed password for root from 203.0.113.5 port 52212 ssh2\nsshd[904]: Accepted publickey for talaba from 192.168.56.1 port 50122 ssh2\nsshd[905]: Failed password for root from 203.0.113.5 port 52213 ssh2\nsshd[906]: Failed password for invalid user test from 198.51.100.7 port 4001 ssh2">
+  <script type="text/plain" class="kod">
+t = int(input())
+n = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\n6\nsshd[901]: Failed password for root from 203.0.113.5 port 52211 ssh2\nsshd[902]: Failed password for invalid user admin from 198.51.100.7 port 4000 ssh2\nsshd[903]: Failed password for root from 203.0.113.5 port 52212 ssh2\nsshd[904]: Accepted publickey for talaba from 192.168.56.1 port 50122 ssh2\nsshd[905]: Failed password for root from 203.0.113.5 port 52213 ssh2\nsshd[906]: Failed password for invalid user test from 198.51.100.7 port 4001 ssh2","out":"203.0.113.5 3","nom":"bitta hujumchi"},{"in":"2\n5\nFailed password for root from 10.0.0.9 port 1 ssh2\nFailed password for root from 10.0.0.2 port 2 ssh2\nFailed password for aziz from 10.0.0.9 port 3 ssh2\nFailed password for root from 10.0.0.2 port 4 ssh2\nAccepted password for aziz from 10.0.0.9 port 5 ssh2","out":"10.0.0.2 2\n10.0.0.9 2","nom":"teng soni — IP tartibida"},{"in":"5\n2\nFailed password for root from 10.1.1.1 port 1 ssh2\nAccepted publickey for bot from 10.1.1.2 port 2 ssh2","out":"Bloklanadigan IP yo‘q","nom":"chegaradan past"}]</script>
+  <script type="text/plain" class="yechim">
+t = int(input())
+n = int(input())
+sana = {}
+for _ in range(n):
+    s = input()
+    if "Failed password" in s:
+        p = s.split()
+        ip = p[p.index("from") + 1]
+        sana[ip] = sana.get(ip, 0) + 1
+blok = [(ip, c) for ip, c in sana.items() if c >= t]
+blok.sort(key=lambda x: (-x[1], x[0]))
+if blok:
+    for ip, c in blok:
+        print(ip, c)
+else:
+    print("Bloklanadigan IP yo‘q")
+  </script></div>
+
+  <div class="w-py" data-title="7. authorized_keys qatorlarini tekshirish" data-desc="n, keyin n ta qator. Qator bo‘sh joylar bo‘yicha bo‘linadi. 2 tadan kam maydon — «XATO: maydon yetarli emas»; 1-maydon ssh-ed25519, ssh-rsa yoki ecdsa-sha2-nistp256 bo‘lmasa — «XATO: noma’lum tur»; 2-maydon faqat A–Z, a–z, 0–9, +, /, = belgilaridan iborat, uzunligi kamida 20 va 4 ga karrali bo‘lmasa — «XATO: base64 noto‘g‘ri». Aks holda «OK (izoh: …)» (qolgan maydonlar bo‘sh joy bilan) yoki izoh yo‘q bo‘lsa «OK (izohsiz)». Har qator oldiga «tartib raqami: » qo‘ying." data-stdin="3\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g aziz@noutbuk\nssh-dss AAAAB3NzaC1kc3MAAACBAP1 eski\nssh-ed25519">
+  <script type="text/plain" class="kod">
+n = int(input())
+for i in range(1, n + 1):
+    p = input().split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g aziz@noutbuk\nssh-dss AAAAB3NzaC1kc3MAAACBAP1 eski\nssh-ed25519","out":"1: OK (izoh: aziz@noutbuk)\n2: XATO: noma’lum tur\n3: XATO: maydon yetarli emas","nom":"uch xil holat"},{"in":"3\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g\nssh-rsa AAAA$$$invalid!!key= talaba pc\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI talaba","out":"1: OK (izohsiz)\n2: XATO: base64 noto‘g‘ri\n3: XATO: base64 noto‘g‘ri","nom":"izohsiz va buzilgan base64"},{"in":"1\necdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAI GitHub Actions kaliti","out":"1: OK (izoh: GitHub Actions kaliti)","nom":"ko‘p so‘zli izoh"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+turlar = ("ssh-ed25519", "ssh-rsa", "ecdsa-sha2-nistp256")
+belgilar = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=")
+for i in range(1, n + 1):
+    p = input().split()
+    if len(p) < 2:
+        print(f"{i}: XATO: maydon yetarli emas")
+    elif p[0] not in turlar:
+        print(f"{i}: XATO: noma’lum tur")
+    elif not set(p[1]) <= belgilar or len(p[1]) < 20 or len(p[1]) % 4 != 0:
+        print(f"{i}: XATO: base64 noto‘g‘ri")
+    elif len(p) > 2:
+        print(f"{i}: OK (izoh: {' '.join(p[2:])})")
+    else:
+        print(f"{i}: OK (izohsiz)")
+  </script></div>
+
+  <div class="w-py" data-title="8. scp buyrug‘ini yig‘ish" data-desc="6 qator: yo‘nalish («yukla» — mahalliydan serverga, «ol» — serverdan mahalliyga), mahalliy yo‘l, foydalanuvchi, host, port, serverdagi yo‘l. Buyruq: scp, port 22 bo‘lmasa «-P port», manba «/» bilan tugasa «-r», keyin manba va manzil. Server tomoni «user@host:yo‘l» ko‘rinishida." data-stdin="yukla\n./sayt/\ntalaba\n127.0.0.1\n2222\n/var/www/">
+  <script type="text/plain" class="kod">
+yonalish = input()
+mahalliy = input()
+user = input()
+host = input()
+port = input()
+uzoq = input()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"yukla\n./sayt/\ntalaba\n127.0.0.1\n2222\n/var/www/","out":"scp -P 2222 -r ./sayt/ talaba@127.0.0.1:/var/www/","nom":"katalogni yuklash"},{"in":"ol\n.\nbot\n203.0.113.25\n22\n/home/bot/bot.log","out":"scp bot@203.0.113.25:/home/bot/bot.log .","nom":"jurnalni olish"},{"in":"yukla\nhisobot.pdf\naziz\n192.168.56.10\n22\n~/","out":"scp hisobot.pdf aziz@192.168.56.10:~/","nom":"oddiy fayl"},{"in":"ol\n./zaxira\nadmin\n10.0.0.5\n2200\n/etc/nginx/","out":"scp -P 2200 -r admin@10.0.0.5:/etc/nginx/ ./zaxira","nom":"serverdan katalog"}]</script>
+  <script type="text/plain" class="yechim">
+yonalish = input()
+mahalliy = input()
+user = input()
+host = input()
+port = input()
+uzoq = input()
+masofa = f"{user}@{host}:{uzoq}"
+if yonalish == "yukla":
+    manba, manzil = mahalliy, masofa
+else:
+    manba, manzil = masofa, mahalliy
+qism = ["scp"]
+if port != "22":
+    qism += ["-P", port]
+if manba.endswith("/"):
+    qism.append("-r")
+qism += [manba, manzil]
+print(" ".join(qism))
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td>Yagona sessiyada <code>PasswordAuthentication no</code> qilib, kalitni tekshirmasdan restart</td><td>Serverga kirish yo‘qoladi — faqat konsol (VM oynasi, VPS paneli) orqali tuzatish mumkin</td><td>Avval kalit bilan kirishni sinang; ikkinchi sessiya ochiq tursin</td></tr>
+    <tr><td><code>sudo systemctl restart sshd</code> (Ubuntu’da)</td><td>Ba’zi versiyalarda «Unit sshd.service not found»</td><td>Ubuntu/Debian: <code>ssh</code>; RHEL va Windows: <code>sshd</code></td></tr>
+    <tr><td><code>sshd -t</code> qilmasdan restart</td><td>Bitta harf xatosi — xizmat ishga tushmaydi, yangi ulanishlar bo‘lmaydi</td><td><code>sudo sshd -t</code> → bo‘sh chiqish → keyin restart</td></tr>
+    <tr><td>Shaxsiy kalitni serverga yoki chatga yuborish</td><td>Kalit egasi siz emas, uni olgan har kim bo‘lib qoladi</td><td>Faqat <code>.pub</code> yuboriladi; shaxsiy kalitga passphrase qo‘ying</td></tr>
+    <tr><td><code>chmod 777 ~/.ssh</code> yoki <code>644 id_ed25519</code></td><td>sshd kalitni rad etadi; mijoz «UNPROTECTED PRIVATE KEY FILE!» deydi</td><td><code>~/.ssh</code> 700, shaxsiy kalit 600, <code>authorized_keys</code> 600</td></tr>
+    <tr><td>Host kaliti ogohlantirishiga o‘ylamasdan <code>yes</code> yoki known_hosts’ni butunlay o‘chirish</td><td>MITM hujumiga eshik ochiladi</td><td>Barmoq izini serverdagi <code>ssh-keygen -lf</code> bilan solishtiring; eski yozuvni <code>ssh-keygen -R host</code> bilan o‘chiring</td></tr>
+    <tr><td>sshd_config oxiriga qator qo‘shib, yuqoridagini qoldirish</td><td>Birinchi uchragan qiymat ishlaydi — o‘zgarish ta’sir qilmaydi (bulut tasvirlarida <code>sshd_config.d/50-cloud-init.conf</code> ham <code>PasswordAuthentication yes</code> qo‘yishi mumkin)</td><td>Mavjud qatorni tahrirlang; <code>sudo sshd -T</code> bilan haqiqiy qiymatni tekshiring</td></tr>
+    <tr><td>Ubuntu 22.10+ da faqat <code>Port</code> ni o‘zgartirib, <code>restart ssh</code></td><td>SSH soket faollashtirish (ssh.socket) tufayli eski port tinglanaverishi mumkin</td><td><code>sudo systemctl daemon-reload</code> va <code>sudo systemctl restart ssh.socket</code>; ufw’da yangi portni oching</td></tr>
+  </tbody></table></div>
+  <div class="w-py" data-bug data-title="Bug hunt: ssh buyrug‘i generatori" data-desc="Dastur foydalanuvchi, host va portni o‘qib, ulanish buyrug‘ini chiqarishi kerak: port 22 bo‘lsa «ssh user@host», aks holda «ssh -p PORT user@host». Dasturda 3 ta xato bor." data-stdin="aziz\n192.168.56.10\n2222">
+  <script type="text/plain" class="kod">
+user = input()
+host = input()
+port = input()
+if port != 22:
+    print("ssh -P " + port + " " + host + "@" + user)
+else:
+    print("ssh " + user + "@" + host)
+  </script>
+  <script type="application/json" class="testlar">[{"in":"aziz\n192.168.56.10\n2222","out":"ssh -p 2222 aziz@192.168.56.10","nom":"2222-port"},{"in":"bot\n203.0.113.25\n22","out":"ssh bot@203.0.113.25","nom":"standart port"},{"in":"talaba\nlab.adu.uz\n2200","out":"ssh -p 2200 talaba@lab.adu.uz","nom":"domen nomi"}]</script>
+  <script type="text/plain" class="yechim">
+user = input()
+host = input()
+port = input()
+if port != "22":
+    print("ssh -p " + port + " " + user + "@" + host)
+else:
+    print("ssh " + user + "@" + host)
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: sshd hakami</h3>
+    <p>Siz sshd’ning qaror qabul qiluvchi qismini yozasiz. Kirish: 1-qatorda n, keyin n ta konfiguratsiya qatori («KalitSo‘z qiymat», izoh va bo‘sh qatorlar bo‘lishi mumkin; har kalit so‘z uchun <b>birinchi</b> uchragan qiymat ishlaydi); keyin m va m ta urinish: <code>foydalanuvchi usul port</code>, usul — <code>password</code> yoki <code>publickey</code>. Sukut bo‘yicha: Port 22, PermitRootLogin prohibit-password, PasswordAuthentication yes, PubkeyAuthentication yes, AllowUsers — cheklovsiz. <span class="xp">+60 XP</span></p>
+    <p>Har urinish uchun tekshiruv tartibi va javoblar:</p>
+    <ol class="num-list">
+      <li>port Port’ga teng emas → <code>RAD: port yopiq</code></li>
+      <li>AllowUsers berilgan va foydalanuvchi ro‘yxatda yo‘q → <code>RAD: AllowUsers ro‘yxatida yo‘q</code></li>
+      <li>foydalanuvchi root: PermitRootLogin no → <code>RAD: root kirishi taqiqlangan</code>; prohibit-password va usul password → <code>RAD: root uchun parol taqiqlangan</code></li>
+      <li>usul password va PasswordAuthentication no → <code>RAD: parol bilan kirish o‘chirilgan</code></li>
+      <li>usul publickey va PubkeyAuthentication no → <code>RAD: kalit bilan kirish o‘chirilgan</code></li>
+      <li>aks holda → <code>RUXSAT</code></li>
+    </ol>
+    <p>Har javob oldidan <code>foydalanuvchi: </code> yozing. Kalit so‘zlar va qiymatlar harfga sezgir emas (AllowUsers ro‘yxatidagi nomlar bundan mustasno), AllowUsers’da bir nechta nom bo‘sh joy bilan.</p>
+    <div class="w-py" data-title="sshd hakami" data-rows="22" data-stdin="6\n# mustahkamlangan server\nPort 2222\nPermitRootLogin no\nPasswordAuthentication no\nAllowUsers talaba bot\nPasswordAuthentication yes\n5\ntalaba publickey 2222\ntalaba password 2222\nroot publickey 2222\naziz publickey 2222\nbot publickey 22">
+    <script type="text/plain" class="kod">
+n = int(input())
+sozlama = {}
+for _ in range(n):
+    qator = input().strip()
+    # konfiguratsiyani o‘qing (birinchi qiymat ustun!)
+
+m = int(input())
+for _ in range(m):
+    user, usul, port = input().split()
+    # hakam qarorini chiqaring
+    </script>
+    <script type="application/json" class="testlar">[{"in":"6\n# mustahkamlangan server\nPort 2222\nPermitRootLogin no\nPasswordAuthentication no\nAllowUsers talaba bot\nPasswordAuthentication yes\n5\ntalaba publickey 2222\ntalaba password 2222\nroot publickey 2222\naziz publickey 2222\nbot publickey 22","out":"talaba: RUXSAT\ntalaba: RAD: parol bilan kirish o‘chirilgan\nroot: RAD: AllowUsers ro‘yxatida yo‘q\naziz: RAD: AllowUsers ro‘yxatida yo‘q\nbot: RAD: port yopiq","nom":"mustahkamlangan server"},{"in":"0\n4\nroot password 22\nroot publickey 22\naziz password 22\naziz publickey 2222","out":"root: RAD: root uchun parol taqiqlangan\nroot: RUXSAT\naziz: RUXSAT\naziz: RAD: port yopiq","nom":"sukut sozlamalar"},{"in":"3\npermitrootlogin NO\nPUBKEYAUTHENTICATION no\n\n3\nroot password 22\nali publickey 22\nali password 22","out":"root: RAD: root kirishi taqiqlangan\nali: RAD: kalit bilan kirish o‘chirilgan\nali: RUXSAT","nom":"katta harflar"},{"in":"2\nPermitRootLogin yes\nAllowUsers root\n2\nroot password 22\nadmin password 22","out":"root: RUXSAT\nadmin: RAD: AllowUsers ro‘yxatida yo‘q","nom":"root ruxsat etilgan"}]</script>
+    <script type="text/plain" class="yechim">
+n = int(input())
+sozlama = {}
+allow = None
+for _ in range(n):
+    qator = input().strip()
+    if not qator or qator.startswith("#"):
+        continue
+    p = qator.split()
+    k = p[0].lower()
+    if k == "allowusers":
+        if allow is None:
+            allow = p[1:]
+    elif k not in sozlama:
+        sozlama[k] = p[1].lower()
+port0 = sozlama.get("port", "22")
+prl = sozlama.get("permitrootlogin", "prohibit-password")
+pa = sozlama.get("passwordauthentication", "yes")
+pk = sozlama.get("pubkeyauthentication", "yes")
+m = int(input())
+for _ in range(m):
+    user, usul, port = input().split()
+    if port != port0:
+        q = "RAD: port yopiq"
+    elif allow is not None and user not in allow:
+        q = "RAD: AllowUsers ro‘yxatida yo‘q"
+    elif user == "root" and prl == "no":
+        q = "RAD: root kirishi taqiqlangan"
+    elif user == "root" and prl == "prohibit-password" and usul == "password":
+        q = "RAD: root uchun parol taqiqlangan"
+    elif usul == "password" and pa == "no":
+        q = "RAD: parol bilan kirish o‘chirilgan"
+    elif usul == "publickey" and pk == "no":
+        q = "RAD: kalit bilan kirish o‘chirilgan"
+    else:
+        q = "RUXSAT"
+    print(f"{user}: {q}")
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"Kalit bilan kirishda tarmoq orqali nima uzatiladi?","o":["Ochiq kalit va sessiya identifikatori ustidan qo‘yilgan imzo","Shaxsiy kalit (shifrlangan holda)","Passphrase","authorized_keys fayli"],"a":0,"e":"Shaxsiy kalit va passphrase hech qachon kompyuterdan chiqmaydi. Server faqat imzoni ochiq kalit bilan tekshiradi."},
+   {"q":"Ubuntu serverda sshd_config o‘zgartirilgach, eng to‘g‘ri ketma-ketlik qaysi?","o":["sudo sshd -t → sudo systemctl restart ssh → yangi oynada sinash","sudo reboot","sudo systemctl restart ssh → keyin sshd -t","sudo systemctl stop ssh → konfiguratsiyani o‘chirish"],"a":0,"e":"Avval sintaksis tekshiriladi, keyin qayta ishga tushiriladi; eski sessiya yopilmaydi, yangi sessiya bilan sinaladi."},
+   {"q":"Mijoz «WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!» dedi. Birinchi qadam nima?","o":["Server administratori bilan barmoq izini tekshirish (server qayta o‘rnatilganmi?)","Darhol known_hosts faylini o‘chirib, yes deyish","StrictHostKeyChecking no qilib qo‘yish","Parolni o‘zgartirish"],"a":0,"e":"Bu MITM hujumi belgisi bo‘lishi mumkin. Sabab aniqlangandan keyingina eski yozuv ssh-keygen -R bilan o‘chiriladi."},
+   {"q":"Windows PowerShell’da serverning 2222-portiga fayl yuborish buyrug‘i qaysi?","o":["scp -P 2222 hisobot.pdf talaba@192.168.56.10:~/","scp -p 2222 hisobot.pdf talaba@192.168.56.10:~/","ssh -P 2222 hisobot.pdf talaba@192.168.56.10","scp hisobot.pdf talaba@192.168.56.10:2222"],"a":0,"e":"scp’da port — katta -P. Kichik -p fayl vaqtlarini saqlaydi; «host:2222» esa 2222 nomli yo‘l bo‘lib qoladi."},
+   {"q":"PuTTYgen’da yaratilgan kalit qaysi formatda saqlanadi va ochiq kalit serverning qaysi fayliga qo‘yiladi?","o":[".ppk; ~/.ssh/authorized_keys","OpenSSH; ~/.ssh/known_hosts",".pem; /etc/ssh/sshd_config",".ppk; /etc/passwd"],"a":0,"e":"PuTTY shaxsiy kalitni .ppk formatida saqlaydi; «Public key for pasting into OpenSSH authorized_keys file» maydonidagi qator serverdagi authorized_keys’ga qo‘yiladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>SSH nima va u Telnet’dan qanday farq qiladi?</summary><p>SSH — tarmoq orqali boshqa kompyuterda xavfsiz buyruq bajarish va fayl uzatish protokoli (TCP 22). Telnet (TCP 23) hech narsani shifrlamaydi, SSH esa butun seansni, jumladan parolni shifrlaydi va serverning haqiqiyligini host kaliti orqali tekshiradi.</p></details>
+    <details class="qa"><summary>Ubuntu’da SSH serverini qanday o‘rnatib, avtoyuklashga qo‘yasiz?</summary><p><code>sudo apt install openssh-server</code>, <code>sudo systemctl enable --now ssh</code>, holat: <code>systemctl status ssh</code>; ufw yoqilgan bo‘lsa <code>sudo ufw allow OpenSSH</code>.</p></details>
+    <details class="qa"><summary>Windows’da OpenSSH Server qanday yoqiladi?</summary><p>«Ixtiyoriy komponentlar»dan yoki <code>Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0</code>; keyin <code>Start-Service sshd</code> va <code>Set-Service -Name sshd -StartupType 'Automatic'</code>. Konfiguratsiya — <code>C:\ProgramData\ssh\sshd_config</code>.</p></details>
+    <details class="qa"><summary>known_hosts nima uchun kerak?</summary><p>Avval ulangan serverlarning host kalitlarini saqlaydi. Keyingi ulanishlarda kalit solishtiriladi; farq bo‘lsa, SSH MITM ehtimolidan ogohlantirib, ulanishni to‘xtatadi.</p></details>
+    <details class="qa"><summary>Kalit asosidagi autentifikatsiya qanday ishlaydi?</summary><p>Mijozda kalit jufti bor; ochiq kalit serverdagi <code>authorized_keys</code>’da. Ulanishda mijoz shaxsiy kalit bilan sessiyaga xos ma’lumotni imzolaydi, server imzoni ochiq kalit bilan tekshiradi. Sir tarmoqqa chiqmaydi va har sessiyada imzo yangi bo‘ladi.</p></details>
+    <details class="qa"><summary>~/.ssh katalogi va fayllari qanday huquqlarga ega bo‘lishi kerak va nega?</summary><p><code>~/.ssh</code> — 700, shaxsiy kalit va <code>authorized_keys</code> — 600, <code>.pub</code> — 644. Aks holda boshqa foydalanuvchi kalit qo‘shishi yoki o‘g‘irlashi mumkin, shuning uchun sshd (StrictModes) va ssh mijozi keng huquqli fayllarni rad etadi.</p></details>
+    <details class="qa"><summary>sshd_config’dagi qaysi sozlamalar xavfsizlikni oshiradi?</summary><p><code>PermitRootLogin no</code>, <code>PasswordAuthentication no</code>, <code>PubkeyAuthentication yes</code>, <code>PermitEmptyPasswords no</code>, <code>MaxAuthTries 3</code>, <code>AllowUsers</code>; ixtiyoriy — nostandart <code>Port</code>, fail2ban.</p></details>
+    <details class="qa"><summary>Nega konfiguratsiyani o‘zgartirishda ikkinchi sessiyani ochiq qoldirish kerak?</summary><p>Restartda mavjud sessiyalar uzilmaydi. Yangi sozlama kirishni bloklab qo‘ysa, ochiq sessiya orqali xatoni tuzatish mumkin; aks holda serverga faqat fizik/konsol orqali kirish qoladi.</p></details>
+    <details class="qa"><summary>scp, sftp va <code>ssh -L</code> nima uchun ishlatiladi?</summary><p><code>scp</code> — bir buyruq bilan fayl/katalog nusxalash; <code>sftp</code> — interaktiv fayl almashinuvi; <code>ssh -L 8080:localhost:80 server</code> — serverdagi portni shifrlangan tunnel orqali mahalliy portga yo‘naltirish.</p></details>
+    <details class="qa"><summary>SSH’ga hujum qilinayotganini qanday aniqlaysiz?</summary><p><code>/var/log/auth.log</code> yoki <code>journalctl -u ssh</code>’dagi ko‘p sonli «Failed password» / «Invalid user» yozuvlari. Avtomatik himoya — fail2ban (IP’ni vaqtincha bloklash).</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Xavfsizlik va ruxsatlar»</b> (6 soat). Variantingiz bo‘yicha SSH stendini sozlang, har bir qadamni ekran rasmi bilan hujjatlashtiring va qisqa xavfsizlik hisobotini yozing: qaysi xavf, qaysi sozlama bilan, qanday tekshirib yopildi.</p>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Ubuntu VM: SSH’ni 2222-portga o‘tkazing (ufw va socket faollashtirishni hisobga oling), Windows’dan ~/.ssh/config taxallusi orqali ulaning.",
+   "Ikki foydalanuvchi (admin, talaba) yarating; AllowUsers bilan faqat admin kira oladigan qiling va talaba rad etilganini auth.log’dan isbotlang.",
+   "PuTTYgen’da Ed25519 kalit yarating, Pageant orqali parolsiz kiring; .ppk va OpenSSH formatlari farqini tushuntiring.",
+   "Windows 11’da OpenSSH Server’ni yoqing, Ubuntu VM’dan Windows’ga ulaning; Windows’dagi administrators_authorized_keys faylining vazifasini aniqlang.",
+   "fail2ban o‘rnating, sshd jail’i uchun maxretry = 3, bantime = 10m qiling; boshqa VM’dan noto‘g‘ri parol bilan urinib, bloklanishni ko‘rsating.",
+   "Parol bilan kirishni o‘chiring, lekin bitta xizmat foydalanuvchisi (backup) uchun «Match User» bloki bilan faqat ma’lum IP’dan kirishga ruxsat bering.",
+   "scp va sftp bilan 3 ta fayl va bitta katalogni ikki tomonga uzating; rsync -e ssh bilan farqini solishtiring.",
+   "VM’da nginx o‘rnating, 80-portni tashqariga ochmasdan ssh -L tunnel orqali brauzerda oching.",
+   "Ikki kalit (ish va shaxsiy) yarating; ~/.ssh/config’da har bir host uchun alohida IdentityFile ko‘rsating va GitHub’ga SSH orqali ulanishni sinang (ssh -T git@github.com).",
+   "Serverning host kalitlarini qayta yarating, mijozdagi ogohlantirishni oling va xavfsiz tuzatish tartibini (fingerprint tekshiruvi, ssh-keygen -R) hujjatlashtiring.",
+   "auth.log’dan oxirgi 100 qatorni olib, mustaqil topshiriq 6 dagi skript bilan tahlil qiling; eng faol 3 ta IP va urinilgan foydalanuvchi nomlarini jadvalga yozing.",
+   "ssh-agent’ni ishga tushirib, passphrase’li kalitni qo‘shing; ssh -A (agent forwarding) qachon xavfli ekanini misol bilan tushuntiring."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Variant talabi to‘liq bajarilgan va ishlashi ekran rasmlari bilan isbotlangan</td><td>2</td></tr>
+    <tr><td>Konfiguratsiya o‘zgarishlari <code>sshd -t</code> / <code>sshd -T</code> bilan tekshirilgan, kirish yo‘qolmagan</td><td>1</td></tr>
+    <tr><td>Fayl huquqlari va kalitlar xavfsiz (700/600, passphrase)</td><td>1</td></tr>
+    <tr><td>Xavfsizlik hisoboti: xavf → chora → tekshiruv natijasi</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>SSH</b>TCP 22 dagi shifrlangan masofaviy terminal, fayl uzatish va tunnel; Telnet’ning xavfsiz o‘rinbosari.</div>
+    <div><b>Server</b>Ubuntu: openssh-server, xizmat <code>ssh</code>; Windows: OpenSSH Server, xizmat <code>sshd</code>.</div>
+    <div><b>Ketma-ketlik</b>TCP → versiya → KEXINIT → ECDH → host kaliti tekshiruvi → NEWKEYS → autentifikatsiya → kanal.</div>
+    <div><b>known_hosts</b>Server pasporti. Barmoq izi o‘zgarsa — to‘xtang va tekshiring.</div>
+    <div><b>Kalit jufti</b>ssh-keygen -t ed25519; .pub → authorized_keys; shaxsiy kalit 600 va passphrase bilan.</div>
+    <div><b>Mustahkamlash</b>PermitRootLogin no, PasswordAuthentication no, MaxAuthTries, AllowUsers; sshd -t → restart; ikkinchi sessiya ochiq.</div>
+    <div><b>Qulayliklar</b>~/.ssh/config taxalluslari, scp -P, sftp, ssh -L; Windows’da PuTTY/PuTTYgen/Pageant ham bor.</div>
+    <div><b>Kuzatuv</b>auth.log va journalctl -u ssh; avtomatik himoya — fail2ban.</div>
+  </div>
+</section>

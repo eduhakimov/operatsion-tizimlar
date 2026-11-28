@@ -1,0 +1,775 @@
+<!--meta
+{
+  "lead": "Yangi 64 GB fleshka yoki qo‘shimcha disk sotib oldingiz — kompyuter uni ko‘radi, lekin «Bu diskni ishlatishdan oldin formatlang» deydi. Bugun diskka «xarita» chizamiz: <b>bo‘lim jadvalini</b> (MBR yoki GPT) tanlaymiz, <b>bo‘limlar</b> yaratamiz, ularni <b>NTFS, ext4, FAT32</b> fayl tizimlarida formatlaymiz, Windows’da harf beramiz va Linux’da ulaymiz (mount). Hammasini avval xavfsiz simulyatorda, keyin virtual mashinada bajarasiz.",
+  "goals": [
+    "MBR va GPT bo‘lim jadvallarining tuzilishi, cheklovlari va qachon qaysi biri tanlanishini tushuntira olasiz",
+    "Windows’da diskpart va «Disklarni boshqarish» (diskmgmt.msc) yordamida bo‘lim yaratib, formatlab, harf bera olasiz",
+    "Linux’da lsblk, fdisk, parted, mkfs.*, mount, blkid, df buyruqlari bilan bo‘lim va fayl tizimini boshqara olasiz",
+    "/etc/fstab ga UUID orqali to‘g‘ri qator yozib, bo‘limni avtomatik ulanadigan qila olasiz",
+    "chkdsk, fsck/e2fsck bilan fayl tizimini tekshira olasiz va qachon ishlatish xavfli ekanini bilasiz",
+    "sektor, MiB/GiB va GB hisob-kitoblarini (tekislash, haqiqiy hajm) Python’da bajara olasiz"
+  ],
+  "z": "Diskka xarita chizamiz",
+  "pyto": "Shahar qoidasi: yangi mahalla qurishdan oldin <b>yer xaritasi</b> (bo‘lim jadvali) chiziladi, keyin <b>uchastkalar</b> (bo‘limlar) ajratiladi, so‘ng har uchastkada <b>ko‘cha tizimi</b> (fayl tizimi) quriladi. Tartibni almashtirmang! Va eng muhimi: mashq faqat virtual diskda — tizim diskingizda emas."
+}
+-->
+<div class="hook"><b class="q">Nega 64 GB fleshka kompyuterda «59,6 GB» bo‘lib ko‘rinadi va 5 GB lik kinoni sig‘dirmaydi?</b><p>Do‘konda fleshkani «64 GB» deb sotishdi. Kompyuterga ulasangiz — 59,6 GB. Unga 5 GB lik film yozmoqchi bo‘lsangiz: «Fayl manzil fayl tizimi uchun juda katta». Aldashdimi? Yo‘q! Birinchi sir — ishlab chiqaruvchi <b>1 GB = 10⁹ bayt</b> deb hisoblaydi, Windows esa <b>1 GiB = 2³⁰ bayt</b> bilan. Ikkinchi sir — fleshka <b>FAT32</b> da formatlangan, u esa 4 GiB dan katta faylni saqlay olmaydi. Bugungi laboratoriyada shunday «sirlar»ni o‘zingiz yechasiz va diskni kerakli ko‘rinishga o‘zingiz keltirasiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <p class="lead-p">Kartani bosishdan oldin ta’rifni o‘zingiz eslab ko‘ring.</p>
+  <div class="w-flip" data-title="8 ta atama"><script type="application/json">
+  [
+   {"t":"Bo‘lim (partition)","d":"Fizik diskning mantiqiy ajratilgan qismi. Har bir bo‘lim alohida «disk» kabi ishlaydi: o‘z fayl tizimi, harfi (C:, D:) yoki ulanish nuqtasi (/, /home) bo‘ladi."},
+   {"t":"Bo‘lim jadvali (partition table)","d":"Disk boshidagi «xarita»: qaysi bo‘lim qayerdan boshlanib, qayerda tugashini yozadi. Ikki asosiy turi — MBR va GPT."},
+   {"t":"MBR (Master Boot Record)","d":"Diskning 0-sektoridagi 512 baytlik eski jadval: 4 tagacha asosiy bo‘lim, 512 baytli sektorda 2 TiB gacha disk."},
+   {"t":"GPT (GUID Partition Table)","d":"UEFI standartining zamonaviy jadvali: 64 bitli manzillar, odatda 128 tagacha bo‘lim, jadvalning zaxira nusxasi va CRC32 nazorat yig‘indisi."},
+   {"t":"Formatlash (format, mkfs)","d":"Bo‘limda fayl tizimi tuzilmalarini (superblok, FAT, MFT, inode jadvali) yaratish. «Tez formatlash» faqat tuzilmalarni yozadi, ma’lumotni o‘chirib yozmaydi."},
+   {"t":"Ulash (mount)","d":"Linux’da bo‘limdagi fayl tizimini katalog daraxtining biror papkasiga (ulanish nuqtasiga) bog‘lash: <code>mount /dev/sdb2 /data</code>."},
+   {"t":"UUID","d":"Fayl tizimiga formatlashda beriladigan noyob identifikator. /etc/fstab da qurilma nomi (/dev/sdb2) o‘rniga UUID yozish ishonchliroq — disk nomlari o‘zgarishi mumkin."},
+   {"t":"Sektor va tekislash (alignment)","d":"Sektor — diskning eng kichik manzillanadigan bloki (512 yoki 4096 bayt). Bo‘limlar 1 MiB (2048 × 512 bayt) chegarasidan boshlansa, SSD va 4K disklar tez ishlaydi."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ish tartibi" data-sub="Laboratoriya">
+  <h2>Laboratoriya ishi tartibi</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Ish maqsadi</h4><p style="margin:0">Disk bo‘lim jadvallari (MBR, GPT) va fayl tizimlari (NTFS, FAT32, exFAT, ext4) bilan amaliy ishlash: Windows va Linux vositalarida bo‘lim yaratish, formatlash, harf berish va ulash, /etc/fstab orqali avtomatik ulash, fayl tizimini tekshirish hamda disk hajmiga oid hisob-kitoblarni bajarish ko‘nikmasini hosil qilish.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">Kompyuter; <b>VirtualBox</b> (yoki VMware/Hyper-V) da Windows 10/11 va Ubuntu 22.04/24.04 virtual mashinalari; har bir VM’ga <b>qo‘shimcha 8–16 GB virtual disk</b> (VDI) ulanadi. Windows: <code>diskmgmt.msc</code>, <code>diskpart</code>, <code>chkdsk</code>, <code>fsutil</code>. Linux: <code>util-linux</code>, <code>parted</code>, <code>e2fsprogs</code>, <code>dosfstools</code>, <code>ntfs-3g</code>. Shu sahifadagi simulyator va Python vidjetlari.</p></div>
+  </div>
+  <div class="callout bad"><span class="ct">:ik-ogoh: Xavfsizlik qoidasi</span><p>Bo‘limlar bilan ishlaydigan buyruqlar (<code>clean</code>, <code>delete partition</code>, <code>mklabel</code>, <code>mkfs</code>) ma’lumotni <b>ogohlantirishsiz va qaytarib bo‘lmas</b> darajada o‘chiradi. Mashqni faqat virtual mashinadagi <b>qo‘shimcha bo‘sh diskda</b> bajaring. <code>select disk</code> dan keyin har doim <code>list disk</code> / <code>detail disk</code> bilan to‘g‘ri disk tanlanganini tekshiring — haqiqiy hayotda eng qimmat xato aynan shu yerda bo‘ladi.</p></div>
+  <h3>Bajarish tartibi</h3>
+  <ol class="num-list">
+    <li>Nazariy eslatmani o‘qing va MBR/GPT taqqoslash jadvalini daftaringizga ko‘chiring.</li>
+    <li>Shu sahifadagi <b>disk simulyatori</b>da 4 ta missiyani bajaring (xavfsiz mashq).</li>
+    <li>VirtualBox’da Windows VM’ga 16 GB disk qo‘shing va 1-namunani <code>diskpart</code> bilan bajaring; natijani «Disklarni boshqarish» oynasida tekshiring.</li>
+    <li>Ubuntu VM’ga 16 GB disk qo‘shing va 2-namunani (<code>parted</code>, <code>mkfs</code>, <code>mount</code>) bajaring.</li>
+    <li>3-namuna: /etc/fstab ga UUID bilan qator yozing, <code>sudo mount -a</code> bilan sinang va VM’ni qayta yuklab tekshiring.</li>
+    <li>4-namuna: <code>chkdsk</code> va <code>e2fsck</code> bilan fayl tizimlarini tekshiring.</li>
+    <li>Sinov ishlari, 7 ta mustaqil topshiriq va boss level’ni bajaring; hisobotni Discord’dagi dars postiga yuboring.</li>
+  </ol>
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Titul, ish maqsadi, VM va virtual disklar konfiguratsiyasi (hajmi, turi)</li>
+    <li data-pts="1">MBR va GPT taqqoslash jadvali va «qaysi biri qachon» bo‘yicha 3 gaplik xulosa</li>
+    <li data-pts="2">diskpart seansi: barcha buyruqlar va natija (ekran rasmi) + «Disklarni boshqarish» oynasi rasmi</li>
+    <li data-pts="2">Linux seansi: <code>lsblk -f</code>, <code>parted print</code>, <code>blkid</code>, <code>df -h</code> natijalari</li>
+    <li data-pts="1">/etc/fstab qatori, <code>mount -a</code> natijasi va qayta yuklashdan keyingi <code>df -h</code></li>
+    <li data-pts="1">chkdsk va e2fsck natijalari, ularning izohi</li>
+    <li data-pts="2">Mustaqil topshiriqlar (Python kodi va chiqishi) hamda boss level rejasi</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <p class="lead-p">Diskdan foydalanish uch qavatli «shahar qurilishi»ga o‘xshaydi: <b>bo‘lim jadvali</b> (yer xaritasi) → <b>bo‘limlar</b> (uchastkalar) → <b>fayl tizimi</b> (har uchastkadagi ko‘cha va uy raqamlari). Fayl tizimlari nazariyasi 9-ma’ruzada batafsil, bu yerda — faqat amaliyot uchun kerakli minimum.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 700 230" role="img" aria-label="MBR va GPT disk tuzilishi">
+      <g font-family="Ubuntu Mono, Consolas, monospace" font-size="13">
+        <text x="10" y="22" fill="#EA580C" font-weight="700">MBR disk</text>
+        <rect x="10" y="32" width="70" height="46" fill="#FDBA74" stroke="#9A3412"/><text x="45" y="52" text-anchor="middle" fill="#431407">MBR</text><text x="45" y="68" text-anchor="middle" fill="#431407" font-size="11">LBA 0</text>
+        <rect x="80" y="32" width="190" height="46" fill="#93C5FD" stroke="#1E3A8A"/><text x="175" y="60" text-anchor="middle" fill="#0B1E4A">1-asosiy (NTFS)</text>
+        <rect x="270" y="32" width="150" height="46" fill="#86EFAC" stroke="#14532D"/><text x="345" y="60" text-anchor="middle" fill="#052E16">2-asosiy (ext4)</text>
+        <rect x="420" y="32" width="270" height="46" fill="#E9D5FF" stroke="#581C87"/><text x="555" y="50" text-anchor="middle" fill="#3B0764">kengaytirilgan (extended)</text><text x="555" y="68" text-anchor="middle" fill="#3B0764" font-size="11">ichida mantiqiy bo‘limlar: 5, 6, 7…</text>
+        <text x="10" y="98" fill="#64748B" font-size="12">446 B yuklovchi kod + 4 × 16 B yozuv + 55AA imzo = 512 B · maksimal 2 TiB (32 bitli LBA × 512 B)</text>
+        <text x="10" y="134" fill="#16A34A" font-weight="700">GPT disk</text>
+        <rect x="10" y="144" width="56" height="46" fill="#FDBA74" stroke="#9A3412"/><text x="38" y="164" text-anchor="middle" fill="#431407" font-size="11">himoya</text><text x="38" y="178" text-anchor="middle" fill="#431407" font-size="11">MBR</text>
+        <rect x="66" y="144" width="70" height="46" fill="#FDE68A" stroke="#854D0E"/><text x="101" y="164" text-anchor="middle" fill="#422006" font-size="11">sarlavha</text><text x="101" y="178" text-anchor="middle" fill="#422006" font-size="11">+128 yozuv</text>
+        <rect x="136" y="144" width="110" height="46" fill="#93C5FD" stroke="#1E3A8A"/><text x="191" y="171" text-anchor="middle" fill="#0B1E4A">1 (EFI)</text>
+        <rect x="246" y="144" width="150" height="46" fill="#93C5FD" stroke="#1E3A8A"/><text x="321" y="171" text-anchor="middle" fill="#0B1E4A">2 (NTFS)</text>
+        <rect x="396" y="144" width="150" height="46" fill="#86EFAC" stroke="#14532D"/><text x="471" y="171" text-anchor="middle" fill="#052E16">3 (ext4)</text>
+        <rect x="546" y="144" width="74" height="46" fill="#E2E8F0" stroke="#475569"/><text x="583" y="171" text-anchor="middle" fill="#334155">… 128</text>
+        <rect x="620" y="144" width="70" height="46" fill="#FDE68A" stroke="#854D0E"/><text x="655" y="164" text-anchor="middle" fill="#422006" font-size="11">zaxira</text><text x="655" y="178" text-anchor="middle" fill="#422006" font-size="11">sarlavha</text>
+        <text x="10" y="212" fill="#64748B" font-size="12">LBA 0 — himoya MBR (0xEE), LBA 1 — GPT sarlavha, LBA 2–33 — yozuvlar · 64 bitli LBA · diskning oxirida zaxira nusxa</text>
+      </g>
+    </svg>
+    <figcaption><b>8.1-rasm.</b> MBR va GPT disklarning tuzilishi</figcaption>
+  </figure>
+  <div class="table-wrap"><div class="cap">8.1-jadval. MBR va GPT taqqoslash</div>
+  <table><thead><tr><th>Xususiyat</th><th>MBR (msdos, dos)</th><th>GPT</th></tr></thead><tbody>
+    <tr><td>Paydo bo‘lgan</td><td>1983-yil, IBM PC DOS 2.0</td><td>UEFI standarti (2000-yillar)</td></tr>
+    <tr><td>Maksimal disk hajmi</td><td>2 TiB (512 baytli sektorda)</td><td>amalda cheklanmagan (≈ 9,4 ZB)</td></tr>
+    <tr><td>Bo‘limlar soni</td><td>4 asosiy yoki 3 asosiy + 1 kengaytirilgan (ichida mantiqiylar)</td><td>Windows va Linux’da odatda 128 ta</td></tr>
+    <tr><td>Bo‘lim turi belgisi</td><td>1 baytli kod: <code>07</code> NTFS/exFAT, <code>0C</code> FAT32 (LBA), <code>83</code> Linux, <code>82</code> Linux swap, <code>EF</code> EFI</td><td>16 baytli GUID: «Microsoft basic data», «Linux filesystem», «EFI System»…</td></tr>
+    <tr><td>Ishonchlilik</td><td>yagona nusxa, nazorat yig‘indisi yo‘q</td><td>zaxira sarlavha diskning oxirida, CRC32 tekshiruv</td></tr>
+    <tr><td>Yuklanish</td><td>BIOS (Legacy)</td><td>UEFI (Windows 11 faqat UEFI + GPT dan yuklanadi)</td></tr>
+  </tbody></table></div>
+  <div class="table-wrap"><div class="cap">8.2-jadval. Amaliyotda ko‘p uchraydigan fayl tizimlari</div>
+  <table><thead><tr><th>Fayl tizimi</th><th>Qayerda</th><th>Maks. fayl</th><th>Eslatma</th></tr></thead><tbody>
+    <tr><td><b>NTFS</b></td><td>Windows tizim va ma’lumot disklari</td><td>juda katta (terabaytlar)</td><td>jurnal, ruxsatlar (ACL), siqish, shifrlash; Linux ntfs3/ntfs-3g bilan o‘qiydi-yozadi</td></tr>
+    <tr><td><b>FAT32</b></td><td>fleshka, EFI bo‘limi, eski qurilmalar</td><td>4 GiB − 1 bayt</td><td>hamma qurilmada ishlaydi; Windows o‘z vositalarida 32 GB dan katta bo‘limni FAT32 qilib formatlamaydi</td></tr>
+    <tr><td><b>exFAT</b></td><td>katta fleshka, SD karta, kamera</td><td>juda katta</td><td>FAT32 cheklovisiz, lekin jurnal va ruxsatlar yo‘q</td></tr>
+    <tr><td><b>ext4</b></td><td>Linux tizim va ma’lumot disklari</td><td>16 TiB (4 KiB blokda)</td><td>jurnal, inode, Unix ruxsatlari; Windows o‘zi o‘qimaydi</td></tr>
+  </tbody></table></div>
+  <div class="w-tf" data-title="Isinish: 4 ta fikr"><script type="application/json">
+  [{"s":"3 TB lik diskni MBR bilan to‘liq ishlatish mumkin.","a":false,"e":"512 baytli sektorli diskda MBR faqat 2 TiB gacha manzillay oladi; qolgan qismi ishlatilmay qoladi. 3 TB uchun GPT kerak."},
+   {"s":"Bo‘lim yaratish va uni formatlash — ikki xil amal.","a":true,"e":"Bo‘lim — jadvaldagi yozuv (chegaralar); formatlash — o‘sha chegaralar ichida fayl tizimi tuzilmalarini yaratish."},
+   {"s":"FAT32 fleshkaga 6 GB lik video faylni yozish mumkin.","a":false,"e":"FAT32 da bitta fayl 4 GiB − 1 baytdan oshmaydi. exFAT yoki NTFS kerak."},
+   {"s":"/etc/fstab da qurilmani UUID bilan ko‘rsatish /dev/sdb1 yozishdan ishonchliroq.","a":true,"e":"Disklar ulanish tartibi o‘zgarsa, sdb sdc bo‘lib qolishi mumkin, UUID esa fayl tizimi bilan birga qoladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Bo‘limlar va FS amaliyoti" data-sub="8-laboratoriya">
+  <h2>Disk bo‘limlari (partition) va fayl tizimlari bilan ishlash</h2>
+  <p class="lead-p">Avval xavfsiz simulyatorda «qo‘lni sindirib» olamiz, so‘ng xuddi shu buyruqlarni virtual mashinada takrorlaysiz. To‘rtta namunaviy topshiriq: Windows (diskpart), Linux (parted + mkfs + mount), fstab va tekshiruv.</p>
+
+  <h3>Disk simulyatori: 64 GiB lik ikkinchi disk</h3>
+  <p>Quyida kompyuterga ulangan bo‘sh <b>64 GiB</b> disk (Windows’da <code>Disk 1</code>, Linux’da <code>/dev/sdb</code>). Ikkala yorliq <b>bitta diskni</b> boshqaradi — xuddi diskni navbatma-navbat Windows va Ubuntu VM’ga ulagandek. Chiziqda bo‘limlar paydo bo‘ladi. Buyruqlarni o‘zingiz yozing (pastdagi «tayyor buyruq» tugmalari faqat yordam uchun) va 4 ta missiyani bajaring.</p>
+  <div class="card" id="a08-sim">
+    <style>
+      #a08-sim .a08-mis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;margin:0 0 10px;padding:0;list-style:none}
+      #a08-sim .a08-mis li{padding:7px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);font-size:.9rem}
+      #a08-sim .a08-mis li.ok{border-color:var(--ok);color:var(--ok);font-weight:700}
+      #a08-sim .a08-prog{height:8px;border-radius:6px;background:var(--surface-2);overflow:hidden;margin-bottom:10px}
+      #a08-sim .a08-prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .4s}
+      #a08-sim .a08-disk{position:relative;height:70px;border:2px solid var(--line-2);border-radius:12px;overflow:hidden;background:repeating-linear-gradient(45deg,var(--surface-2) 0 8px,transparent 8px 16px)}
+      #a08-sim .a08-seg{position:absolute;top:0;bottom:0;border-right:2px solid var(--bg);display:flex;flex-direction:column;justify-content:center;padding:0 6px;font:12px/1.3 var(--f-mono);color:#0B1020;overflow:hidden;white-space:nowrap;transition:left .3s,width .3s}
+      #a08-sim .a08-seg b{font-size:13px}
+      #a08-sim .a08-seg.sel{outline:3px solid var(--accent);outline-offset:-3px}
+      #a08-sim .a08-dl{display:flex;justify-content:space-between;font:12px var(--f-mono);color:var(--text-2);margin:4px 2px 10px}
+      #a08-sim .a08-tabs{display:flex;gap:6px;margin-bottom:6px}
+      #a08-sim .a08-tab{padding:6px 14px;border-radius:10px 10px 0 0;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font:600 .88rem var(--f-mono);cursor:pointer}
+      #a08-sim .a08-tab.on{background:#05080F;color:#CFFFE3;border-color:#05080F}
+      #a08-sim .a08-term{background:#05080F;color:#CFFFE3;font:13.5px/1.45 var(--f-mono);border-radius:0 12px 12px 12px;padding:10px 12px;height:300px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+      #a08-sim .a08-term .e{color:#FCA5A5}
+      #a08-sim .a08-term .h{color:#FDE68A}
+      #a08-sim .a08-term .c{color:#93C5FD}
+      #a08-sim .a08-line{display:flex;align-items:center;gap:6px;background:#05080F;border-radius:0 0 12px 12px;margin-top:-8px;padding:4px 12px 10px}
+      #a08-sim .a08-line span{color:#86EFAC;font:13.5px var(--f-mono);white-space:nowrap}
+      #a08-sim .a08-line input{flex:1;min-width:60px;background:transparent;border:0;outline:0;color:#F8FAFC;font:13.5px var(--f-mono)}
+      #a08-sim .a08-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+      #a08-sim .a08-chips button{font:12px var(--f-mono);padding:4px 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);cursor:pointer}
+      #a08-sim .a08-chips button:hover{border-color:var(--accent)}
+      #a08-sim .a08-done{margin-top:10px;padding:10px 14px;border-radius:12px;border:1px solid var(--ok);display:none}
+    </style>
+    <h4 style="margin-top:0">:ik-baza: Disk simulyatori — diskpart va bash</h4>
+    <ul class="a08-mis">
+      <li data-m="0">1. Diskni <b>GPT</b> qiling</li>
+      <li data-m="1">2. ~20 GiB <b>NTFS</b>, belgi «Tizim», harf <b>E:</b></li>
+      <li data-m="2">3. ~30 GiB <b>ext4</b>, <b>/data</b> ga ulangan</li>
+      <li data-m="3">4. Qolgan joy: <b>FAT32</b>, belgi «USB»</li>
+    </ul>
+    <div class="a08-prog"><i></i></div>
+    <div class="a08-disk" aria-label="Disk 1 xaritasi"></div>
+    <div class="a08-dl"><span class="a08-lt">Disk 1 · /dev/sdb · 64 GiB · jadval: yo‘q</span><span class="a08-fr"></span></div>
+    <div class="a08-tabs"><button type="button" class="a08-tab on" data-t="cmd">C:\&gt; diskpart</button><button type="button" class="a08-tab" data-t="bash">talaba@ubuntu: bash</button></div>
+    <div class="a08-term" tabindex="0"></div>
+    <div class="a08-line"><span class="a08-pr">DISKPART&gt;</span><input type="text" spellcheck="false" autocomplete="off" aria-label="buyruq"></div>
+    <div class="a08-chips"></div>
+    <div class="row" style="margin-top:10px"><button type="button" class="btn sm a08-reset">:ik-takror: Diskni boshlang‘ich holatga qaytarish</button></div>
+    <div class="a08-done">:ik-kubok: <b>Barcha missiyalar bajarildi!</b> Endi xuddi shu buyruqlarni VirtualBox’dagi haqiqiy virtual diskda takrorlang. <span class="xp">+40 XP</span></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a08-sim'); if(!w) return;
+    var TOT=65536, END=65535; // MiB; GPT zaxirasi uchun oxirgi 1 MiB ishlatilmaydi
+    var D, sel, dirs, mode='cmd', hist=[], hp=0, logs={cmd:'',bash:''};
+    var term=w.querySelector('.a08-term'), inp=w.querySelector('.a08-line input'), pr=w.querySelector('.a08-pr');
+    var FSC={ntfs:'#93C5FD',ext4:'#86EFAC',fat32:'#FDBA74',exfat:'#D8B4FE','':'#CBD5E1'};
+    var FSN={ntfs:'NTFS',ext4:'ext4',fat32:'FAT32',exfat:'exFAT','':'—'};
+    function reset(){ D={t:null,p:[]}; sel={disk:null,part:null}; dirs={'/':1,'/mnt':1,'/media':1,'/home':1,'/home/talaba':1};
+      logs.cmd='Microsoft DiskPart version 10.0.22621.1\n\nCopyright (C) Microsoft Corporation.\nOn computer: TALABA-PC\n\n<span class="h">[simulyator] HELP — buyruqlar ro‘yxati. Boshlash: LIST DISK</span>\n';
+      logs.bash='<span class="h">[simulyator] Ubuntu 24.04. help — buyruqlar ro‘yxati. Boshlash: lsblk</span>\n';
+      draw(); show(); }
+    function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function out(s,cls){ logs[mode]+= cls? '<span class="'+cls+'">'+esc(s)+'</span>\n' : esc(s)+'\n'; }
+    function show(){ term.innerHTML=logs[mode]; term.scrollTop=term.scrollHeight;
+      pr.textContent= mode==='cmd' ? 'DISKPART>' : 'talaba@ubuntu:~$'; chips(); }
+    function sz(m){ return m>=1024 ? (Math.round(m/102.4)/10)+'G' : Math.round(m)+'M'; }
+    function gb(m){ return m>=1024 ? Math.round(m/1024)+' GB' : Math.round(m)+' MB'; }
+    function sorted(){ return D.p.slice().sort(function(a,b){return a.s-b.s;}); }
+    function gaps(){ var g=[], c=1; sorted().forEach(function(p){ if(p.s>c) g.push({s:c,z:p.s-c}); c=Math.max(c,p.s+p.z); }); if(END>c) g.push({s:c,z:END-c}); return g; }
+    function free(){ return gaps().reduce(function(a,g){return a+g.z;},0); }
+    function newN(){ for(var n=1;;n++){ if(!D.p.some(function(p){return p.n===n;})) return n; } }
+    function byN(n){ for(var i=0;i<D.p.length;i++) if(D.p[i].n===n) return D.p[i]; return null; }
+    function hex(k){ var s=''; for(var i=0;i<k;i++) s+='0123456789abcdef'[Math.floor(Math.random()*16)]; return s; }
+    function mkuuid(fs){ if(fs==='fat32'||fs==='exfat') return (hex(4)+'-'+hex(4)).toUpperCase(); if(fs==='ntfs') return hex(16).toUpperCase(); return hex(8)+'-'+hex(4)+'-'+hex(4)+'-'+hex(4)+'-'+hex(12); }
+    function draw(){
+      var bar=w.querySelector('.a08-disk'); bar.innerHTML='';
+      sorted().forEach(function(p){
+        var d=document.createElement('div'); d.className='a08-seg'+(sel.part===p.n?' sel':'');
+        d.style.left=(p.s/TOT*100)+'%'; d.style.width=(p.z/TOT*100)+'%'; d.style.background=FSC[p.fs||''];
+        var t2=[FSN[p.fs||'']]; if(p.lb) t2.push('«'+p.lb+'»'); if(p.L) t2.push(p.L+':'); if(p.m) t2.push(p.m);
+        d.innerHTML='<b>sdb'+p.n+' · '+sz(p.z)+'</b><span>'+esc(t2.join(' · '))+'</span>'; d.title=d.textContent; bar.appendChild(d);
+      });
+      w.querySelector('.a08-lt').textContent='Disk 1 · /dev/sdb · 64 GiB · jadval: '+(D.t?D.t.toUpperCase():'yo‘q (initsializatsiya qilinmagan)');
+      w.querySelector('.a08-fr').textContent='bo‘sh: '+sz(free());
+      mis();
+    }
+    function near(a,b){ return Math.abs(a-b)<=100; }
+    function mis(){
+      var ok=[ D.t==='gpt',
+        D.p.some(function(p){return p.fs==='ntfs'&&/^tizim$/i.test(p.lb||'')&&p.L==='E'&&near(p.z,20480);}),
+        D.p.some(function(p){return p.fs==='ext4'&&p.m==='/data'&&near(p.z,30720);}),
+        D.p.some(function(p){return p.fs==='fat32'&&/^usb$/i.test(p.lb||'')&&p.z>=12000;}) ];
+      var c=0; w.querySelectorAll('.a08-mis li').forEach(function(li,i){ li.classList.toggle('ok',ok[i]); if(ok[i]) c++; });
+      w.querySelector('.a08-prog i').style.width=(c*25)+'%';
+      w.querySelector('.a08-done').style.display= c===4 ? 'block':'none';
+    }
+    var CH={cmd:['list disk','select disk 1','clean','convert gpt','create partition primary size=20480','list partition','select partition 1','format fs=ntfs quick label="Tizim"','assign letter=E','list volume','detail disk'],
+            bash:['lsblk','lsblk -f','sudo fdisk -l /dev/sdb','sudo parted /dev/sdb print','sudo parted /dev/sdb mkpart data ext4 20GiB 50GiB','sudo mkfs.ext4 -L data /dev/sdb2','sudo mkdir -p /data','sudo mount /dev/sdb2 /data','df -h','sudo blkid','sudo mkfs.vfat -F 32 -n USB /dev/sdb3','sudo e2fsck -f /dev/sdb2']};
+    function chips(){ var c=w.querySelector('.a08-chips'); c.innerHTML='';
+      CH[mode].forEach(function(t){ var b=document.createElement('button'); b.type='button'; b.textContent=t; b.addEventListener('click',function(){ inp.value=t; inp.focus(); }); c.appendChild(b); }); }
+    function needDisk(){ if(sel.disk===null){ out('There is no disk selected. Please select a disk and try again.'); return false; }
+      if(sel.disk===0){ out('[simulyator] Disk 0 — tizim diski (C:). Unga tegmaymiz! SELECT DISK 1 ni tanlang.','e'); return false; } return true; }
+    function needPart(){ if(sel.part===null||!byN(sel.part)){ out('There is no partition selected.\nPlease select a partition and try again.'); return null; } return byN(sel.part); }
+    function lastFit(size){ var g=gaps().filter(function(x){return size? x.z>=size : true;}); if(!g.length) return null;
+      if(size) return {s:g[0].s,z:size}; g.sort(function(a,b){return b.z-a.z;}); return {s:g[0].s,z:g[0].z}; }
+    function pad(s,n){ s=String(s); while(s.length<n) s+=' '; return s; }
+    function lpad(s,n){ s=String(s); while(s.length<n) s=' '+s; return s; }
+    function dp(raw){
+      var c=raw.toLowerCase().replace(/\s+/g,' ').trim(), m;
+      if(c==='') return;
+      if(c==='help'){ out('LIST DISK | SELECT DISK n | DETAIL DISK | CLEAN | CONVERT GPT | CONVERT MBR\nCREATE PARTITION PRIMARY [SIZE=n]  (n — MB)\nLIST PARTITION | SELECT PARTITION n | DELETE PARTITION\nFORMAT FS=NTFS|FAT32|EXFAT [QUICK] [LABEL="nom"]\nASSIGN LETTER=X | LIST VOLUME | CLS | EXIT'); return; }
+      if(c==='cls'){ logs.cmd=''; return; }
+      if(c==='exit'){ out('Leaving DiskPart...','h'); out('[simulyator] Haqiqiy tizimda oyna yopiladi. Bu yerda davom etishingiz mumkin.','h'); return; }
+      if(c==='list disk'){
+        out('  Disk ###  Status         Size     Free     Dyn  Gpt\n  --------  -------------  -------  -------  ---  ---');
+        out((sel.disk===0?'* ':'  ')+'Disk 0    Online          128 GB      0 B        *');
+        out((sel.disk===1?'* ':'  ')+'Disk 1    '+pad(D.t?'Online':'Not Initialized',15)+lpad('64 GB',7)+'  '+lpad(gb(free()),7)+'       '+(D.t==='gpt'?' *':'')); return; }
+      if((m=c.match(/^sel(?:ect)? disk (\d+)$/))){ var n=+m[1]; if(n>1){ out('The disk you specified is not valid.\n\nThere is no disk selected.'); sel.disk=null; return; }
+        sel.disk=n; sel.part=null; out('Disk '+n+' is now the selected disk.'); draw(); return; }
+      if(c==='detail disk'){ if(sel.disk===null){ out('There is no disk selected.'); return; }
+        if(sel.disk===0){ out('VBOX HARDDISK\nType   : SATA\nPartition Style : GPT\n\n  Volume 0     C                NTFS   Partition    127 GB  Healthy    Boot'); return; }
+        out('VBOX HARDDISK\nDisk ID: {'+'5C1A2B3D-...}\nType   : SATA\nPartition Style : '+(D.t?D.t.toUpperCase():'RAW (initsializatsiya qilinmagan)'));
+        if(!D.p.length){ out('\nThere are no volumes.'); return; }
+        out('\n  Volume ###  Ltr  Label        Fs     Type        Size     Status');
+        sorted().forEach(function(p,i){ out('  Volume '+(i+3)+'     '+pad(p.L||' ',3)+'  '+pad(p.lb||'',11)+'  '+pad(p.fs?FSN[p.fs]:'RAW',5)+'  Partition   '+lpad(gb(p.z),7)+'  Healthy'); }); return; }
+      if(c==='list volume'){
+        out('  Volume ###  Ltr  Label        Fs     Type        Size     Status\n  ----------  ---  -----------  -----  ----------  -------  --------\n  Volume 0     C                NTFS   Partition    127 GB  Healthy');
+        sorted().forEach(function(p,i){ out('  Volume '+(i+1)+'     '+pad(p.L||' ',3)+'  '+pad(p.lb||'',11)+'  '+pad(p.fs?FSN[p.fs]:'RAW',5)+'  Partition   '+lpad(gb(p.z),7)+'  Healthy'); }); return; }
+      if(c==='clean'){ if(!needDisk()) return; D.t=null; D.p=[]; sel.part=null; out('DiskPart succeeded in cleaning the disk.'); draw(); return; }
+      if((m=c.match(/^convert (gpt|mbr)$/))){ if(!needDisk()) return;
+        if(D.p.length){ out('Virtual Disk Service error:\nThe specified disk is not convertible. CDROMs and DVDs\nare examples of disks that are not convertible.','e'); out('[simulyator] Bo‘limlar bor diskni aylantirib bo‘lmaydi — avval CLEAN.','h'); return; }
+        if(D.t===m[1]){ out('Virtual Disk Service error:\nThe disk is already '+m[1].toUpperCase()+'.','e'); return; }
+        D.t=m[1]; out('DiskPart successfully converted the selected disk to '+m[1].toUpperCase()+' format.'); if(m[1]==='gpt') out('[simulyator] Haqiqiy Windows GPT diskda 16 MB yashirin MSR bo‘limini ham yaratadi — bu yerda soddalashtirilgan.','h'); draw(); return; }
+      if((m=c.match(/^create part(?:ition)? (\w+)(?: size=(\d+))?(?: .*)?$/))){ if(!needDisk()) return;
+        if(m[1]!=='primary'){ out('[simulyator] Faqat CREATE PARTITION PRIMARY qo‘llab-quvvatlanadi.','h'); return; }
+        if(!D.t){ D.t='mbr'; out('[simulyator] Disk initsializatsiya qilinmagan edi — diskpart uni avtomatik MBR qildi!','h'); }
+        if(D.t==='mbr'&&D.p.length>=4){ out('Virtual Disk Service error:\nThe operation is not supported by the object.','e'); out('[simulyator] MBR jadvalda faqat 4 ta asosiy bo‘lim sig‘adi. GPT da bunday cheklov yo‘q.','h'); return; }
+        var size=m[2]?+m[2]:0; if(m[2]&&size<1){ out('The arguments specified for this command are not valid.'); return; }
+        var f=lastFit(size); if(!f){ out('Virtual Disk Service error:\nThere is not enough usable space for this operation.','e'); return; }
+        var p={n:newN(),s:f.s,z:f.z,fs:'',lb:'',L:'',m:'',u:''}; D.p.push(p); sel.part=p.n;
+        out('DiskPart succeeded in creating the specified partition.'); draw(); return; }
+      if(c==='list partition'||c==='list part'){ if(!needDisk()) return; if(!D.p.length){ out('There are no partitions on this disk to show.'); return; }
+        out('  Partition ###  Type              Size     Offset\n  -------------  ----------------  -------  -------');
+        sorted().forEach(function(p){ out((sel.part===p.n?'* ':'  ')+'Partition '+p.n+'    Primary           '+lpad(gb(p.z),7)+'  '+lpad(p.s>=1024?gb(p.s):(p.s*1024)+' KB',7)); }); return; }
+      if((m=c.match(/^sel(?:ect)? part(?:ition)? (\d+)$/))){ if(!needDisk()) return; if(!byN(+m[1])){ out('The partition you selected is not valid.'); return; }
+        sel.part=+m[1]; out('Partition '+m[1]+' is now the selected partition.'); draw(); return; }
+      if(c==='delete partition'||c==='delete part'){ if(!needDisk()) return; var dpp=needPart(); if(!dpp) return;
+        D.p.splice(D.p.indexOf(dpp),1); sel.part=null; out('DiskPart successfully deleted the selected partition.'); draw(); return; }
+      if((m=c.match(/^format (?:fs=)?(ntfs|fat32|exfat)(.*)$/))){ if(!needDisk()) return; var fp=needPart(); if(!fp) return;
+        if(fp.m){ out('[simulyator] Bo‘lim Linux’da '+fp.m+' ga ulangan — avval umount qiling.','e'); return; }
+        if(m[1]==='fat32'&&fp.z>32768){ out('Virtual Disk Service error:\nThe volume size is too big.','e'); out('[simulyator] Windows vositalari 32 GB dan katta bo‘limni FAT32 qilmaydi. exFAT yoki NTFS tanlang (Linux’da mkfs.vfat esa qila oladi).','h'); return; }
+        var lb=raw.match(/label\s*=\s*"([^"]*)"|label\s*=\s*(\S+)/i);
+        fp.fs=m[1]; fp.lb=lb?(lb[1]!==undefined?lb[1]:lb[2]):''; fp.u=mkuuid(fp.fs);
+        out((/quick/.test(m[2])?'':'[simulyator] QUICK yozilmadi — haqiqiy diskda butun sirt tekshiriladi va bu uzoq davom etadi.\n')+'  100 percent completed\n\nDiskPart successfully formatted the volume.'); draw(); return; }
+      if((m=c.match(/^assign(?: letter=([a-z]))?$/))){ if(!needDisk()) return; var ap=needPart(); if(!ap) return;
+        var L=(m[1]||'').toUpperCase(); if(!L){ var used=D.p.map(function(p){return p.L;}); for(var k=68;k<91;k++){ if(used.indexOf(String.fromCharCode(k))<0){ L=String.fromCharCode(k); break; } } }
+        if(L==='C'||D.p.some(function(p){return p!==ap&&p.L===L;})){ out('Virtual Disk Service error:\nThe specified drive letter is not free to be assigned.','e'); return; }
+        ap.L=L; out('DiskPart successfully assigned the drive letter or mount point.'); draw(); return; }
+      if(/^(cd|dir|mkdir|ls|lsblk|mount)\b/.test(c)){ out('Microsoft DiskPart: bu cmd buyrug‘i, DiskPart buyrug‘i emas.\n[simulyator] Linux buyruqlari uchun «bash» yorlig‘iga o‘ting.','e'); return; }
+      out('The arguments specified for this command are not valid.\n[simulyator] HELP — buyruqlar ro‘yxati.','e');
+    }
+    function units(v){ var m=String(v).match(/^(\d+(?:\.\d+)?)(mib|gib|mb|gb|%|s)?$/i); if(!m) return null; var x=+m[1], u=(m[2]||'mb').toLowerCase();
+      if(u==='mib') return x; if(u==='gib') return x*1024; if(u==='mb') return x*1e6/1048576; if(u==='gb') return x*1e9/1048576; if(u==='s') return x/2048; return x*TOT/100; }
+    function dev(s){ var m=String(s||'').match(/^\/dev\/sdb(\d+)$/); return m? byN(+m[1]) : null; }
+    function ftype(p){ if(D.t==='gpt') return p.fs==='ext4'||!p.fs&&p.ty==='ext4'?'Linux filesystem':'Microsoft basic data'; return p.fs==='ext4'||!p.fs&&p.ty==='ext4'?'Linux':(p.fs==='fat32'?'W95 FAT32 (LBA)':'HPFS/NTFS/exFAT'); }
+    function sh(raw){
+      var c=raw.replace(/\s+/g,' ').trim(), m, su=false; if(c==='') return;
+      if(/^sudo /.test(c)){ su=true; c=c.slice(5); }
+      var root=function(){ if(!su){ out(c.split(' ')[0]+': Permission denied (root kerak — oldiga sudo yozing)','e'); return false; } return true; };
+      if(c==='help'){ out('lsblk [-f] | sudo fdisk -l [/dev/sdb] | sudo parted /dev/sdb print\nsudo parted /dev/sdb mklabel gpt|msdos\nsudo parted /dev/sdb mkpart NOM [fs] BOSH OXIR   (1MiB, 20GiB, 100%)\nsudo parted /dev/sdb rm N\nsudo mkfs.ext4 [-L nom] /dev/sdbN | sudo mkfs.vfat -F 32 [-n NOM] /dev/sdbN\nsudo mkfs.ntfs -f [-L nom] /dev/sdbN | sudo mkfs.exfat [-L nom] /dev/sdbN\nsudo mkdir -p /yol | sudo mount /dev/sdbN /yol | sudo umount /yol\ndf -h | sudo blkid | sudo e2fsck -f /dev/sdbN | sudo tune2fs -L nom /dev/sdbN | clear'); return; }
+      if(c==='clear'){ logs.bash=''; return; }
+      if(/^lsblk( -f)?$/.test(c)){ var f=/-f/.test(c);
+        if(f){ out('NAME   FSTYPE FSVER LABEL  UUID                                 FSAVAIL FSUSE% MOUNTPOINTS\nsda\n├─sda1 vfat   FAT32        6A1F-22C4                             1G     1% /boot/efi\n└─sda2 ext4   1.0          9b2e0c3a-71d4-4f0a-9c55-0e8a6b4d2f11  98G    22% /\nsdb');
+          sorted().forEach(function(p,i,a){ out((i===a.length-1?'└─':'├─')+pad('sdb'+p.n,5)+pad(p.fs?(p.fs==='fat32'?'vfat':p.fs):'',7)+pad(p.fs?(p.fs==='fat32'?'FAT32':p.fs==='ext4'?'1.0':''):'',6)+pad(p.lb||'',7)+pad(p.u||'',37)+(p.m?lpad(sz(p.z*0.98),7)+'     1% '+p.m:'')); }); return; }
+        out('NAME   MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS\nsda      8:0    0  128G  0 disk\n├─sda1   8:1    0    1G  0 part /boot/efi\n└─sda2   8:2    0  127G  0 part /\nsdb      8:16   0   64G  0 disk');
+        sorted().forEach(function(p,i,a){ out((i===a.length-1?'└─':'├─')+pad('sdb'+p.n,5)+'  8:'+pad(16+p.n,3)+'  0 '+lpad(sz(p.z),5)+'  0 part '+(p.m||'')); }); return; }
+      if((m=c.match(/^fdisk -l( \/dev\/sd[ab])?$/))){ if(!root()) return; if(m[1]&&m[1].trim()==='/dev/sda'){ out('Disk /dev/sda: 128 GiB, 137438953472 bytes, 268435456 sectors\nDisklabel type: gpt\n\nDevice       Start       End   Sectors  Size Type\n/dev/sda1     2048   2099199   2097152    1G EFI System\n/dev/sda2  2099200 268433407 266334208  127G Linux filesystem'); return; }
+        out('Disk /dev/sdb: 64 GiB, 68719476736 bytes, 134217728 sectors\nDisk model: VBOX HARDDISK\nUnits: sectors of 1 * 512 = 512 bytes\nSector size (logical/physical): 512 bytes / 512 bytes'+(D.t?'\nDisklabel type: '+(D.t==='gpt'?'gpt':'dos'):''));
+        if(D.p.length){ out('\nDevice        Start       End   Sectors  Size Type'); sorted().forEach(function(p){ out(pad('/dev/sdb'+p.n,10)+lpad(p.s*2048,10)+lpad((p.s+p.z)*2048-1,10)+lpad(p.z*2048,10)+lpad(sz(p.z),6)+' '+ftype(p)); }); } return; }
+      if((m=c.match(/^parted (\/dev\/sd[a-z])(?: (.*))?$/))){ if(!root()) return;
+        if(m[1]!=='/dev/sdb'){ out('[simulyator] Faqat /dev/sdb bilan ishlaymiz — /dev/sda tizim diski!','e'); return; }
+        var a=(m[2]||'').split(' ').filter(Boolean); var cmd=(a[0]||'').toLowerCase();
+        if(cmd==='print'||cmd==='p'){ out('Model: ATA VBOX HARDDISK (scsi)\nDisk /dev/sdb: 68.7GB\nSector size (logical/physical): 512B/512B\nPartition Table: '+(D.t==='gpt'?'gpt':D.t==='mbr'?'msdos':'unknown'));
+          if(!D.t){ out('Error: /dev/sdb: unrecognised disk label','e'); return; }
+          out('\nNumber  Start   End     Size    File system  Name  Flags'); sorted().forEach(function(p){ out(' '+pad(p.n,6)+' '+pad((p.s*1.048576).toFixed(0)+'MB',7)+' '+pad(((p.s+p.z)*1.048576/1000).toFixed(1)+'GB',7)+' '+pad(sz(p.z),7)+' '+pad(p.fs?(p.fs==='fat32'?'fat32':p.fs):'',12)+' '+(p.nm||'')); }); return; }
+        if(cmd==='mklabel'){ var t=(a[1]||'').toLowerCase(); if(t!=='gpt'&&t!=='msdos'){ out('parted: invalid token: '+(a[1]||'')+'\nNew disk label type?  gpt / msdos','e'); return; }
+          if(D.p.some(function(p){return p.m;})){ out('Error: Partition(s) on /dev/sdb are being used.','e'); return; }
+          if(D.p.length||D.t) out('Warning: The existing disk label on /dev/sdb will be destroyed and all data on this disk will be lost. Do you want to continue?\nYes/No? Yes   [simulyator: avtomatik «Yes»]','h');
+          D.t= t==='gpt'?'gpt':'mbr'; D.p=[]; sel.part=null; out('Information: You may need to update /etc/fstab.'); draw(); return; }
+        if(cmd==='mkpart'){ if(!D.t){ out('Error: /dev/sdb: unrecognised disk label','e'); out('[simulyator] Avval: sudo parted /dev/sdb mklabel gpt','h'); return; }
+          if(a.length<4){ out('Error: mkpart uchun NOM [fs-turi] BOSH OXIR kerak. Masalan: mkpart data ext4 1MiB 20GiB','e'); return; }
+          var st=units(a[a.length-2]), en=units(a[a.length-1]); if(st===null||en===null){ out('Error: Invalid number.','e'); return; }
+          if(en>TOT){ out('Error: The location '+a[a.length-1]+' is outside of the device /dev/sdb.','e'); return; }
+          if(en>END) en=END; if(st<1){ out('Warning: The resulting partition is not properly aligned for best performance: 34s % 2048s != 0s\n[simulyator] Boshlanish 1MiB ga ko‘chirildi.','h'); st=1; }
+          st=Math.round(st); en=Math.round(en);
+          if(en<=st){ out('Error: Can\'t have the end before the start!','e'); return; }
+          if(D.t==='mbr'&&D.p.length>=4){ out('Error: Too many primary partitions.','e'); return; }
+          if(D.p.some(function(p){ return st<p.s+p.z && en>p.s; })){ out('Error: Can\'t have overlapping partitions.','e'); return; }
+          var ty=(a.length>4?a[2]:'').toLowerCase();
+          var np={n:newN(),s:st,z:en-st,fs:'',lb:'',L:'',m:'',u:'',nm:D.t==='gpt'?a[1]:'',ty:ty}; D.p.push(np); sel.part=np.n;
+          out('Information: You may need to update /etc/fstab.'); out('[simulyator] /dev/sdb'+np.n+' yaratildi ('+sz(np.z)+'). Diqqat: mkpart fayl tizimini YARATMAYDI — endi mkfs kerak.','h'); draw(); return; }
+        if(cmd==='rm'){ var rp=byN(+a[1]); if(!rp){ out('Error: Partition doesn\'t exist.','e'); return; }
+          if(rp.m){ out('Error: Partition /dev/sdb'+rp.n+' is being used. You must unmount it before you modify it with Parted.','e'); return; }
+          D.p.splice(D.p.indexOf(rp),1); out('Information: You may need to update /etc/fstab.'); draw(); return; }
+        out('[simulyator] parted: print | mklabel gpt|msdos | mkpart | rm N','h'); return; }
+      if((m=c.match(/^mkfs(?:\.(ext4|vfat|fat|ntfs|exfat)| -t (ext4|vfat|ntfs|exfat))(.*)$/))){ if(!root()) return;
+        var fs=(m[1]||m[2]), opt=m[3]||'', tk=opt.split(' ').filter(Boolean), dv=tk[tk.length-1]||'';
+        var p2=dev(dv); if(!p2){ out((dv?'The file '+dv+' does not exist and no size was specified.':'Usage: mkfs.'+fs+' [options] device'),'e'); return; }
+        if(p2.m){ out(dv+' is mounted; will not make a filesystem here!','e'); return; }
+        var lab=opt.match(/-(?:L|n) (\S+)/);
+        if(fs==='ext4'){ p2.fs='ext4'; p2.u=mkuuid('ext4'); p2.lb=lab?lab[1]:'';
+          out('mke2fs 1.47.0 (5-Feb-2023)'+(p2.fs0?'\n'+dv+' contains a '+p2.fs0+' file system\nProceed anyway? (y,N) y':'')+'\nDiscarding device blocks: done\nCreating filesystem with '+(p2.z*256)+' 4k blocks and '+(p2.z*64)+' inodes\nFilesystem UUID: '+p2.u+'\nAllocating group tables: done\nWriting inode tables: done\nCreating journal (65536 blocks): done\nWriting superblocks and filesystem accounting information: done'); }
+        else if(fs==='vfat'||fs==='fat'){ if(!/-F ?32/.test(opt)) out('[simulyator] -F 32 yozilmadi: kichik bo‘limlarda mkfs.fat FAT16 tanlashi mumkin. Bu yerda FAT32 deb olindi.','h');
+          p2.fs='fat32'; p2.u=mkuuid('fat32'); p2.lb=lab?lab[1].toUpperCase():''; out('mkfs.fat 4.2 (2021-01-31)'); if(p2.z>32768) out('[simulyator] E’tibor bering: Linux 32 GB dan katta FAT32 ni bemalol yaratadi — cheklov faqat Windows vositalarida.','h'); }
+        else if(fs==='ntfs'){ p2.fs='ntfs'; p2.u=mkuuid('ntfs'); p2.lb=lab?lab[1]:''; out((/-f|-Q/.test(opt)?'':'Initializing device with zeroes: 100% - Done.\n')+'Cluster size has been automatically set to 4096 bytes.\nCreating NTFS volume structures.\nmkntfs completed successfully. Have a nice day.'); }
+        else { p2.fs='exfat'; p2.u=mkuuid('exfat'); p2.lb=lab?lab[1]:''; out('exfatprogs version : 1.2.2\nCreating exFAT filesystem(/dev/sdb'+p2.n+', cluster size=131072)\n\nWriting volume boot record: done\nFile system created successfully.'); }
+        p2.fs0=FSN[p2.fs]; p2.L=p2.L; draw(); return; }
+      if((m=c.match(/^mkdir(?: -p)? (\/\S+)$/))){ if(!root()) return; var pth=m[1].replace(/\/+$/,''); if(dirs[pth]){ if(!/-p/.test(c)) out('mkdir: cannot create directory \''+pth+'\': File exists','e'); return; }
+        if(!/-p/.test(c)&&!dirs[pth.replace(/\/[^\/]+$/,'')||'/']){ out('mkdir: cannot create directory \''+pth+'\': No such file or directory','e'); return; }
+        var parts=pth.split('/'), cur=''; for(var i=1;i<parts.length;i++){ cur+='/'+parts[i]; dirs[cur]=1; } return; }
+      if((m=c.match(/^mount (\S+) (\S+)$/))){ if(!root()) return; var mp=dev(m[1]), dir=m[2].replace(/(.)\/+$/,'$1');
+        if(!mp){ out('mount: '+dir+': special device '+m[1]+' does not exist.','e'); return; }
+        if(!dirs[dir]){ out('mount: '+dir+': mount point does not exist.','e'); out('[simulyator] Avval: sudo mkdir -p '+dir,'h'); return; }
+        if(!mp.fs){ out('mount: '+dir+': wrong fs type, bad option, bad superblock on '+m[1]+', missing codepage or helper program, or other error.','e'); out('[simulyator] Bo‘lim formatlanmagan — avval mkfs.','h'); return; }
+        if(mp.m){ out('mount: '+dir+': '+m[1]+' already mounted on '+mp.m+'.','e'); return; }
+        if(D.p.some(function(p){return p.m===dir;})){ out('[simulyator] '+dir+' band — boshqa bo‘lim ulangan.','e'); return; }
+        mp.m=dir; draw(); return; }
+      if((m=c.match(/^umount (\S+)$/))){ if(!root()) return; var t2=m[1].replace(/(.)\/+$/,'$1'), up=dev(t2)||D.p.filter(function(p){return p.m===t2;})[0];
+        if(!up||!up.m){ out('umount: '+t2+': not mounted.','e'); return; } up.m=''; draw(); return; }
+      if(c==='df -h'||c==='df'){ out('Filesystem      Size  Used Avail Use% Mounted on\ntmpfs           794M  1.9M  792M   1% /run\n/dev/sda2       125G   27G   92G  23% /\n/dev/sda1       1.0G  6.2M 1018M   1% /boot/efi');
+        sorted().forEach(function(p){ if(p.m) out(pad('/dev/sdb'+p.n,16)+lpad(sz(p.z*0.98),4)+lpad(p.fs==='ext4'?'24K':'4.0K',6)+lpad(sz(p.z*0.93),6)+'   1% '+p.m); }); return; }
+      if(c==='blkid'){ if(!root()) return; out('/dev/sda1: UUID="6A1F-22C4" BLOCK_SIZE="512" TYPE="vfat" PARTLABEL="EFI System Partition"\n/dev/sda2: UUID="9b2e0c3a-71d4-4f0a-9c55-0e8a6b4d2f11" BLOCK_SIZE="4096" TYPE="ext4"');
+        sorted().forEach(function(p){ if(p.fs) out('/dev/sdb'+p.n+': '+(p.lb?'LABEL="'+p.lb+'" ':'')+'UUID="'+p.u+'" BLOCK_SIZE="'+(p.fs==='fat32'?'512':'4096')+'" TYPE="'+(p.fs==='fat32'?'vfat':p.fs)+'"'); }); return; }
+      if((m=c.match(/^(?:e2fsck|fsck(?:\.ext4)?)(?: -[a-z]+)* (\S+)$/))){ if(!root()) return; var fp2=dev(m[1]); if(!fp2){ out('fsck: '+m[1]+': No such file or directory','e'); return; }
+        if(fp2.m){ out('e2fsck 1.47.0 (5-Feb-2023)\n'+m[1]+' is mounted.\ne2fsck: Cannot continue, aborting.','e'); out('[simulyator] Tekshirishdan oldin umount qiling — ulangan FS’ni tuzatish uni buzishi mumkin.','h'); return; }
+        if(fp2.fs!=='ext4'){ out(fp2.fs?'[simulyator] '+FSN[fp2.fs]+' uchun mos vosita: fsck.vfat / ntfsfix yoki Windows’da chkdsk.':'e2fsck: Bad magic number in super-block while trying to open '+m[1],'e'); return; }
+        out('e2fsck 1.47.0 (5-Feb-2023)\nPass 1: Checking inodes, blocks, and sizes\nPass 2: Checking directory structure\nPass 3: Checking directory connectivity\nPass 4: Checking reference counts\nPass 5: Checking group summary information\n'+(fp2.lb||m[1])+': 11/'+(fp2.z*64)+' files (0.0% non-contiguous), '+Math.round(fp2.z*256*0.017)+'/'+(fp2.z*256)+' blocks'); return; }
+      if((m=c.match(/^tune2fs -L (\S+) (\S+)$/))){ if(!root()) return; var tp=dev(m[2]); if(!tp||tp.fs!=='ext4'){ out('tune2fs: Bad magic number in super-block while trying to open '+m[2],'e'); return; }
+        tp.lb=m[1]; out('tune2fs 1.47.0 (5-Feb-2023)'); draw(); return; }
+      if(/^(diskpart|list|select|format|assign|convert|create)\b/.test(c)){ out(c.split(' ')[0]+': command not found\n[simulyator] Bu diskpart buyrug‘i — «diskpart» yorlig‘iga o‘ting.','e'); return; }
+      out(c.split(' ')[0]+': command not found','e');
+    }
+    function run(){ var v=inp.value; inp.value=''; if(v.trim()){ hist.push(v); } hp=hist.length;
+      out((mode==='cmd'?'DISKPART> ':'talaba@ubuntu:~$ ')+v,'c');
+      try{ if(mode==='cmd') dp(v); else sh(v); }catch(e){ out('[simulyator] ichki xato: '+e.message,'e'); }
+      show(); }
+    inp.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){ e.preventDefault(); run(); }
+      else if(e.key==='ArrowUp'){ if(hp>0){ hp--; inp.value=hist[hp]; } e.preventDefault(); }
+      else if(e.key==='ArrowDown'){ if(hp<hist.length-1){ hp++; inp.value=hist[hp]; } else { hp=hist.length; inp.value=''; } e.preventDefault(); } });
+    term.addEventListener('click',function(){ inp.focus(); });
+    w.querySelectorAll('.a08-tab').forEach(function(b){ b.addEventListener('click',function(){ mode=b.getAttribute('data-t');
+      w.querySelectorAll('.a08-tab').forEach(function(x){ x.classList.toggle('on',x===b); }); show(); inp.focus(); }); });
+    w.querySelector('.a08-reset').addEventListener('click',function(){ reset(); });
+    reset();
+  })();
+  </script>
+  <div class="callout tip"><span class="ct">Maslahat</span><p>Missiyalarni bajarishning bir yo‘li: diskpart’da <code>select disk 1</code> → <code>convert gpt</code> → 20 GiB (<code>size=20480</code>) bo‘lim → NTFS + E:. So‘ng bash’da <code>parted … mkpart data ext4 20GiB 50GiB</code> → <code>mkfs.ext4</code> → <code>mkdir</code> + <code>mount</code>. Oxirgi bo‘limni o‘zingiz o‘ylab toping: <code>100%</code> qiymati diskning oxirini bildiradi. Bitta tuzoq bor — FAT32 ni diskpart’da formatlashga urinib ko‘ring-chi?</p></div>
+
+  <h3>Namunaviy topshiriq 1. Windows: diskpart bilan GPT disk va NTFS bo‘lim</h3>
+  <p><b>Shart:</b> VM’ga qo‘shilgan 16 GB diskni GPT qiling, 10 GiB lik NTFS bo‘lim («Arxiv», harf <code>R:</code>) va qolgan joyga exFAT bo‘lim («Almashuv») yarating.</p>
+  <ol class="steps">
+    <li><div class="st-title">diskpart’ni administrator sifatida oching</div><p><kbd>Win</kbd> → «cmd» → «Run as administrator», keyin <code>diskpart</code>. Muqobil: <kbd>Win</kbd>+<kbd>R</kbd> → <code>diskpart</code> (UAC ruxsat so‘raydi).</p></li>
+    <li><div class="st-title">To‘g‘ri diskni toping</div><p><code>list disk</code> — 16 GB lik, «Not Initialized» yoki bo‘sh disk sizniki. <code>select disk 1</code>, so‘ng albatta <code>detail disk</code> bilan modelni va bo‘limlar yo‘qligini tekshiring.</p></li>
+    <li><div class="st-title">Tozalash va GPT</div><p><code>clean</code> — bo‘lim jadvalini o‘chiradi; <code>convert gpt</code> — GPT jadval yozadi (Windows qo‘shimcha 16 MB MSR bo‘limini ham yaratadi).</p></li>
+    <li><div class="st-title">Bo‘lim, formatlash, harf</div><p><code>create partition primary size=10240</code> (o‘lcham MB da; 10 × 1024), <code>format fs=ntfs quick label="Arxiv"</code>, <code>assign letter=R</code>.</p></li>
+    <li><div class="st-title">Ikkinchi bo‘lim</div><p><code>create partition primary</code> (o‘lchamsiz — qolgan joy), <code>format fs=exfat quick label="Almashuv"</code>, <code>assign</code> (bo‘sh harf avtomatik). <code>list volume</code> bilan natijani ko‘ring, <code>exit</code>.</p></li>
+    <li><div class="st-title">Grafik vosita bilan solishtiring</div><p><kbd>Win</kbd>+<kbd>X</kbd> → «Disk Management» (<code>diskmgmt.msc</code>). Diskda ikki bo‘lim, ularning FS va harflari ko‘rinadi. O‘ng tugma → «Shrink Volume / Extend Volume» bilan hajm o‘zgartirish ham mumkin.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Administrator: diskpart</span></div><pre>DISKPART&gt; select disk 1
+Disk 1 is now the selected disk.
+DISKPART&gt; clean
+DiskPart succeeded in cleaning the disk.
+DISKPART&gt; convert gpt
+DiskPart successfully converted the selected disk to GPT format.
+DISKPART&gt; create partition primary size=10240
+DiskPart succeeded in creating the specified partition.
+DISKPART&gt; format fs=ntfs quick label="Arxiv"
+  100 percent completed
+DiskPart successfully formatted the volume.
+DISKPART&gt; assign letter=R
+DiskPart successfully assigned the drive letter or mount point.</pre></div>
+  <div class="callout info"><span class="ct">Bilasizmi?</span><p>Xuddi shu ishni PowerShell’da ham qilish mumkin: <code>Initialize-Disk -Number 1 -PartitionStyle GPT</code>, <code>New-Partition -DiskNumber 1 -Size 10GB -DriveLetter R</code>, <code>Format-Volume -DriveLetter R -FileSystem NTFS -NewFileSystemLabel Arxiv</code>. Bunday buyruqlar skriptga yoziladi va yuzlab kompyuterda bir xil bajariladi — tizim administratorlari aynan shunday ishlaydi.</p></div>
+
+  <h3>Namunaviy topshiriq 2. Linux: parted, mkfs va mount</h3>
+  <p><b>Shart:</b> Ubuntu VM’dagi 16 GB <code>/dev/sdb</code> diskda GPT jadval, 10 GiB ext4 («loyiha») va qolgan joyga FAT32 («USB») yarating; ext4 ni <code>/srv/loyiha</code> ga ulang.</p>
+  <ol class="steps">
+    <li><div class="st-title">Diskni aniqlang</div><p><code>lsblk</code> — ildiz (<code>/</code>) qaysi diskda ekanini ko‘ring (odatda <code>sda</code>). Bo‘sh, bo‘limsiz 16G disk — <code>sdb</code>. Ishonch uchun: <code>sudo fdisk -l /dev/sdb</code>.</p></li>
+    <li><div class="st-title">Jadval va bo‘limlar</div><p><code>sudo parted /dev/sdb mklabel gpt</code><br><code>sudo parted /dev/sdb mkpart loyiha ext4 1MiB 10GiB</code><br><code>sudo parted /dev/sdb mkpart usb fat32 10GiB 100%</code><br>1MiB dan boshlash — tekislash (alignment) uchun.</p></li>
+    <li><div class="st-title">Fayl tizimlari</div><p><code>sudo mkfs.ext4 -L loyiha /dev/sdb1</code> va <code>sudo mkfs.vfat -F 32 -n USB /dev/sdb2</code>. E’tibor: ext4 belgisi <code>-L</code>, FAT belgisi <code>-n</code> bilan beriladi.</p></li>
+    <li><div class="st-title">Ulash va tekshirish</div><p><code>sudo mkdir -p /srv/loyiha</code>, <code>sudo mount /dev/sdb1 /srv/loyiha</code>, so‘ng <code>lsblk -f</code> va <code>df -h</code>. Yozish huquqi uchun: <code>sudo chown talaba: /srv/loyiha</code>.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>talaba@ubuntu: ~</span></div><pre>$ lsblk -f /dev/sdb
+NAME   FSTYPE FSVER LABEL  UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
+sdb
+├─sdb1 ext4   1.0   loyiha 3f6c1d2e-8a41-4b7e-9f0d-2c5b7a91e8d4    9.2G     0% /srv/loyiha
+└─sdb2 vfat   FAT32 USB    4C2D-91AF</pre></div>
+
+  <h3>Namunaviy topshiriq 3. /etc/fstab: qayta yuklangandan keyin ham ulangan bo‘lsin</h3>
+  <p><code>mount</code> bilan ulangan bo‘lim qayta yuklashdan keyin «yo‘qoladi». Doimiy ulash uchun <code>/etc/fstab</code> fayliga qator qo‘shiladi. Qator 6 ta maydondan iborat:</p>
+  <div class="table-wrap"><div class="cap">8.3-jadval. /etc/fstab qatorining maydonlari</div>
+  <table><thead><tr><th>#</th><th>Maydon</th><th>Misol</th><th>Ma’nosi</th></tr></thead><tbody>
+    <tr><td>1</td><td>qurilma</td><td><code>UUID=3f6c1d2e-…</code></td><td>UUID=, LABEL= yoki /dev/… (UUID tavsiya etiladi)</td></tr>
+    <tr><td>2</td><td>ulanish nuqtasi</td><td><code>/srv/loyiha</code></td><td>mavjud katalog; swap uchun <code>none</code></td></tr>
+    <tr><td>3</td><td>FS turi</td><td><code>ext4</code></td><td>ext4, vfat, ntfs3, exfat, swap…</td></tr>
+    <tr><td>4</td><td>parametrlar</td><td><code>defaults,nofail</code></td><td><code>nofail</code> — disk bo‘lmasa ham tizim yuklanaveradi</td></tr>
+    <tr><td>5</td><td>dump</td><td><code>0</code></td><td>eski zaxiralash dasturi uchun; deyarli har doim 0</td></tr>
+    <tr><td>6</td><td>pass</td><td><code>2</code></td><td>yuklanishda fsck tartibi: <code>/</code> uchun 1, boshqalar 2, tekshirmaslik 0</td></tr>
+  </tbody></table></div>
+  <ol class="steps">
+    <li><div class="st-title">UUID ni oling</div><p><code>sudo blkid /dev/sdb1</code> yoki <code>lsblk -f</code>.</p></li>
+    <li><div class="st-title">Qatorni qo‘shing</div><p><code>sudo nano /etc/fstab</code> → oxiriga: <code>UUID=3f6c1d2e-8a41-4b7e-9f0d-2c5b7a91e8d4  /srv/loyiha  ext4  defaults,nofail  0  2</code></p></li>
+    <li><div class="st-title">Qayta yuklashdan OLDIN sinang</div><p><code>sudo umount /srv/loyiha</code>, keyin <code>sudo mount -a</code> — fstab’dagi hamma narsani ulaydi. Xato chiqsa, shu yerning o‘zida tuzating! Yangi tizimlarda <code>sudo findmnt --verify</code> ham qatorlarni tekshiradi. Xato fstab bilan qayta yuklangan tizim «emergency mode» ga tushishi mumkin.</p></li>
+  </ol>
+  <p>Quyidagi qurilmachada fstab qatorini yig‘ing — u xatolarni darhol ko‘rsatadi.</p>
+  <div class="card" id="a08-fst">
+    <style>
+      #a08-fst .a08-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+      #a08-fst label{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:var(--text-2)}
+      #a08-fst select,#a08-fst input{padding:7px 8px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font:13px var(--f-mono)}
+      #a08-fst .a08-ln{margin-top:12px;padding:10px 12px;border-radius:10px;background:#05080F;color:#CFFFE3;font:13.5px var(--f-mono);white-space:pre-wrap;word-break:break-all}
+      #a08-fst ul{margin:10px 0 0;padding-left:20px}
+      #a08-fst li.ok{color:var(--ok)} #a08-fst li.bad{color:var(--bad)} #a08-fst li.wr{color:var(--warn)}
+    </style>
+    <h4 style="margin-top:0">:ik-hujjat: fstab qatori qurilmachasi</h4>
+    <div class="a08-g">
+      <label>Qurilma<select class="f1"><option>UUID=3f6c1d2e-8a41-4b7e-9f0d-2c5b7a91e8d4</option><option>LABEL=loyiha</option><option>/dev/sdb1</option><option>sdb1</option></select></label>
+      <label>Ulanish nuqtasi<input class="f2" value="/srv/loyiha"></label>
+      <label>FS turi<select class="f3"><option>ext4</option><option>vfat</option><option>ntfs3</option><option>exfat</option><option>fat32</option><option>swap</option></select></label>
+      <label>Parametrlar<input class="f4" value="defaults,nofail"></label>
+      <label>dump<select class="f5"><option>0</option><option>1</option></select></label>
+      <label>pass<select class="f6"><option>2</option><option>1</option><option>0</option></select></label>
+    </div>
+    <div class="a08-ln"></div>
+    <ul class="a08-ch"></ul>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a08-fst'); if(!w) return;
+    function v(c){ return w.querySelector('.'+c).value.trim(); }
+    function upd(){
+      var d=v('f1'), m=v('f2'), t=v('f3'), o=v('f4'), du=v('f5'), p=v('f6'), r=[];
+      w.querySelector('.a08-ln').textContent=[d,m||'?',t,o||'?',du,p].join('  ');
+      if(/^UUID=/.test(d)) r.push(['ok','UUID — eng ishonchli usul: disk nomi o‘zgarsa ham to‘g‘ri bo‘lim ulanadi.']);
+      else if(/^LABEL=/.test(d)) r.push(['wr','LABEL ishlaydi, lekin ikki diskda bir xil belgi bo‘lsa, chalkashlik bo‘ladi.']);
+      else if(/^\/dev\//.test(d)) r.push(['wr','/dev/sdb1 ishlaydi, ammo disk qo‘shilsa yoki tartibi o‘zgarsa, sdb1 boshqa bo‘lim bo‘lib qolishi mumkin. UUID ni afzal ko‘ring.']);
+      else r.push(['bad','«sdb1» — noto‘g‘ri: to‘liq yo‘l /dev/sdb1 yoki UUID=… kerak.']);
+      if(t==='swap'){ if(m!=='none') r.push(['bad','swap uchun ulanish nuqtasi «none» bo‘ladi.']); else r.push(['ok','swap uchun «none» — to‘g‘ri.']); }
+      else if(!/^\//.test(m)) r.push(['bad','Ulanish nuqtasi mutlaq yo‘l bo‘lishi kerak (/ bilan boshlanadi).']);
+      else if(/\s/.test(m)) r.push(['bad','Yo‘lda bo‘sh joy bo‘lmasin (kerak bo‘lsa \\040 yoziladi).']);
+      else r.push(['ok','Ulanish nuqtasi to‘g‘ri. Katalog oldindan mavjud bo‘lishi kerak: sudo mkdir -p '+m]);
+      if(t==='fat32') r.push(['bad','fstab’da «fat32» degan tur yo‘q — FAT32 uchun «vfat» yoziladi.']);
+      if(!o) r.push(['bad','Parametrlar bo‘sh bo‘lmaydi — hech bo‘lmasa «defaults».']);
+      else if(/nofail/.test(o)) r.push(['ok','nofail — disk ulanmagan bo‘lsa ham tizim yuklanaveradi.']);
+      else r.push(['wr','nofail qo‘shishni o‘ylang: bu disk yo‘qolsa, tizim emergency mode ga tushishi mumkin.']);
+      if(du==='1') r.push(['wr','dump=1 — eski «dump» dasturi uchun. Hozir deyarli har doim 0.']);
+      if(p==='1'&&m!=='/') r.push(['wr','pass=1 faqat ildiz (/) uchun. Boshqa bo‘limlarga 2 qo‘ying.']);
+      if(p!=='0'&&(t==='swap'||t==='ntfs3'||t==='exfat')) r.push(['wr',t+' uchun yuklanishdagi fsck odatda o‘chiriladi: pass=0.']);
+      if(p==='0'&&t==='ext4'&&m!=='/') r.push(['wr','ext4 uchun pass=2 tavsiya etiladi — yuklanishda tekshiriladi.']);
+      var ul=w.querySelector('.a08-ch'); ul.innerHTML='';
+      r.forEach(function(x){ var li=document.createElement('li'); li.className=x[0]; li.textContent=(x[0]==='ok'?'✓ ':x[0]==='bad'?'✗ ':'! ')+x[1]; ul.appendChild(li); });
+    }
+    w.querySelectorAll('select,input').forEach(function(e){ e.addEventListener('input',upd); e.addEventListener('change',upd); });
+    upd();
+  })();
+  </script>
+
+  <h3>Namunaviy topshiriq 4. Fayl tizimini tekshirish va belgini o‘zgartirish</h3>
+  <ol class="steps">
+    <li><div class="st-title">Windows: chkdsk</div><p><code>chkdsk R:</code> — faqat o‘qib tekshiradi; <code>chkdsk R: /f</code> — xatolarni tuzatadi (diskni vaqtincha band qiladi); <code>/r</code> — buzilgan sektorlarni ham qidiradi (uzoq). Tizim diski (C:) uchun tekshiruv keyingi qayta yuklashga rejalashtiriladi.</p></li>
+    <li><div class="st-title">Windows: fsutil va label</div><p><code>fsutil fsinfo volumeinfo R:</code> — FS turi, belgi, seriya raqami; <code>fsutil fsinfo ntfsinfo R:</code> — klaster hajmi, MFT joylashuvi. Belgini almashtirish: <code>label R: Arxiv2026</code>.</p></li>
+    <li><div class="st-title">Linux: e2fsck faqat ulanmagan FS’da</div><p><code>sudo umount /srv/loyiha</code> → <code>sudo e2fsck -f /dev/sdb1</code> (5 bosqich: inode, kataloglar, bog‘lanish, havolalar soni, guruh xulosasi). FAT uchun — <code>sudo fsck.vfat -a /dev/sdb2</code>.</p></li>
+    <li><div class="st-title">Linux: tune2fs va hajm o‘zgartirish</div><p><code>sudo tune2fs -l /dev/sdb1</code> — superblok ma’lumotlari (blok hajmi, inode soni, oxirgi tekshiruv); <code>sudo tune2fs -L yangi /dev/sdb1</code> — belgi. Bo‘limni kattalashtirish: avval <code>parted … resizepart</code>, keyin <code>sudo resize2fs /dev/sdb1</code>.</p></li>
+  </ol>
+  <div class="callout warn"><span class="ct">Diqqat</span><p>Ulangan (mount qilingan) fayl tizimida <code>fsck</code>/<code>e2fsck</code> bilan <b>tuzatish</b> ishga tushirmang: yadro va fsck bir vaqtda tuzilmalarni o‘zgartiradi va FS buziladi. e2fsck buni o‘zi ham ogohlantiradi. Ildiz bo‘limini tekshirish uchun Live USB’dan yuklaning.</p></div>
+
+  <h3>Sinov ishlari: avval bashorat, keyin tekshiruv</h3>
+  <p>Har bir holatni simulyatorda (yoki VM’da) sinab ko‘ring.</p>
+  <div class="w-trials" data-title="Natijani oldindan ayting"><script type="application/json">
+  [{"t":"Katta bo‘limni FAT32 qilish","task":"<p>diskpart’da 40 GB lik bo‘lim tanlangan. Buyruq: <code>format fs=fat32 quick</code></p>","predict":{"q":"Nima bo‘ladi?","o":["Formatlanadi","«The volume size is too big» xatosi","Avtomatik exFAT ga o‘tadi","Bo‘lim 32 GB gacha qisqaradi"],"a":1},"result":"<code>Virtual Disk Service error: The volume size is too big.</code>","why":"Windows’ning o‘z vositalari (diskpart, Explorer) 32 GB dan katta tomni FAT32 qilib formatlamaydi. Bu FAT32 ning nazariy chegarasi emas, Microsoft vositalarining cheklovi.","more":"Linux’da <code>mkfs.vfat -F 32</code> bunday bo‘limni bemalol formatlaydi. Lekin katta fleshka uchun exFAT qulayroq."},
+   {"t":"MBR va beshinchi bo‘lim","task":"<p>MBR diskda allaqachon 4 ta asosiy bo‘lim bor. <code>sudo parted /dev/sdb mkpart five ext4 40GiB 50GiB</code></p>","predict":{"q":"parted nima deydi?","o":["Bo‘lim yaratiladi","Error: Too many primary partitions.","Disk avtomatik GPT ga o‘tadi","Bo‘limlardan biri o‘chadi"],"a":1},"result":"<code>Error: Too many primary partitions.</code>","why":"MBR jadvalida atigi 4 ta 16 baytli yozuv bor. Ko‘proq bo‘lim uchun ulardan biri «extended» qilinib, ichida mantiqiy bo‘limlar yaratiladi — yoki GPT ishlatiladi.","more":"GPT da Windows va Linux odatda 128 tagacha bo‘lim yarata oladi."},
+   {"t":"Katalogsiz mount","task":"<p><code>sudo mount /dev/sdb2 /data</code> — <code>/data</code> katalogi hali yaratilmagan.</p>","predict":{"q":"Natija?","o":["mount katalogni o‘zi yaratadi","mount: /data: mount point does not exist.","Bo‘lim /mnt ga ulanadi","Tizim qotib qoladi"],"a":1},"result":"<code>mount: /data: mount point does not exist.</code>","why":"Ulanish nuqtasi — oddiy mavjud katalog. U oldindan <code>sudo mkdir -p /data</code> bilan yaratiladi.","more":"Katalogda fayllar bo‘lsa, ulangandan keyin ular «yashirinadi» (o‘chmaydi) — umount qilinsa yana ko‘rinadi."},
+   {"t":"Formatlanmagan bo‘limni ulash","task":"<p><code>parted … mkpart data ext4 1MiB 10GiB</code> dan so‘ng darhol <code>sudo mount /dev/sdb1 /data</code></p>","predict":{"q":"Ulana oladimi?","o":["Ha, parted ext4 yaratgan","Yo‘q: wrong fs type, bad superblock…","Ha, lekin faqat o‘qish uchun","Faqat qayta yuklashdan keyin"],"a":1},"result":"<code>mount: /data: wrong fs type, bad option, bad superblock on /dev/sdb1 …</code>","why":"parted’dagi «ext4» faqat bo‘lim turi belgisi; fayl tizimini <code>mkfs.ext4</code> yaratadi.","more":"Ketma-ketlik: jadval → bo‘lim → mkfs → mkdir → mount → fstab."},
+   {"t":"Ulangan FS’ni tekshirish","task":"<p><code>/dev/sdb2</code> hozir <code>/data</code> ga ulangan. <code>sudo e2fsck -f /dev/sdb2</code></p>","predict":{"q":"Nima bo‘ladi?","o":["Tekshiradi va tuzatadi","«is mounted … Cannot continue, aborting.»","FS o‘chiriladi","Avtomatik umount qiladi"],"a":1},"result":"<code>/dev/sdb2 is mounted. e2fsck: Cannot continue, aborting.</code>","why":"Ulangan FS’ni tuzatish uni buzishi mumkin, shuning uchun e2fsck to‘xtaydi.","more":"Avval <code>sudo umount /data</code>."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">Oson → qiyin tartibida 7 ta topshiriq va 2 ta mashq. <code>input()</code> ni taklif matnisiz yozing; chiqish namunadagidek bo‘lsin. :ik-tekshir: Tekshirish tugmasi turli disk holatlari bilan sinaydi.</p>
+
+  <div class="w-order" data-title="1. diskpart buyruqlari tartibi" data-desc="Bo‘sh diskda GPT jadval va 20 GiB NTFS bo‘lim (E:) yaratish ketma-ketligini tiklang."><script type="application/json">
+  ["<code>list disk</code>","<code>select disk 1</code>","<code>clean</code>","<code>convert gpt</code>","<code>create partition primary size=20480</code>","<code>format fs=ntfs quick label=\"Tizim\"</code>","<code>assign letter=E</code>"]
+  </script></div>
+
+  <div class="w-match" data-title="2. Linux buyrug‘i va vazifasi"><script type="application/json">
+  [["<code>lsblk -f</code>","disklar, bo‘limlar, FS turi, belgi va UUID daraxti"],["<code>parted /dev/sdb mklabel gpt</code>","diskka yangi GPT bo‘lim jadvalini yozish"],["<code>mkfs.ext4 -L data /dev/sdb2</code>","bo‘limda ext4 fayl tizimini yaratish"],["<code>blkid</code>","fayl tizimlarining UUID va turini chiqarish"],["<code>mount -a</code>","/etc/fstab dagi barcha yozuvlarni ulash"],["<code>e2fsck -f</code>","ulanmagan ext4 ni majburiy tekshirish"],["<code>df -h</code>","ulangan FS larning hajmi va bandligi"]]
+  </script></div>
+
+  <div class="w-py" data-title="3. FAT32 ga sig‘adimi?" data-desc="Birinchi qatorda fayl tizimi nomi (FAT32, exFAT, NTFS, ext4 — har qanday registrda), ikkinchisida fayl hajmi baytlarda kiritiladi. FAT32 da fayl 4 GiB − 1 = 4294967295 baytdan katta bo‘lsa «Sig‘maydi: FAT32 da fayl 4 GiB dan kichik bo‘lishi kerak», aks holda «Sig‘adi». Boshqa FS lar uchun har doim «Sig‘adi»." data-stdin="FAT32\n5368709120">
+  <script type="text/plain" class="kod">
+fs = input()
+hajm = int(input())
+# shu yerdan davom ettiring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"FAT32\n5368709120","out":"Sig‘maydi: FAT32 da fayl 4 GiB dan kichik bo‘lishi kerak","nom":"5 GiB film"},{"in":"FAT32\n4294967295","out":"Sig‘adi","nom":"chegara: 4 GiB - 1"},{"in":"fat32\n4294967296","out":"Sig‘maydi: FAT32 da fayl 4 GiB dan kichik bo‘lishi kerak","nom":"aynan 4 GiB, kichik harf"},{"in":"exFAT\n5368709120","out":"Sig‘adi"},{"in":"NTFS\n100","out":"Sig‘adi"}]</script>
+  <script type="text/plain" class="yechim">
+fs = input()
+hajm = int(input())
+if fs.upper() == "FAT32" and hajm > 4294967295:
+    print("Sig‘maydi: FAT32 da fayl 4 GiB dan kichik bo‘lishi kerak")
+else:
+    print("Sig‘adi")
+  </script></div>
+
+  <div class="w-py" data-title="4. MBR yoki GPT?" data-desc="Ma’lumot diski hajmi (GiB, butun son) va kerakli asosiy bo‘limlar soni kiritiladi. Sabablar: hajm 2048 GiB dan katta bo‘lsa — «hajm 2 TiB dan katta», bo‘limlar 4 tadan ko‘p bo‘lsa — «4 tadan ko‘p bo‘lim». Sabab bo‘lsa «GPT: sabab1, sabab2» (shu tartibda), bo‘lmasa «MBR yoki GPT»." data-stdin="4096\n6">
+  <script type="text/plain" class="kod">
+hajm = int(input())
+soni = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"500\n3","out":"MBR yoki GPT"},{"in":"4096\n2","out":"GPT: hajm 2 TiB dan katta"},{"in":"1000\n6","out":"GPT: 4 tadan ko‘p bo‘lim"},{"in":"4096\n6","out":"GPT: hajm 2 TiB dan katta, 4 tadan ko‘p bo‘lim","nom":"ikkala sabab"},{"in":"2048\n4","out":"MBR yoki GPT","nom":"chegaralar"},{"in":"2049\n1","out":"GPT: hajm 2 TiB dan katta","nom":"chegaradan 1 GiB ortiq"}]</script>
+  <script type="text/plain" class="yechim">
+hajm = int(input())
+soni = int(input())
+sabablar = []
+if hajm > 2048:
+    sabablar.append("hajm 2 TiB dan katta")
+if soni > 4:
+    sabablar.append("4 tadan ko‘p bo‘lim")
+if sabablar:
+    print("GPT: " + ", ".join(sabablar))
+else:
+    print("MBR yoki GPT")
+  </script></div>
+
+  <div class="w-py" data-title="5. Sektor tekislanganmi?" data-desc="Bo‘limning boshlang‘ich sektori (512 baytli) kiritiladi. 2048 ga bo‘linsa «Tekislangan: N MiB» (N = sektor // 2048), aks holda «Tekislanmagan, keyingi tekis sektor: S» (S — undan katta eng yaqin 2048 ga karrali son). Eski Windows XP diskida bo‘limlar 63-sektordan boshlanardi!" data-stdin="63">
+  <script type="text/plain" class="kod">
+s = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"63","out":"Tekislanmagan, keyingi tekis sektor: 2048","nom":"XP davri"},{"in":"2048","out":"Tekislangan: 1 MiB"},{"in":"4096","out":"Tekislangan: 2 MiB"},{"in":"1000000","out":"Tekislanmagan, keyingi tekis sektor: 1001472"},{"in":"41945088","out":"Tekislangan: 20481 MiB"}]</script>
+  <script type="text/plain" class="yechim">
+s = int(input())
+if s % 2048 == 0:
+    print(f"Tekislangan: {s // 2048} MiB")
+else:
+    print(f"Tekislanmagan, keyingi tekis sektor: {(s // 2048 + 1) * 2048}")
+  </script></div>
+
+  <div class="w-py" data-title="6. Bo‘lim chegaralari sektorlarda" data-desc="Boshlang‘ich sektor va bo‘lim hajmi (MiB) kiritiladi. Uch qator chiqaring: «Sektorlar: N» (1 MiB = 2048 sektor), «Oxirgi sektor: E» (E = bosh + N − 1), «Hajmi: X GiB» (2 xona aniqlikda). Natijani fdisk -l chiqishi bilan solishtirsa bo‘ladi." data-stdin="2048\n20480">
+  <script type="text/plain" class="kod">
+bosh = int(input())
+mib = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"2048\n20480","out":"Sektorlar: 41943040\nOxirgi sektor: 41945087\nHajmi: 20.00 GiB"},{"in":"41945088\n30720","out":"Sektorlar: 62914560\nOxirgi sektor: 104859647\nHajmi: 30.00 GiB"},{"in":"2048\n512","out":"Sektorlar: 1048576\nOxirgi sektor: 1050623\nHajmi: 0.50 GiB","nom":"EFI bo‘limi"},{"in":"4096\n1000","out":"Sektorlar: 2048000\nOxirgi sektor: 2052095\nHajmi: 0.98 GiB"}]</script>
+  <script type="text/plain" class="yechim">
+bosh = int(input())
+mib = int(input())
+n = mib * 2048
+print(f"Sektorlar: {n}")
+print(f"Oxirgi sektor: {bosh + n - 1}")
+print(f"Hajmi: {mib / 1024:.2f} GiB")
+  </script></div>
+
+  <div class="w-py" data-title="7. df -h tahlilchisi" data-desc="Birinchi qatorda qatorlar soni n, keyin n ta df -h qatori: «Qurilma Hajm Band Bo‘sh Foiz% Nuqta». Ikki qator chiqaring: «Eng to‘la: NUQTA (P%)» (teng bo‘lsa birinchisi) va «Kritik (90%+): K» — bandligi 90% va undan yuqori bo‘limlar soni." data-stdin="3\n/dev/sda2 125G 27G 92G 23% /\n/dev/sdb1 20G 19G 1G 95% /data\n/dev/sdb2 9.8G 4G 5.8G 41% /srv/loyiha">
+  <script type="text/plain" class="kod">
+n = int(input())
+for _ in range(n):
+    qator = input().split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\n/dev/sda2 125G 27G 92G 23% /\n/dev/sdb1 20G 19G 1G 95% /data\n/dev/sdb2 9.8G 4G 5.8G 41% /srv/loyiha","out":"Eng to‘la: /data (95%)\nKritik (90%+): 1"},{"in":"2\n/dev/sda2 50G 10G 40G 20% /\n/dev/sda1 1G 1M 1G 1% /boot/efi","out":"Eng to‘la: / (20%)\nKritik (90%+): 0"},{"in":"4\n/dev/sda2 50G 45G 5G 90% /\n/dev/sdb1 100G 99G 1G 99% /arxiv\n/dev/sdc1 10G 9G 1G 90% /tmp2\n/dev/sdd1 10G 1G 9G 10% /x","out":"Eng to‘la: /arxiv (99%)\nKritik (90%+): 3","nom":"chegara 90%"},{"in":"2\n/dev/sdb1 10G 7G 3G 70% /a\n/dev/sdb2 10G 7G 3G 70% /b","out":"Eng to‘la: /a (70%)\nKritik (90%+): 0","nom":"teng holat"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+eng_nuqta, eng_foiz, kritik = "", -1, 0
+for _ in range(n):
+    qator = input().split()
+    foiz = int(qator[4].rstrip("%"))
+    if foiz > eng_foiz:
+        eng_foiz, eng_nuqta = foiz, qator[5]
+    if foiz >= 90:
+        kritik += 1
+print(f"Eng to‘la: {eng_nuqta} ({eng_foiz}%)")
+print(f"Kritik (90%+): {kritik}")
+  </script></div>
+
+  <div class="w-py" data-title="8. lsblk -f auditori" data-desc="n kiritiladi, keyin n ta qator: «NOM FSTURI BELGI ULANISH» (bo‘sh maydon o‘rnida «-»). Har bir muammoli bo‘lim uchun kiritilish tartibida chiqaring: FS yo‘q — «NOM: formatlanmagan»; FS bor, ulanmagan — «NOM: FSTURI, ulanmagan». Muammo bo‘lmasa — «Hammasi joyida»." data-stdin="4\nsdb1 ntfs Tizim -\nsdb2 ext4 data /data\nsdb3 - - -\nsdb4 vfat USB -">
+  <script type="text/plain" class="kod">
+n = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"4\nsdb1 ntfs Tizim -\nsdb2 ext4 data /data\nsdb3 - - -\nsdb4 vfat USB -","out":"sdb1: ntfs, ulanmagan\nsdb3: formatlanmagan\nsdb4: vfat, ulanmagan"},{"in":"2\nsda1 vfat - /boot/efi\nsda2 ext4 - /","out":"Hammasi joyida"},{"in":"1\nsdc1 - - -","out":"sdc1: formatlanmagan"},{"in":"3\nsdb1 exfat Kino /media/kino\nsdb2 ext4 arxiv -\nsdb3 swap - -","out":"sdb2: ext4, ulanmagan\nsdb3: swap, ulanmagan"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+topildi = False
+for _ in range(n):
+    nom, fs, belgi, nuqta = input().split()
+    if fs == "-":
+        print(f"{nom}: formatlanmagan")
+        topildi = True
+    elif nuqta == "-":
+        print(f"{nom}: {fs}, ulanmagan")
+        topildi = True
+if not topildi:
+    print("Hammasi joyida")
+  </script></div>
+
+  <div class="w-py" data-title="9. fstab qatori validatori" data-desc="Bitta fstab qatori kiritiladi (maydonlar bo‘sh joy yoki tab bilan ajratilgan). Tekshiruvlar SHU TARTIBDA, birinchi topilgan xato chiqariladi: maydonlar 6 ta emas — «Xato: 6 ta maydon bo‘lishi kerak»; qurilma UUID=, LABEL= yoki /dev/ bilan boshlanmasa — «Xato: qurilma noto‘g‘ri»; nuqta / bilan boshlanmasa va none bo‘lmasa — «Xato: ulanish nuqtasi noto‘g‘ri»; tur {ext4, xfs, btrfs, vfat, ntfs3, exfat, swap} da bo‘lmasa — «Xato: noma’lum fayl tizimi»; dump 0/1 bo‘lmasa — «Xato: dump 0 yoki 1»; pass 0/1/2 bo‘lmasa — «Xato: pass 0, 1 yoki 2»; pass 1, lekin nuqta / emas — «Ogohlantirish: pass=1 faqat / uchun». Aks holda — «To‘g‘ri»." data-stdin="UUID=3f6c1d2e-8a41 /srv/loyiha ext4 defaults,nofail 0 2">
+  <script type="text/plain" class="kod">
+maydonlar = input().split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"UUID=3f6c1d2e-8a41 /srv/loyiha ext4 defaults,nofail 0 2","out":"To‘g‘ri"},{"in":"UUID=3f6c /data ext4 defaults 0","out":"Xato: 6 ta maydon bo‘lishi kerak"},{"in":"sdb1 /data ext4 defaults 0 2","out":"Xato: qurilma noto‘g‘ri"},{"in":"/dev/sdb1 data ext4 defaults 0 2","out":"Xato: ulanish nuqtasi noto‘g‘ri"},{"in":"LABEL=USB /media/usb fat32 defaults 0 0","out":"Xato: noma’lum fayl tizimi","nom":"fat32 emas, vfat"},{"in":"UUID=a1 /data ext4 defaults 2 2","out":"Xato: dump 0 yoki 1"},{"in":"UUID=a1 /data ext4 defaults 0 3","out":"Xato: pass 0, 1 yoki 2"},{"in":"UUID=a1 /data ext4 defaults 0 1","out":"Ogohlantirish: pass=1 faqat / uchun"},{"in":"UUID=b2 none swap sw 0 0","out":"To‘g‘ri","nom":"swap"},{"in":"UUID=c3\t/\text4\terrors=remount-ro\t0\t1","out":"To‘g‘ri","nom":"tab bilan, ildiz"}]</script>
+  <script type="text/plain" class="yechim">
+maydonlar = input().split()
+turlar = {"ext4", "xfs", "btrfs", "vfat", "ntfs3", "exfat", "swap"}
+if len(maydonlar) != 6:
+    print("Xato: 6 ta maydon bo‘lishi kerak")
+else:
+    qurilma, nuqta, tur, param, dump, pas = maydonlar
+    if not qurilma.startswith(("UUID=", "LABEL=", "/dev/")):
+        print("Xato: qurilma noto‘g‘ri")
+    elif not nuqta.startswith("/") and nuqta != "none":
+        print("Xato: ulanish nuqtasi noto‘g‘ri")
+    elif tur not in turlar:
+        print("Xato: noma’lum fayl tizimi")
+    elif dump not in ("0", "1"):
+        print("Xato: dump 0 yoki 1")
+    elif pas not in ("0", "1", "2"):
+        print("Xato: pass 0, 1 yoki 2")
+    elif pas == "1" and nuqta != "/":
+        print("Ogohlantirish: pass=1 faqat / uchun")
+    else:
+        print("To‘g‘ri")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td><code>select disk</code> dan keyin tekshirmasdan <code>clean</code></td><td>boshqa diskdagi (hatto tizim diskidagi) barcha bo‘limlar yo‘qoladi</td><td><code>list disk</code> + <code>detail disk</code> bilan hajm va modelni solishtiring</td></tr>
+    <tr><td><code>size=20</code> deb 20 GB kutish</td><td>20 MB lik bo‘lim yaratiladi</td><td>diskpart’da o‘lcham MB da: 20 GiB = <code>size=20480</code></td></tr>
+    <tr><td>parted mkpart’dan keyin darhol mount</td><td>«wrong fs type, bad superblock»</td><td>mkpart faqat bo‘lim yaratadi; avval <code>mkfs.*</code></td></tr>
+    <tr><td>fstab’da <code>/dev/sdb1</code> va <code>nofail</code> siz</td><td>disk tartibi o‘zgarsa yoki disk olinsa — tizim emergency mode’ga tushadi</td><td><code>UUID=…</code> + <code>nofail</code>, qayta yuklashdan oldin <code>mount -a</code></td></tr>
+    <tr><td>fstab’da tur <code>fat32</code></td><td>«unknown filesystem type»</td><td>FAT32 uchun tur <code>vfat</code></td></tr>
+    <tr><td>Ulangan FS’da <code>fsck</code></td><td>FS tuzilmalari buziladi</td><td>avval <code>umount</code>; ildiz uchun Live USB</td></tr>
+    <tr><td>Katta fleshkani «hamma joyda ishlasin» deb FAT32</td><td>4 GiB dan katta fayllar yozilmaydi</td><td>exFAT (zamonaviy TV, telefon, Windows, macOS, Linux o‘qiydi)</td></tr>
+  </tbody></table></div>
+  <div class="w-py" data-bug data-title="Bug hunt: «fleshka nega kichik?» kalkulyatori" data-desc="Dastur ishlab chiqaruvchi yozgan GB ni (butun son) operatsion tizim ko‘rsatadigan GiB ga aylantirishi kerak: «64 GB = 59.60 GiB». Dasturda 3 ta xato bor — toping va tuzating." data-stdin="64">
+  <script type="text/plain" class="kod">
+gb = input()
+gib = gb / 1000 ** 3 * 1024 ** 3
+print(f"{gb} GB = {gib:.1f} GiB")
+  </script>
+  <script type="application/json" class="testlar">[{"in":"64","out":"64 GB = 59.60 GiB"},{"in":"500","out":"500 GB = 465.66 GiB"},{"in":"1000","out":"1000 GB = 931.32 GiB","nom":"1 TB disk"},{"in":"128","out":"128 GB = 119.21 GiB"}]</script>
+  <script type="text/plain" class="yechim">
+gb = int(input())
+gib = gb * 1000 ** 3 / 1024 ** 3
+print(f"{gb} GB = {gib:.2f} GiB")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: bo‘limlar rejalashtiruvchisi (mini-parted)</h3>
+    <p>Siz kompyuter xizmatida ishlaysiz va mijozlar uchun GPT disk rejasi tuzasiz. Kiritish: disk hajmi <code>D</code> (GiB, butun), bo‘limlar soni <code>k</code>, keyin <code>k</code> ta qator «NOM HAJM», bu yerda HAJM — GiB (kasr bo‘lishi mumkin, masalan 0.5) yoki <code>rest</code> (qolgan hamma joy; faqat oxirgi qatorda). <span class="xp">+60 XP</span></p>
+    <p><b>Qoidalar:</b> disk <code>D × 1024</code> MiB; birinchi bo‘lim <b>1 MiB</b> dan boshlanadi (tekislash); diskning oxirgi 1 MiB i GPT zaxirasi uchun band, ya’ni foydalanish mumkin bo‘lgan chegara <code>D × 1024 − 1</code>. Bo‘lim hajmi MiB da: <code>int(float(HAJM) × 1024)</code>. Har bo‘lim uchun «<code>i. NOM: BOSH-OXIR MiB (HAJM MiB)</code>» (OXIR = BOSH + HAJM, parted uslubi). Agar bo‘lim sig‘masa (yoki <code>rest</code> uchun joy 0 yoki kam bo‘lsa) — «<code>Joy yetmaydi: NOM</code>» deb chiqarib, to‘xtang. Hammasi sig‘sa, oxirida «<code>Bo‘sh qoldi: X MiB</code>».</p>
+    <div class="w-py" data-title="Bo‘limlar rejalashtiruvchisi" data-stdin="64\n3\nTizim 20\nData 30\nUSB rest" data-rows="18">
+    <script type="text/plain" class="kod">
+d = int(input())
+k = int(input())
+# rejalashtiruvchini yozing
+    </script>
+    <script type="application/json" class="testlar">[{"in":"64\n3\nTizim 20\nData 30\nUSB rest","out":"1. Tizim: 1-20481 MiB (20480 MiB)\n2. Data: 20481-51201 MiB (30720 MiB)\n3. USB: 51201-65535 MiB (14334 MiB)\nBo‘sh qoldi: 0 MiB","nom":"simulyator missiyasi"},{"in":"32\n2\nA 10\nB 10","out":"1. A: 1-10241 MiB (10240 MiB)\n2. B: 10241-20481 MiB (10240 MiB)\nBo‘sh qoldi: 12286 MiB"},{"in":"16\n2\nA 10\nB 10","out":"1. A: 1-10241 MiB (10240 MiB)\nJoy yetmaydi: B","nom":"sig‘maydi"},{"in":"128\n3\nEFI 0.5\nWindows 100\nLinux rest","out":"1. EFI: 1-513 MiB (512 MiB)\n2. Windows: 513-102913 MiB (102400 MiB)\n3. Linux: 102913-131071 MiB (28158 MiB)\nBo‘sh qoldi: 0 MiB","nom":"dual boot"},{"in":"10\n2\nA 10\nB rest","out":"Joy yetmaydi: A","nom":"birinchisi ham sig‘maydi"},{"in":"20\n2\nA 19.999\nB rest","out":"1. A: 1-20479 MiB (20478 MiB)\nJoy yetmaydi: B","nom":"rest uchun joy qolmadi"}]</script>
+    <script type="text/plain" class="yechim">
+d = int(input())
+k = int(input())
+chegara = d * 1024 - 1
+joriy = 1
+toxtadi = False
+for i in range(1, k + 1):
+    nom, hajm = input().split()
+    if hajm == "rest":
+        z = chegara - joriy
+    else:
+        z = int(float(hajm) * 1024)
+    if z <= 0 or joriy + z > chegara:
+        print(f"Joy yetmaydi: {nom}")
+        toxtadi = True
+        break
+    print(f"{i}. {nom}: {joriy}-{joriy + z} MiB ({z} MiB)")
+    joriy += z
+if not toxtadi:
+    print(f"Bo‘sh qoldi: {chegara - joriy} MiB")
+    </script></div>
+    <p><b>Qo‘shimcha (hisobotga):</b> chiqqan rejani VM’dagi diskda <code>parted</code> bilan amalga oshiring (<code>mkpart NOM BOSHMiB OXIRMiB</code>) va <code>parted print</code> natijasini rejangiz bilan solishtiring.</p>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"512 baytli sektorli 4 TB diskni to‘liq ishlatish uchun qaysi bo‘lim jadvali kerak?","o":["GPT","MBR","Extended bo‘lim","FAT32"],"a":0,"e":"MBR 32 bitli LBA bilan 2³² × 512 B = 2 TiB gacha manzillaydi. GPT 64 bitli."},
+   {"q":"diskpart’da 15 GiB lik bo‘lim yaratish buyrug‘i qaysi?","o":["<code>create partition primary size=15360</code>","<code>create partition primary size=15</code>","<code>create partition primary size=15GB</code>","<code>new partition 15G</code>"],"a":0,"e":"diskpart o‘lchamni MB (aslida MiB) da oladi: 15 × 1024 = 15360."},
+   {"q":"Linux’da bo‘limni doimiy (qayta yuklangandan keyin ham) ulash uchun nima qilinadi?","o":["/etc/fstab ga UUID bilan qator yoziladi","mount buyrug‘i ikki marta beriladi","mkfs qayta bajariladi","parted’da bo‘lim nomi o‘zgartiriladi"],"a":0,"e":"Yuklanishda tizim /etc/fstab ni o‘qib, undagi FS larni ulaydi."},
+   {"q":"<code>mkfs.vfat -F 32 -n USB /dev/sdb3</code> buyrug‘idagi <code>-n USB</code> nima?","o":["tom belgisi (label)","bo‘lim raqami","klaster hajmi","UUID"],"a":0,"e":"mkfs.vfat da belgi -n bilan, mkfs.ext4 da -L bilan beriladi."},
+   {"q":"Qaysi holatda <code>e2fsck</code> ishga tushirish xavfli?","o":["FS ulangan (mounted) bo‘lsa","FS endigina yaratilgan bo‘lsa","disk GPT bo‘lsa","bo‘lim belgisiz bo‘lsa"],"a":0,"e":"Ulangan FS’ni yadro o‘zgartirib turadi; fsck bir vaqtda o‘zgartirsa — FS buziladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Bo‘lim, bo‘lim jadvali va fayl tizimi o‘rtasidagi farq nimada?</summary><p>Bo‘lim jadvali (MBR/GPT) — disk «xaritasi»; bo‘lim — xaritadagi bitta uchastka (bosh va oxirgi sektor); fayl tizimi (NTFS, ext4…) — bo‘lim ichida fayllarni tashkil etish usuli, formatlashda yaratiladi.</p></details>
+    <details class="qa"><summary>MBR ning asosiy cheklovlari nimalar va ular qayerdan kelib chiqadi?</summary><p>4 ta asosiy bo‘lim (jadvalda 4 × 16 baytli yozuv) va 2 TiB (32 bitli sektor manzili × 512 bayt). Ko‘proq bo‘lim uchun kengaytirilgan bo‘lim ichida mantiqiy bo‘limlar ishlatiladi.</p></details>
+    <details class="qa"><summary>GPT ning MBR ga nisbatan uchta afzalligini ayting.</summary><p>64 bitli manzillar (juda katta disklar), odatda 128 ta bo‘lim, diskning oxirida zaxira sarlavha va CRC32 tekshiruvi; bo‘lim turlari GUID bilan aniq belgilanadi; UEFI yuklanishi uchun standart.</p></details>
+    <details class="qa"><summary>diskpart’da bo‘sh diskdan NTFS bo‘lim yaratishgacha bo‘lgan buyruqlar ketma-ketligi qanday?</summary><p><code>list disk</code>, <code>select disk N</code>, <code>detail disk</code>, <code>clean</code>, <code>convert gpt</code>, <code>create partition primary size=…</code>, <code>format fs=ntfs quick label="…"</code>, <code>assign letter=…</code>.</p></details>
+    <details class="qa"><summary>Linux’da yangi diskni ishlatishga tayyorlashning bosqichlari qanday?</summary><p><code>lsblk</code> bilan aniqlash → <code>parted mklabel gpt</code> → <code>parted mkpart</code> → <code>mkfs.ext4</code> → <code>mkdir</code> ulanish nuqtasi → <code>mount</code> → <code>blkid</code> + /etc/fstab qatori → <code>mount -a</code> bilan sinov.</p></details>
+    <details class="qa"><summary>Nega /etc/fstab da UUID ishlatish tavsiya etiladi?</summary><p>Qurilma nomlari (sdb, sdc) disklar ulanish tartibiga bog‘liq va o‘zgarishi mumkin; UUID esa fayl tizimiga formatlashda yoziladi va o‘zgarmaydi.</p></details>
+    <details class="qa"><summary>Nega 64 GB fleshka Windows’da taxminan 59,6 GB ko‘rinadi?</summary><p>Ishlab chiqaruvchi 1 GB = 10⁹ bayt hisoblaydi; Windows esa 2³⁰ bayt (GiB) birligida ko‘rsatadi (lekin «GB» deb yozadi): 64 × 10⁹ / 2³⁰ ≈ 59,6. Bundan tashqari, bir oz joyni FS tuzilmalari egallaydi.</p></details>
+    <details class="qa"><summary>FAT32, exFAT va NTFS dan fleshka uchun qaysi biri va nega tanlanadi?</summary><p>Faqat kichik fayllar va eski qurilmalar uchun — FAT32; katta fayllar va turli OT lar uchun — exFAT; faqat Windows bilan ishlansa va ruxsatlar/jurnal kerak bo‘lsa — NTFS.</p></details>
+    <details class="qa"><summary>Bo‘lim tekislash (alignment) nima va nima uchun 1 MiB tanlanadi?</summary><p>Bo‘lim boshining fizik blok (4 KiB) va SSD sahifa/blok chegaralariga to‘g‘ri kelishi. 1 MiB (2048 sektor) barcha keng tarqalgan o‘lchamlarga karrali, shuning uchun noto‘g‘ri tekislashdagi «ikki marta o‘qish/yozish» sekinlashuvi bo‘lmaydi.</p></details>
+    <details class="qa"><summary>chkdsk /f va e2fsck -f nima qiladi? Ularni qachon ishlatmaslik kerak?</summary><p>Fayl tizimi tuzilmalarini tekshiradi va xatolarni tuzatadi. FS ishlatilayotgan (Linux’da ulangan) paytda tuzatishni boshlash mumkin emas — oldin ajratish (umount) yoki qayta yuklashda tekshirish kerak.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Disk boshqaruvi»</b> (6 soat). Variantingiz bo‘yicha virtual mashinada disk rejasini amalga oshiring: reja jadvali (bo‘lim, hajm, FS, belgi, harf/ulanish nuqtasi), barcha buyruqlar va ularning natijalari (ekran rasmlari), /etc/fstab qatori (Linux variantlarida) va qisqa xulosa.</p>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Windows, 16 GB disk: GPT; 8 GiB NTFS «Hujjatlar» (D:), qolgani exFAT «Media» (M:). diskpart va PowerShell (New-Partition) usullarini solishtiring.",
+   "Linux, 16 GB disk: GPT; 2 GiB swap, 10 GiB ext4 /home2, qolgani ext4 /backup. swap ni mkswap/swapon bilan yoqing va ikkalasini fstab’ga UUID bilan yozing.",
+   "Windows, 8 GB disk: MBR; 4 ta asosiy bo‘lim (2 GiB dan) yarating, 5-sini yaratishga urining va xatoni tushuntiring; so‘ng diskni GPT ga aylantirib qayta bajaring.",
+   "Linux, 16 GB disk: msdos jadval; 3 ta asosiy + kengaytirilgan bo‘lim ichida 2 ta mantiqiy bo‘lim (parted mkpart extended/logical). fdisk -l natijasini izohlang.",
+   "Fleshka tayyorlash (VM’da 32 GB virtual disk): Windows’da FAT32 ga formatlashga urinib, xatoni qayd eting; Linux’da mkfs.vfat bilan FAT32 qiling va Windows’da o‘qilishini tekshiring.",
+   "Windows, 20 GB disk: 15 GiB NTFS bo‘lim yarating, keyin Disk Management’da 5 GiB ga «Shrink» qilib, bo‘shagan joyga yangi bo‘lim yarating. Qaysi holatda «Extend» ishlamasligini aniqlang.",
+   "Linux, 16 GB disk: 8 GiB ext4 bo‘lim yarating, unga fayllar yozing; parted resizepart va resize2fs bilan 14 GiB ga kattalashtiring. Fayllar saqlanib qolganini isbotlang.",
+   "Dual boot rejasi: 128 GiB disk uchun EFI (512 MiB, FAT32), MSR (16 MiB), Windows (NTFS), Linux / (ext4), swap. Boss level dasturi bilan reja tuzing va GPT tur GUID larini jadvalga yozing.",
+   "Linux, 16 GB disk: ext4 va NTFS (ntfs-3g / mkfs.ntfs) bo‘limlar; ikkalasini /etc/fstab ga yozing (NTFS uchun ntfs3 drayveri), uid/gid parametrlarini tushuntiring.",
+   "Windows: chkdsk va fsutil fsinfo ntfsinfo natijalarini 2 xil klaster hajmi (4 KB va 64 KB; format … unit=64K) bilan formatlangan bo‘limlar uchun solishtiring.",
+   "Linux: tune2fs -l chiqishidan blok hajmi, inode soni, rezerv bloklar foizini toping; tune2fs -m 1 bilan rezervni kamaytirib, df -h dagi o‘zgarishni tushuntiring.",
+   "Ikki OT uchun umumiy ma’lumot diski: 16 GB diskni exFAT qilib, Windows va Ubuntu VM’ga navbatma-navbat ulang; fayl nomlari, ruxsatlar va katta fayl (5 GB) bilan sinovlar natijasini jadvalga yozing."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Disk rejasi to‘g‘ri amalga oshirilgan, natija <code>list volume</code> / <code>lsblk -f</code> bilan tasdiqlangan</td><td>2</td></tr>
+    <tr><td>Buyruqlar ketma-ketligi to‘liq va izohlangan (ekran rasmlari bilan)</td><td>1</td></tr>
+    <tr><td>Xatolar va cheklovlar (MBR, FAT32, mount) to‘g‘ri tushuntirilgan</td><td>1</td></tr>
+    <tr><td>fstab/avtomatik ulash yoki tekshiruv (chkdsk/e2fsck) natijasi va xulosa</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Uch qavat</b>Bo‘lim jadvali → bo‘lim → fayl tizimi. Har birini alohida buyruq yaratadi.</div>
+    <div><b>MBR va GPT</b>MBR: 4 asosiy bo‘lim, 2 TiB. GPT: 128 bo‘lim, katta disklar, zaxira sarlavha, UEFI.</div>
+    <div><b>diskpart</b>select → detail → clean → convert gpt → create (MB da) → format → assign.</div>
+    <div><b>Linux</b>lsblk → parted mklabel/mkpart → mkfs.* → mkdir → mount → df -h.</div>
+    <div><b>fstab</b>UUID + nofail, 6 ta maydon, qayta yuklashdan oldin mount -a.</div>
+    <div><b>FAT32 tuzoqlari</b>fayl ≤ 4 GiB − 1; Windows 32 GB dan katta FAT32 yaratmaydi; fstab’da «vfat».</div>
+    <div><b>Tekshiruv</b>chkdsk /f, e2fsck -f — faqat ulanmagan FS’da tuzatish.</div>
+    <div><b>Birliklar</b>GB = 10⁹, GiB = 2³⁰; 1 MiB = 2048 sektor — tekislash chegarasi.</div>
+  </div>
+</section>

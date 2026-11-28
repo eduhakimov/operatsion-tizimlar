@@ -1,0 +1,850 @@
+<!--meta
+{
+  "lead": "Telefoningizdagi galereya, Telegram’ning «Downloads» papkasi, HEMIS’dan yuklab olingan ma’lumotnoma, kurs ishingizning <b>yakuniy_v3_ENG_OXIRGISI.docx</b> nusxasi — bularning barchasi operatsion tizim uchun <b>fayllar</b> va <b>kataloglar</b>dir. Bu darsda fayl nima ekanini, uning atributlari va turlarini, kataloglar qanday daraxtga terilishini va fayllar bilan qanday amallar bajarilishini o‘rganasiz. Shahar tilida aytganda: fayl — bino, katalog — mahalla, yo‘l (path) esa — pochta manzili.",
+  "goals": [
+    "fayl tushunchasini va uning atributlarini (nom, kengaytma, hajm, vaqt belgilari, egasi, ruxsatlar) tushuntira olasiz",
+    "fayl turlarini (oddiy, katalog, havola, qurilma, kanal, soket; matnli va ikkilik) farqlay olasiz va haqiqiy turni «sehrli raqam» bo‘yicha aniqlay olasiz",
+    "katalog tuzilmalarini (bir darajali, ikki darajali, daraxtsimon, asiklik graf) solishtira olasiz",
+    "absolyut va nisbiy yo‘llarni, . va .. belgilarini to‘g‘ri qo‘llay olasiz",
+    "Windows va Linux’dagi katalog ierarxiyasi farqlarini (C:\\ va /, FHS) ayta olasiz",
+    "fayl va kataloglar ustidagi amallarni (yaratish, ochish, o‘qish, yozish, ko‘chirish, o‘chirish) buyruqlar satrida bajara olasiz",
+    "yo‘llarni normallashtiruvchi va fayl ro‘yxatini tahlil qiluvchi Python dasturlarini yoza olasiz"
+  ],
+  "z": "Har bir faylning manzili bor",
+  "pyto": "Shahar merining maslahati: har bir binoning aniq manzili bo‘lgani kabi, har bir faylning ham <b>to‘liq yo‘li</b> bor. Yo‘lni to‘g‘ri yozishni o‘rgansangiz, terminaldan qo‘rqmaysiz. Pastdagi «Fayl shahri» simulyatorida bemalol xato qiling — <b>Qayta boshlash</b> tugmasi hammasini tiklaydi."
+}
+-->
+<div class="hook"><b class="q">Kurs ishingiz qayerda «yashaydi»?</b><p>Siz Word’da «Saqlash» tugmasini bosasiz va kurs ishingiz «qayergadir» yoziladi. Ertasi kuni uni Telegram’dan do‘stingizga yuborasiz, u esa «Downloads» papkasidan ochadi. Diskda esa hech qanday «papka» yoki «hujjat» yo‘q — faqat millionlab baytlar va bloklar bor. Ularni nomlangan, tartibli, topsa bo‘ladigan <b>fayllar</b> va <b>kataloglar</b>ga aylantiradigan — operatsion tizim. Bugun shu «sehr»ning qanday ishlashini ochamiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <p class="lead-p">Avval atamaning ma’nosini o‘zingiz eslab ko‘ring, keyin kartani bosib tekshiring.</p>
+  <div class="w-flip" data-title="10 ta asosiy atama"><script type="application/json">
+  [
+   {"t":"Fayl (file)","d":"Tashqi xotirada saqlanadigan, nomga ega bo‘lgan bog‘liq ma’lumotlar to‘plami. OT uchun — mantiqiy saqlash birligi."},
+   {"t":"Fayl atributlari (metadata)","d":"Fayl haqidagi ma’lumot: nomi, turi, hajmi, joylashuvi, egasi, ruxsatlari, yaratilgan/o‘zgartirilgan vaqti."},
+   {"t":"Kengaytma (extension)","d":"Nomdagi oxirgi nuqtadan keyingi qism: <code>.pdf</code>, <code>.docx</code>. Faylning haqiqiy turini kafolatlamaydi — bu faqat «yorliq»."},
+   {"t":"Sehrli raqam (magic number)","d":"Fayl boshidagi turini bildiruvchi baytlar: PNG — <code>89 50 4E 47</code>, PDF — <code>%PDF</code>, ZIP — <code>PK</code>."},
+   {"t":"Katalog (directory, papka)","d":"Fayllar va boshqa kataloglar haqidagi yozuvlarni saqlovchi maxsus fayl. Windows’da odatda «papka» (folder) deyiladi."},
+   {"t":"Ildiz katalog (root)","d":"Ierarxiyaning eng yuqori katalogi: Linux’da <code>/</code>, Windows’da har bir disk uchun alohida: <code>C:\\</code>, <code>D:\\</code>."},
+   {"t":"Absolyut yo‘l (absolute path)","d":"Ildizdan boshlanuvchi to‘liq manzil: <code>/home/aziz/Hujjatlar/referat.pdf</code>. Qayerda turganingizdan qat’i nazar bir xil."},
+   {"t":"Nisbiy yo‘l (relative path)","d":"Joriy katalogga nisbatan manzil: <code>../malika/rasm.jpg</code>. <code>.</code> — shu katalog, <code>..</code> — ota katalog."},
+   {"t":"Joriy katalog (current/working directory)","d":"Jarayon ayni paytda «turgan» katalog. Linux’da <code>pwd</code>, Windows cmd’da argumentsiz <code>cd</code> ko‘rsatadi."},
+   {"t":"Fayl deskriptori (file descriptor)","d":"Ochilgan faylni bildiruvchi kichik butun son (0 — stdin, 1 — stdout, 2 — stderr). Windows’da shunga o‘xshash «handle»."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Fayl va uning turlari" data-sub="8.1-mavzu">
+  <h2>Fayl haqida tushuncha va uning turlari</h2>
+  <p class="lead-p">Disk (HDD, SSD, fleshka) aslida juda katta raqamlangan bloklar qatori: 0-blok, 1-blok, 2-blok… Foydalanuvchi esa «3-blokdan 7-blokgacha» deb o‘ylamaydi — u «referat.pdf» deb o‘ylaydi. Fayl — aynan shu ikki dunyo orasidagi ko‘prik.</p>
+
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Fayl</strong> — tashqi (doimiy) xotirada saqlanadigan, o‘z <b>nomi</b>ga ega bo‘lgan va operatsion tizim tomonidan yagona butun sifatida boshqariladigan ma’lumotlar to‘plami. Foydalanuvchi nuqtai nazaridan fayl — ma’lumotni diskka yozishning <b>eng kichik mantiqiy birligi</b>: ma’lumot faqat biror faylga yozilgan holdagina kompyuter o‘chganidan keyin ham saqlanib qoladi.</p></div>
+
+  <p>Fayl tushunchasi OT’ga ikki muhim imkoniyat beradi. Birinchidan, <b>abstraksiya</b>: dastur «diskning 81 234-sektori» bilan emas, «hisobot.xlsx» bilan ishlaydi; fayl qaysi qurilmada, qaysi bloklarda yotgani — OT va fayl tizimining ishi (buni 9-ma’ruzada batafsil ko‘ramiz). Ikkinchidan, <b>doimiylik</b> (persistence): operativ xotira (RAM) tok o‘chsa tozalanadi, fayl esa qoladi.</p>
+
+  <h3>Fayl atributlari: «bino pasporti»</h3>
+  <p>Shahar hokimiyatida har bir bino uchun pasport bor: manzili, maydoni, egasi, qurilgan yili. OT ham har bir fayl haqida xuddi shunday <b>metama’lumot</b> (metadata — ma’lumot haqidagi ma’lumot) saqlaydi. Uni Windows’da fayl ustida o‘ng tugma → «Xususiyatlar» (Properties), Linux’da <code>ls -l</code> yoki <code>stat</code> buyrug‘i bilan ko‘rasiz.</p>
+  <div class="table-wrap"><div class="cap">8.1-jadval. Faylning asosiy atributlari</div>
+  <table><thead><tr><th>Atribut</th><th>Ma’nosi</th><th>Misol</th></tr></thead><tbody>
+    <tr><td>Nomi (name)</td><td>Inson o‘qiy oladigan identifikator</td><td><code>referat.pdf</code></td></tr>
+    <tr><td>Turi / kengaytmasi</td><td>Qaysi dastur ochishi haqida ishora</td><td><code>.pdf</code>, <code>.docx</code>, <code>.mp4</code></td></tr>
+    <tr><td>Hajmi (size)</td><td>Baytlardagi uzunligi</td><td>2 457 600 bayt ≈ 2,3 MB</td></tr>
+    <tr><td>Joylashuvi</td><td>Ma’lumot bloklari qayerda (foydalanuvchiga ko‘rinmaydi)</td><td>i-tugun (inode) yoki MFT yozuvi orqali</td></tr>
+    <tr><td>Egasi (owner) va guruhi</td><td>Kim yaratgan / kimga tegishli</td><td><code>aziz</code>, guruh <code>talabalar</code></td></tr>
+    <tr><td>Ruxsatlar (permissions)</td><td>Kim o‘qishi, yozishi, ishga tushirishi mumkin</td><td><code>rw-r--r--</code></td></tr>
+    <tr><td>Vaqt belgilari (timestamps)</td><td>Yaratilgan, oxirgi o‘zgartirilgan, oxirgi ochilgan vaqt</td><td>2026-11-20 14:35</td></tr>
+    <tr><td>Bayroqlar (flags)</td><td>Yashirin, faqat o‘qish uchun, tizim fayli, arxivlanadigan</td><td>Windows: <code>H</code>, <code>R</code>, <code>S</code>, <code>A</code></td></tr>
+  </tbody></table></div>
+
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>aziz@ubuntu: ~/Hujjatlar</span></div><pre>$ ls -l
+-rw-r--r-- 1 aziz talabalar  245760 Nov 20 14:35 referat.pdf
+-rw-rw-r-- 1 aziz talabalar   18432 Nov 21 09:02 kurs_ishi.docx
+drwxr-xr-x 2 aziz talabalar    4096 Nov 18 11:40 Rasmlar
+lrwxrwxrwx 1 aziz talabalar      11 Nov 22 08:15 oxirgi -> referat.pdf
+
+$ stat -c "%n  %s bayt  %y" referat.pdf
+referat.pdf  245760 bayt  2026-11-20 14:35:12.000000000 +0500</pre></div>
+  <p>Birinchi ustundagi <b>birinchi belgi</b> fayl turini bildiradi: <code>-</code> — oddiy fayl, <code>d</code> — katalog, <code>l</code> — ramziy havola. Qolgan 9 ta belgi — egasi, guruhi va boshqalar uchun ruxsatlar (r — o‘qish, w — yozish, x — bajarish). Ruxsatlarni 12- va 18-laboratoriya ishlarida chuqur o‘rganamiz.</p>
+
+  <h3>Fayl turlari: OT nuqtai nazaridan</h3>
+  <p>«Fayl turi» ikki ma’noda ishlatiladi. <b>Tizim darajasida</b> (OT uchun) fayl turi — u qanday obyekt ekanini bildiradi. Unix g‘oyasiga ko‘ra «hamma narsa fayl» (everything is a file): disk, terminal, hatto jarayonlar orasidagi kanal ham fayl nomi orqali ochiladi.</p>
+  <div class="table-wrap"><div class="cap">8.2-jadval. Linux’dagi fayl turlari (<code>ls -l</code> dagi birinchi belgi)</div>
+  <table><thead><tr><th>Belgi</th><th>Turi</th><th>Nima uchun</th><th>Misol</th></tr></thead><tbody>
+    <tr><td><code>-</code></td><td>Oddiy fayl (regular file)</td><td>Matn, rasm, dastur, hujjat — istalgan ma’lumot</td><td><code>/home/aziz/referat.pdf</code></td></tr>
+    <tr><td><code>d</code></td><td>Katalog (directory)</td><td>Boshqa fayllar haqidagi yozuvlar ro‘yxati</td><td><code>/etc</code></td></tr>
+    <tr><td><code>l</code></td><td>Ramziy havola (symbolic link)</td><td>Boshqa faylning yo‘lini saqlaydigan «yorliq»</td><td><code>/bin -&gt; usr/bin</code></td></tr>
+    <tr><td><code>b</code></td><td>Blokli qurilma (block device)</td><td>Bloklab o‘qiladigan qurilma: disk, fleshka</td><td><code>/dev/sda</code></td></tr>
+    <tr><td><code>c</code></td><td>Belgili qurilma (character device)</td><td>Bayt-baytlab ishlaydigan qurilma: terminal, «qora tuynuk»</td><td><code>/dev/tty1</code>, <code>/dev/null</code></td></tr>
+    <tr><td><code>p</code></td><td>Nomlangan kanal (named pipe, FIFO)</td><td>Bir jarayon yozadi, ikkinchisi o‘qiydi</td><td><code>mkfifo navbat</code></td></tr>
+    <tr><td><code>s</code></td><td>Soket (socket)</td><td>Jarayonlararo tarmoqsimon aloqa</td><td><code>/run/systemd/notify</code></td></tr>
+  </tbody></table></div>
+  <div class="callout info"><span class="ct">Windows’da qanday?</span><p>Windows ham fayl, katalog, yorliq (<code>.lnk</code> — Explorer darajasidagi «shortcut»), ramziy havola va qattiq havola (<code>mklink</code> buyrug‘i bilan, NTFS’da) tushunchalarini qo‘llaydi. Qurilmalar esa fayl tizimida ko‘rinmaydi — ularga <code>\\.\PhysicalDrive0</code> kabi maxsus nomlar orqali murojaat qilinadi. Shuning uchun «hamma narsa fayl» g‘oyasi Unix/Linux’da ancha yaqqol.</p></div>
+
+  <h3>Matnli va ikkilik fayllar</h3>
+  <p><b>Foydalanuvchi darajasida</b> fayllar ikki katta guruhga bo‘linadi. <b>Matnli fayl</b> (text file) — belgilar va qator oxiri belgilaridan iborat (<code>.txt</code>, <code>.py</code>, <code>.html</code>, <code>.csv</code>); uni Bloknot’da ochib o‘qish mumkin. <b>Ikkilik fayl</b> (binary file) — ichida istalgan bayt bo‘lishi mumkin (<code>.jpg</code>, <code>.mp4</code>, <code>.exe</code>, <code>.docx</code>); Bloknot’da «g‘alati belgilar» ko‘rinadi, chunki baytlar matn sifatida emas, maxsus format bo‘yicha talqin qilinadi.</p>
+  <div class="callout note"><span class="ct">Qator oxiri</span><p>Windows matnli fayllarda qator oxirini ikki bayt bilan (<code>CR LF</code>, <code>\r\n</code>), Linux va macOS esa bitta bayt bilan (<code>LF</code>, <code>\n</code>) belgilaydi. Shuning uchun Linux’da yozilgan skript ba’zan Windows’da «bitta uzun qator» bo‘lib ko‘rinadi yoki aksincha Windows’dan ko‘chirilgan bash skript <code>\r: command not found</code> xatosini beradi.</p></div>
+
+  <h3>Kengaytma — yorliq, sehrli raqam — haqiqat</h3>
+  <p>Windows fayl qaysi dasturda ochilishini <b>kengaytma</b>ga qarab hal qiladi. Ammo kengaytmani istalgancha o‘zgartirish mumkin: <code>rasm.png</code> ni <code>rasm.jpg</code> deb qayta nomlasangiz, ichidagi baytlar o‘zgarmaydi. Faylning haqiqiy formatini uning <b>boshlang‘ich baytlari</b> — «sehrli raqam» (magic number, fayl imzosi) aytadi. Linux’dagi <code>file</code> buyrug‘i aynan shunga qarab ishlaydi.</p>
+  <div class="table-wrap"><div class="cap">8.3-jadval. Ko‘p uchraydigan fayl imzolari (o‘n oltilik ko‘rinishda)</div>
+  <table><thead><tr><th>Format</th><th>Boshlang‘ich baytlar</th><th>ASCII ko‘rinishi</th></tr></thead><tbody>
+    <tr><td>PNG rasm</td><td><code>89 50 4E 47 0D 0A 1A 0A</code></td><td><code>.PNG....</code></td></tr>
+    <tr><td>JPEG rasm</td><td><code>FF D8 FF</code></td><td>—</td></tr>
+    <tr><td>PDF hujjat</td><td><code>25 50 44 46</code></td><td><code>%PDF</code></td></tr>
+    <tr><td>ZIP arxiv (shu jumladan <code>.docx</code>, <code>.xlsx</code>, <code>.pptx</code>, <code>.apk</code>)</td><td><code>50 4B 03 04</code></td><td><code>PK..</code></td></tr>
+    <tr><td>Windows dasturi (<code>.exe</code>, <code>.dll</code>)</td><td><code>4D 5A</code></td><td><code>MZ</code></td></tr>
+    <tr><td>Linux dasturi (ELF)</td><td><code>7F 45 4C 46</code></td><td><code>.ELF</code></td></tr>
+  </tbody></table></div>
+  <div class="callout warn"><span class="ct">Xavfsizlik</span><p>Firibgarlar Telegram’da <code>dars_jadvali.pdf.exe</code> yoki <code>video.mp4 .scr</code> kabi fayllar yuboradi. Explorer «ma’lum turlarning kengaytmasini yashirish» rejimida faqat <code>dars_jadvali.pdf</code> ni ko‘rsatadi, aslida esa bu — dastur (<code>MZ</code> imzoli). Explorer’da <b>«Ko‘rinish → Fayl nomi kengaytmalari»</b>ni yoqib qo‘ying va noma’lum manbadan kelgan «hujjat»ni ishga tushirmang.</p></div>
+
+  <p>Quyidagi «Fayl detektori»da har bir faylning birinchi 8 baytini ko‘rasiz. Kengaytmaga emas, <b>baytlarga</b> qarab haqiqiy turini toping.</p>
+  <div class="card" id="m08-mg">
+    <style>
+      #m08-mg .m08-files{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+      #m08-mg .m08-f{padding:7px 12px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface-2);font:600 .9rem var(--f-mono);color:var(--text);cursor:pointer}
+      #m08-mg .m08-f.on{border-color:var(--accent);background:rgba(var(--accent-rgb),.14)}
+      #m08-mg .m08-f.ok{border-color:var(--ok)}
+      #m08-mg .m08-f.bad{border-color:var(--bad)}
+      #m08-mg .m08-hex{font:15px/1.6 var(--f-mono);background:var(--code-bg);color:#CFFFE3;border-radius:12px;padding:10px 14px;white-space:pre;overflow-x:auto}
+      #m08-mg .m08-g{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+      #m08-mg .m08-msg{margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--surface-2);min-height:1.5em}
+      #m08-mg .m08-msg.ok{border:1px solid var(--ok)} #m08-mg .m08-msg.bad{border:1px solid var(--bad)}
+      #m08-mg .m08-sc{font:700 1rem var(--f-mono);color:var(--accent)}
+    </style>
+    <h4 style="margin-top:0">:ik-qidiruv: Fayl detektori: kengaytma aldaydimi?</h4>
+    <p style="margin:0">Faylni tanlang, uning baytlarini o‘qing va haqiqiy turini belgilang. Hisob: <span class="m08-sc">0 / 6</span></p>
+    <div class="m08-files"></div>
+    <div class="m08-hex">Faylni tanlang…</div>
+    <div class="m08-g"></div>
+    <div class="m08-msg">8.3-jadvaldagi imzolardan foydalaning.</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m08-mg'); if(!w) return;
+    var F=[
+      {n:'kurs_ishi.docx',h:'50 4B 03 04 14 00 06 00',r:'ZIP',e:'DOCX aslida ZIP arxiv: ichida XML fayllar va rasmlar bor. Kengaytma to‘g‘ri, format ham mos.'},
+      {n:'avatar.jpg',h:'89 50 4E 47 0D 0A 1A 0A',r:'PNG',e:'Bu PNG rasm, faqat nomi .jpg qilib o‘zgartirilgan. Ko‘pchilik dasturlar baribir ochadi, chunki ular ham imzoga qaraydi.'},
+      {n:'shartnoma.pdf',h:'25 50 44 46 2D 31 2E 37',r:'PDF',e:'%PDF-1.7 — haqiqiy PDF hujjat, PDF versiyasi 1.7.'},
+      {n:'dars_jadvali.pdf.exe',h:'4D 5A 90 00 03 00 00 00',r:'EXE',e:'MZ — Windows dasturi! Nomidagi «.pdf» aldov uchun. Bunday faylni ochmang.'},
+      {n:'server_dastur',h:'7F 45 4C 46 02 01 01 00',r:'ELF',e:'ELF — Linux’ning bajariladigan fayli. Linux’da kengaytma umuman shart emas.'},
+      {n:'eslatma.txt',h:'53 61 6C 6F 6D 2C 20 64',r:'Matn',e:'Barcha baytlar o‘qiladigan belgilar: «Salom, d…». Bu oddiy matnli fayl, maxsus imzosi yo‘q.'}
+    ];
+    var T=['PNG','JPEG','PDF','ZIP','EXE','ELF','Matn'];
+    var cur=-1, res={}, fl=w.querySelector('.m08-files'), hx=w.querySelector('.m08-hex'), gs=w.querySelector('.m08-g'), msg=w.querySelector('.m08-msg');
+    function ascii(h){ return h.split(' ').map(function(b){var c=parseInt(b,16);return (c>=32&&c<127)?String.fromCharCode(c):'.';}).join(''); }
+    function score(){ var s=0; for(var k in res){ if(res[k]) s++; } w.querySelector('.m08-sc').textContent=s+' / '+F.length; }
+    F.forEach(function(f,i){
+      var b=document.createElement('button'); b.type='button'; b.className='m08-f'; b.textContent=f.n;
+      b.addEventListener('click',function(){ cur=i; [].forEach.call(fl.children,function(x,j){ x.classList.toggle('on',j===i); });
+        hx.textContent='Fayl:    '+f.n+'\nOffset:  00 01 02 03 04 05 06 07\nBaytlar: '+f.h+'\nASCII:   '+ascii(f.h).split('').join('  ');
+        msg.className='m08-msg'; msg.textContent='Haqiqiy tur qaysi? Pastdagi tugmalardan birini tanlang.'; });
+      fl.appendChild(b);
+    });
+    T.forEach(function(t){
+      var b=document.createElement('button'); b.type='button'; b.className='btn sm'; b.textContent=t;
+      b.addEventListener('click',function(){
+        if(cur<0){ msg.textContent='Avval faylni tanlang.'; return; }
+        var f=F[cur], ok=(t===f.r);
+        if(!(cur in res)) res[cur]=ok;
+        fl.children[cur].classList.remove('ok','bad'); fl.children[cur].classList.add(ok?'ok':'bad');
+        msg.className='m08-msg '+(ok?'ok':'bad');
+        msg.textContent=(ok?'✓ To‘g‘ri: ':'✗ Yo‘q, bu '+f.r+'. ')+f.e;
+        score();
+      });
+      gs.appendChild(b);
+    });
+  })();
+  </script>
+
+  <h3>Faylga murojaat usullari</h3>
+  <p>Fayl ichidagi ma’lumotga ikki asosiy usulda murojaat qilinadi:</p>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">Ketma-ket murojaat (sequential access)</h4><p style="margin:0">Fayl boshidan oxirigacha tartib bilan o‘qiladi yoki yoziladi — xuddi magnitofon kassetasi kabi. Har bir o‘qishdan keyin «joriy pozitsiya» o‘zi oldinga suriladi. Matnli loglar, video oqimi, <code>cat</code> buyrug‘i shunday ishlaydi.</p></div>
+    <div class="card"><h4 style="margin-top:0">To‘g‘ridan-to‘g‘ri murojaat (direct / random access)</h4><p style="margin:0">Istalgan joyga darhol «sakrash» mumkin: <code>seek(1 000 000)</code> va o‘qish. Ma’lumotlar bazalari, video pleyerda o‘rtaga o‘tkazish, o‘yin saqlash fayllari shunday ishlaydi.</p></div>
+  </div>
+
+  <h3>Fayl deskriptori va ochiq fayllar jadvali</h3>
+  <p>Dastur faylni ishlatishdan oldin uni <b>ochadi</b>. OT bu paytda faylni topadi, ruxsatlarni tekshiradi va yadroning <b>ochiq fayllar jadvali</b>ga (open-file table) yozuv qo‘shadi: qaysi fayl, qanday rejimda (o‘qish/yozish), joriy pozitsiya qayerda. Dasturga esa kichik butun son — <b>fayl deskriptori</b> qaytariladi. Keyingi barcha <code>read</code>/<code>write</code> chaqiriqlari nom bilan emas, shu raqam bilan bajariladi — bu tezroq, chunki faylni har safar qaytadan qidirish kerak bo‘lmaydi.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 680 210" role="img" aria-label="Fayl deskriptori, ochiq fayllar jadvali va i-tugun">
+      <g font-family="Ubuntu Mono, monospace" font-size="13">
+        <rect x="10" y="20" width="170" height="170" rx="12" fill="#FB923C" fill-opacity=".1" stroke="#FB923C"/>
+        <text x="95" y="42" text-anchor="middle" fill="#FB923C" font-weight="700">Jarayon (deskriptorlar)</text>
+        <text x="28" y="72" fill="currentColor">0 → stdin</text>
+        <text x="28" y="96" fill="currentColor">1 → stdout</text>
+        <text x="28" y="120" fill="currentColor">2 → stderr</text>
+        <rect x="22" y="132" width="146" height="26" rx="6" fill="#4ADE80" fill-opacity=".18" stroke="#4ADE80"/>
+        <text x="28" y="150" fill="currentColor">3 → referat.pdf</text>
+        <rect x="250" y="40" width="190" height="130" rx="12" fill="#60A5FA" fill-opacity=".1" stroke="#60A5FA"/>
+        <text x="345" y="62" text-anchor="middle" fill="#60A5FA" font-weight="700">Ochiq fayllar jadvali</text>
+        <text x="264" y="90" fill="currentColor">rejim: faqat o‘qish</text>
+        <text x="264" y="114" fill="currentColor">pozitsiya: 4096</text>
+        <text x="264" y="138" fill="currentColor">havola: i-tugun 1832</text>
+        <rect x="510" y="40" width="160" height="130" rx="12" fill="#A78BFA" fill-opacity=".1" stroke="#A78BFA"/>
+        <text x="590" y="62" text-anchor="middle" fill="#A78BFA" font-weight="700">i-tugun (diskda)</text>
+        <text x="522" y="90" fill="currentColor">hajm: 245760</text>
+        <text x="522" y="114" fill="currentColor">egasi: aziz</text>
+        <text x="522" y="138" fill="currentColor">bloklar: 912…</text>
+        <path d="M168 145 L248 110" stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#m08ar)"/>
+        <path d="M440 105 L508 105" stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#m08ar)"/>
+      </g>
+      <defs><marker id="m08ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+    </svg>
+    <figcaption><b>8.1-rasm.</b> <code>open("referat.pdf")</code> 3-deskriptorni qaytardi; u ochiq fayllar jadvalidagi yozuvga, u esa diskdagi fayl atributlariga (i-tugunga) bog‘langan</figcaption>
+  </figure>
+  <p>Python’da ham xuddi shu mexanizm ishlaydi: <code>open()</code> obyekt qaytaradi, uning <code>fileno()</code> metodi esa haqiqiy deskriptor raqamini ko‘rsatadi. Pastdagi kodni ishga tushiring — fayl yaratiladi, yoziladi, <code>seek</code> bilan to‘g‘ridan-to‘g‘ri murojaat qilinadi:</p>
+  <div class="w-py" data-title="Fayl: ochish, yozish, seek, o‘qish" data-desc="Kod brauzerdagi virtual fayl tizimida ishlaydi. seek(7) qatoridagi sonni o‘zgartirib ko‘ring.">
+  <script type="text/plain" class="kod">
+f = open("salom.txt", "w")
+print("Deskriptor raqami:", f.fileno())
+f.write("Andijon davlat universiteti")
+f.close()
+
+f = open("salom.txt", "r")
+print("Butun fayl:", f.read())
+f.seek(7)                      # 7-baytga sakraymiz (to'g'ridan-to'g'ri murojaat)
+print("7-baytdan boshlab:", f.read(6))
+print("Joriy pozitsiya:", f.tell())
+f.close()
+
+import os
+print("Hajmi:", os.path.getsize("salom.txt"), "bayt")
+  </script></div>
+  <div class="w-tf" data-title="Tez tekshiruv: 8.1-mavzu"><script type="application/json">
+  [{"s":"Faylning kengaytmasini <code>.pdf</code> dan <code>.jpg</code> ga o‘zgartirsak, ichidagi ma’lumot ham rasmga aylanadi.","a":false,"e":"Kengaytma — faqat nomning bir qismi. Baytlar o‘zgarmaydi; fayl haqiqiy formati imzo (sehrli raqam) bilan aniqlanadi."},
+   {"s":"Linux’da <code>/dev/sda</code> — disk qurilmasini bildiruvchi maxsus fayl.","a":true,"e":"Bu blokli qurilma fayli (<code>ls -l</code> da birinchi belgi <code>b</code>)."},
+   {"s":"<code>.docx</code> fayl aslida ZIP arxiv.","a":true,"e":"Office Open XML formatidagi fayllar <code>PK</code> imzoli ZIP arxiv; ichida XML fayllar va rasmlar bor."},
+   {"s":"Fayl deskriptori — faylning diskdagi manzili.","a":false,"e":"Deskriptor — jarayonning ochiq fayllar ro‘yxatidagi tartib raqami (0, 1, 2, 3…), diskdagi manzil emas."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Katalog tuzilishi" data-sub="8.2-mavzu">
+  <h2>Katalog va uning tuzilishi</h2>
+  <p class="lead-p">Telefoningizda 10 000 ta rasm bor deylik. Ularning hammasi bitta ro‘yxatda tursa, «o‘tgan yilgi bitiruv kechasi» rasmini topish azob bo‘lardi. Kataloglar — fayllarni guruhlarga ajratish va tez topish usuli. Shahar tilida: fayl — bino, katalog — mahalla, katalog ichidagi katalog — mahalla ichidagi ko‘cha.</p>
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Katalog</strong> (directory, Windows’da ko‘pincha <i>papka</i> — folder) — fayllar va boshqa kataloglar haqidagi yozuvlarni saqlovchi maxsus fayl. Har bir yozuv kamida <b>nom</b> va shu nom ortidagi obyektga <b>ko‘rsatkich</b>dan iborat (Linux’da — i-tugun raqami, NTFS’da — MFT yozuvi raqami). Katalogning o‘zi ham faylning bir turi: <code>ls -l</code> da u <code>d</code> harfi bilan ko‘rinadi.</p></div>
+
+  <h3>Katalog tuzilmalarining evolyutsiyasi</h3>
+  <p>Kataloglar har doim bugungi «daraxt» ko‘rinishida bo‘lmagan. Ular OT’lar rivojlanishi bilan bosqichma-bosqich murakkablashgan:</p>
+  <div class="table-wrap"><div class="cap">8.4-jadval. Katalog tuzilmalari</div>
+  <table><thead><tr><th>Tuzilma</th><th>G‘oyasi</th><th>Afzalligi</th><th>Kamchiligi</th></tr></thead><tbody>
+    <tr><td><b>Bir darajali</b> (single-level)</td><td>Barcha fayllar bitta umumiy katalogda</td><td>Juda sodda, qidirish oson</td><td>Nomlar to‘qnashadi: ikki talaba ham <code>referat.doc</code> saqlay olmaydi</td></tr>
+    <tr><td><b>Ikki darajali</b> (two-level)</td><td>Har bir foydalanuvchiga alohida katalog</td><td>Foydalanuvchilar ajratilgan, nom to‘qnashuvi yo‘q</td><td>Foydalanuvchi o‘z fayllarini guruhlay olmaydi; hamkorlik qiyin</td></tr>
+    <tr><td><b>Daraxtsimon</b> (tree)</td><td>Katalog ichida istalgancha ichki katalog</td><td>Mantiqiy guruhlash, yo‘l tushunchasi, qulay qidiruv</td><td>Bitta faylni ikki joyda «ko‘rsatib» bo‘lmaydi</td></tr>
+    <tr><td><b>Asiklik graf</b> (acyclic graph)</td><td>Daraxt + havolalar: bitta fayl bir necha katalogda ko‘rinadi</td><td>Umumiy fayllar (masalan, guruh loyihasi) — nusxa ko‘paytirmasdan</td><td>O‘chirishda «osilib qolgan» havolalar; aylanma yo‘l bo‘lmasligini nazorat qilish kerak</td></tr>
+    <tr><td><b>Umumiy graf</b> (general graph)</td><td>Istalgan havola, halqalar ham mumkin</td><td>Eng moslashuvchan</td><td>Qidiruv cheksiz aylanib qolishi mumkin; «axlat yig‘ish» (garbage collection) kerak</td></tr>
+  </tbody></table></div>
+
+  <figure class="fig">
+    <svg viewBox="0 0 680 250" role="img" aria-label="Daraxtsimon katalog tuzilmasi va havola">
+      <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
+        <g stroke="currentColor" stroke-opacity=".5" stroke-width="1.5">
+          <line x1="340" y1="38" x2="120" y2="92"/><line x1="340" y1="38" x2="340" y2="92"/><line x1="340" y1="38" x2="560" y2="92"/>
+          <line x1="340" y1="108" x2="250" y2="160"/><line x1="340" y1="108" x2="430" y2="160"/>
+          <line x1="250" y1="176" x2="200" y2="222"/><line x1="250" y1="176" x2="310" y2="222"/>
+          <line x1="430" y1="176" x2="460" y2="222"/>
+          <line x1="120" y1="108" x2="120" y2="160"/>
+        </g>
+        <rect x="310" y="16" width="60" height="26" rx="8" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="340" y="34" fill="currentColor">/</text>
+        <rect x="90" y="88" width="60" height="26" rx="8" fill="#60A5FA" fill-opacity=".2" stroke="#60A5FA"/><text x="120" y="106" fill="currentColor">etc</text>
+        <rect x="305" y="88" width="70" height="26" rx="8" fill="#60A5FA" fill-opacity=".2" stroke="#60A5FA"/><text x="340" y="106" fill="currentColor">home</text>
+        <rect x="530" y="88" width="60" height="26" rx="8" fill="#60A5FA" fill-opacity=".2" stroke="#60A5FA"/><text x="560" y="106" fill="currentColor">tmp</text>
+        <rect x="90" y="156" width="60" height="26" rx="8" fill="#4ADE80" fill-opacity=".18" stroke="#4ADE80"/><text x="120" y="174" fill="currentColor">hosts</text>
+        <rect x="215" y="156" width="70" height="26" rx="8" fill="#60A5FA" fill-opacity=".2" stroke="#60A5FA"/><text x="250" y="174" fill="currentColor">aziz</text>
+        <rect x="390" y="156" width="80" height="26" rx="8" fill="#60A5FA" fill-opacity=".2" stroke="#60A5FA"/><text x="430" y="174" fill="currentColor">malika</text>
+        <rect x="150" y="218" width="100" height="26" rx="8" fill="#4ADE80" fill-opacity=".18" stroke="#4ADE80"/><text x="200" y="236" fill="currentColor">referat.pdf</text>
+        <rect x="262" y="218" width="96" height="26" rx="8" fill="#A78BFA" fill-opacity=".2" stroke="#A78BFA"/><text x="310" y="236" fill="currentColor">loyiha (l)</text>
+        <rect x="410" y="218" width="100" height="26" rx="8" fill="#4ADE80" fill-opacity=".18" stroke="#4ADE80"/><text x="460" y="236" fill="currentColor">loyiha.pptx</text>
+        <path d="M358 231 C 385 250, 395 250, 408 233" stroke="#A78BFA" stroke-width="2" stroke-dasharray="5 4" fill="none"/>
+      </g>
+      <g font-family="Nunito Sans, sans-serif" font-size="12" fill="currentColor"><text x="560" y="150">ko‘k — katalog</text><text x="560" y="168">yashil — fayl</text><text x="560" y="186">binafsha — havola</text></g>
+    </svg>
+    <figcaption><b>8.2-rasm.</b> Daraxtsimon tuzilma + havola = asiklik graf: Azizning <code>loyiha</code> havolasi Malikadagi <code>loyiha.pptx</code> ga ishora qiladi, fayl nusxalanmaydi</figcaption>
+  </figure>
+
+  <h3>Qattiq va ramziy havolalar</h3>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">Qattiq havola (hard link)</h4><p style="margin:0">Bitta i-tugunga <b>ikkinchi nom</b>. <code>ln asl.txt nusxa.txt</code>. Ikkala nom teng huquqli; birini o‘chirsangiz ham ma’lumot qoladi — i-tugundagi havolalar hisoblagichi 0 ga tushgandagina fayl o‘chadi. Faqat bitta fayl tizimi ichida va (odatda) faqat fayllar uchun.</p></div>
+    <div class="card"><h4 style="margin-top:0">Ramziy havola (symbolic / soft link)</h4><p style="margin:0">Ichida <b>boshqa faylning yo‘li</b> yozilgan kichik fayl. <code>ln -s /home/malika/loyiha.pptx loyiha</code>. Kataloglarga va boshqa disklarga ham ko‘rsatishi mumkin. Asl fayl o‘chirilsa, havola «osilib qoladi» (broken link). Windows’dagi <code>.lnk</code> yorlig‘i g‘oya jihatidan shunga yaqin.</p></div>
+  </div>
+
+  <h3>Yo‘l: faylning pochta manzili</h3>
+  <p>Daraxtsimon tuzilmada har bir fayl <b>yo‘l</b> (path) bilan topiladi — ildizdan faylgacha bo‘lgan katalog nomlari zanjiri. Pochtachi «Andijon sh., Bobur shoh ko‘chasi, 129-uy» deb yozganidek, OT <code>/home/aziz/Hujjatlar/referat.pdf</code> deb yozadi.</p>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">Absolyut yo‘l</h4><p>Ildizdan boshlanadi. Joriy katalogga bog‘liq emas.</p><pre class="code">/home/aziz/Hujjatlar/referat.pdf
+C:\Users\Aziz\Documents\referat.pdf</pre></div>
+    <div class="card"><h4 style="margin-top:0">Nisbiy yo‘l</h4><p>Joriy katalogdan boshlanadi. Qisqa, lekin qayerda turganingizga bog‘liq.</p><pre class="code">Hujjatlar/referat.pdf      (/home/aziz da)
+../malika/loyiha.pptx      (/home/aziz da)
+..\Downloads\jadval.pdf   (C:\Users\Aziz\Documents da)</pre></div>
+  </div>
+  <p>Har bir katalogda ikkita maxsus yozuv bor: <code>.</code> (nuqta) — <b>shu katalogning o‘zi</b>, <code>..</code> (ikki nuqta) — <b>ota katalog</b>. Ildizda <code>..</code> yana ildizning o‘ziga ishora qiladi. Linux’da <code>~</code> belgisi joriy foydalanuvchining uy katalogini (<code>/home/aziz</code>) bildiradi — bu yozuv emas, qobiq (shell) qisqartmasi.</p>
+
+  <p>Yo‘lni qanday «hisoblash» kerakligini vizualizatorda kuzating: joriy katalog qismlarga ajratiladi, keyin nisbiy yo‘lning har bir bo‘lagi navbat bilan qo‘llanadi.</p>
+  <div class="w-trace" data-title="Nisbiy yo‘l absolyut yo‘lga qanday aylanadi?">
+  <script type="text/plain" class="kod">
+joriy = "/home/aziz/Hujjatlar"
+nisbiy = "../../malika/./loyiha.pptx"
+qismlar = joriy.split("/")[1:]
+for q in nisbiy.split("/"):
+    if q == "..":
+        qismlar.pop()
+    elif q != "." and q != "":
+        qismlar.append(q)
+print("/" + "/".join(qismlar))
+  </script></div>
+
+  <h3>Windows va Linux: ikki xil «shahar rejasi»</h3>
+  <div class="table-wrap"><div class="cap">8.5-jadval. Katalog ierarxiyasidagi farqlar</div>
+  <table><thead><tr><th>Xususiyat</th><th>Windows</th><th>Linux / Unix</th></tr></thead><tbody>
+    <tr><td>Ildiz</td><td>Har bir disk uchun alohida: <code>C:\</code>, <code>D:\</code></td><td>Bitta ildiz <code>/</code>; boshqa disklar biror katalogga «ulanadi» (mount): <code>/media/aziz/FLESHKA</code></td></tr>
+    <tr><td>Ajratuvchi</td><td>Teskari chiziq <code>\</code> (API <code>/</code> ni ham qabul qiladi)</td><td>To‘g‘ri chiziq <code>/</code></td></tr>
+    <tr><td>Harf registri</td><td>Sezmaydi: <code>Referat.PDF</code> = <code>referat.pdf</code> (lekin saqlaydi)</td><td>Sezadi: <code>Referat.pdf</code> va <code>referat.pdf</code> — ikki xil fayl</td></tr>
+    <tr><td>Taqiqlangan belgilar</td><td><code>\ / : * ? " &lt; &gt; |</code>, hamda <code>CON</code>, <code>PRN</code>, <code>NUL</code> kabi nomlar</td><td>Faqat <code>/</code> va nol bayt</td></tr>
+    <tr><td>Yashirin fayllar</td><td>«Yashirin» (Hidden) atributi bilan</td><td>Nomi nuqta bilan boshlansa: <code>.bashrc</code></td></tr>
+    <tr><td>Foydalanuvchi katalogi</td><td><code>C:\Users\Aziz</code></td><td><code>/home/aziz</code> (root uchun <code>/root</code>)</td></tr>
+  </tbody></table></div>
+  <p>Linux’dagi asosiy kataloglarning joylashuvi <b>FHS</b> (Filesystem Hierarchy Standard — fayl tizimi ierarxiyasi standarti) bilan belgilangan. Bu shahar bosh rejasiga o‘xshaydi: qaysi «mahalla» nima uchunligi oldindan kelishilgan.</p>
+  <div class="table-wrap"><div class="cap">8.6-jadval. FHS bo‘yicha asosiy kataloglar</div>
+  <table><thead><tr><th>Katalog</th><th>Vazifasi</th><th>Shahar o‘xshatmasi</th></tr></thead><tbody>
+    <tr><td><code>/home</code></td><td>Foydalanuvchilarning shaxsiy kataloglari</td><td>Turar-joy mahallalari</td></tr>
+    <tr><td><code>/etc</code></td><td>Tizim sozlama fayllari (<code>/etc/hosts</code>, <code>/etc/passwd</code>)</td><td>Hokimiyat arxivi</td></tr>
+    <tr><td><code>/bin</code>, <code>/usr/bin</code></td><td>Buyruqlar va dasturlar (<code>ls</code>, <code>cp</code>, <code>python3</code>)</td><td>Ustaxonalar</td></tr>
+    <tr><td><code>/var</code></td><td>O‘zgaruvchan ma’lumotlar: loglar (<code>/var/log</code>), navbatlar, keshlar</td><td>Pochta va jurnal bo‘limi</td></tr>
+    <tr><td><code>/tmp</code></td><td>Vaqtinchalik fayllar, qayta yuklashda tozalanishi mumkin</td><td>Vaqtinchalik turargoh</td></tr>
+    <tr><td><code>/dev</code></td><td>Qurilma fayllari (<code>/dev/sda</code>, <code>/dev/null</code>)</td><td>Muhandislik kommunikatsiyalari</td></tr>
+    <tr><td><code>/proc</code></td><td>Virtual fayl tizimi: jarayonlar va yadro haqida jonli ma’lumot (<code>/proc/cpuinfo</code>)</td><td>Shahar monitoring markazi</td></tr>
+    <tr><td><code>/boot</code></td><td>Yadro va yuklovchi fayllari</td><td>Shaharning «kalit»lari</td></tr>
+    <tr><td><code>/root</code></td><td>Administrator (root) ning uy katalogi</td><td>Merning kabineti</td></tr>
+  </tbody></table></div>
+  <div class="callout tip"><span class="ct">Bilasizmi?</span><p><code>/proc</code> dagi fayllar diskda umuman yo‘q — ularni yadro siz o‘qigan paytda «yasab» beradi. <code>cat /proc/cpuinfo</code> protsessor haqida, <code>cat /proc/meminfo</code> esa xotira haqida ma’lumot chiqaradi. Bu «hamma narsa fayl» g‘oyasining eng chiroyli namunasi.</p></div>
+
+  <div class="w-match" data-title="Katalog va uning vazifasi"><script type="application/json">
+  [["<code>/etc</code>","Tizim sozlama fayllari"],["<code>/home/aziz</code>","Foydalanuvchi shaxsiy katalogi"],["<code>/var/log</code>","Tizim jurnallari (loglar)"],["<code>/dev</code>","Qurilma fayllari"],["<code>/tmp</code>","Vaqtinchalik fayllar"],["<code>/proc</code>","Jarayonlar haqida virtual ma’lumot"]]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Fayl va kataloglar bilan ishlash" data-sub="8.3-mavzu">
+  <h2>Fayl va kataloglar bilan ishlash</h2>
+  <p class="lead-p">Explorer’da sichqoncha bilan sudrab tashlash, terminalda <code>mv</code> yozish yoki Python’da <code>os.rename()</code> chaqirish — barchasi oxir-oqibat OT yadrosidagi bir xil <b>tizim chaqiriqlari</b>ga (system calls) aylanadi. Avval amallar ro‘yxatini, keyin ularning buyruqlarini ko‘ramiz.</p>
+
+  <h3>Fayllar ustidagi asosiy amallar</h3>
+  <div class="table-wrap"><div class="cap">8.7-jadval. Fayl amallari va ularning tizim chaqiriqlari</div>
+  <table><thead><tr><th>Amal</th><th>Nima bo‘ladi</th><th>POSIX (Linux)</th><th>Windows API</th></tr></thead><tbody>
+    <tr><td>Yaratish (create)</td><td>Katalogda yangi yozuv, bo‘sh fayl uchun atributlar</td><td><code>open(…, O_CREAT)</code>, <code>creat()</code></td><td><code>CreateFile</code></td></tr>
+    <tr><td>Ochish (open)</td><td>Fayl topiladi, ruxsat tekshiriladi, deskriptor beriladi</td><td><code>open()</code></td><td><code>CreateFile</code> (mavjudini ochish)</td></tr>
+    <tr><td>O‘qish (read)</td><td>Joriy pozitsiyadan baytlar xotiraga o‘qiladi</td><td><code>read()</code></td><td><code>ReadFile</code></td></tr>
+    <tr><td>Yozish (write)</td><td>Baytlar joriy pozitsiyaga yoziladi, kerak bo‘lsa fayl kattalashadi</td><td><code>write()</code></td><td><code>WriteFile</code></td></tr>
+    <tr><td>Pozitsiyalash (seek)</td><td>Joriy pozitsiya o‘zgartiriladi</td><td><code>lseek()</code></td><td><code>SetFilePointer</code></td></tr>
+    <tr><td>Yopish (close)</td><td>Bufer diskka yoziladi, deskriptor bo‘shatiladi</td><td><code>close()</code></td><td><code>CloseHandle</code></td></tr>
+    <tr><td>Qayta nomlash / ko‘chirish</td><td>Katalog yozuvi o‘zgaradi (bir disk ichida ma’lumot ko‘chmaydi!)</td><td><code>rename()</code></td><td><code>MoveFile</code></td></tr>
+    <tr><td>O‘chirish (delete)</td><td>Katalog yozuvi olib tashlanadi, bloklar bo‘shatiladi</td><td><code>unlink()</code></td><td><code>DeleteFile</code></td></tr>
+    <tr><td>Atributlarni olish</td><td>Hajm, vaqt, egasi o‘qiladi</td><td><code>stat()</code></td><td><code>GetFileAttributesEx</code></td></tr>
+  </tbody></table></div>
+  <div class="callout info"><span class="ct">Nega 10 GB kino bir zumda «ko‘chadi»?</span><p>Bitta disk (bitta fayl tizimi) ichida ko‘chirish — bu shunchaki <b>katalog yozuvini</b> bir joydan ikkinchi joyga o‘tkazish; ma’lumot bloklari joyida qoladi. Boshqa diskka (masalan, fleshkaga) ko‘chirishda esa OT avval to‘liq <b>nusxalaydi</b>, keyin asl faylni o‘chiradi — shuning uchun sekin. «Savatcha»ga o‘chirish ham aslida — maxsus katalogga ko‘chirish.</p></div>
+
+  <h3>Kataloglar ustidagi amallar</h3>
+  <p>Katalog bilan ishlash amallari: katalog yaratish (<code>mkdir()</code>), bo‘sh katalogni o‘chirish (<code>rmdir()</code>), katalog tarkibini o‘qish (<code>opendir()</code>/<code>readdir()</code>), joriy katalogni almashtirish (<code>chdir()</code>), fayl qidirish, havola yaratish (<code>link()</code>, <code>symlink()</code>). E’tibor bering: oddiy <code>rmdir</code> faqat <b>bo‘sh</b> katalogni o‘chiradi — bu tasodifan butun «mahallani buzib tashlash»dan himoya.</p>
+
+  <h3>Buyruqlar: Windows cmd va Linux bash</h3>
+  <div class="table-wrap"><div class="cap">8.8-jadval. Bir xil amal — ikki xil buyruq</div>
+  <table><thead><tr><th>Amal</th><th>Windows (cmd)</th><th>Linux (bash)</th></tr></thead><tbody>
+    <tr><td>Joriy katalogni ko‘rish</td><td><code>cd</code></td><td><code>pwd</code></td></tr>
+    <tr><td>Tarkibni ko‘rish</td><td><code>dir</code>, <code>dir /a</code> (yashirinlar bilan)</td><td><code>ls</code>, <code>ls -la</code></td></tr>
+    <tr><td>Katalogga o‘tish</td><td><code>cd Documents</code>, <code>cd ..</code>, <code>D:</code> (diskni almashtirish)</td><td><code>cd Hujjatlar</code>, <code>cd ..</code>, <code>cd ~</code></td></tr>
+    <tr><td>Katalog yaratish</td><td><code>mkdir Loyiha</code></td><td><code>mkdir Loyiha</code>, <code>mkdir -p a/b/c</code></td></tr>
+    <tr><td>Bo‘sh fayl yaratish</td><td><code>type nul &gt; reja.txt</code></td><td><code>touch reja.txt</code></td></tr>
+    <tr><td>Nusxalash</td><td><code>copy a.txt b.txt</code>, <code>xcopy</code>/<code>robocopy</code> (kataloglar)</td><td><code>cp a.txt b.txt</code>, <code>cp -r dir1 dir2</code></td></tr>
+    <tr><td>Ko‘chirish / qayta nomlash</td><td><code>move a.txt D:\</code>, <code>ren a.txt b.txt</code></td><td><code>mv a.txt /tmp/</code>, <code>mv a.txt b.txt</code></td></tr>
+    <tr><td>O‘chirish</td><td><code>del a.txt</code>, <code>rmdir /s Loyiha</code></td><td><code>rm a.txt</code>, <code>rm -r Loyiha</code></td></tr>
+    <tr><td>Daraxtni ko‘rish</td><td><code>tree /f</code></td><td><code>tree</code> (alohida o‘rnatiladi), <code>find .</code></td></tr>
+    <tr><td>Qidirish</td><td><code>dir /s *.pdf</code>, <code>where</code></td><td><code>find ~ -name "*.pdf"</code></td></tr>
+    <tr><td>Fayl mazmunini chiqarish</td><td><code>type reja.txt</code></td><td><code>cat reja.txt</code></td></tr>
+    <tr><td>Havola</td><td><code>mklink yorliq.txt asl.txt</code>, <code>mklink /H</code>, <code>mklink /D</code></td><td><code>ln -s asl.txt yorliq.txt</code>, <code>ln asl.txt qattiq.txt</code></td></tr>
+  </tbody></table></div>
+  <div class="callout warn"><span class="ct">Diqqat: qaytarib bo‘lmaydi</span><p>Terminaldagi <code>rm</code> va <code>del</code> faylni <b>savatchaga emas, butunlay</b> o‘chiradi. <code>rm -rf</code> esa hech narsa so‘ramasdan butun katalog daraxtini o‘chiradi. Buyruqni Enter’dan oldin yana bir bor o‘qing — ayniqsa yo‘lda bo‘sh joy yoki <code>*</code> bo‘lsa.</p></div>
+
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Buyruqlar satri</span></div><pre>C:\Users\Aziz&gt; cd Documents
+C:\Users\Aziz\Documents&gt; mkdir OT_kurs
+C:\Users\Aziz\Documents&gt; cd OT_kurs
+C:\Users\Aziz\Documents\OT_kurs&gt; type nul &gt; reja.txt
+C:\Users\Aziz\Documents\OT_kurs&gt; copy reja.txt reja_zaxira.txt
+        1 file(s) copied.
+C:\Users\Aziz\Documents\OT_kurs&gt; dir /b
+reja.txt
+reja_zaxira.txt</pre></div>
+
+  <h3>Simulyator: «Fayl shahri»</h3>
+  <p>Quyida kichik Linux fayl tizimi. Chapda — daraxt: tugunni bossangiz, uning <b>absolyut yo‘li</b> va joriy katalogdan <b>nisbiy yo‘li</b> ko‘rinadi. O‘ngda — terminal. Buyruqlar: <code>pwd</code>, <code>ls [-a] [yo‘l]</code>, <code>cd [yo‘l]</code>, <code>mkdir</code>, <code>touch</code>, <code>rm [-r]</code>, <code>mv</code>, <code>tree</code>, <code>clear</code>, <code>help</code>. Topshiriqlarni bajaring — ular o‘zi belgilanadi.</p>
+  <div class="card" id="m08-fx">
+    <style>
+      #m08-fx .m08-wrap{display:grid;grid-template-columns:minmax(200px,0.9fr) 1.4fr;gap:12px}
+      @media (max-width:720px){#m08-fx .m08-wrap{grid-template-columns:1fr}}
+      #m08-fx .m08-tree{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font:14px/1.55 var(--f-mono);max-height:360px;overflow:auto}
+      #m08-fx .m08-tree ul{list-style:none;margin:0;padding-left:16px}
+      #m08-fx .m08-tree>ul{padding-left:0}
+      #m08-fx .m08-n{cursor:pointer;border-radius:6px;padding:0 5px;white-space:nowrap;color:var(--text)}
+      #m08-fx .m08-n.d{color:var(--info);font-weight:700}
+      #m08-fx .m08-n.h{opacity:.6}
+      #m08-fx .m08-n.sel{background:rgba(var(--accent-rgb),.2)}
+      #m08-fx .m08-n.cur{outline:2px solid var(--ok)}
+      #m08-fx .m08-info{margin-top:8px;font:13px/1.5 var(--f-mono);background:var(--surface-2);border-radius:10px;padding:8px 10px;word-break:break-all}
+      #m08-fx .m08-term{background:#05080F;border-radius:12px;border:1px solid var(--code-line);display:flex;flex-direction:column;min-height:300px}
+      #m08-fx .m08-out{flex:1;margin:0;padding:10px 12px;color:#CFFFE3;font:14px/1.5 var(--f-mono);white-space:pre-wrap;overflow:auto;max-height:300px}
+      #m08-fx .m08-in{display:flex;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid #1B2440;font:14px var(--f-mono)}
+      #m08-fx .m08-pr{color:#4ADE80;white-space:nowrap}
+      #m08-fx .m08-in input{flex:1;min-width:60px;background:transparent;border:0;outline:0;color:#FFFFFF;font:14px var(--f-mono)}
+      #m08-fx .m08-ms{margin:12px 0 0;padding:0;list-style:none;counter-reset:m}
+      #m08-fx .m08-ms li{counter-increment:m;padding:6px 10px 6px 34px;border-radius:10px;position:relative;margin-bottom:4px;background:var(--surface-2)}
+      #m08-fx .m08-ms li:before{content:counter(m);position:absolute;left:10px;top:6px;font:700 .85rem var(--f-mono);color:var(--muted)}
+      #m08-fx .m08-ms li.ok{background:rgba(52,211,153,.14)}
+      #m08-fx .m08-ms li.ok:before{content:"✓";color:var(--ok)}
+      #m08-fx .m08-bar{height:10px;border-radius:6px;background:var(--surface-2);overflow:hidden;margin-top:10px}
+      #m08-fx .m08-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .3s}
+    </style>
+    <h4 style="margin-top:0">:ik-xarita: Fayl shahri: daraxt + terminal</h4>
+    <div class="m08-wrap">
+      <div><div class="m08-tree"></div><div class="m08-info">Daraxtdagi tugunni bosing…</div></div>
+      <div class="m08-term"><pre class="m08-out"></pre><div class="m08-in"><span class="m08-pr"></span><input type="text" aria-label="buyruq" autocomplete="off" spellcheck="false"></div></div>
+    </div>
+    <ol class="m08-ms"></ol>
+    <div class="m08-bar"><i></i></div>
+    <div class="row" style="margin-top:10px"><span class="m08-pc" style="font:700 .95rem var(--f-mono)">0 / 7</span><button class="btn sm m08-rs" type="button">:ik-takror: Qayta boshlash</button></div>
+  </div>
+  <script>
+  (function(){
+    var W=document.getElementById('m08-fx'); if(!W) return;
+    var HOME=['home','aziz'];
+    var root, cwd, sel, flags, done, hist=[], hi=0;
+    var out=W.querySelector('.m08-out'), inp=W.querySelector('input'), pr=W.querySelector('.m08-pr'), tr=W.querySelector('.m08-tree'), info=W.querySelector('.m08-info');
+    function has(o,k){ return Object.prototype.hasOwnProperty.call(o,k); }
+    function D(ch){ return {t:'d',c:ch||{}}; }
+    function F(){ return {t:'f'}; }
+    function init(){
+      root=D({
+        home:D({
+          aziz:D({
+            Hujjatlar:D({'referat.pdf':F(),'rezyume.docx':F()}),
+            Yuklamalar:D({Telegram:D({'dars_jadvali.pdf':F(),'meme.jpg':F()}),'setup.exe':F()}),
+            Rasmlar:D({'bitiruv.jpg':F()}),
+            '.bashrc':F()
+          }),
+          malika:D({'kurs_ishi.docx':F(),'loyiha.pptx':F()})
+        }),
+        etc:D({'hosts':F(),'passwd':F()}),
+        tmp:D({'eski.log':F()}),
+        'var':D({'log':D({'syslog':F()})}),
+        dev:D({'sda':F(),'null':F()})
+      });
+      cwd=HOME.slice(); sel=null; flags={pwd:false,rel:false}; done=[false,false,false,false,false,false,false];
+      out.textContent='Fayl shahriga xush kelibsiz! «help» — buyruqlar ro‘yxati.\n';
+      render(); prompt(); check();
+    }
+    function abs(a){ return '/'+a.join('/'); }
+    function parts(p){
+      var base;
+      if(p.charAt(0)==='/'){ base=[]; }
+      else if(p==='~'||p.indexOf('~/')===0){ base=HOME.slice(); p=p.slice(1); }
+      else { base=cwd.slice(); }
+      var s=p.split('/');
+      for(var i=0;i<s.length;i++){
+        if(s[i]===''||s[i]==='.') continue;
+        if(s[i]==='..'){ if(base.length) base.pop(); }
+        else base.push(s[i]);
+      }
+      return base;
+    }
+    function get(a){ var n=root; for(var i=0;i<a.length;i++){ if(n.t!=='d'||!has(n.c,a[i])) return null; n=n.c[a[i]]; } return n; }
+    function rel(from,to){
+      var i=0; while(i<from.length&&i<to.length&&from[i]===to[i]) i++;
+      var r=[]; for(var j=i;j<from.length;j++) r.push('..');
+      r=r.concat(to.slice(i)); return r.length?r.join('/'):'.';
+    }
+    function shortP(){ var a=abs(cwd), h=abs(HOME); if(a===h) return '~'; if(a.indexOf(h+'/')===0) return '~'+a.slice(h.length); return a; }
+    function prompt(){ pr.textContent='aziz@ot:'+shortP()+'$'; }
+    function say(t){ out.textContent+=t+'\n'; out.scrollTop=out.scrollHeight; }
+    function okName(n){ return /^[A-Za-z0-9._-]+$/.test(n)&&n!=='.'&&n!=='..'&&n!=='__proto__'; }
+    function names(n){ return Object.keys(n.c).sort(); }
+    function render(){
+      tr.innerHTML='';
+      var ul=document.createElement('ul');
+      function add(node,a,parent,label){
+        var li=document.createElement('li'), sp=document.createElement('span');
+        sp.className='m08-n'+(node.t==='d'?' d':'')+(label.charAt(0)==='.'&&label.length>1?' h':'');
+        if(abs(a)===abs(cwd)) sp.className+=' cur';
+        if(sel&&abs(a)===abs(sel)) sp.className+=' sel';
+        sp.textContent=node.t==='d'?(label==='/'?'/':label+'/'):label;
+        sp.addEventListener('click',function(){ sel=a; render();
+          info.textContent='Absolyut yo‘l: '+abs(a)+'\nJoriy katalog: '+abs(cwd)+'\nNisbiy yo‘l:   '+rel(cwd,a)+'\nTuri: '+(node.t==='d'?'katalog':'fayl'); });
+        li.appendChild(sp);
+        if(node.t==='d'){ var u=document.createElement('ul'); names(node).forEach(function(k){ add(node.c[k],a.concat([k]),u,k); }); if(u.children.length) li.appendChild(u); }
+        parent.appendChild(li);
+      }
+      add(root,[],ul,'/');
+      tr.appendChild(ul);
+      info.style.whiteSpace='pre-wrap';
+    }
+    var M=[
+      ['Qayerda turganingizni aniqlang: <code>pwd</code>', function(){ return flags.pwd; }],
+      ['Telegram yuklamalari katalogiga o‘ting (<code>dars_jadvali.pdf</code> shu yerda)', function(){ return abs(cwd)==='/home/aziz/Yuklamalar/Telegram'; }],
+      ['<code>Hujjatlar</code> ichida <code>kurs_ishi</code> katalogini yarating', function(){ var n=get(['home','aziz','Hujjatlar','kurs_ishi']); return !!n&&n.t==='d'; }],
+      ['<code>kurs_ishi</code> ichida <code>reja.txt</code> faylini yarating', function(){ var n=get(['home','aziz','Hujjatlar','kurs_ishi','reja.txt']); return !!n&&n.t==='f'; }],
+      ['<code>dars_jadvali.pdf</code> ni <code>Hujjatlar</code> katalogiga ko‘chiring (<code>mv</code>)', function(){ return !!get(['home','aziz','Hujjatlar','dars_jadvali.pdf'])&&!get(['home','aziz','Yuklamalar','Telegram','dars_jadvali.pdf']); }],
+      ['Vaqtinchalik <code>/tmp/eski.log</code> faylini o‘chiring', function(){ return !get(['tmp','eski.log']); }],
+      ['Malikaning katalogini <b>nisbiy</b> yo‘l bilan ko‘ring: <code>ls</code> + yo‘l, unda <code>..</code> bo‘lsin', function(){ return flags.rel; }]
+    ];
+    var ms=W.querySelector('.m08-ms');
+    M.forEach(function(m){ var li=document.createElement('li'); li.innerHTML=m[0]; ms.appendChild(li); });
+    function check(){
+      var c=0;
+      for(var i=0;i<M.length;i++){ if(!done[i]&&M[i][1]()) done[i]=true; if(done[i]) c++; ms.children[i].className=done[i]?'ok':''; }
+      W.querySelector('.m08-bar i').style.width=(100*c/M.length)+'%';
+      W.querySelector('.m08-pc').textContent=c+' / '+M.length+(c===M.length?'  — barcha topshiriqlar bajarildi!':'');
+    }
+    function run(line){
+      say('aziz@ot:'+shortP()+'$ '+line);
+      var a=line.trim().split(/\s+/), cmd=a[0], arg=a.slice(1), opt='';
+      if(!cmd) return;
+      while(arg.length&&arg[0].charAt(0)==='-'){ opt+=arg.shift().slice(1); }
+      var p, n, par, nm, i;
+      switch(cmd){
+        case 'help': say('pwd            joriy katalog\nls [-a] [yo‘l]  tarkib (-a: yashirinlar ham)\ncd [yo‘l]      katalogga o‘tish (bo‘sh: ~)\nmkdir nom      katalog yaratish\ntouch nom      bo‘sh fayl yaratish\nrm [-r] yo‘l   o‘chirish (katalog uchun -r)\nmv manba maqsad  ko‘chirish yoki qayta nomlash\ntree           joriy katalog daraxti\nclear          ekranni tozalash'); break;
+        case 'pwd': say(abs(cwd)); flags.pwd=true; break;
+        case 'clear': out.textContent=''; break;
+        case 'ls':
+          p=arg.length?parts(arg[0]):cwd.slice(); n=get(p);
+          if(!n){ say('ls: \''+(arg[0]||'.')+'\' ga kirib bo‘lmadi: Bunday fayl yoki katalog yo‘q'); break; }
+          if(arg.length&&arg[0].indexOf('..')>=0&&abs(p)==='/home/malika') flags.rel=true;
+          if(n.t==='f'){ say(arg[0]); break; }
+          var l=names(n).filter(function(k){ return opt.indexOf('a')>=0||k.charAt(0)!=='.'; }).map(function(k){ return n.c[k].t==='d'?k+'/':k; });
+          if(opt.indexOf('a')>=0) l=['./','../'].concat(l);
+          if(l.length) say(l.join('  ')); break;
+        case 'cd':
+          p=arg.length?parts(arg[0]):HOME.slice(); n=get(p);
+          if(!n) say('cd: '+arg[0]+': Bunday fayl yoki katalog yo‘q');
+          else if(n.t!=='d') say('cd: '+arg[0]+': Katalog emas');
+          else cwd=p; break;
+        case 'mkdir': case 'touch':
+          if(!arg.length){ say(cmd+': operand yetishmayapti'); break; }
+          for(i=0;i<arg.length;i++){
+            p=parts(arg[i]); nm=p[p.length-1]; par=get(p.slice(0,-1));
+            if(!p.length||!par||par.t!=='d'){ say(cmd+': \''+arg[i]+'\' yaratib bo‘lmadi: Bunday fayl yoki katalog yo‘q'); continue; }
+            if(!okName(nm)){ say(cmd+': \''+nm+'\': yaroqsiz nom (simulyatorda faqat harf, raqam, . _ -)'); continue; }
+            if(has(par.c,nm)){ if(cmd==='mkdir') say('mkdir: \''+arg[i]+'\' yaratib bo‘lmadi: Fayl mavjud'); continue; }
+            par.c[nm]=cmd==='mkdir'?D():F();
+          } break;
+        case 'rm':
+          if(!arg.length){ say('rm: operand yetishmayapti'); break; }
+          for(i=0;i<arg.length;i++){
+            p=parts(arg[i]); n=get(p);
+            if(!n){ say('rm: \''+arg[i]+'\' o‘chirib bo‘lmadi: Bunday fayl yoki katalog yo‘q'); continue; }
+            if(!p.length){ say('rm: \'/\' ni o‘chirish xavfli — simulyator ruxsat bermaydi'); continue; }
+            if(n.t==='d'&&opt.indexOf('r')<0){ say('rm: \''+arg[i]+'\' o‘chirib bo‘lmadi: Bu katalog (rm -r ishlating)'); continue; }
+            if(abs(cwd).indexOf(abs(p))===0&&(abs(cwd)===abs(p)||abs(cwd).charAt(abs(p).length)==='/')) cwd=p.slice(0,-1);
+            delete get(p.slice(0,-1)).c[p[p.length-1]];
+          } break;
+        case 'mv':
+          if(arg.length!==2){ say('mv: ikkita operand kerak: mv manba maqsad'); break; }
+          var s=parts(arg[0]), sn=get(s), d=parts(arg[1]), dn=get(d);
+          if(!sn||!s.length){ say('mv: \''+arg[0]+'\' topilmadi: Bunday fayl yoki katalog yo‘q'); break; }
+          if(dn&&dn.t==='d'){ d=d.concat([s[s.length-1]]); }
+          else if(dn){ say('mv: \''+arg[1]+'\' allaqachon mavjud (simulyator ustiga yozmaydi)'); break; }
+          par=get(d.slice(0,-1));
+          if(!par||par.t!=='d'){ say('mv: \''+arg[1]+'\' ga ko‘chirib bo‘lmadi: Bunday katalog yo‘q'); break; }
+          if((abs(d)+'/').indexOf(abs(s)+'/')===0){ say('mv: katalogni o‘zining ichiga ko‘chirib bo‘lmaydi'); break; }
+          if(has(par.c,d[d.length-1])){ say('mv: maqsadda shu nomli obyekt bor'); break; }
+          if(!okName(d[d.length-1])){ say('mv: yaroqsiz nom'); break; }
+          delete get(s.slice(0,-1)).c[s[s.length-1]];
+          par.c[d[d.length-1]]=sn; break;
+        case 'tree':
+          var lines=[abs(cwd)];
+          (function walk(n,pre){ var k=names(n).filter(function(x){return x.charAt(0)!=='.';}); k.forEach(function(x,j){ var last=j===k.length-1; lines.push(pre+(last?'└── ':'├── ')+x+(n.c[x].t==='d'?'/':'')); if(n.c[x].t==='d') walk(n.c[x],pre+(last?'    ':'│   ')); }); })(get(cwd),'');
+          say(lines.join('\n')); break;
+        case 'dir': say('dir — Windows buyrug‘i. Linux’da: ls'); break;
+        case 'del': case 'ren': case 'copy': case 'move': say(cmd+' — Windows cmd buyrug‘i. Bu yerda Linux: rm, mv, cp'); break;
+        case 'cat': say('(simulyatorda fayl mazmuni saqlanmaydi — faqat tuzilma)'); break;
+        default: say(cmd+': buyruq topilmadi («help» ni yozing)');
+      }
+    }
+    inp.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){ var v=inp.value; inp.value=''; if(v.trim()){ hist.push(v); hi=hist.length; } run(v); prompt(); render(); check(); }
+      else if(e.key==='ArrowUp'){ if(hi>0){ hi--; inp.value=hist[hi]; } e.preventDefault(); }
+      else if(e.key==='ArrowDown'){ if(hi<hist.length-1){ hi++; inp.value=hist[hi]; } else { hi=hist.length; inp.value=''; } e.preventDefault(); }
+    });
+    W.querySelector('.m08-term').addEventListener('click',function(){ inp.focus(); });
+    W.querySelector('.m08-rs').addEventListener('click',function(){ init(); });
+    init();
+  })();
+  </script>
+  <div class="callout tip"><span class="ct">Maslahat</span><p>Haqiqiy terminalda <b>Tab</b> tugmasi fayl va katalog nomlarini avtomatik to‘ldiradi — <code>cd Yuk</code> yozib Tab bossangiz, <code>cd Yuklamalar/</code> bo‘ladi. Bu ham tez, ham nomdagi xatolardan saqlaydi.</p></div>
+
+  <div class="w-trials" data-title="Bashorat qiling, keyin simulyatorda tekshiring"><script type="application/json">
+  [{"t":"Ildizdan yuqoriga","task":"<p>Simulyatorda <code>cd /</code>, keyin <code>cd ..</code>, so‘ng <code>pwd</code> bajaring.</p>","predict":{"q":"pwd nima chiqaradi?","o":["Xato: ildizdan yuqori yo‘q","/","..","/home"],"a":1},"result":"<code>/</code>","why":"Ildiz katalogning <code>..</code> yozuvi yana ildizning o‘ziga ishora qiladi — undan «yuqoriga chiqib ketib» bo‘lmaydi."},
+   {"t":"Katalogni rm bilan","task":"<p><code>cd ~</code>, so‘ng <code>rm Rasmlar</code> bajaring.</p>","predict":{"q":"Nima bo‘ladi?","o":["Katalog o‘chadi","Xato: bu katalog","Faqat ichidagi fayllar o‘chadi","Savatchaga tushadi"],"a":1},"result":"<code>rm: 'Rasmlar' o‘chirib bo‘lmadi: Bu katalog</code>","why":"Katalogni o‘chirish uchun <code>rm -r</code> (rekursiv) yoki bo‘sh bo‘lsa <code>rmdir</code> kerak. Bu tasodifiy o‘chirishdan himoya.","more":"Haqiqiy Linux’da xabar inglizcha: <code>rm: cannot remove 'Rasmlar': Is a directory</code>."},
+   {"t":"mv — qayta nomlash","task":"<p><code>cd ~/Hujjatlar</code>, keyin <code>mv referat.pdf referat_final.pdf</code>.</p>","predict":{"q":"Nima sodir bo‘ladi?","o":["Fayl nusxalanadi","Fayl qayta nomlanadi","Xato chiqadi","Yangi katalog yaratiladi"],"a":1},"result":"Daraxtda <code>referat_final.pdf</code> paydo bo‘ladi, eski nom yo‘qoladi","why":"Maqsad mavjud katalog bo‘lmasa, <code>mv</code> obyektni shu yangi nom bilan joylaydi — bu qayta nomlashning o‘zi. Linux’da alohida <code>rename</code> buyrug‘i shart emas."},
+   {"t":"Yashirin fayl","task":"<p><code>cd ~</code>, keyin <code>ls</code>, so‘ng <code>ls -a</code>.</p>","predict":{"q":"Ikkinchi buyruqda qo‘shimcha nima ko‘rinadi?","o":["Hech narsa","./  ../  va .bashrc","Faqat .bashrc","Tizim fayllari"],"a":1},"result":"<code>./  ../  .bashrc  Hujjatlar/  Rasmlar/  Yuklamalar/</code>","why":"Nomi nuqta bilan boshlanuvchi fayllar Linux’da yashirin hisoblanadi; <code>-a</code> (all) ularni va maxsus <code>.</code>, <code>..</code> yozuvlarini ham ko‘rsatadi."}]
+  </script></div>
+
+  <h3>Dasturdan turib: Python’ning os moduli</h3>
+  <p>Fayl menejerlari, Telegram’ning «Fayllarni saqlash» funksiyasi, o‘rnatuvchi dasturlar — hammasi shu tizim chaqiriqlarini dastur ichidan chaqiradi. Python’da ular <code>os</code> va <code>shutil</code> modullarida. Ishga tushiring va har bir qatorni 8.7-jadval bilan solishtiring:</p>
+  <div class="w-py" data-title="os moduli: katalog yaratish, ko‘chirish, o‘chirish" data-desc="Bu kod brauzerdagi virtual fayl tizimida ishlaydi — kompyuteringizga hech narsa yozilmaydi.">
+  <script type="text/plain" class="kod">
+import os
+os.makedirs("OT_kurs/rasmlar", exist_ok=True)      # mkdir -p
+with open("OT_kurs/reja.txt", "w") as f:            # open + write + close
+    f.write("8-ma'ruza: fayllar")
+os.rename("OT_kurs/reja.txt", "OT_kurs/reja_v2.txt") # rename() — ko'chirish/qayta nomlash
+print("Joriy katalog:", os.getcwd())                 # pwd
+print("OT_kurs ichida:", sorted(os.listdir("OT_kurs")))   # ls
+print("Absolyut yo'l:", os.path.abspath("OT_kurs/reja_v2.txt"))
+print("Normallashtirish:", os.path.normpath("/home/aziz/./Hujjatlar/../Rasmlar"))
+os.remove("OT_kurs/reja_v2.txt")                     # unlink()
+os.rmdir("OT_kurs/rasmlar")                          # faqat bo'sh katalog
+print("Qoldi:", os.listdir("OT_kurs"))
+  </script></div>
+  <div class="w-order" data-title="Kurs ishini saqlash: tizim chaqiriqlari tartibi" data-desc="Word «Saqlash»ni bosganingizda (soddalashtirilgan holda) yadro qanday amallarni bajaradi? To‘g‘ri tartibga keltiring."><script type="application/json">
+  ["Yo‘l bo‘yicha katalogni topish: <code>/home/aziz/Hujjatlar</code>","Faylni yozish rejimida ochish yoki yaratish (<code>open</code>, <code>O_CREAT</code>) va deskriptor olish","Ma’lumot baytlarini yozish (<code>write</code>)","Faylni yopish (<code>close</code>) — bufer diskka yoziladi","Katalog yozuvi va atributlar (hajm, o‘zgartirilgan vaqt) yangilangan holda qoladi"]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td><code>cd Mening Hujjatlarim</code> (bo‘sh joy, qo‘shtirnoqsiz)</td><td>Buyruq ikkita argument oladi yoki katalog topilmaydi</td><td><code>cd "Mening Hujjatlarim"</code> yoki <code>cd Mening\ Hujjatlarim</code></td></tr>
+    <tr><td>Linux’da <code>cd hujjatlar</code> (katalog <code>Hujjatlar</code>)</td><td><code>No such file or directory</code></td><td>Registrga e’tibor bering yoki Tab bilan to‘ldiring</td></tr>
+    <tr><td>Linux’da <code>cd C:\Users</code> yoki Windows yo‘li</td><td>Teskari chiziq maxsus belgi, yo‘l topilmaydi</td><td>Linux’da <code>/</code> ishlatiladi</td></tr>
+    <tr><td>Nisbiy yo‘lni noto‘g‘ri joriy katalogda ishlatish</td><td>Fayl «yo‘qolgan» bo‘lib ko‘rinadi</td><td>Avval <code>pwd</code>, ishonchsiz bo‘lsangiz — absolyut yo‘l</td></tr>
+    <tr><td>Faqat kengaytmaga ishonish (<code>jadval.pdf.exe</code>)</td><td>Zararli dastur ishga tushadi</td><td>Kengaytmalarni ko‘rsatishni yoqing, shubhali faylni ochmang</td></tr>
+    <tr><td><code>rm -rf * </code> noto‘g‘ri katalogda</td><td>Qaytarib bo‘lmaydigan yo‘qotish</td><td>Avval <code>pwd</code> va <code>ls</code>, keyin aniq nom bilan o‘chirish</td></tr>
+    <tr><td>Faylni yopmaslik (<code>close</code> unutilgan)</td><td>Ma’lumot buferda qolib ketishi, «fayl band» xatosi</td><td>Python’da <code>with open(...) as f:</code></td></tr>
+  </tbody></table></div>
+  <div class="w-py" data-bug data-title="Bug hunt: Windows yo‘lini WSL yo‘liga aylantirish" data-desc="WSL (Windows Subsystem for Linux) da C: disk /mnt/c sifatida ko‘rinadi. Dastur C:\Users\Aziz\Hujjatlar\kurs.docx ni /mnt/c/Users/Aziz/Hujjatlar/kurs.docx ga aylantirishi kerak. Kodda 3 ta xato bor." data-stdin="C:\Users\Aziz\Hujjatlar\kurs.docx">
+  <script type="text/plain" class="kod">
+yol = input().strip()
+disk = yol[0]
+qolgan = yol[3:].replace("/", "\\")
+print("/mnt" + disk + qolgan)
+  </script>
+  <script type="application/json" class="testlar">[{"in":"C:\\Users\\Aziz\\Hujjatlar\\kurs.docx","out":"/mnt/c/Users/Aziz/Hujjatlar/kurs.docx","nom":"C diski"},{"in":"D:\\Kino\\film.mp4","out":"/mnt/d/Kino/film.mp4","nom":"D diski"},{"in":"E:\\Dars\\OT\\lab08.txt","out":"/mnt/e/Dars/OT/lab08.txt","nom":"E diski"}]</script>
+  <script type="text/plain" class="yechim">
+yol = input().strip()
+disk = yol[0].lower()
+qolgan = yol[3:].replace("\\", "/")
+print("/mnt/" + disk + "/" + qolgan)
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="minut"><h4>// 1 DAQIQADA ESLAB QOLING</h4><ol>
+    <li>Fayl — nomlangan, diskda doimiy saqlanadigan ma’lumotlar to‘plami; atributlari: nom, tur, hajm, egasi, ruxsatlar, vaqtlar.</li>
+    <li>Linux fayl turlari: <code>-</code> <code>d</code> <code>l</code> <code>b</code> <code>c</code> <code>p</code> <code>s</code>. Haqiqiy format — sehrli raqamda, kengaytmada emas.</li>
+    <li>Katalog — nom → obyekt yozuvlari jadvali. Tuzilmalar: bir darajali → ikki darajali → daraxt → asiklik graf → umumiy graf.</li>
+    <li>Absolyut yo‘l ildizdan, nisbiy — joriy katalogdan; <code>.</code> — shu yer, <code>..</code> — ota katalog, <code>~</code> — uy katalogi.</li>
+    <li>Amallar: open → read/write/seek → close; rename, unlink, mkdir, rmdir. Bir disk ichida ko‘chirish — faqat yozuvni o‘zgartirish.</li>
+  </ol></div>
+  <div class="hayot">
+    <div><span class="e">:ik-telefon:</span><b>Telefon galereyasi</b>Android’da rasmlar <code>/storage/emulated/0/DCIM/Camera</code> da — bu oddiy Linux yo‘li. Galereya ilovasi shu katalogni o‘qiydi.</div>
+    <div><span class="e">:ik-yuborish:</span><b>Telegram yuklamalari</b>Windows’da <code>C:\Users\…\Downloads\Telegram Desktop</code>. Yuklangan faylni boshqa joyga «sudrash» — bitta disk ichida bir zumlik rename.</div>
+    <div><span class="e">:ik-talaba:</span><b>HEMIS ma’lumotnomasi</b>Brauzer yuklagan <code>spravka.pdf</code> ning imzosi <code>%PDF</code>. Agar u <code>.exe</code> bo‘lib chiqsa — bu HEMIS emas, firibgar.</div>
+  </div>
+  <div class="w-tf" data-title="To‘g‘rimi yoki noto‘g‘rimi?"><script type="application/json">
+  [{"s":"Windows’da <code>Referat.docx</code> va <code>referat.docx</code> bitta katalogda alohida saqlanishi mumkin.","a":false,"e":"Windows fayl nomlarida registrni sezmaydi (odatiy sozlamada) — bu bitta nom."},
+   {"s":"<code>/home/aziz/../malika</code> va <code>/home/malika</code> bir xil katalog.","a":true,"e":"<code>..</code> <code>aziz</code> dan <code>home</code> ga qaytaradi, keyin <code>malika</code> ga kiriladi."},
+   {"s":"Qattiq havola o‘chirilgan asl faylga «osilib» qoladi.","a":false,"e":"Bu ramziy havolaga xos. Qattiq havola i-tugunning o‘ziga bog‘langan; oxirgi nom o‘chmaguncha ma’lumot saqlanadi."},
+   {"s":"Linux’da <code>rm</code> bilan o‘chirilgan fayl savatchaga tushadi.","a":false,"e":"<code>rm</code> savatchani chetlab o‘tib, katalog yozuvini butunlay olib tashlaydi (<code>unlink</code>)."},
+   {"s":"Daraxtsimon tuzilmada har bir fayl yagona absolyut yo‘lga ega.","a":true,"e":"Havolalarsiz daraxtda ildizdan har bir tugunga faqat bitta yo‘l bor."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Kod topshiriqlari" data-sub="Amaliyot">
+  <h2>Kod topshiriqlari</h2>
+  <p class="lead-p">Fayl menejerlari va terminallar ichida aynan shunday kichik algoritmlar ishlaydi. Har bir topshiriqni yozing va <b>:ik-tekshir: Tekshirish</b> tugmasini bosing. <code>input()</code> ni taklif matnisiz yozing; chiqish namunadagidek bo‘lishi shart.</p>
+
+  <div class="w-py" data-title="1. Yo‘lni normallashtirish (cd qanday ishlaydi)" data-desc="1-qatorda joriy katalog (absolyut), 2-qatorda yo‘l kiritiladi. Natijaviy absolyut yo‘lni chiqaring: . va bo‘sh qismlar tashlanadi, .. ota katalogga qaytaradi (ildizda — ildizda qoladi). Yo‘l / bilan boshlansa — u absolyut. os.path ishlatmang." data-stdin="/home/aziz\n../malika/./rasm.jpg">
+  <script type="text/plain" class="kod">
+cwd = input()
+yol = input()
+# yo'lni qismlarga ajratib, birma-bir qo'llang
+  </script>
+  <script type="application/json" class="testlar">[{"in":"/home/aziz\n../malika/./rasm.jpg","out":"/home/malika/rasm.jpg","nom":"nisbiy, .. va ."},{"in":"/home/aziz\n/etc/../var/log","out":"/var/log","nom":"absolyut yo‘l"},{"in":"/\n../..","out":"/","nom":"ildizdan yuqoriga"},{"in":"/home/aziz/Hujjatlar\n../../..","out":"/","nom":"uch pog‘ona yuqori"},{"in":"/a/b\nc//d/","out":"/a/b/c/d","nom":"ortiqcha /"},{"in":"/home/aziz\n.","out":"/home/aziz","nom":"faqat nuqta"}]</script>
+  <script type="text/plain" class="yechim">
+cwd = input()
+yol = input()
+if yol.startswith("/"):
+    qism = []
+else:
+    qism = [q for q in cwd.split("/") if q]
+for q in yol.split("/"):
+    if q == "" or q == ".":
+        continue
+    if q == "..":
+        if qism:
+            qism.pop()
+    else:
+        qism.append(q)
+print("/" + "/".join(qism))
+  </script></div>
+
+  <div class="w-py" data-title="2. Fayl nomini tahlil qilish" data-desc="Absolyut yo‘l kiritiladi. Uch qator chiqaring: «Nomi: …», «Ota katalog: …», «Chuqurlik: N» (ildizdan nechta qadam). Ildiz / uchun: Nomi: /, Ota katalog: /, Chuqurlik: 0." data-stdin="/home/aziz/Hujjatlar/referat.pdf">
+  <script type="text/plain" class="kod">
+yol = input().strip()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"/home/aziz/Hujjatlar/referat.pdf","out":"Nomi: referat.pdf\nOta katalog: /home/aziz/Hujjatlar\nChuqurlik: 4"},{"in":"/etc","out":"Nomi: etc\nOta katalog: /\nChuqurlik: 1"},{"in":"/","out":"Nomi: /\nOta katalog: /\nChuqurlik: 0","nom":"ildiz"},{"in":"/var/log/syslog","out":"Nomi: syslog\nOta katalog: /var/log\nChuqurlik: 3"}]</script>
+  <script type="text/plain" class="yechim">
+yol = input().strip()
+q = [s for s in yol.split("/") if s]
+if not q:
+    print("Nomi: /")
+    print("Ota katalog: /")
+    print("Chuqurlik: 0")
+else:
+    print("Nomi:", q[-1])
+    print("Ota katalog:", "/" + "/".join(q[:-1]))
+    print("Chuqurlik:", len(q))
+  </script></div>
+
+  <div class="w-py" data-title="3. Kengaytmalar statistikasi" data-desc="Avval n, keyin n ta fayl nomi kiritiladi. Har bir kengaytma bo‘yicha fayllar sonini alifbo tartibida «kengaytma: son» ko‘rinishida chiqaring. Kengaytma — oxirgi nuqtadan keyingi qism, kichik harflarda. Nuqta yo‘q yoki nom nuqta bilan boshlanib, boshqa nuqta yo‘q bo‘lsa (.bashrc) — «(yo‘q)»." data-stdin="5\nreferat.pdf\nRASM.JPG\nmeme.jpg\nMakefile\narxiv.tar.gz">
+  <script type="text/plain" class="kod">
+n = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"5\nreferat.pdf\nRASM.JPG\nmeme.jpg\nMakefile\narxiv.tar.gz","out":"(yo‘q): 1\ngz: 1\njpg: 2\npdf: 1"},{"in":"4\n.bashrc\nnotes.txt\nREADME\nkod.py","out":"(yo‘q): 2\npy: 1\ntxt: 1","nom":"yashirin fayl"},{"in":"3\na.DOCX\nb.docx\nc.Docx","out":"docx: 3","nom":"registr"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+son = {}
+for _ in range(n):
+    nom = input().strip()
+    i = nom.rfind(".")
+    if i <= 0:
+        k = "(yo‘q)"
+    else:
+        k = nom[i + 1:].lower()
+    son[k] = son.get(k, 0) + 1
+for k in sorted(son):
+    print(f"{k}: {son[k]}")
+  </script></div>
+
+  <div class="w-py" data-title="4. Haqiqiy tur detektori" data-desc="1-qatorda fayl nomi, 2-qatorda uning boshlang‘ich baytlari (o‘n oltilik, bo‘sh joy bilan, harf registri har xil bo‘lishi mumkin). Imzolar: 89 50 4E 47 — PNG (png); FF D8 FF — JPEG (jpg, jpeg); 25 50 44 46 — PDF (pdf); 50 4B 03 04 — ZIP (zip, docx, xlsx, pptx); 4D 5A — EXE (exe, dll). 1-qator: «Haqiqiy tur: X» (topilmasa «Noma’lum»). 2-qator: «Kengaytma mos», «DIQQAT: kengaytma mos emas» yoki (tur noma’lum bo‘lsa) «Tekshirib bo‘lmadi»." data-stdin="avatar.jpg\n89 50 4E 47 0D 0A 1A 0A">
+  <script type="text/plain" class="kod">
+nom = input().strip()
+baytlar = input()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"avatar.jpg\n89 50 4E 47 0D 0A 1A 0A","out":"Haqiqiy tur: PNG\nDIQQAT: kengaytma mos emas"},{"in":"kurs_ishi.docx\n50 4b 03 04 14 00","out":"Haqiqiy tur: ZIP\nKengaytma mos","nom":"kichik harfli baytlar"},{"in":"film.mp4\n4D 5A 90 00","out":"Haqiqiy tur: EXE\nDIQQAT: kengaytma mos emas","nom":"yashiringan dastur"},{"in":"shartnoma.pdf\n25 50 44 46 2D 31","out":"Haqiqiy tur: PDF\nKengaytma mos"},{"in":"eslatma.txt\n53 61 6C 6F 6D","out":"Haqiqiy tur: Noma’lum\nTekshirib bo‘lmadi"},{"in":"foto.JPEG\nff d8 ff e0","out":"Haqiqiy tur: JPEG\nKengaytma mos"}]</script>
+  <script type="text/plain" class="yechim">
+nom = input().strip()
+hexs = " ".join(input().upper().split())
+imzolar = [("89 50 4E 47", "PNG", ["png"]),
+           ("FF D8 FF", "JPEG", ["jpg", "jpeg"]),
+           ("25 50 44 46", "PDF", ["pdf"]),
+           ("50 4B 03 04", "ZIP", ["zip", "docx", "xlsx", "pptx"]),
+           ("4D 5A", "EXE", ["exe", "dll"])]
+tur, mos = "Noma’lum", []
+for imzo, t, e in imzolar:
+    if hexs.startswith(imzo):
+        tur, mos = t, e
+        break
+print("Haqiqiy tur:", tur)
+k = nom.rsplit(".", 1)[-1].lower() if "." in nom else ""
+if not mos:
+    print("Tekshirib bo‘lmadi")
+elif k in mos:
+    print("Kengaytma mos")
+else:
+    print("DIQQAT: kengaytma mos emas")
+  </script></div>
+
+  <div class="w-py" data-title="5. Katalog hajmi (du kabi)" data-desc="1-qatorda katalog yo‘li, 2-qatorda n, keyin n qator: «absolyut_yo‘l hajm_KB». Faqat shu katalog ichidagi (har qanday chuqurlikdagi) fayllarni hisoblang va «K ta fayl, S KB» chiqaring. Diqqat: /home/aziza katalogi /home/aziz ichida emas!" data-stdin="/home/aziz\n4\n/home/aziz/a.txt 120\n/home/aziz/Rasmlar/b.jpg 2048\n/home/aziza/c.txt 50\n/etc/hosts 1">
+  <script type="text/plain" class="kod">
+katalog = input()
+n = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"/home/aziz\n4\n/home/aziz/a.txt 120\n/home/aziz/Rasmlar/b.jpg 2048\n/home/aziza/c.txt 50\n/etc/hosts 1","out":"2 ta fayl, 2168 KB","nom":"aziza tuzog‘i"},{"in":"/\n2\n/etc/hosts 1\n/tmp/x 5","out":"2 ta fayl, 6 KB","nom":"ildiz"},{"in":"/var/log/\n3\n/var/log/syslog 300\n/var/log/apt/history.log 40\n/var/lib/x 7","out":"2 ta fayl, 340 KB","nom":"oxirida / bilan"},{"in":"/home/malika\n1\n/home/aziz/a 5","out":"0 ta fayl, 0 KB","nom":"bo‘sh"}]</script>
+  <script type="text/plain" class="yechim">
+katalog = input().strip().rstrip("/")
+n = int(input())
+jami = 0
+soni = 0
+for _ in range(n):
+    yol, hajm = input().split()
+    if yol.startswith(katalog + "/"):
+        jami += int(hajm)
+        soni += 1
+print(f"{soni} ta fayl, {jami} KB")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Yakuniy test" data-sub="Nazorat">
+  <h2>Yakuniy test</h2>
+  <div class="w-quiz" data-title="8-ma’ruza bo‘yicha yakuniy test"><script type="application/json">
+  [{"q":"Fayl atributlariga qaysi biri kirmaydi?","o":["Faylni ochgan dasturning ekrandagi o‘lchami","Hajmi","Egasi","Oxirgi o‘zgartirilgan vaqti"],"a":0,"e":"Atributlar — fayl haqidagi metama’lumot: nom, tur, hajm, egasi, ruxsatlar, vaqtlar."},
+   {"q":"<code>ls -l</code> chiqishida qator <code>d</code> bilan boshlansa, bu…","o":["katalog","qurilma","o‘chirilgan fayl","ramziy havola"],"a":0,"e":"<code>d</code> — directory; <code>l</code> — havola, <code>b</code>/<code>c</code> — qurilmalar."},
+   {"q":"Fayl boshidagi <code>25 50 44 46</code> baytlari qaysi formatni bildiradi?","o":["PDF","PNG","ZIP","EXE"],"a":0,"e":"Bu ASCII’da <code>%PDF</code>."},
+   {"q":"Joriy katalog <code>/home/aziz/Rasmlar</code>. <code>../Hujjatlar/referat.pdf</code> ning absolyut yo‘li?","o":["/home/aziz/Hujjatlar/referat.pdf","/home/Hujjatlar/referat.pdf","/home/aziz/Rasmlar/Hujjatlar/referat.pdf","/Hujjatlar/referat.pdf"],"a":0,"e":"<code>..</code> — <code>/home/aziz</code>, keyin <code>Hujjatlar/referat.pdf</code> qo‘shiladi."},
+   {"q":"Bir xil nomli fayllarni turli foydalanuvchilar saqlay olmaydigan katalog tuzilmasi?","o":["Bir darajali","Ikki darajali","Daraxtsimon","Asiklik graf"],"a":0,"e":"Bir darajali tuzilmada barcha fayllar bitta katalogda — nomlar to‘qnashadi."},
+   {"q":"Asl fayl o‘chirilganda «osilib qoladigan» havola turi?","o":["Ramziy (soft) havola","Qattiq (hard) havola","Fayl deskriptori","Katalog yozuvi"],"a":0,"e":"Ramziy havola faqat yo‘lni saqlaydi; yo‘l bo‘yicha fayl yo‘q bo‘lsa — havola buzilgan."},
+   {"q":"Linux’da tizim sozlama fayllari odatda qaysi katalogda?","o":["/etc","/home","/tmp","/dev"],"a":0,"e":"FHS bo‘yicha sozlamalar — <code>/etc</code> da (masalan, <code>/etc/hosts</code>)."},
+   {"q":"Bitta disk ichida 10 GB faylni ko‘chirish nega bir zumda bo‘ladi?","o":["Faqat katalog yozuvi o‘zgaradi, ma’lumot bloklari joyida qoladi","Fayl siqiladi","OT faylni RAM’ga oladi","Fayl savatchaga tashlanadi"],"a":0,"e":"Bir fayl tizimi ichida <code>rename()</code> — metama’lumot amali."},
+   {"q":"Windows cmd’dagi <code>ren</code> buyrug‘ining Linux’dagi muqobili?","o":["mv","cp","rm","ln"],"a":0,"e":"Linux’da qayta nomlash ham, ko‘chirish ham <code>mv</code> bilan."},
+   {"q":"Fayl deskriptori nima?","o":["Jarayonning ochiq fayllar ro‘yxatidagi butun son","Faylning diskdagi birinchi bloki","Fayl kengaytmasi","Katalogdagi yozuvlar soni"],"a":0,"e":"<code>open()</code> qaytaradigan kichik son (0, 1, 2 — standart oqimlar); keyingi <code>read</code>/<code>write</code> shu raqam bilan bajariladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Fayl nima va OT uchun u qanday vazifani bajaradi?</summary><p>Tashqi xotirada saqlanadigan nomlangan ma’lumotlar to‘plami. U diskning past darajali bloklarini foydalanuvchidan yashiradi (abstraksiya) va ma’lumotni tok o‘chgandan keyin ham saqlaydi (doimiylik).</p></details>
+    <details class="qa"><summary>Faylning asosiy atributlarini sanab bering.</summary><p>Nomi, turi (kengaytmasi), hajmi, joylashuvi (bloklarga ko‘rsatkich), egasi va guruhi, ruxsatlari, yaratilgan/o‘zgartirilgan/ochilgan vaqtlari, bayroqlari (yashirin, faqat o‘qish uchun).</p></details>
+    <details class="qa"><summary>Linux’dagi 7 ta fayl turini ayting.</summary><p>Oddiy fayl (<code>-</code>), katalog (<code>d</code>), ramziy havola (<code>l</code>), blokli qurilma (<code>b</code>), belgili qurilma (<code>c</code>), nomlangan kanal (<code>p</code>), soket (<code>s</code>).</p></details>
+    <details class="qa"><summary>Kengaytma va sehrli raqamning farqi nimada?</summary><p>Kengaytma — nomning bir qismi, uni istalgancha o‘zgartirish mumkin. Sehrli raqam — fayl ichidagi birinchi baytlar, formatni haqiqatda belgilaydi (PNG — <code>89 50 4E 47</code>, PDF — <code>%PDF</code>).</p></details>
+    <details class="qa"><summary>Ketma-ket va to‘g‘ridan-to‘g‘ri murojaatni misol bilan tushuntiring.</summary><p>Ketma-ket — boshidan oxirigacha tartib bilan (log faylni o‘qish, <code>cat</code>). To‘g‘ridan-to‘g‘ri — <code>seek</code> bilan istalgan joyga sakrash (ma’lumotlar bazasi, videoni o‘rtadan ko‘rish).</p></details>
+    <details class="qa"><summary>Katalog tuzilmalarining turlari va ularning kamchiliklari qanday?</summary><p>Bir darajali (nom to‘qnashuvi), ikki darajali (guruhlash va hamkorlik yo‘q), daraxtsimon (umumiy fayl ikki joyda ko‘rinmaydi), asiklik graf (o‘chirishda osilgan havolalar), umumiy graf (halqalar, axlat yig‘ish kerak).</p></details>
+    <details class="qa"><summary>Absolyut va nisbiy yo‘l nima? <code>.</code> va <code>..</code> nimani bildiradi?</summary><p>Absolyut — ildizdan boshlanadigan to‘liq yo‘l; nisbiy — joriy katalogdan. <code>.</code> — joriy katalog, <code>..</code> — ota katalog.</p></details>
+    <details class="qa"><summary>Qattiq va ramziy havolaning farqi nimada?</summary><p>Qattiq havola — o‘sha i-tugunga ikkinchi nom (asl nom o‘chsa ham ma’lumot qoladi, bir fayl tizimi ichida). Ramziy havola — boshqa faylning yo‘lini saqlovchi alohida fayl (kataloglarga va boshqa disklarga ham mumkin, asl o‘chsa buziladi).</p></details>
+    <details class="qa"><summary>Windows va Linux katalog ierarxiyasining 3 ta farqini ayting.</summary><p>Ildiz: har disk uchun <code>C:\</code> va bitta <code>/</code>; ajratuvchi: <code>\</code> va <code>/</code>; registr: Windows sezmaydi, Linux sezadi. Yashirin fayllar ham turlicha belgilanadi.</p></details>
+    <details class="qa"><summary>Faylni ochish (open) paytida OT nima qiladi?</summary><p>Yo‘l bo‘yicha faylni topadi, ruxsatlarni tekshiradi, ochiq fayllar jadvaliga yozuv qo‘shadi (rejim, pozitsiya) va jarayonga fayl deskriptorini qaytaradi.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Tizim chaqiriqlari (System calls)»</b> (6 soat). Bu darsda ko‘rgan har bir fayl amali — <code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>, <code>mkdir</code>, <code>rename</code>, <code>unlink</code> — aynan tizim chaqirig‘i. Mustaqil ishda ularni amalda kuzatasiz.</p>
+  <ol class="num-list">
+    <li>Linux’da (yoki WSL/virtual mashinada) <code>strace -e trace=openat,read,write,close cat /etc/hostname</code> buyrug‘ini bajaring va chiqishdagi har bir tizim chaqirig‘ini izohlang. Windows’da muqobil: Sysinternals Process Monitor’da Bloknot faylni saqlaganda paydo bo‘lgan <code>CreateFile</code>/<code>WriteFile</code>/<code>CloseFile</code> hodisalari.</li>
+    <li>Python’da kichik dastur yozing: u katalog yaratsin, unga fayl yozsin, qayta nomlasin va o‘chirsin; har bir qator yoniga u chaqiradigan tizim chaqirig‘ini izoh qilib yozing.</li>
+    <li>Variantingizdagi topshiriqni bajaring va ekran rasmlari bilan hisobot tayyorlang.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Kurs ishi papkasi: cmd va bash’da Kurs_ishi/{manbalar,rasmlar,qoralama} tuzilmasini yarating, 3 ta fayl joylang, tree bilan ko‘rsating; har bir buyruqqa mos tizim chaqirig‘ini yozing.",
+   "Telegram yuklamalarini tartiblash: Python’da os.listdir va os.rename yordamida fayllarni kengaytmasiga qarab rasmlar/, hujjatlar/, video/ kataloglariga ajratuvchi skript yozing.",
+   "Havolalar: Linux’da ln va ln -s bilan bitta faylga qattiq va ramziy havola yarating, asl faylni o‘chiring va ikkala havola holatini ls -li bilan tahlil qiling.",
+   "Fayl imzolari: kompyuteringizdagi 6 xil formatdagi faylning birinchi 8 baytini (Python’da open(…, \"rb\").read(8)) chiqaring va 8.3-jadval bilan solishtiring.",
+   "strace tahlili: ls -l buyrug‘ining tizim chaqiriqlarini strace -c bilan sanang; eng ko‘p chaqirilgan 5 tasini jadvalga yozib, vazifasini tushuntiring.",
+   "Katalog hajmi: os.walk yordamida berilgan katalogdagi eng katta 10 ta faylni va jami hajmni chiqaruvchi dastur yozing (du -ah | sort -h bilan solishtiring).",
+   "FHS sayohati: Linux’da /etc, /var/log, /dev, /proc, /tmp kataloglaridan 3 tadan faylni ko‘rib, har birining turi (ls -l birinchi belgisi) va vazifasini jadvalga yozing.",
+   "Windows atributlari: attrib buyrug‘i bilan faylni yashirin (+H) va faqat o‘qish uchun (+R) qiling, Explorer va dir /a bilan natijani ko‘rsating, so‘ng qaytaring.",
+   "Ochiq fayllar: Linux’da ls -l /proc/self/fd va lsof -p PID bilan jarayonning ochiq deskriptorlarini o‘rganing; 0, 1, 2 deskriptorlar nimaga bog‘langanini izohlang.",
+   "Yo‘l konvertori: Windows yo‘lini (C:\\Users\\…) Linux/WSL yo‘liga va aksincha aylantiruvchi Python funksiyalarini yozing, 6 ta test bilan tekshiring.",
+   "Ko‘chirish tezligi: 1 GB faylni bitta disk ichida va fleshkaga ko‘chiring, vaqtlarni o‘lchang va farqni rename() hamda nusxalash orqali tushuntiring.",
+   "Mini fayl menejer: Python’da pwd, ls, cd, mkdir, touch, rm buyruqlarini qabul qiluvchi oddiy konsol dasturi yozing (os moduli yordamida)."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Topshiriq to‘liq va to‘g‘ri bajarilgan, natijalar ekran rasmlari bilan tasdiqlangan</td><td>2</td></tr>
+    <tr><td>Har bir amal uchun mos tizim chaqirig‘i (open, read, write, close, mkdir, rename, unlink…) to‘g‘ri ko‘rsatilgan</td><td>1</td></tr>
+    <tr><td>Windows va Linux farqlari (yo‘l, registr, buyruqlar) izohlangan</td><td>1</td></tr>
+    <tr><td>Hisobot tartibli, xulosa mustaqil yozilgan, kod izohlangan</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Fayl</b>Nomlangan, doimiy saqlanadigan ma’lumotlar to‘plami — diskning mantiqiy birligi.</div>
+    <div><b>Atributlar</b>Nom, tur, hajm, egasi, ruxsatlar, vaqtlar — <code>ls -l</code>, <code>stat</code>, «Xususiyatlar».</div>
+    <div><b>Turlar</b><code>- d l b c p s</code>; matnli va ikkilik; haqiqiy format — sehrli raqamda.</div>
+    <div><b>Katalog</b>Nom → obyekt yozuvlari jadvali; tuzilmalar bir darajalidan graflargacha rivojlangan.</div>
+    <div><b>Yo‘llar</b>Absolyut — ildizdan, nisbiy — joriy katalogdan; <code>.</code>, <code>..</code>, <code>~</code>.</div>
+    <div><b>Windows va Linux</b><code>C:\</code> va <code>/</code>; <code>\</code> va <code>/</code>; registrni sezmaydi va sezadi; FHS.</div>
+    <div><b>Amallar</b>open → read/write/seek → close; rename, unlink, mkdir, rmdir — hammasi tizim chaqiriqlari.</div>
+    <div><b>Ehtiyotkorlik</b><code>rm</code>/<code>del</code> qaytarilmaydi; avval <code>pwd</code> va <code>ls</code>, kengaytmaga ko‘r-ko‘rona ishonmang.</div>
+  </div>
+</section>

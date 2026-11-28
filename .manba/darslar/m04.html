@@ -1,0 +1,460 @@
+<!--meta
+{
+  "lead": "Wi-Fi drayveridagi bitta xato butun kompyuterni «ko‘k ekran»ga tushirishi mumkin, telefondagi ilova qulasa esa faqat o‘sha ilova yopiladi. Nega? Javob operatsion tizimning <b>tuzilishida</b>: qaysi qism yadroda, qaysi biri foydalanuvchi rejimida ishlaydi. Bu darsda OT qatlamlarini, yadro arxitekturalarini (monolit, mikroyadro, gibrid), asosiy qismlarni va tizim chaqiruvlari qanday ishlashini simulyatorda ko‘rasiz.",
+  "goals": [
+    "OT qatlamlarini (apparat, yadro, tizim kutubxonalari, qobiq, ilovalar) chizib tushuntira olasiz",
+    "yadro rejimi va foydalanuvchi rejimini, imtiyozli buyruqlarni farqlay olasiz",
+    "monolit, qatlamli, mikroyadroli, modulli va gibrid arxitekturalarni afzallik-kamchiliklari bilan solishtira olasiz",
+    "OT ning asosiy qismlarini va ularning vazifalarini sanab bera olasiz",
+    "tizim chaqiruvi (system call) yo‘lini ilovadan qurilmagacha kuzata olasiz",
+    "tizim chaqiruvlari jadvalini Python’da modellashtira olasiz"
+  ],
+  "z": "Shahar hokimiyati qanday tuzilgan",
+  "pyto": "Kompyuter shahrida <b>yadro</b> — hokimiyat binosi: unga faqat ruxsatnoma bilan kiriladi. Ilovalar — shahar aholisi: ular hokimiyatga bevosita kira olmaydi, faqat <b>ariza</b> (tizim chaqiruvi) beradi. Bu darsda shu «ariza» qanday yo‘l bosishini kuzatamiz."
+}
+-->
+<div class="hook"><b class="q">Nega bitta drayver butun kompyuterni «yiqitadi», ilova esa — faqat o‘zini?</b><p>Windows’dagi mashhur «ko‘k ekran» (BSOD) ko‘pincha drayver xatosidan chiqadi. Instagram ilovasi qulasa esa telefon ishlashda davom etadi. Farq shundaki, drayver <b>yadro ichida</b> — eng imtiyozli joyda ishlaydi, ilova esa <b>foydalanuvchi rejimida</b> — himoyalangan «qafasda». OT qismlarini qayerga joylashtirish — tizim loyihachisining eng muhim qarori. Bugun shu qarorlarni o‘rganamiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <p class="lead-p">Avval atamaning ma’nosini o‘zingiz eslab ko‘ring, keyin kartani bosib tekshiring.</p>
+  <div class="w-flip" data-title="10 ta asosiy atama"><script type="application/json">
+  [
+   {"t":"Yadro (kernel)","d":"OT ning doim xotirada turadigan, apparatni bevosita boshqaradigan markaziy qismi."},
+   {"t":"Yadro rejimi (kernel mode)","d":"Protsessorning imtiyozli rejimi: barcha buyruqlar va butun xotira ochiq. x86 da «0-halqa» (ring 0)."},
+   {"t":"Foydalanuvchi rejimi (user mode)","d":"Cheklangan rejim: imtiyozli buyruqlar taqiqlangan, faqat o‘z xotirasiga kirish mumkin (ring 3)."},
+   {"t":"Tizim chaqiruvi (system call)","d":"Ilovaning yadrodan xizmat so‘rash usuli: fayl ochish, xotira olish, jarayon yaratish va h.k."},
+   {"t":"Monolit yadro","d":"OT ning deyarli barcha xizmatlari (fayl tizimi, drayverlar, tarmoq) bitta yadro manzil fazosida ishlaydi. Masalan: Linux."},
+   {"t":"Mikroyadro (microkernel)","d":"Yadroda faqat minimal qism (IPC, rejalashtirish, xotira asoslari); qolgan xizmatlar foydalanuvchi rejimidagi serverlar. Masalan: MINIX 3, QNX, seL4."},
+   {"t":"Gibrid yadro","d":"Mikroyadro g‘oyalari va monolit tezligini birlashtirgan arxitektura. Masalan: Windows NT oilasi, macOS (XNU)."},
+   {"t":"Yuklanuvchi modul (LKM)","d":"Yadroga ish vaqtida qo‘shiladigan/olinadigan kod bo‘lagi (ko‘pincha drayver). Linux’da: <code>lsmod</code>, <code>modprobe</code>."},
+   {"t":"Qobiq (shell)","d":"Foydalanuvchi buyruqlarini qabul qilib, OT ga yetkazuvchi dastur: cmd, PowerShell, bash yoki grafik qobiq."},
+   {"t":"Uzilish (interrupt)","d":"Qurilma yoki dastur tomonidan protsessorga yuboriladigan signal: joriy ish to‘xtab, OT ning ishlovchisi ishga tushadi."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="OT tuzilishi" data-sub="4.1-mavzu">
+  <h2>Operatsion tizimning tuzilishi</h2>
+  <p class="lead-p">Operatsion tizim — bitta katta dastur emas, balki bir-biri ustiga qurilgan <b>qatlamlar</b> va ular orasidagi qat’iy «chegaralar» tizimi. Shaharga o‘xshatsak: yer osti kommunikatsiyalari (apparat), hokimiyat (yadro), xizmat ko‘rsatish idoralari (tizim kutubxonalari va xizmatlar), fuqarolar qabulxonasi (qobiq) va aholi (ilovalar).</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 680 300" role="img" aria-label="OT qatlamlari">
+      <g font-family="Nunito Sans, sans-serif" font-size="14">
+        <rect x="40" y="14" width="600" height="44" rx="10" fill="#4ADE80" opacity=".22" stroke="#4ADE80"/>
+        <text x="60" y="41" fill="currentColor" font-weight="700">Ilovalar</text><text x="620" y="41" text-anchor="end" fill="#7885A0">Telegram, Chrome, Word, o‘yinlar</text>
+        <rect x="40" y="66" width="600" height="44" rx="10" fill="#FACC15" opacity=".22" stroke="#FACC15"/>
+        <text x="60" y="93" fill="currentColor" font-weight="700">Qobiq va foydalanuvchi interfeysi</text><text x="620" y="93" text-anchor="end" fill="#7885A0">Explorer, GNOME, cmd, bash</text>
+        <rect x="40" y="118" width="600" height="44" rx="10" fill="#60A5FA" opacity=".22" stroke="#60A5FA"/>
+        <text x="60" y="145" fill="currentColor" font-weight="700">Tizim kutubxonalari va xizmatlar</text><text x="620" y="145" text-anchor="end" fill="#7885A0">libc, kernel32.dll, systemd, svchost</text>
+        <line x1="30" y1="172" x2="650" y2="172" stroke="#FB7185" stroke-width="3" stroke-dasharray="10 6"/>
+        <text x="645" y="190" text-anchor="end" fill="#FB7185" font-size="12">tizim chaqiruvlari interfeysi — rejim chegarasi</text>
+        <rect x="40" y="198" width="600" height="44" rx="10" fill="#FB923C" opacity=".28" stroke="#FB923C"/>
+        <text x="60" y="225" fill="currentColor" font-weight="700">Yadro</text><text x="620" y="225" text-anchor="end" fill="#7885A0">jarayonlar, xotira, fayl tizimi, drayverlar, tarmoq</text>
+        <rect x="40" y="250" width="600" height="40" rx="10" fill="#A78BFA" opacity=".22" stroke="#A78BFA"/>
+        <text x="60" y="275" fill="currentColor" font-weight="700">Apparat</text><text x="620" y="275" text-anchor="end" fill="#7885A0">protsessor, RAM, disk, tarmoq kartasi</text>
+        <text x="16" y="100" fill="#7885A0" font-size="12" transform="rotate(-90 16 100)">foydalanuvchi rejimi</text>
+        <text x="16" y="270" fill="#7885A0" font-size="12" transform="rotate(-90 16 270)">yadro</text>
+      </g>
+    </svg>
+    <figcaption><b>4.1-rasm.</b> Operatsion tizim qatlamlari. Qizil chiziq — foydalanuvchi rejimi va yadro rejimi orasidagi chegara</figcaption>
+  </figure>
+
+  <h3>Ikki rejimli ishlash: «ruxsatnoma» tizimi</h3>
+  <p>Zamonaviy protsessorda maxsus <b>rejim biti</b> (mode bit) bor: 0 — yadro rejimi, 1 — foydalanuvchi rejimi. Ba’zi buyruqlar — <b>imtiyozli buyruqlar</b> (privileged instructions) — faqat yadro rejimida bajariladi: uzilishlarni o‘chirish, taymerni sozlash, qurilma portlariga yozish, xotira jadvallarini o‘zgartirish. Ilova ularni bajarishga urinsa, protsessor <b>istisno</b> (exception) chiqaradi va OT dasturni to‘xtatadi.</p>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">Yadro rejimi (ring 0)</h4><p style="margin:0">Hokimiyat binosi ichi: barcha xonalar, seyflar va boshqaruv pulti ochiq. Bu yerdagi xato — butun shahar uchun falokat.</p></div>
+    <div class="card"><h4 style="margin-top:0">Foydalanuvchi rejimi (ring 3)</h4><p style="margin:0">Oddiy fuqaro: o‘z uyida xohlaganini qiladi, lekin shahar elektr tarmog‘ini o‘zi o‘chira olmaydi — buning uchun ariza (tizim chaqiruvi) beradi.</p></div>
+  </div>
+  <div class="callout info"><span class="ct">Bilasizmi?</span><p>x86 protsessorlarida 4 ta himoya halqasi (ring 0–3) bor, lekin Windows ham, Linux ham amalda faqat ikkitasini — 0 va 3 ni ishlatadi. Virtualizatsiya uchun protsessorlarga qo‘shimcha «gipervizor rejimi» qo‘shilgan (Intel VT-x, AMD-V) — bu haqda 13-ma’ruzada.</p></div>
+
+  <h3>Yadro arxitekturalari</h3>
+  <p>Asosiy savol: OT xizmatlarining (fayl tizimi, drayverlar, tarmoq steki) <b>qanchasi</b> yadro ichida bo‘lishi kerak? Javobga qarab bir necha arxitektura shakllangan.</p>
+  <div class="table-wrap"><div class="cap">4.1-jadval. OT arxitekturalari</div>
+  <table><thead><tr><th>Arxitektura</th><th>G‘oyasi</th><th>Afzalligi</th><th>Kamchiligi</th><th>Misollar</th></tr></thead><tbody>
+    <tr><td><b>Oddiy (tuzilmasiz)</b></td><td>Aniq chegaralar yo‘q, ilova apparatga bevosita murojaat qila oladi</td><td>Kichik, sodda</td><td>Himoya yo‘q: bitta dastur butun tizimni buzadi</td><td>MS-DOS</td></tr>
+    <tr><td><b>Monolit</b></td><td>Barcha xizmatlar bitta yadro dasturida, bir manzil fazosida</td><td>Juda tez: xizmatlar oddiy funksiya chaqiruvi bilan gaplashadi</td><td>Katta va murakkab; bitta drayver xatosi butun yadroni yiqitadi</td><td>Linux, klassik UNIX, FreeBSD</td></tr>
+    <tr><td><b>Qatlamli</b></td><td>Har qatlam faqat pastki qatlam xizmatlaridan foydalanadi</td><td>Tushunish va tekshirish oson</td><td>Qatlamlarni to‘g‘ri ajratish qiyin, har qatlam orqali o‘tish sekin</td><td>THE (Deykstra, 1968), qisman OS/2</td></tr>
+    <tr><td><b>Mikroyadro</b></td><td>Yadroda minimum: IPC, rejalashtirish, xotira asoslari. Qolgani — foydalanuvchi rejimidagi serverlar</td><td>Ishonchli va xavfsiz: server qulasa, qayta ishga tushiriladi</td><td>Ko‘p xabar almashish (IPC) — sekinroq</td><td>MINIX 3, QNX, seL4, L4</td></tr>
+    <tr><td><b>Modulli</b></td><td>Yadro asosi + ish vaqtida yuklanadigan modullar</td><td>Monolit tezligi + moslashuvchanlik</td><td>Modul yadro ichida ishlaydi — xatosi xavfli</td><td>Linux (LKM), Solaris</td></tr>
+    <tr><td><b>Gibrid</b></td><td>Mikroyadro g‘oyalari, lekin tezlik uchun ko‘p xizmat yadro ichida</td><td>Tezlik va tuzilma muvozanati</td><td>«Toza» mikroyadro ishonchliligi yo‘q</td><td>Windows NT/10/11, macOS va iOS (XNU)</td></tr>
+  </tbody></table></div>
+  <div class="callout note"><span class="ct">Mashhur bahs</span><p>1992-yilda MINIX muallifi Endryu Tanenbaum va Linux muallifi Linus Torvalds o‘rtasida internetda «monolit yadro eskirganmi?» degan mashhur bahs bo‘lgan. Tanenbaum mikroyadroni kelajak deb hisoblagan, Torvalds esa monolit tezligini tanlagan. Bugun ikkala yondashuv ham yashaydi: serverlar va Android’da Linux, avtomobil va sanoat tizimlarida QNX kabi mikroyadrolar.</p></div>
+
+  <h3>Laboratoriya: yadro arxitekturasi simulyatori</h3>
+  <p>Arxitekturani tanlang va qismlar yadroda yoki foydalanuvchi rejimida joylashganini ko‘ring. <b>«Fayl o‘qish»</b> tugmasi ilovaning so‘rovi qaysi yo‘ldan o‘tishini va nechta rejim almashinuvi hamda IPC xabari ketganini ko‘rsatadi. <b>«Drayverni qulatish»</b> esa xato drayver nimaga olib kelishini namoyish qiladi. Har uch arxitekturada ikkala tajribani ham bajaring.</p>
+  <div class="card" id="m04-arch">
+    <style>
+      #m04-arch .a-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+      #m04-arch .a-tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+      #m04-arch .zone{border-radius:14px;padding:10px;margin:8px 0;position:relative}
+      #m04-arch .zone h5{margin:0 0 8px;font:700 12.5px var(--f-mono);letter-spacing:.04em;text-transform:uppercase}
+      #m04-arch .z-user{background:rgba(74,222,128,.08);border:1px dashed rgba(74,222,128,.6)}
+      #m04-arch .z-kern{background:rgba(251,146,60,.10);border:2px solid rgba(251,146,60,.7)}
+      #m04-arch .z-hw{background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.6)}
+      #m04-arch .bx{display:flex;flex-wrap:wrap;gap:8px;min-height:40px}
+      #m04-arch .nd{padding:8px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--line-2);font:600 13px var(--f-body);transition:all .25s}
+      #m04-arch .nd.hl{background:var(--accent);color:#fff;border-color:var(--accent);transform:scale(1.06);box-shadow:0 0 0 4px rgba(var(--accent-rgb),.25)}
+      #m04-arch .nd.dead{background:#7F1D1D;color:#FECACA;border-color:#F87171;text-decoration:line-through}
+      #m04-arch .nd.rest{background:#065F46;color:#D1FAE5;border-color:#34D399}
+      #m04-arch .a-log{margin-top:10px;font:13px/1.55 var(--f-mono);background:#05080F;color:#CFFFE3;border-radius:12px;padding:10px 14px;min-height:96px;white-space:pre-wrap;max-height:220px;overflow:auto}
+      #m04-arch .a-st{display:flex;gap:16px;flex-wrap:wrap;font:13px var(--f-mono);margin-top:8px}
+      #m04-arch .a-st b{color:var(--accent)}
+      #m04-arch .boom{position:absolute;inset:0;border-radius:14px;background:rgba(30,64,175,.92);color:#fff;display:none;align-items:center;justify-content:center;text-align:center;font:700 15px var(--f-mono);padding:10px}
+      #m04-arch .boom.on{display:flex}
+      #m04-arch .meter{display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center;font-size:.86rem;margin:3px 0}
+      #m04-arch .meter i{display:block;height:10px;border-radius:5px;background:var(--accent)}
+    </style>
+    <h4 style="margin-top:0">:ik-bino: Hokimiyat qayerda? — yadro arxitekturasi simulyatori</h4>
+    <div class="a-tabs"><button class="btn sm on" type="button" data-a="mono">Monolit (Linux)</button><button class="btn sm" type="button" data-a="micro">Mikroyadro (MINIX 3, QNX)</button><button class="btn sm" type="button" data-a="hyb">Gibrid (Windows, macOS)</button></div>
+    <div class="zone z-user"><h5>Foydalanuvchi rejimi (ring 3)</h5><div class="bx a-user"></div></div>
+    <div class="zone z-kern"><h5>Yadro rejimi (ring 0)</h5><div class="bx a-kern"></div><div class="boom a-boom"></div></div>
+    <div class="zone z-hw"><h5>Apparat</h5><div class="bx"><span class="nd" data-n="disk">SSD disk</span><span class="nd" data-n="nic">Wi-Fi karta</span></div></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">
+      <button class="btn sm primary a-read" type="button">:ik-hujjat: Fayl o‘qish (read)</button>
+      <button class="btn sm a-crash" type="button">:ik-ogoh: Drayverni qulatish</button>
+      <button class="btn sm a-rst" type="button">Qayta yuklash</button>
+    </div>
+    <div class="a-st"><span>Rejim almashinuvi: <b class="a-ms">0</b></span><span>IPC xabarlari: <b class="a-ipc">0</b></span><span>Sinalgan: <b class="a-done">0</b> / 6</span></div>
+    <div class="meter"><span>Tezlik</span><span><i class="a-sp"></i></span></div>
+    <div class="meter"><span>Ishonchlilik</span><span><i class="a-rl"></i></span></div>
+    <div class="a-log">Arxitekturani tanlang va tajribani boshlang…</div>
+  </div>
+  <script>
+  (function(){
+    var W=document.getElementById('m04-arch'); if(!W) return;
+    var $=function(s){return W.querySelector(s);};
+    var N={app:'Ilova (Word)',lib:'libc / kernel32.dll',sched:'Rejalashtiruvchi',mem:'Xotira boshqaruvi',ipc:'IPC',fs:'Fayl tizimi',drv:'Disk drayveri',net:'Tarmoq steki',gui:'Grafika'};
+    var A={
+      mono:{user:['app','lib'],kern:['sched','mem','ipc','fs','drv','net','gui'],sp:95,rl:45,
+        path:[['app','Word: read(fd, buf, 4096) chaqiradi',0,0],['lib','libc: syscall buyrug‘i → yadro rejimiga o‘tish',1,0],['fs','Fayl tizimi: fayl bloklarini topadi (oddiy funksiya chaqiruvi)',0,0],['drv','Disk drayveri: SSD ga buyruq yuboradi',0,0],['disk','SSD: ma’lumotni qaytaradi (uzilish)',0,0],['fs','Fayl tizimi: buferga ko‘chiradi',0,0],['app','Natija ilovaga: foydalanuvchi rejimiga qaytish',1,0]]},
+      micro:{user:['app','lib','fs','drv','net','gui'],kern:['sched','mem','ipc'],sp:60,rl:95,
+        path:[['app','Word: read() chaqiradi',0,0],['lib','libc: so‘rovni xabarga aylantiradi → yadroga',1,0],['ipc','Mikroyadro: xabarni Fayl tizimi serveriga yetkazadi',1,1],['fs','FS server (foydalanuvchi rejimida): blok raqamini topadi, drayverga xabar',1,1],['ipc','Mikroyadro: xabarni Disk drayveri serveriga yetkazadi',1,1],['drv','Drayver server: qurilma bilan ishlash uchun yadroga murojaat qiladi va qaytadi',2,0],['disk','SSD: ma’lumotni qaytaradi',0,0],['ipc','Javob xabarlari: drayver → FS → ilova',2,1],['app','Natija ilovaga yetdi',0,0]]},
+      hyb:{user:['app','lib'],kern:['sched','mem','ipc','fs','drv','net','gui'],sp:88,rl:62,
+        path:[['app','Word: ReadFile() chaqiradi',0,0],['lib','kernel32.dll → ntdll.dll: NtReadFile → yadroga',1,0],['ipc','I/O menejer: so‘rov paketini (IRP) yaratadi',0,0],['fs','NTFS drayveri: fayl bloklarini topadi',0,0],['drv','Disk drayveri (stornvme): SSD ga buyruq',0,0],['disk','SSD: ma’lumotni qaytaradi (uzilish)',0,0],['app','Natija ilovaga: foydalanuvchi rejimiga qaytish',1,0]]}
+    };
+    var cur='mono', busy=false, tried={}, ms=0, ipc=0, crashed=false;
+    function node(k){ return '<span class="nd" data-n="'+k+'">'+N[k]+'</span>'; }
+    function draw(){
+      var a=A[cur]; $('.a-user').innerHTML=a.user.map(node).join(''); $('.a-kern').innerHTML=a.kern.map(node).join('');
+      $('.a-sp').style.width=a.sp+'%'; $('.a-rl').style.width=a.rl+'%'; ms=0; ipc=0; $('.a-ms').textContent=0; $('.a-ipc').textContent=0;
+      $('.a-boom').className='boom a-boom'; crashed=false;
+    }
+    function log(s,add){ var L=$('.a-log'); L.textContent=add?L.textContent+'\n'+s:s; L.scrollTop=L.scrollHeight; }
+    function mark(k){ var n=Object.keys(tried).length; $('.a-done').textContent=n; if(n===6&&window.KG){ KG.setScore('m04-arch',1,1,'Yadro arxitekturasi simulyatori'); KG.toast(':ik-kubok: Uchta arxitekturada ikkala tajriba bajarildi!'); } }
+    function hl(k){ W.querySelectorAll('.nd').forEach(function(e){ e.classList.toggle('hl',e.getAttribute('data-n')===k); }); }
+    W.querySelectorAll('.a-tabs button').forEach(function(b){ b.addEventListener('click',function(){ if(busy) return; cur=b.getAttribute('data-a'); W.querySelectorAll('.a-tabs button').forEach(function(x){x.classList.toggle('on',x===b);}); draw();
+      log({mono:'MONOLIT: fayl tizimi, drayverlar, tarmoq — hammasi yadro ichida, bitta manzil fazosida.',micro:'MIKROYADRO: yadroda faqat rejalashtirish, xotira asoslari va IPC. Fayl tizimi va drayverlar — alohida jarayonlar (serverlar).',hyb:'GIBRID: tuzilishi mikroyadroga o‘xshaydi (quyi tizimlar, xabarlar), lekin tezlik uchun fayl tizimi va drayverlar yadro ichida.'}[cur]); }); });
+    $('.a-read').addEventListener('click',function(){
+      if(busy||crashed) return; busy=true; ms=0; ipc=0; var p=A[cur].path, i=0; log('▶ So‘rov: «hisobot.docx» faylidan 4 KB o‘qish');
+      var tm=setInterval(function(){
+        if(i>=p.length){ clearInterval(tm); hl(''); busy=false; tried[cur+'r']=1; mark();
+          log('Jami: '+ms+' ta rejim almashinuvi, '+ipc+' ta IPC xabari.'+(cur==='micro'?' Ko‘proq yo‘l — lekin har bir server alohida himoyalangan.':' Yo‘l qisqa — shuning uchun tez.'),true); return; }
+        var s=p[i]; hl(s[0]); ms+=s[2]; ipc+=s[3]; $('.a-ms').textContent=ms; $('.a-ipc').textContent=ipc; log((i+1)+'. '+s[1],true); i++;
+      },700);
+    });
+    $('.a-crash').addEventListener('click',function(){
+      if(busy||crashed) return; var d=W.querySelector('.nd[data-n="drv"]'); d.classList.add('dead'); tried[cur+'c']=1; mark();
+      if(cur==='micro'){ log('✕ Disk drayveri serveri NULL ko‘rsatkich xatosi bilan quladi.'); busy=true;
+        setTimeout(function(){ log('Qayta tiklash serveri (reincarnation server) nosozlikni sezdi…',true); },700);
+        setTimeout(function(){ d.classList.remove('dead'); d.classList.add('rest'); log('✓ Drayver qayta ishga tushirildi. Word, brauzer va boshqa ilovalar ishlashda davom etmoqda. Foydalanuvchi deyarli sezmadi.',true); busy=false; },1600); }
+      else { crashed=true; var b=$('.a-boom'); b.innerHTML=cur==='mono'?'Kernel panic - not syncing: Fatal exception<br><br>Yadro ichidagi drayver xatosi — butun tizim to‘xtadi. «Qayta yuklash» ni bosing.':':( Kompyuteringizda muammo yuz berdi va uni qayta ishga tushirish kerak.<br>Stop code: DRIVER_IRQL_NOT_LESS_OR_EQUAL<br><br>Drayver yadro ichida edi — butun tizim to‘xtadi.'; b.classList.add('on');
+        log('✕ Drayver yadro manzil fazosida ishlaydi: uning xatosi yadro ma’lumotlarini buzishi mumkin, shuning uchun OT xavfsizlik uchun butun tizimni to‘xtatadi.'); }
+    });
+    $('.a-rst').addEventListener('click',function(){ if(busy) return; draw(); log('Tizim qayta yuklandi.'); });
+    draw();
+  })();
+  </script>
+
+  <div class="w-tf" data-title="Tez tekshiruv: 4.1-mavzu"><script type="application/json">
+  [{"s":"Ilova foydalanuvchi rejimida uzilishlarni o‘chirish buyrug‘ini bajara oladi.","a":false,"e":"Bu imtiyozli buyruq — faqat yadro rejimida. Urinish istisnoga (exception) olib keladi."},
+   {"s":"Mikroyadroli tizimda fayl tizimi odatda foydalanuvchi rejimidagi alohida server sifatida ishlaydi.","a":true,"e":"Yadroda faqat minimal xizmatlar qoladi, fayl tizimi va drayverlar — serverlar."},
+   {"s":"Linux — mikroyadroli operatsion tizim.","a":false,"e":"Linux — monolit, lekin yuklanuvchi modullarni qo‘llab-quvvatlaydigan (modulli) yadro."},
+   {"s":"Monolit yadro mikroyadroga qaraganda odatda tezroq ishlaydi.","a":true,"e":"Xizmatlar oddiy funksiya chaqiruvi bilan aloqa qiladi, IPC xabarlari va qo‘shimcha rejim almashinuvlari yo‘q."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Asosiy qismlar" data-sub="4.2-mavzu">
+  <h2>Operatsion tizimning asosiy qismlari</h2>
+  <p class="lead-p">Yaxshi boshqariladigan shaharda har bir xizmatning o‘z idorasi bor: transport, uy-joy, kommunal, politsiya, ma’lumotlar arxivi. OT ham xuddi shunday — har bir resursni alohida qism boshqaradi.</p>
+  <div class="table-wrap"><div class="cap">4.2-jadval. OT ning asosiy qismlari va «shahar» o‘xshatishi</div>
+  <table><thead><tr><th>Qism</th><th>Nima boshqaradi</th><th>Shaharda</th></tr></thead><tbody>
+    <tr><td><b>Jarayonlarni boshqarish</b> (process manager)</td><td>Jarayon va oqimlarni yaratish, rejalashtirish, sinxronlash, yakunlash</td><td>Transport boshqarmasi, svetoforlar</td></tr>
+    <tr><td><b>Xotirani boshqarish</b> (memory manager)</td><td>Operativ xotirani taqsimlash, virtual xotira, sahifalash</td><td>Avtoturargohlar va yer uchastkalari</td></tr>
+    <tr><td><b>Fayl tizimi</b> (file manager)</td><td>Fayl va kataloglar, nomlar, huquqlar, diskdagi joylashuv</td><td>Arxiv va kadastr</td></tr>
+    <tr><td><b>Kiritish-chiqarish quyi tizimi</b> (I/O subsystem)</td><td>Qurilma drayverlari, buferlash, keshlash, uzilishlar</td><td>Kommunal xizmatlar (suv, gaz, elektr)</td></tr>
+    <tr><td><b>Tashqi xotirani boshqarish</b></td><td>Diskdagi bo‘sh joy, disk rejalashtirish, bo‘limlar</td><td>Omborlar boshqarmasi</td></tr>
+    <tr><td><b>Tarmoq quyi tizimi</b></td><td>TCP/IP steki, soketlar, tarmoq interfeyslari</td><td>Pochta va aloqa bo‘limi</td></tr>
+    <tr><td><b>Himoya va xavfsizlik</b></td><td>Foydalanuvchilar, huquqlar, autentifikatsiya, audit</td><td>Politsiya va pasport stoli</td></tr>
+    <tr><td><b>Foydalanuvchi interfeysi</b> (CLI, GUI)</td><td>Buyruqlar satri, grafik muhit, qobiq</td><td>Fuqarolar qabulxonasi, «yagona darcha»</td></tr>
+  </tbody></table></div>
+
+  <h3>Qismlarni o‘z ko‘zingiz bilan ko‘ring</h3>
+  <p>OT qismlari mavhum tushuncha emas — ularni buyruqlar bilan ko‘rish mumkin. Quyidagi buyruqlarni keyingi laboratoriya ishlarida (4- va 5-ishlar) amalda bajarasiz:</p>
+  <div class="grid c2">
+    <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Linux (Ubuntu) — bash</span></div><pre>$ uname -r            # yadro versiyasi
+6.8.0-45-generic
+$ lsmod | head -4     # yuklangan yadro modullari
+Module                  Size  Used by
+snd_hda_intel          61440  4
+iwlwifi               589824  1 iwlmvm
+nvme                   57344  2
+$ ls /proc | head -3  # jarayonlar «papkalari»
+1
+2
+3</pre></div>
+    <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Windows — cmd</span></div><pre>C:\&gt; ver
+Microsoft Windows [Version 10.0.22631.4317]
+C:\&gt; driverquery | more
+Module Name  Display Name           Driver Type
+============ ====================== =============
+ACPI         Microsoft ACPI Driver  Kernel
+storahci     Microsoft Standard SAT Kernel
+C:\&gt; sc query state= all | more</pre></div>
+  </div>
+  <p class="cap" style="font-size:.85rem;color:var(--muted)">Versiya raqamlari va ro‘yxatlar kompyuterga qarab farq qiladi — bu namunaviy chiqish.</p>
+
+  <div class="w-match" data-title="Qism va uning vazifasi"><script type="application/json">
+  [["Jarayonlarni boshqarish","Protsessorni qaysi jarayon olishini hal qiladi"],["Xotirani boshqarish","RAM ni jarayonlarga taqsimlaydi va himoyalaydi"],["Fayl tizimi","Fayl nomlarini diskdagi bloklarga bog‘laydi"],["I/O quyi tizimi","Drayverlar va buferlar orqali qurilmalar bilan ishlaydi"],["Xavfsizlik quyi tizimi","Kim qaysi faylni o‘qiy olishini tekshiradi"],["Qobiq","Foydalanuvchi buyruqlarini qabul qiladi"]]
+  </script></div>
+
+  <h3>Yadroning «doimiy» va «yuklanuvchi» qismlari</h3>
+  <p>Linux yadrosi monolit bo‘lsa ham, deyarli barcha drayverlar <b>modul</b> sifatida yoziladi. USB fleshka ulasangiz, kerakli modul (<code>usb_storage</code>) avtomatik yuklanadi; uni <code>sudo modprobe -r</code> bilan olib tashlash mumkin. Windows’da drayverlar <code>.sys</code> fayllari, ular ham kerak bo‘lganda yuklanadi. Bu yondashuv yadroni har safar qayta kompilyatsiya qilmasdan yangi qurilmalarni qo‘llashga imkon beradi.</p>
+</section>
+
+<section class="sec" data-toc="Qismlar vazifalari" data-sub="4.3-mavzu">
+  <h2>Operatsion tizim qismlarining vazifalari</h2>
+  <div class="callout info"><span class="ct">Qisqacha</span><p><b>Jarayonlar boshqaruvchisi</b> protsessor vaqtini taqsimlaydi va jarayonlarni sinxronlaydi; <b>xotira boshqaruvchisi</b> RAM ajratadi, virtual xotira va himoyani ta’minlaydi; <b>fayl tizimi</b> fayl va kataloglarni diskdagi bloklarga bog‘laydi; <b>kiritish-chiqarish quyi tizimi</b> drayverlar, bufer va uzilishlar orqali qurilmalarni boshqaradi; <b>tarmoq quyi tizimi</b> TCP/IP va soketlarni amalga oshiradi; <b>xavfsizlik quyi tizimi</b> foydalanuvchi huquqlarini tekshiradi; <b>qobiq</b> foydalanuvchi buyruqlarini yadroga yetkazadi. Ular o‘zaro tizim chaqiruvlari va uzilishlar orqali «gaplashadi» — quyida shu ikki mexanizmni ko‘ramiz.</p></div>
+  <p class="lead-p">Har bir qism o‘z vazifasini bajaradi, lekin ular birgalikda ishlaydi. Ilova va yadro orasidagi «ko‘prik» — <b>tizim chaqiruvlari</b>. Ilova biror xizmatga muhtoj bo‘lsa (fayl o‘qish, xotira olish, ekranga chiqarish), u hech qachon apparatga bevosita murojaat qilmaydi — yadroga «ariza» beradi.</p>
+
+  <h3>Tizim chaqiruvi qanday ishlaydi</h3>
+  <ol class="steps">
+    <li><div class="st-title">Ilova kutubxona funksiyasini chaqiradi</div><p>Python’dagi <code>print("Salom")</code> ham oxir-oqibat C kutubxonasining <code>write()</code> funksiyasiga yetib boradi.</p></li>
+    <li><div class="st-title">Kutubxona argumentlarni registrlarga joylaydi</div><p>Linux x86-64 da tizim chaqiruvi raqami <code>rax</code> registriga yoziladi (<code>write</code> — 1), argumentlar <code>rdi</code>, <code>rsi</code>, <code>rdx</code> ga.</p></li>
+    <li><div class="st-title">Maxsus buyruq — «tuzoq» (trap)</div><p><code>syscall</code> buyrug‘i protsessorni yadro rejimiga o‘tkazadi va boshqaruvni yadrodagi oldindan belgilangan manzilga beradi. Ilova o‘zi yadroning istalgan joyiga sakray olmaydi — bu himoyaning asosi.</p></li>
+    <li><div class="st-title">Yadro jadvaldan ishlovchini topadi</div><p>Tizim chaqiruvlari jadvali (system call table) raqam bo‘yicha kerakli funksiyani (<code>sys_write</code>) chaqiradi; u argumentlarni tekshiradi (bu bufer haqiqatan ilovanikimi?) va ishni fayl tizimi yoki drayverga topshiradi.</p></li>
+    <li><div class="st-title">Natija va qaytish</div><p>Natija (yozilgan baytlar soni yoki xato kodi) registrga yoziladi, protsessor foydalanuvchi rejimiga qaytadi, ilova davom etadi.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Linux: strace — dastur qanday tizim chaqiruvlari qilganini ko‘rish</span></div><pre>$ strace -e trace=openat,read,write,close cat salom.txt
+openat(AT_FDCWD, "salom.txt", O_RDONLY) = 3
+read(3, "Assalomu alaykum!\n", 131072)  = 18
+write(1, "Assalomu alaykum!\n", 18)     = 18
+Assalomu alaykum!
+read(3, "", 131072)                     = 0
+close(3)                                = 0</pre></div>
+  <p>Oddiygina <code>cat</code> buyrug‘i ham faylni ochadi (<code>openat</code>), o‘qiydi (<code>read</code>), ekranga — 1-raqamli fayl deskriptoriga (standart chiqish) — yozadi (<code>write</code>) va yopadi (<code>close</code>). Windows’da shunga o‘xshash kuzatuvni Sysinternals to‘plamidagi Process Monitor dasturi beradi.</p>
+
+  <div class="table-wrap"><div class="cap">4.3-jadval. Tizim chaqiruvlari turlari (Linux va Windows misollari)</div>
+  <table><thead><tr><th>Turi</th><th>Linux / UNIX</th><th>Windows</th></tr></thead><tbody>
+    <tr><td>Jarayonlarni boshqarish</td><td><code>fork()</code>, <code>exec()</code>, <code>exit()</code>, <code>wait()</code></td><td><code>CreateProcess()</code>, <code>ExitProcess()</code>, <code>WaitForSingleObject()</code></td></tr>
+    <tr><td>Fayllar bilan ishlash</td><td><code>open()</code>, <code>read()</code>, <code>write()</code>, <code>close()</code></td><td><code>CreateFile()</code>, <code>ReadFile()</code>, <code>WriteFile()</code>, <code>CloseHandle()</code></td></tr>
+    <tr><td>Qurilmalarni boshqarish</td><td><code>ioctl()</code>, <code>read()</code>, <code>write()</code></td><td><code>DeviceIoControl()</code>, <code>ReadConsole()</code></td></tr>
+    <tr><td>Ma’lumot olish</td><td><code>getpid()</code>, <code>alarm()</code>, <code>sleep()</code></td><td><code>GetCurrentProcessId()</code>, <code>SetTimer()</code>, <code>Sleep()</code></td></tr>
+    <tr><td>Aloqa (IPC)</td><td><code>pipe()</code>, <code>shm_open()</code>, <code>mmap()</code></td><td><code>CreatePipe()</code>, <code>CreateFileMapping()</code>, <code>MapViewOfFile()</code></td></tr>
+    <tr><td>Himoya</td><td><code>chmod()</code>, <code>umask()</code>, <code>chown()</code></td><td><code>SetFileSecurity()</code>, <code>InitializeSecurityDescriptor()</code></td></tr>
+  </tbody></table></div>
+  <div class="callout info"><span class="ct">Ikki daraja</span><p>Windows’da dasturchilar odatda Win32 API funksiyalarini (masalan, <code>ReadFile</code>) chaqiradi, ular esa ichida <code>ntdll.dll</code> orqali haqiqiy tizim chaqiruvini (<code>NtReadFile</code>) bajaradi. Linux’da ham dasturchi odatda C kutubxonasi (glibc) funksiyalarini chaqiradi. API — «qulay ariza blanki», tizim chaqiruvi — «hokimiyat devonxonasi».</p></div>
+
+  <h3>Uzilishlar va tuzoqlar: OT qanday «uyg‘onadi»</h3>
+  <p>OT — <b>hodisalarga asoslangan</b> (event-driven) dastur: hech narsa bo‘lmasa, u «uxlaydi». Uni uchta narsa uyg‘otadi:</p>
+  <div class="grid c3">
+    <div class="feature"><div class="ic">1</div><h4>Apparat uzilishi</h4><p>Klaviatura tugmasi bosildi, disk o‘qishni tugatdi, tarmoqdan paket keldi.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Taymer uzilishi</h4><p>Har bir necha millisekundda — rejalashtiruvchi navbatni almashtirishi uchun.</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Tuzoq (trap)</h4><p>Dastur tizim chaqiruvi qildi yoki xato yuz berdi (nolga bo‘lish, ruxsatsiz xotira).</p></div>
+  </div>
+
+  <h3>OT ishga tushishi — qismlar navbat bilan uyg‘onadi</h3>
+  <p>Kompyuterni yoqqanda qismlar ma’lum tartibda ishga tushadi. Bosqichlarni to‘g‘ri tartibga keltiring:</p>
+  <div class="w-order" data-title="Yuklanish ketma-ketligi" data-desc="Qatorlarni sudrab yoki ↑ ↓ bilan tartiblang."><script type="application/json">
+  ["Quvvat berildi: protsessor mikrodasturdan (BIOS/UEFI) ishni boshlaydi","POST: apparat o‘zini tekshiradi (RAM, klaviatura, disklar)","Yuklovchi (GRUB yoki Windows Boot Manager) diskdan o‘qiladi","Yadro xotiraga yuklanadi va apparatni ishga tushiradi","Birinchi foydalanuvchi jarayoni ishga tushadi (Linux’da systemd, PID 1)","Xizmatlar va kirish ekrani (login) ishga tushadi"]
+  </script></div>
+
+  <h3>Python’da modellashtiramiz: tizim chaqiruvlari jadvali</h3>
+  <p>Yadro ichidagi tizim chaqiruvlari jadvali — raqamdan funksiyaga «lug‘at». Quyidagi kod Linux x86-64 dagi haqiqiy raqamlardan foydalanadi. Ishga tushiring va har bir chaqiruv qanday qayta ishlanishini kuzating:</p>
+  <div class="w-py" data-title="Mini-yadro: syscall jadvali" data-desc="Ro‘yxatga 39 (getpid) va 999 (mavjud emas) raqamlarini qo‘shib ko‘ring.">
+  <script type="text/plain" class="kod">
+# Linux x86-64 dagi haqiqiy tizim chaqiruvi raqamlari
+jadval = {0: "read", 1: "write", 2: "open", 3: "close",
+          39: "getpid", 57: "fork", 59: "execve", 60: "exit"}
+
+def yadro(raqam):
+    # foydalanuvchi rejimi -> yadro rejimi
+    nom = jadval.get(raqam)
+    if nom is None:
+        return "ENOSYS (bunday tizim chaqiruvi yo‘q)"
+    return "sys_" + nom + " bajarildi"
+
+ilova_sorovlari = [2, 0, 1, 3]   # open, read, write, close
+for r in ilova_sorovlari:
+    print(f"syscall({r:3}) -> {yadro(r)}")
+print("Rejim almashinuvlari:", 2 * len(ilova_sorovlari))
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Noto‘g‘ri tushuncha</th><th>Aslida</th></tr></thead><tbody>
+    <tr><td>«OT — bu Explorer, oynalar va ish stoli»</td><td>Grafik interfeys — OT ning faqat eng yuqori qatlami. Asosiy ishni yadro bajaradi; serverlarda grafik interfeys umuman bo‘lmasligi mumkin.</td></tr>
+    <tr><td>«Tizim chaqiruvi — oddiy funksiya chaqiruvi»</td><td>Tizim chaqiruvi protsessor rejimini o‘zgartiradi (trap), oddiy funksiya chaqiruvi esa yo‘q. Shuning uchun u qimmatroq.</td></tr>
+    <tr><td>«Mikroyadro har doim yaxshiroq»</td><td>Mikroyadro ishonchliroq, lekin IPC xarajati tufayli sekinroq bo‘lishi mumkin. Tanlov vazifaga bog‘liq.</td></tr>
+    <tr><td>«Windows — mikroyadroli tizim»</td><td>Windows NT gibrid: tuzilishida mikroyadro g‘oyalari bor, lekin fayl tizimi, drayverlar va grafika yadro rejimida ishlaydi.</td></tr>
+    <tr><td>«Drayver — oddiy dastur, xatosi faqat o‘zini buzadi»</td><td>Monolit va gibrid tizimlarda drayver yadro rejimida ishlaydi — uning xatosi butun tizimni to‘xtatishi mumkin.</td></tr>
+    <tr><td>«Root/Administrator huquqi = yadro rejimi»</td><td>Yo‘q. Administrator dasturi ham foydalanuvchi rejimida ishlaydi; u shunchaki ko‘proq tizim chaqiruvlariga ruxsat oladi.</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="minut"><h4>// 1 DAQIQADA ESLAB QOLING</h4><ol>
+    <li>Qatlamlar: apparat → yadro → kutubxonalar/xizmatlar → qobiq → ilovalar.</li>
+    <li>Ikki rejim: yadro (ring 0) va foydalanuvchi (ring 3); imtiyozli buyruqlar faqat yadroda.</li>
+    <li>Monolit — tez, lekin xato xavfli; mikroyadro — ishonchli, lekin IPC tufayli sekinroq; gibrid — muvozanat.</li>
+    <li>Asosiy qismlar: jarayonlar, xotira, fayl tizimi, I/O, tashqi xotira, tarmoq, xavfsizlik, interfeys.</li>
+    <li>Tizim chaqiruvi: kutubxona → registrlar → trap → jadval → ishlovchi → qaytish.</li>
+  </ol></div>
+  <div class="hayot">
+    <div><span class="e">:ik-kompyuter:</span><b>Windows «ko‘k ekrani»</b>Ko‘pincha yadro rejimidagi drayver xatosi: gibrid yadroda drayver yadro ichida ishlaydi.</div>
+    <div><span class="e">:ik-mashina:</span><b>Avtomobil multimedia tizimlari</b>Ishonchlilik muhim joylarda mikroyadroli QNX keng qo‘llaniladi: bitta xizmat qulasa, qolganlari ishlaydi.</div>
+    <div><span class="e">:ik-telefon:</span><b>Android</b>Linux yadrosi (monolit + modullar) ustida ilovalar alohida «qum qutilarida» (sandbox) ishlaydi.</div>
+  </div>
+  <div class="w-tf" data-title="To‘g‘rimi yoki noto‘g‘rimi?"><script type="application/json">
+  [{"s":"Tizim chaqiruvi protsessorni foydalanuvchi rejimidan yadro rejimiga o‘tkazadi.","a":true,"e":"syscall/trap buyrug‘i rejim bitini o‘zgartiradi va yadrodagi ishlovchiga sakraydi."},
+   {"s":"MS-DOS da ilovalar apparatga bevosita murojaat qila olardi.","a":true,"e":"MS-DOS da rejimlar va xotira himoyasi yo‘q edi — bitta xato dastur butun tizimni osiltirib qo‘yardi."},
+   {"s":"macOS yadrosi XNU — sof monolit yadro.","a":false,"e":"XNU gibrid: Mach mikroyadrosi va BSD qismlarining birikmasi."},
+   {"s":"Linux’da drayverni yadroni qayta kompilyatsiya qilmasdan modul sifatida yuklash mumkin.","a":true,"e":"Yuklanuvchi yadro modullari (LKM): modprobe, insmod, lsmod."},
+   {"s":"Python’dagi print() hech qanday tizim chaqiruvisiz ishlaydi.","a":false,"e":"Natijani ekranga (standart chiqishga) chiqarish uchun oxir-oqibat write() tizim chaqiruvi bajariladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Kod topshiriqlari" data-sub="Amaliyot">
+  <h2>Kod topshiriqlari</h2>
+  <p class="lead-p">Yadro mexanizmlarini Python’da modellashtiramiz. <code>input()</code> ni taklif matnisiz yozing va <b>Tekshirish</b> ni bosing.</p>
+
+  <div class="w-py" data-title="1. Syscall dispetcheri" data-desc="Bir qatorda probel bilan tizim chaqiruvi raqamlari kiritiladi. Har biri uchun alohida qatorda nomini chiqaring (jadval: 0 read, 1 write, 2 open, 3 close, 39 getpid, 57 fork, 59 execve, 60 exit), noma’lum raqam uchun ENOSYS. Oxirgi qatorda: «Rejim almashinuvi: N», bu yerda N = 2 × chaqiruvlar soni." data-stdin="2 0 1 3">
+  <script type="text/plain" class="kod">
+raqamlar = list(map(int, input().split()))
+jadval = {0: "read", 1: "write", 2: "open", 3: "close",
+          39: "getpid", 57: "fork", 59: "execve", 60: "exit"}
+  </script>
+  <script type="application/json" class="testlar">[{"in":"2 0 1 3","out":"open\nread\nwrite\nclose\nRejim almashinuvi: 8","nom":"open-read-write-close"},{"in":"57 59 60","out":"fork\nexecve\nexit\nRejim almashinuvi: 6","nom":"jarayon yaratish"},{"in":"39 500","out":"getpid\nENOSYS\nRejim almashinuvi: 4","nom":"noma’lum raqam"}]</script>
+  <script type="text/plain" class="yechim">
+raqamlar = list(map(int, input().split()))
+jadval = {0: "read", 1: "write", 2: "open", 3: "close",
+          39: "getpid", 57: "fork", 59: "execve", 60: "exit"}
+for r in raqamlar:
+    print(jadval.get(r, "ENOSYS"))
+print("Rejim almashinuvi:", 2 * len(raqamlar))
+  </script></div>
+
+  <div class="w-py" data-title="2. strace jurnali tahlili" data-desc="Birinchi qatorda n, keyin n ta strace qatori (masalan: read(3, ...) = 18). Har bir qatordagi tizim chaqiruvi nomi — birinchi «(» belgisigacha bo‘lgan qism. Nomlarni alifbo tartibida «nom: soni» ko‘rinishida chiqaring." data-stdin="5\nopenat(AT_FDCWD, a.txt) = 3\nread(3, buf, 100) = 18\nwrite(1, buf, 18) = 18\nread(3, buf, 100) = 0\nclose(3) = 0">
+  <script type="text/plain" class="kod">
+n = int(input())
+for i in range(n):
+    qator = input()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"5\nopenat(AT_FDCWD, a.txt) = 3\nread(3, buf, 100) = 18\nwrite(1, buf, 18) = 18\nread(3, buf, 100) = 0\nclose(3) = 0","out":"close: 1\nopenat: 1\nread: 2\nwrite: 1","nom":"cat buyrug‘i"},{"in":"3\nwrite(1, x, 2) = 2\nwrite(1, y, 2) = 2\nwrite(1, z, 2) = 2","out":"write: 3","nom":"faqat write"},{"in":"4\nbrk(NULL) = 0x55\nmmap(NULL, 8192) = 0x7f\nbrk(0x76) = 0x76\ngetpid() = 4242","out":"brk: 2\ngetpid: 1\nmmap: 1","nom":"xotira chaqiruvlari"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+sanoq = {}
+for i in range(n):
+    qator = input()
+    nom = qator.split("(")[0].strip()
+    sanoq[nom] = sanoq.get(nom, 0) + 1
+for nom in sorted(sanoq):
+    print(f"{nom}: {sanoq[nom]}")
+  </script></div>
+
+  <div class="boss">
+    <h3>Boss level: himoyalangan yadro</h3>
+    <p>Mini-yadro ilovadan buyruqlar oladi. Birinchi qatorda n, keyin n ta qator: <code>rejim buyruq</code>, bu yerda rejim — <code>user</code> yoki <code>kernel</code>. Imtiyozli buyruqlar: <code>cli</code> (uzilishlarni o‘chirish), <code>hlt</code>, <code>out</code>, <code>lgdt</code>. Qolgan buyruqlar oddiy. Har bir qator uchun chiqaring: oddiy buyruq — <code>OK</code>; imtiyozli buyruq yadro rejimida — <code>OK</code>; imtiyozli buyruq foydalanuvchi rejimida — <code>EXCEPTION: buyruq</code> va undan keyin jarayon o‘ldiriladi: keyingi <b>barcha user</b> qatorlari uchun <code>KILLED</code> chiqariladi (kernel qatorlari odatdagidek ishlanadi). Oxirida <code>Istisnolar: k</code>. <span class="xp">+50 XP</span></p>
+    <div class="w-py" data-title="Himoyalangan yadro" data-stdin="5\nuser add\nuser mov\nkernel cli\nuser cli\nuser add" data-rows="14">
+    <script type="text/plain" class="kod">
+n = int(input())
+imtiyozli = {"cli", "hlt", "out", "lgdt"}
+    </script>
+    <script type="application/json" class="testlar">[{"in":"5\nuser add\nuser mov\nkernel cli\nuser cli\nuser add","out":"OK\nOK\nOK\nEXCEPTION: cli\nKILLED\nIstisnolar: 1","nom":"asosiy holat"},{"in":"3\nkernel hlt\nkernel out\nuser mov","out":"OK\nOK\nOK\nIstisnolar: 0","nom":"xatosiz"},{"in":"4\nuser out\nkernel lgdt\nuser hlt\nkernel cli","out":"EXCEPTION: out\nOK\nKILLED\nOK\nIstisnolar: 1","nom":"o‘ldirilgandan keyin kernel ishlaydi"}]</script>
+    <script type="text/plain" class="yechim">
+n = int(input())
+imtiyozli = {"cli", "hlt", "out", "lgdt"}
+oldi = False
+k = 0
+for i in range(n):
+    rejim, buyruq = input().split()
+    if rejim == "user" and oldi:
+        print("KILLED")
+    elif rejim == "user" and buyruq in imtiyozli:
+        print("EXCEPTION:", buyruq)
+        k += 1
+        oldi = True
+    else:
+        print("OK")
+print("Istisnolar:", k)
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Yakuniy test" data-sub="Nazorat">
+  <h2>Yakuniy test</h2>
+  <div class="w-quiz" data-title="4-ma’ruza bo‘yicha yakuniy test"><script type="application/json">
+  [{"q":"Qaysi qatlam apparatni bevosita boshqaradi?","o":["Yadro","Qobiq","Tizim kutubxonalari","Ilovalar"],"a":0,"e":"Yadro — apparat bilan ishlaydigan, doim xotirada turadigan qism."},
+   {"q":"Imtiyozli buyruqni foydalanuvchi rejimida bajarishga urinilsa nima bo‘ladi?","o":["Protsessor istisno chiqaradi va OT boshqaruvni oladi","Buyruq sekinroq bajariladi","Kompyuter avtomatik qayta yuklanadi","Hech narsa bo‘lmaydi"],"a":0,"e":"Bu himoya mexanizmi: ilova OT ni chetlab o‘ta olmaydi."},
+   {"q":"Qaysi OT mikroyadroli arxitekturaga misol?","o":["QNX","Linux","MS-DOS","Windows 98"],"a":0,"e":"QNX, MINIX 3, seL4 — mikroyadroli tizimlar."},
+   {"q":"Monolit yadroning asosiy afzalligi nima?","o":["Yuqori tezlik: xizmatlar bir manzil fazosida funksiya chaqiruvi bilan aloqa qiladi","Drayver xatosi tizimga ta’sir qilmaydi","Kodi juda kichik","Har bir xizmat alohida himoyalangan"],"a":0,"e":"Kamchiligi — bitta xato butun yadroga ta’sir qiladi."},
+   {"q":"Windows NT oilasi qaysi arxitekturaga kiradi?","o":["Gibrid","Sof mikroyadro","Tuzilmasiz","Qatlamli (THE)"],"a":0,"e":"Mikroyadro g‘oyalari + yadro rejimidagi ko‘p xizmatlar."},
+   {"q":"Mikroyadroli tizimda fayl tizimi qayerda ishlaydi?","o":["Foydalanuvchi rejimidagi alohida server jarayonida","Yadro ichida","BIOS da","Disk kontrollerida"],"a":0,"e":"Yadroda faqat IPC, rejalashtirish va xotira asoslari qoladi."},
+   {"q":"Fayl ochish, o‘qish, yozish qaysi turdagi tizim chaqiruvlariga kiradi?","o":["Fayllar bilan ishlash","Jarayonlarni boshqarish","Himoya","Aloqa (IPC)"],"a":0,"e":"open/read/write/close — fayl chaqiruvlari; Windows’da CreateFile/ReadFile/WriteFile."},
+   {"q":"Linux’da yuklangan yadro modullarini qaysi buyruq ko‘rsatadi?","o":["lsmod","ls /home","uname -a","ps aux"],"a":0,"e":"lsmod — /proc/modules ni chiroyli ko‘rinishda chiqaradi."},
+   {"q":"OT ni «uyg‘otuvchi» hodisalardan qaysi biri dastur tomonidan ataylab chaqiriladi?","o":["Tuzoq (trap) — tizim chaqiruvi","Taymer uzilishi","Klaviatura uzilishi","Disk uzilishi"],"a":0,"e":"Trap — dasturiy uzilish: syscall buyrug‘i yoki xato (masalan, nolga bo‘lish)."},
+   {"q":"Linux yuklanganda birinchi ishga tushadigan foydalanuvchi jarayoni (PID 1) odatda qaysi?","o":["systemd (yoki init)","bash","GRUB","Xorg"],"a":0,"e":"GRUB — yuklovchi, u yadrodan oldin ishlaydi; yadro esa PID 1 sifatida systemd/init ni ishga tushiradi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Operatsion tizim qanday qatlamlardan tashkil topgan?</summary><p>Apparat, yadro, tizim kutubxonalari va xizmatlar, qobiq (foydalanuvchi interfeysi) va ilovalar. Yadro bilan yuqori qatlamlar orasida tizim chaqiruvlari interfeysi turadi.</p></details>
+    <details class="qa"><summary>Yadro rejimi va foydalanuvchi rejimi nima uchun kerak?</summary><p>Himoya uchun: ilovalar imtiyozli buyruqlarni bajara olmaydi va boshqalarning xotirasiga kira olmaydi. Xavfli amallar faqat yadro orqali, tekshiruvdan o‘tib bajariladi.</p></details>
+    <details class="qa"><summary>Monolit va mikroyadroli arxitekturalarni solishtiring.</summary><p>Monolitda barcha xizmatlar yadro ichida — tez, lekin bitta xato tizimni yiqitadi. Mikroyadroda xizmatlar foydalanuvchi rejimidagi serverlar — ishonchli, lekin IPC tufayli sekinroq.</p></details>
+    <details class="qa"><summary>Gibrid yadro nima? Misol keltiring.</summary><p>Mikroyadro tuzilmasi g‘oyalari bilan monolit tezligini birlashtirgan yadro: Windows NT/10/11, macOS va iOS’dagi XNU.</p></details>
+    <details class="qa"><summary>Modulli yadroning afzalligi nimada?</summary><p>Drayver va boshqa qismlarni ish vaqtida yuklash/olib tashlash mumkin — yadroni qayta kompilyatsiya qilish va qayta yuklash shart emas.</p></details>
+    <details class="qa"><summary>OT ning asosiy qismlarini sanab bering.</summary><p>Jarayonlarni boshqarish, xotirani boshqarish, fayl tizimi, kiritish-chiqarish quyi tizimi, tashqi xotirani boshqarish, tarmoq, himoya va xavfsizlik, foydalanuvchi interfeysi.</p></details>
+    <details class="qa"><summary>Tizim chaqiruvi qanday bajariladi?</summary><p>Ilova kutubxona funksiyasini chaqiradi → raqam va argumentlar registrlarga yoziladi → trap (syscall) bilan yadro rejimiga o‘tiladi → yadro jadvaldan ishlovchini topadi va bajaradi → natija bilan foydalanuvchi rejimiga qaytiladi.</p></details>
+    <details class="qa"><summary>API va tizim chaqiruvining farqi nima?</summary><p>API (Win32, POSIX/libc) — dasturchi uchun qulay funksiyalar to‘plami; ular ichida bir yoki bir nechta haqiqiy tizim chaqiruvi bajariladi.</p></details>
+    <details class="qa"><summary>Uzilish va tuzoq (trap) farqi nimada?</summary><p>Uzilish — tashqi (apparat) hodisa, dasturdan mustaqil keladi. Tuzoq — dastur bajarilishi natijasida (tizim chaqiruvi yoki xato) yuzaga keladigan dasturiy uzilish.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Kompyuter tizimi arxitekturasi va OT o‘rni»</b> (6 soat).</p>
+  <ol class="num-list">
+    <li>Variantingizdagi OT ning arxitekturasini (yadro turi, asosiy qismlari, tizim chaqiruvlari interfeysi) o‘rganib, 4.1-rasm kabi qatlamli sxema chizing.</li>
+    <li>Shu OT da 3 ta tizim chaqiruviga misol keltiring va ular qaysi turga kirishini jadvalda ko‘rsating.</li>
+    <li>Arxitekturaning 2 ta afzalligi va 2 ta kamchiligini «shahar» o‘xshatishi bilan tushuntiring (1 sahifa).</li>
+    <li>Imkoniyat bo‘lsa, Linux’da <code>strace</code> yoki Windows’da Process Monitor bilan biror oddiy dastur (masalan, <code>cat</code> yoki Bloknot) bajargan tizim chaqiruvlarini kuzatib, ekran rasmini ilova qiling.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq (tahlil uchun OT)"><script type="application/json">
+  ["Linux (Ubuntu) — monolit + yuklanuvchi modullar","Windows 11 — gibrid yadro (NT)","macOS — XNU gibrid yadrosi (Mach + BSD)","Android — Linux yadrosi ustidagi ilova platformasi","MINIX 3 — mikroyadro va qayta tiklash serveri","QNX — real vaqt mikroyadroli OT","FreeBSD — monolit yadro va modullar","seL4 — formal tekshirilgan mikroyadro","MS-DOS — tuzilmasiz OT va uning cheklovlari","iOS — XNU yadrosi va ilovalar sandbox’i","Chrome OS — Linux yadrosi va brauzerga asoslangan interfeys","FreeRTOS — mikrokontrollerlar uchun real vaqt yadrosi"]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Qatlamli sxema to‘g‘ri va tushunarli, yadro chegarasi ko‘rsatilgan</td><td>2</td></tr>
+    <tr><td>Tizim chaqiruvlari misollari va turlari to‘g‘ri</td><td>1</td></tr>
+    <tr><td>Afzallik va kamchiliklar asoslangan</td><td>1</td></tr>
+    <tr><td>Manbalar ko‘rsatilgan, amaliy kuzatuv (strace/Process Monitor) ilova qilingan</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Qatlamlar</b>Apparat → yadro → kutubxonalar va xizmatlar → qobiq → ilovalar.</div>
+    <div><b>Ikki rejim</b>Yadro rejimida hamma narsa mumkin, foydalanuvchi rejimida — faqat ruxsat etilgani.</div>
+    <div><b>Monolit</b>Tez, lekin bitta xato butun yadroni yiqitadi (Linux, UNIX).</div>
+    <div><b>Mikroyadro</b>Minimal yadro + serverlar: ishonchli, lekin IPC xarajati bor (MINIX 3, QNX).</div>
+    <div><b>Gibrid va modulli</b>Amaliy murosalar: Windows, macOS; Linux modullari.</div>
+    <div><b>Asosiy qismlar</b>Jarayonlar, xotira, fayllar, I/O, tashqi xotira, tarmoq, xavfsizlik, interfeys.</div>
+    <div><b>Tizim chaqiruvi</b>Ilova va yadro orasidagi yagona «rasmiy eshik»: trap orqali yadro rejimiga o‘tish.</div>
+    <div><b>Hodisalar</b>OT uzilishlar, taymer va tuzoqlar bilan uyg‘onadi.</div>
+  </div>
+</section>

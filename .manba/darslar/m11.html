@@ -1,0 +1,554 @@
+<!--meta
+{
+  "lead": "Yangi fleshkani ulaysiz — 2 soniyadan keyin «Bu kompyuter»da yangi disk paydo bo‘ladi. Eski skanerni ulaysiz — Qurilmalar dispetcherida sariq undov belgisi. Farq bitta narsada: <b>drayver</b>. O‘tgan ma’ruzada drayver I/O tizimidagi «tarjimon» ekanini ko‘rdik. Bugun chuqurroq kiramiz: drayver qanday tuzilgan, qanday kirish nuqtalari bor, OT uni qanday topadi, yuklaydi va so‘rovlarni unga qanday yetkazadi. Qurilmalar dispetcheri simulyatorida drayver «ovlaysiz», Python’da esa o‘zingizning birinchi «virtual drayveringizni» yozasiz.",
+  "goals": [
+    "qurilma drayverini ta’riflab, uning turlarini (yadro va foydalanuvchi rejimi, sinf va ishlab chiqaruvchi, filtr, virtual) farqlay olasiz",
+    "drayverning asosiy vazifalari va kirish nuqtalarini (probe, open, read, write, ioctl, ISR, remove) tushuntira olasiz",
+    "Plug and Play jarayonida qurilma qanday aniqlanishi va unga mos drayver qanday tanlanishini (VID/PID, INF, modalias) bosqichma-bosqich ayta olasiz",
+    "dasturdan qurilmagacha bo‘lgan so‘rov yo‘lini (tizim chaqiruvi → I/O menejer/VFS → drayverlar steki → qurilma) chiza olasiz",
+    "Windows va Linux’da drayverlarni ko‘rish va boshqarish vositalaridan (devmgmt.msc, driverquery, pnputil, lsmod, modinfo, dmesg) foydalana olasiz",
+    "drayver xatolari tizim barqarorligi va xavfsizligiga qanday ta’sir qilishini izohlay olasiz"
+  ],
+  "z": "Har qurilmaga o‘z tarjimoni",
+  "pyto": "Shahar misolida: yangi qurilma — shaharga kelgan chet ellik mehmon. Plug and Play — mehmonxona ma’muri: pasportini (VID/PID) ko‘radi, ro‘yxatdan tilini topadi va unga mos tarjimonni (drayver) chaqiradi. Tarjimon topilmasa — mehmon qabulxonada sariq belgili kartochka bilan o‘tirib qoladi."
+}
+-->
+<div class="hook"><b class="q">Nega bir xil fleshka bir kompyuterda darhol ishlaydi, eski skaner esa «noma’lum qurilma» bo‘lib qoladi?</b><p>Fleshka — ommaviy standart («USB Mass Storage» sinfi) bo‘yicha ishlaydi, uning uchun Windows va Linux’da tayyor <b>sinf drayveri</b> bor. Eski skaner esa o‘z ishlab chiqaruvchisining maxsus buyruqlari bilan gaplashadi — uning tilini faqat ishlab chiqaruvchi yozgan drayver biladi. OT qurilmani «ko‘radi», lekin tarjimon topilmaguncha u bilan gaplasha olmaydi.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="10 ta asosiy atama"><script type="application/json">
+  [
+   {"t":"Yadro moduli (kernel module)","d":"Ishlayotgan yadroga qayta yuklamasdan qo‘shiladigan kod bo‘lagi. Linux’da drayverlar asosan <code>.ko</code> modul ko‘rinishida."},
+   {"t":"Plug and Play (PnP)","d":"Qurilma ulanganda OT uni avtomatik aniqlab, resurs ajratib, mos drayverni yuklashi."},
+   {"t":"VID / PID","d":"Vendor ID va Product ID — USB/PCI qurilmaning «pasporti». Masalan, <code>0781:5567</code> — SanDisk Cruzer Blade fleshkasi."},
+   {"t":"Sinf drayveri (class driver)","d":"Butun qurilmalar sinfi uchun umumiy drayver: USB fleshkalar, klaviatura/sichqoncha (HID), veb-kameralar (UVC)."},
+   {"t":"INF fayl","d":"Windows’da drayverni o‘rnatish tavsifi: qaysi qurilma ID’lariga mos, qaysi fayllar qayerga ko‘chiriladi, qanday sozlamalar."},
+   {"t":"IRP (I/O Request Packet)","d":"Windows’dagi I/O so‘rovi «paketi». I/O menejer uni yaratib, drayverlar steki bo‘ylab yuboradi."},
+   {"t":"Drayverlar steki","d":"Bitta qurilmaga xizmat qiluvchi bir nechta qatlamli drayverlar: filtr → funksional → shina (bus) drayveri."},
+   {"t":"ioctl","d":"«I/O control» — read/write’ga sig‘maydigan maxsus buyruqlar uchun tizim chaqiruvi (ovoz balandligi, ekran yorqinligi, disk geometriyasi)."},
+   {"t":"Raqamli imzo (driver signing)","d":"Drayver kim tomonidan chiqarilgani va o‘zgartirilmaganini tasdiqlovchi imzo. 64-bitli Windows imzolanmagan yadro drayverini yuklamaydi."},
+   {"t":"BSOD / kernel oops","d":"Yadro darajasidagi jiddiy xato natijasi: Windows’da «ko‘k ekran», Linux’da oops/panic. Ko‘pincha sababchi — nosoz drayver."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Drayver tushunchasi" data-sub="11.1-mavzu">
+  <h2>Qurilma drayveri haqida tushuncha</h2>
+  <p class="lead-p">O‘tgan darsda drayverni I/O qatlamlaridan biri sifatida ko‘rdik. Endi uni yaqinroqdan o‘rganamiz: drayver — bu shunchaki «dastur» emas, yadroning bir qismi bo‘lib, juda katta huquqlar bilan ishlaydi.</p>
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Qurilma drayveri</strong> — operatsion tizim yadrosiga (ba’zan foydalanuvchi rejimiga) yuklanadigan, aniq bir qurilma yoki qurilmalar sinfini boshqaradigan dasturiy modul. U OT’ga standart interfeys (read, write, ioctl, quvvat va PnP hodisalari) taqdim etadi va ichida shu interfeysni qurilma kontrollerining registrlari, buyruqlari va uzilishlariga bog‘laydi.</p></div>
+
+  <h3>Nega drayverlar alohida modul?</h3>
+  <p>1970-yillarda OT yadrosiga barcha qurilmalarning kodi bir marta kompilyatsiya qilinardi: yangi qurilma — yangi yadro, qayta yig‘ish, qayta yuklash. Bugun minglab qurilmalar bor, ular har kuni chiqadi. Shu sababli zamonaviy OT’lar drayverlarni <b>yuklanadigan modullar</b> ko‘rinishida ishlatadi: kerak bo‘lganda yuklanadi, kerak bo‘lmasa — xotirada joy egallamaydi. Linux yadrosining manba kodida eng katta qism aynan <code>drivers/</code> katalogi ekanini ko‘p tahlillar qayd etadi.</p>
+
+  <h3>Drayverlar tasnifi</h3>
+  <div class="table-wrap"><div class="cap">11.1-jadval. Drayverlarni turli belgilar bo‘yicha tasniflash</div>
+  <table><thead><tr><th>Belgi</th><th>Turlari</th><th>Misollar</th></tr></thead><tbody>
+    <tr><td>Ishlash rejimi</td><td><b>Yadro rejimi</b> (kernel-mode) — to‘liq huquq, xatosi butun tizimni yiqitadi; <b>foydalanuvchi rejimi</b> (user-mode) — cheklangan huquq, xatosi faqat o‘zini to‘xtatadi</td><td>Disk, videokarta drayverlari — yadroda; Windows UMDF’dagi ba’zi USB qurilmalar, printer drayverlari — foydalanuvchi rejimida</td></tr>
+    <tr><td>Qurilma turi</td><td>Blokli, belgili, tarmoq drayverlari</td><td>NVMe, terminal/ovoz, Ethernet/Wi-Fi</td></tr>
+    <tr><td>Umumiylik</td><td><b>Sinf drayveri</b> (OT bilan birga keladi) va <b>ishlab chiqaruvchi drayveri</b></td><td>usbstor, HID, UVC kamera — sinf; NVIDIA, Realtek audio — ishlab chiqaruvchi</td></tr>
+    <tr><td>Stekdagi o‘rni (Windows)</td><td><b>Shina</b> (bus), <b>funksional</b> (function), <b>filtr</b> (filter)</td><td>USB xost/hub drayveri — shina; disk drayveri — funksional; antivirus, shifrlash — filtr</td></tr>
+    <tr><td>Apparatga bog‘liqligi</td><td>Haqiqiy qurilma drayveri va <b>virtual</b> (dasturiy) drayver</td><td>VPN’ning virtual tarmoq adapteri, VirtualBox drayverlari, RAM-disk</td></tr>
+  </tbody></table></div>
+
+  <figure class="fig">
+    <svg viewBox="0 0 680 250" role="img" aria-label="Windows drayverlar steki">
+      <g font-family="Nunito Sans, sans-serif" font-size="13">
+        <rect x="30" y="10" width="300" height="36" rx="9" fill="#60A5FA" fill-opacity=".18" stroke="#60A5FA"/><text x="180" y="33" text-anchor="middle" fill="currentColor">Dastur: ReadFile("E:\\rasm.jpg")</text>
+        <rect x="30" y="58" width="300" height="36" rx="9" fill="#4ADE80" fill-opacity=".18" stroke="#4ADE80"/><text x="180" y="81" text-anchor="middle" fill="currentColor">I/O menejer → IRP yaratadi</text>
+        <rect x="30" y="106" width="300" height="32" rx="9" fill="#F472B6" fill-opacity=".18" stroke="#F472B6"/><text x="180" y="127" text-anchor="middle" fill="currentColor">Yuqori filtr (masalan, shifrlash)</text>
+        <rect x="30" y="144" width="300" height="32" rx="9" fill="#FB923C" fill-opacity=".22" stroke="#FB923C"/><text x="180" y="165" text-anchor="middle" fill="currentColor">Funksional drayver (disk / usbstor)</text>
+        <rect x="30" y="182" width="300" height="32" rx="9" fill="#A78BFA" fill-opacity=".2" stroke="#A78BFA"/><text x="180" y="203" text-anchor="middle" fill="currentColor">Shina drayveri (USB hub / xost)</text>
+        <rect x="30" y="220" width="300" height="26" rx="9" fill="#94A3B8" fill-opacity=".25" stroke="#94A3B8"/><text x="180" y="238" text-anchor="middle" fill="currentColor">Apparat: USB fleshka</text>
+        <path d="M350,28 C420,28 420,230 350,232" fill="none" stroke="#FB923C" stroke-width="2.5" stroke-dasharray="6 4"/>
+        <text x="430" y="110" fill="currentColor">IRP stek bo‘ylab pastga tushadi,</text>
+        <text x="430" y="128" fill="currentColor">har bir drayver o‘z ishini qilib</text>
+        <text x="430" y="146" fill="currentColor">keyingisiga uzatadi; javob</text>
+        <text x="430" y="164" fill="currentColor">(IoCompleteRequest) yuqoriga qaytadi</text>
+      </g>
+    </svg>
+    <figcaption><b>11.1-rasm.</b> Windows’da bitta qurilmaga xizmat qiluvchi drayverlar steki</figcaption>
+  </figure>
+
+  <h3>Drayverlar qayerda yashaydi?</h3>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">Windows</h4><p style="margin:0"><code>C:\Windows\System32\drivers\*.sys</code> — yuklanadigan drayver fayllari; <code>C:\Windows\System32\DriverStore\FileRepository</code> — o‘rnatilgan drayver paketlari ombori (INF + fayllar). Ro‘yxat: <code>driverquery</code>, <code>pnputil /enum-drivers</code>.</p></div>
+    <div class="card"><h4 style="margin-top:0">Linux</h4><p style="margin:0"><code>/lib/modules/$(uname -r)/kernel/drivers/</code> — joriy yadro versiyasi uchun modullar. Yuklanganlar: <code>lsmod</code>; ma’lumot: <code>modinfo</code>; yuklash: <code>modprobe</code>, olib tashlash: <code>modprobe -r</code>.</p></div>
+  </div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — modinfo usb_storage (qisqartirilgan namunaviy chiqish)</span></div><pre>$ modinfo usb_storage
+filename:       /lib/modules/6.8.0-45-generic/kernel/drivers/usb/storage/usb-storage.ko.zst
+license:        GPL
+description:    USB Mass Storage driver for Linux
+alias:          usb:v*p*d*dc*dsc*dic08isc06ip50in*
+depends:        usbcore
+intree:         Y
+name:           usb_storage</pre></div>
+  <p><code>alias</code> qatoriga e’tibor bering: bu drayver qaysi qurilmalarga mos kelishini ko‘rsatadi. <code>ic08isc06ip50</code> — USB interfeys sinfi 08 (Mass Storage), quyi sinf 06 (SCSI buyruqlari), protokol 50 (Bulk-Only Transport). Ya’ni drayver aniq bir modelga emas, butun <b>sinfga</b> mos.</p>
+
+  <h3>Simulyator: Qurilmalar dispetcheri</h3>
+  <p>Kompyuterga turli qurilmalarni ulang. OT qurilma identifikatorini o‘qiydi va avval aniq mos (VID:PID), keyin sinf bo‘yicha mos drayver izlaydi. Drayver topilmasa, uni qayerdan olishni o‘zingiz tanlang — ehtiyot bo‘ling!</p>
+  <div class="card" id="m11-dm">
+    <style>
+      #m11-dm .m11d-g{display:grid;grid-template-columns:1fr 1.3fr;gap:14px}
+      @media (max-width:720px){#m11-dm .m11d-g{grid-template-columns:1fr}}
+      #m11-dm .m11d-dev{display:flex;flex-direction:column;gap:6px}
+      #m11-dm .m11d-dev button{text-align:left}
+      #m11-dm .m11d-tree{font-family:var(--f-mono);font-size:.86rem;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:170px}
+      #m11-dm .m11d-tree div{padding:3px 6px;border-radius:6px;cursor:pointer}
+      #m11-dm .m11d-tree div.sel{background:rgba(var(--accent-rgb),.18)}
+      #m11-dm .m11d-y{color:var(--warn);font-weight:700}
+      #m11-dm .m11d-r{color:var(--bad);font-weight:700}
+      #m11-dm .m11d-ok{color:var(--ok);font-weight:700}
+      #m11-dm .m11d-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+      #m11-dm .m11d-log{font-family:var(--f-mono);font-size:.8rem;background:var(--code-bg);color:#D6E2F5;border-radius:10px;padding:8px 10px;margin-top:10px;max-height:160px;overflow:auto;white-space:pre-wrap}
+      #m11-dm .m11d-sc{font-weight:700}
+    </style>
+    <h4 style="margin-top:0">:ik-kompyuter: Qurilmalar dispetcheri — <span class="m11d-sc">0 / 5 qurilma ishlayapti</span></h4>
+    <div class="m11d-g">
+      <div>
+        <b>USB portga ulash:</b>
+        <div class="m11d-dev">
+          <button class="btn sm" type="button" data-d="0">:ik-saqlash: Fleshka SanDisk (0781:5567)</button>
+          <button class="btn sm" type="button" data-d="1">:ik-klaviatura: Klaviatura Logitech (046D:C31C)</button>
+          <button class="btn sm" type="button" data-d="2">:ik-wifi: Wi-Fi adapter TP-Link (2357:0138)</button>
+          <button class="btn sm" type="button" data-d="3">:ik-hujjat: Eski skaner Mustek (055F:0219)</button>
+          <button class="btn sm" type="button" data-d="4">:ik-kamera: Veb-kamera (UVC sinfi)</button>
+        </div>
+      </div>
+      <div>
+        <div class="m11d-tree">DESKTOP-OT11<br>&nbsp;├ Disk qurilmalari<br>&nbsp;├ Klaviaturalar<br>&nbsp;└ ... (qurilma ulang)</div>
+        <div class="m11d-act">
+          <button class="btn sm" type="button" data-a="wu">:ik-globus: Windows Update’dan izlash</button>
+          <button class="btn sm" type="button" data-a="vendor">:ik-bino: Ishlab chiqaruvchi saytidan</button>
+          <button class="btn sm" type="button" data-a="random">:ik-ogoh: «free-drivers-download» saytidan</button>
+        </div>
+      </div>
+    </div>
+    <div class="m11d-log">PnP menejeri tayyor. Qurilma ulang...</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m11-dm'); if(!w) return;
+    var D=[
+      {n:'SanDisk Cruzer Blade',id:'USB\\VID_0781&PID_5567',cls:'Mass Storage (08/06/50)',kat:'Disk qurilmalari',drv:'usbstor.sys (sinf drayveri)',how:'class'},
+      {n:'Logitech K120',id:'USB\\VID_046D&PID_C31C',cls:'HID (03)',kat:'Klaviaturalar',drv:'kbdhid.sys (HID sinf drayveri)',how:'class'},
+      {n:'TP-Link Archer T2U',id:'USB\\VID_2357&PID_0138',cls:'Vendor Specific (FF)',kat:'Tarmoq adapterlari',drv:'Realtek mtku/rtwlanu.sys (ishlab chiqaruvchi)',how:'wu'},
+      {n:'Mustek ScanExpress',id:'USB\\VID_055F&PID_0219',cls:'Vendor Specific (FF)',kat:'Tasvir qurilmalari',drv:'mustek_usb.sys (faqat ishlab chiqaruvchi saytida)',how:'vendor'},
+      {n:'USB Video Camera',id:'USB\\VID_0C45&PID_6366',cls:'Video (0E) — UVC',kat:'Kameralar',drv:'usbvideo.sys (UVC sinf drayveri)',how:'class'}
+    ];
+    var st=[null,null,null,null,null], sel=-1, tree=w.querySelector('.m11d-tree'), log=w.querySelector('.m11d-log');
+    function L(s){ log.textContent+='\n'+s; log.scrollTop=log.scrollHeight; }
+    function draw(){
+      var h='DESKTOP-OT11', ok=0;
+      D.forEach(function(d,i){ if(st[i]===null) return;
+        var cls = st[i]==='ok'?'m11d-ok':st[i]==='virus'?'m11d-r':'m11d-y';
+        var bel = st[i]==='ok'?'[ishlayapti]':st[i]==='virus'?'[XAVF: zararli drayver!]':'[ ! drayver yo‘q]';
+        if(st[i]==='ok') ok++;
+        h+='<div data-i="'+i+'" class="'+(sel===i?'sel':'')+'">├ '+(st[i]==='ok'?d.kat:'Boshqa qurilmalar')+': '+(st[i]==='ok'?d.n:'Noma’lum qurilma')+' <span class="'+cls+'">'+bel+'</span></div>';
+      });
+      tree.innerHTML=h; w.querySelector('.m11d-sc').textContent=ok+' / 5 qurilma ishlayapti';
+      tree.querySelectorAll('[data-i]').forEach(function(el){ el.addEventListener('click',function(){ sel=+el.getAttribute('data-i'); draw(); L('Tanlandi: '+D[sel].id+' — endi drayver manbasini tanlang'); }); });
+    }
+    w.querySelectorAll('[data-d]').forEach(function(b){ b.addEventListener('click',function(){
+      var i=+b.getAttribute('data-d'), d=D[i]; if(st[i]!==null){ L(d.n+' allaqachon ulangan.'); return; }
+      L('--- USB: yangi qurilma ---\nDeskriptor o‘qildi: '+d.id+', sinf: '+d.cls);
+      L('1) DriverStore’da aniq ID ('+d.id.split('\\')[1]+') bo‘yicha izlash...');
+      if(d.how==='class'){ L('   aniq mos topilmadi\n2) Sinf ID bo‘yicha izlash... topildi: '+d.drv+'\n   yuklandi, qurilma ishga tushirildi (probe/AddDevice OK)'); st[i]='ok'; }
+      else { L('   topilmadi\n2) Sinf ID bo‘yicha izlash: «Vendor Specific» — umumiy drayver yo‘q\n   Natija: Noma’lum qurilma, kod 28 (drayver o‘rnatilmagan)'); st[i]='no'; sel=i; }
+      draw();
+    });});
+    w.querySelectorAll('[data-a]').forEach(function(b){ b.addEventListener('click',function(){
+      if(sel<0||st[sel]==='ok'){ L('Avval sariq belgili (drayveri yo‘q) qurilmani tanlang.'); return; }
+      var a=b.getAttribute('data-a'), d=D[sel];
+      if(a==='random'){ st[sel]='virus'; L('Noma’lum saytdan «driver_pack_2026.exe» yuklandi...\nImzo: YO‘Q. Ichida reklama dasturi va yadroga yuklanadigan noma’lum drayver!\nXulosa: drayverlar yadro huquqi bilan ishlaydi — shubhali manba butun tizimni xavf ostiga qo‘yadi. Qurilmani olib tashlab, qayta urinib ko‘ring.'); draw(); setTimeout(function(){ st[sel]='no'; draw(); },2500); return; }
+      if(a==='wu'){ if(d.how==='wu'){ st[sel]='ok'; L('Windows Update: Microsoft imzolagan paket topildi -> '+d.drv+'\nO‘rnatildi. Qurilma ishlayapti.'); } else L('Windows Update: bu qurilma uchun paket topilmadi. Ishlab chiqaruvchi saytini sinang.'); }
+      if(a==='vendor'){ st[sel]='ok'; L('Ishlab chiqaruvchi saytidan imzolangan paket yuklandi: '+d.drv+'\nINF fayl ID’ni o‘z ichiga oladi: '+d.id+' -> o‘rnatildi. Qurilma ishlayapti.'); }
+      draw();
+      if(st.every(function(x){return x==='ok';})) L('\nTABRIKLAYMIZ! Barcha 5 qurilma ishlayapti.');
+    });});
+  })();
+  </script>
+
+  <div class="w-tf" data-title="Tez tekshiruv: 11.1-mavzu"><script type="application/json">
+  [{"s":"USB fleshka uchun odatda alohida ishlab chiqaruvchi drayveri kerak emas.","a":true,"e":"Mass Storage sinfi standart — OT bilan birga keladigan sinf drayveri yetarli."},
+   {"s":"Foydalanuvchi rejimidagi drayver xatosi butun tizimni «ko‘k ekran»ga olib keladi.","a":false,"e":"Foydalanuvchi rejimidagi drayver alohida jarayonda ishlaydi — xatosi asosan faqat o‘zini to‘xtatadi."},
+   {"s":"Filtr drayveri boshqa drayverning ustida yoki ostida turib, so‘rovlarni kuzatishi yoki o‘zgartirishi mumkin.","a":true,"e":"Antivirus, shifrlash, zaxira nusxa dasturlari shunday ishlaydi."},
+   {"s":"VPN dasturining tarmoq adapteri — haqiqiy apparat drayveri.","a":false,"e":"Bu virtual drayver: apparat yo‘q, «qurilma» dasturiy ta’minot tomonidan yaratiladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Drayver vazifalari" data-sub="11.2-mavzu">
+  <h2>Qurilma drayverlarining asosiy vazifalari</h2>
+  <p class="lead-p">Drayverning vazifalarini uning <b>kirish nuqtalari</b> (entry points) orqali tushunish eng oson. Kirish nuqtasi — OT drayverni chaqiradigan funksiya: «qurilma topildi», «fayl ochildi», «o‘qi», «yoz», «uzilish keldi», «uxla», «qurilma olib tashlandi».</p>
+
+  <div class="table-wrap"><div class="cap">11.2-jadval. Drayverning vazifalari va ularga mos kirish nuqtalari</div>
+  <table><thead><tr><th>Vazifa</th><th>Linux (misol)</th><th>Windows (misol)</th><th>Nima qilinadi</th></tr></thead><tbody>
+    <tr><td>Ro‘yxatdan o‘tish</td><td><code>module_init</code>, <code>usb_register</code>, <code>pci_register_driver</code></td><td><code>DriverEntry</code></td><td>OT’ga «men shunday qurilmalarga xizmat qilaman» deyish</td></tr>
+    <tr><td>Qurilmani ishga tushirish</td><td><code>probe()</code></td><td><code>AddDevice</code>, <code>IRP_MN_START_DEVICE</code></td><td>Registrlarni sozlash, xotira/DMA ajratish, IRQ ulash</td></tr>
+    <tr><td>Ochish / yopish</td><td><code>open</code>, <code>release</code></td><td><code>IRP_MJ_CREATE</code>, <code>IRP_MJ_CLOSE</code></td><td>Ruxsat va holatni tekshirish, hisoblagichlar</td></tr>
+    <tr><td>Ma’lumot almashish</td><td><code>read</code>, <code>write</code></td><td><code>IRP_MJ_READ</code>, <code>IRP_MJ_WRITE</code></td><td>So‘rovni qurilma buyruqlariga aylantirish, buferlash</td></tr>
+    <tr><td>Maxsus buyruqlar</td><td><code>unlocked_ioctl</code></td><td><code>IRP_MJ_DEVICE_CONTROL</code></td><td>Sozlash, holatni so‘rash</td></tr>
+    <tr><td>Uzilishga ishlov</td><td><code>request_irq</code> + ISR, tasklet/workqueue</td><td>ISR + DPC</td><td>Ma’lumotni olish, kutayotganni uyg‘otish</td></tr>
+    <tr><td>Quvvat boshqaruvi</td><td><code>suspend</code> / <code>resume</code></td><td><code>IRP_MJ_POWER</code> (D0–D3 holatlari)</td><td>Uyqu, uyg‘onish, energiya tejash</td></tr>
+    <tr><td>Olib tashlash</td><td><code>remove()</code>, <code>module_exit</code></td><td><code>IRP_MN_REMOVE_DEVICE</code>, <code>Unload</code></td><td>Resurslarni qaytarish, xotirani bo‘shatish</td></tr>
+  </tbody></table></div>
+
+  <h3>Eng sodda Linux drayveri qanday ko‘rinadi?</h3>
+  <p>Quyida o‘qilganda «Salom, Andijon!» qaytaradigan virtual belgili qurilma drayverining soddalashtirilgan kodi. U brauzerda ishlamaydi (yadro moduli kompilyatsiya qilinib, <code>insmod</code> bilan yuklanadi) — maqsad tuzilishni ko‘rish.</p>
+  <pre class="code"><span class="code-cap">salom_drv.c (soddalashtirilgan)</span><span class="tk">#include</span> &lt;linux/module.h&gt;
+<span class="tk">#include</span> &lt;linux/fs.h&gt;
+<span class="tk">#include</span> &lt;linux/miscdevice.h&gt;
+
+<span class="tk">static const char</span> xabar[] = <span class="ts">"Salom, Andijon!\n"</span>;
+
+<span class="tc">/* read kirish nuqtasi: foydalanuvchi buferiga xabarni ko‘chiradi */</span>
+<span class="tk">static</span> ssize_t salom_read(<span class="tk">struct</span> file *f, <span class="tk">char</span> __user *buf, size_t n, loff_t *pos)
+{
+    <span class="tk">return</span> <span class="tb">simple_read_from_buffer</span>(buf, n, pos, xabar, <span class="tk">sizeof</span>(xabar) - <span class="tn">1</span>);
+}
+
+<span class="tk">static const struct</span> file_operations salom_fops = {   <span class="tc">/* kirish nuqtalari jadvali */</span>
+    .owner = THIS_MODULE,
+    .read  = salom_read,
+};
+
+<span class="tk">static struct</span> miscdevice salom_dev = {
+    .minor = MISC_DYNAMIC_MINOR, .name = <span class="ts">"salom"</span>, .fops = &amp;salom_fops,   <span class="tc">/* /dev/salom */</span>
+};
+
+<span class="tk">static int</span> __init salom_init(<span class="tk">void</span>) { <span class="tk">return</span> <span class="tb">misc_register</span>(&amp;salom_dev); }
+<span class="tk">static void</span> __exit salom_exit(<span class="tk">void</span>) { <span class="tb">misc_deregister</span>(&amp;salom_dev); }
+module_init(salom_init);
+module_exit(salom_exit);
+MODULE_LICENSE(<span class="ts">"GPL"</span>);</pre>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — modulni yuklash va sinash (Linux VM’da)</span></div><pre>$ make
+$ sudo insmod salom_drv.ko
+$ ls -l /dev/salom
+crw------- 1 root root 10, 122 Nov 28 10:15 /dev/salom
+$ sudo cat /dev/salom
+Salom, Andijon!
+$ sudo rmmod salom_drv</pre></div>
+  <p>Diqqat qiling: <code>cat</code> buyrug‘i bu qurilma haqida hech narsa bilmaydi — u oddiy <code>open</code> va <code>read</code> chaqiradi. OT esa <code>file_operations</code> jadvali orqali aynan bizning <code>salom_read</code> funksiyamizni topadi. Bu — «hamma narsa fayl» g‘oyasining kuchi. Minor raqam (bu yerda 122) dinamik ajratiladi va har tizimda boshqacha bo‘lishi mumkin.</p>
+
+  <h3>Python’da «virtual drayver»</h3>
+  <p>Yadro kodini brauzerda ishga tushirib bo‘lmaydi, lekin drayver mantiqini modellashtira olamiz. Quyidagi klass — xotiradagi bufer ustidagi belgili qurilma: <code>write</code> ma’lumot qo‘shadi, <code>read</code> joriy pozitsiyadan o‘qiydi, <code>ioctl</code> maxsus buyruqlarni bajaradi. Ishga tushiring va kirish nuqtalari jadvaliga (dict) e’tibor bering.</p>
+  <div class="w-py" data-title="Virtual belgili qurilma" data-desc="Kodni o‘qing, ishga tushiring, so‘ng ioctl’ga «UPPER» buyrug‘ini qo‘shib ko‘ring.">
+  <script type="text/plain" class="kod">
+class EchoQurilma:
+    """Xotiradagi bufer ustidagi soddalashtirilgan belgili qurilma."""
+    def __init__(self):
+        self.bufer = ""
+        self.ochiq = 0
+
+    def open(self):
+        self.ochiq += 1
+        return {"pos": 0}            # har bir ochilish o‘z pozitsiyasiga ega
+
+    def write(self, f, matn):
+        self.bufer += matn
+        return len(matn)             # yozilgan baytlar soni
+
+    def read(self, f, n):
+        qism = self.bufer[f["pos"]:f["pos"] + n]
+        f["pos"] += len(qism)
+        return qism                  # bo‘sh satr = fayl oxiri (EOF)
+
+    def ioctl(self, f, buyruq):
+        if buyruq == "SIZE":
+            return len(self.bufer)
+        if buyruq == "CLEAR":
+            self.bufer = ""
+            return 0
+        return -22                   # -EINVAL: noma’lum buyruq
+
+dev = EchoQurilma()
+fops = {"open": dev.open, "read": dev.read, "write": dev.write, "ioctl": dev.ioctl}
+
+f = fops["open"]()
+print("yozildi:", fops["write"](f, "Andijon davlat universiteti"))
+print("o‘qildi:", repr(fops["read"](f, 7)))
+print("o‘qildi:", repr(fops["read"](f, 100)))
+print("o‘qildi:", repr(fops["read"](f, 5)), "<- EOF")
+print("SIZE  ->", fops["ioctl"](f, "SIZE"))
+print("BLINK ->", fops["ioctl"](f, "BLINK"))
+  </script></div>
+
+  <div class="boss">
+    <h3>Mini-topshiriq: drayver dispetcheri</h3>
+    <p>Qurilma drayveri modelini yozing. Birinchi qatorda buyruqlar soni <code>k</code>, keyin <code>k</code> ta qator. Buyruqlar: <code>write MATN</code> — buferga MATN qo‘shadi va <code>OK n</code> chiqaradi (n — qo‘shilgan belgilar soni); <code>read N</code> — joriy pozitsiyadan N ta belgini o‘qib chiqaradi (oxiriga yetgan bo‘lsa — <code>EOF</code>); <code>seek P</code> — pozitsiyani P ga o‘rnatadi va <code>OK</code>; <code>ioctl SIZE</code> — bufer uzunligi; <code>ioctl CLEAR</code> — buferni va pozitsiyani tozalaydi, <code>OK</code>; boshqa har qanday buyruq — <code>EINVAL</code>. <span class="xp">+40 XP</span></p>
+    <div class="w-py" data-title="Drayver dispetcheri" data-stdin="6\nwrite salom\nread 3\nread 10\nread 2\nioctl SIZE\nfoo">
+    <script type="text/plain" class="kod">
+k = int(input())
+bufer = ""
+pos = 0
+for _ in range(k):
+    satr = input()
+    buyruq, _, arg = satr.partition(" ")
+    # buyruqlarga ishlov bering
+    </script>
+    <script type="application/json" class="testlar">[{"in":"6\nwrite salom\nread 3\nread 10\nread 2\nioctl SIZE\nfoo","out":"OK 5\nsal\nom\nEOF\n5\nEINVAL","nom":"asosiy"},{"in":"7\nwrite abc\nwrite def\nseek 2\nread 3\nioctl CLEAR\nread 1\nioctl SIZE","out":"OK 3\nOK 3\nOK\ncde\nOK\nEOF\n0","nom":"seek va clear"},{"in":"3\nioctl BLINK\nread 1\nwrite Andijon","out":"EINVAL\nEOF\nOK 7","nom":"bo‘sh qurilma"}]</script>
+    <script type="text/plain" class="yechim">
+k = int(input())
+bufer = ""
+pos = 0
+for _ in range(k):
+    satr = input()
+    buyruq, _, arg = satr.partition(" ")
+    if buyruq == "write":
+        bufer += arg
+        print("OK", len(arg))
+    elif buyruq == "read":
+        qism = bufer[pos:pos + int(arg)]
+        if qism == "":
+            print("EOF")
+        else:
+            pos += len(qism)
+            print(qism)
+    elif buyruq == "seek":
+        pos = int(arg)
+        print("OK")
+    elif buyruq == "ioctl" and arg == "SIZE":
+        print(len(bufer))
+    elif buyruq == "ioctl" and arg == "CLEAR":
+        bufer = ""
+        pos = 0
+        print("OK")
+    else:
+        print("EINVAL")
+    </script></div>
+  </div>
+
+  <h3>Xatolarni boshqarish va quvvat</h3>
+  <p>Haqiqiy qurilmalar «injiq»: kabel chiqib ketadi, disk sektori o‘qilmaydi, Wi-Fi signal yo‘qoladi. Yaxshi drayver: (1) har bir buyruqqa <b>taym-aut</b> qo‘yadi; (2) vaqtinchalik xatoda bir necha marta <b>qayta uradi</b>; (3) qurilmani <b>reset</b> qilib tiklashga harakat qiladi; (4) OT’ga aniq <b>xato kodini</b> qaytaradi (Linux’da <code>-EIO</code>, <code>-ETIMEDOUT</code>, <code>-ENODEV</code>). Noutbukda esa drayver qurilmani ishlatilmayotganda kam quvvatli holatga o‘tkazadi: Windows’da D0 (to‘liq ishlaydi) dan D3 (o‘chirilgan) gacha holatlar bor.</p>
+  <div class="w-match" data-title="Hodisa → drayverning qaysi kirish nuqtasi chaqiriladi?"><script type="application/json">
+  [["Fleshka USB portga ulandi","probe() / AddDevice"],["Dastur cat /dev/salom bajardi","open() va read()"],["Ovoz balandligi tugmasi bosildi","ioctl()"],["Tarmoq kartasi paket qabul qildi","ISR (uzilishga ishlov beruvchi)"],["Noutbuk qopqog‘i yopildi","suspend() / IRP_MJ_POWER"],["Fleshka sug‘urib olindi","remove()"]]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Drayver va OT" data-sub="11.3-mavzu">
+  <h2>Qurilma drayverlarining operatsion tizim bilan ishlashi</h2>
+  <p class="lead-p">Endi butun hayot siklini ko‘ramiz: qurilma ulanishidan to sug‘urib olinguncha OT va drayver qanday «muloqot» qiladi, va dasturdagi oddiy <code>read()</code> qanday qilib drayvergacha yetib boradi.</p>
+
+  <h3>1. Qurilma va drayverning hayot sikli</h3>
+  <ol class="steps">
+    <li><div class="st-title">Aniqlash (enumeration)</div><p>Shina drayveri (USB xost, PCI) yangi qurilmani sezadi va uning deskriptorini o‘qiydi: VID, PID, sinf, quyi sinf.</p></li>
+    <li><div class="st-title">Identifikatorlar ro‘yxati</div><p>OT qurilma uchun ID’lar ro‘yxatini tuzadi — eng aniqdan eng umumiygacha: <code>USB\VID_0781&amp;PID_5567</code> → <code>USB\Class_08&amp;SubClass_06</code> → <code>USB\Class_08</code>.</p></li>
+    <li><div class="st-title">Drayverni tanlash</div><p>Windows INF fayllarni, Linux esa modullarning <code>alias</code> (modalias) satrlarini solishtiradi. <b>Eng aniq mos</b> kelgani tanlanadi (raqamli imzo, sana va versiya ham hisobga olinadi).</p></li>
+    <li><div class="st-title">Yuklash va ishga tushirish</div><p>Modul xotiraga yuklanadi, uning <code>probe</code>/<code>AddDevice</code> funksiyasi chaqiriladi: resurslar (IRQ, xotira, DMA) ajratiladi.</p></li>
+    <li><div class="st-title">Qurilmani e’lon qilish</div><p>Linux’da <code>udev</code> <code>/dev/sdb</code> kabi tugun yaratadi, Windows’da qurilma Qurilmalar dispetcherida paydo bo‘ladi va disk harfi beriladi.</p></li>
+    <li><div class="st-title">Xizmat ko‘rsatish</div><p>Dasturlar so‘rov yuboradi, drayver bajaradi, uzilishlarga ishlov beradi.</p></li>
+    <li><div class="st-title">Olib tashlash</div><p>Qurilma sug‘urilganda <code>remove</code> chaqiriladi; boshqa qurilma ishlatmasa, modul xotiradan chiqariladi.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — fleshka ulangandagi dmesg (namunaviy chiqish)</span></div><pre>[ 5321.104512] usb 1-2: new high-speed USB device number 7 using xhci_hcd
+[ 5321.253870] usb 1-2: New USB device found, idVendor=0781, idProduct=5567, bcdDevice= 1.00
+[ 5321.253877] usb 1-2: Product: Cruzer Blade
+[ 5321.253880] usb 1-2: Manufacturer: SanDisk
+[ 5321.255901] usb-storage 1-2:1.0: USB Mass Storage device detected
+[ 5321.256244] scsi host6: usb-storage 1-2:1.0
+[ 5322.278963] scsi 6:0:0:0: Direct-Access     SanDisk  Cruzer Blade     1.00 PQ: 0 ANSI: 6
+[ 5322.280117] sd 6:0:0:0: [sdb] 30031872 512-byte logical blocks: (15.4 GB/14.3 GiB)
+[ 5322.297402] sd 6:0:0:0: [sdb] Attached SCSI removable disk</pre></div>
+  <p>Har bir qatorda hayot siklining bir qadami ko‘rinadi: xost-kontroller drayveri (<code>xhci_hcd</code>) qurilmani aniqladi → VID/PID o‘qildi → <code>usb-storage</code> sinf drayveri moslandi → SCSI qatlami orqali disk drayveri (<code>sd</code>) <code>/dev/sdb</code> ni e’lon qildi.</p>
+
+  <h3>2. Drayverni tanlash qoidasi</h3>
+  <p>OT bir nechta mos drayver topsa, qaysi birini tanlaydi? Asosiy qoida — <b>qurilma ID’lari ro‘yxatida yuqoriroq (aniqroq) turgan ID’ga mos keladigani</b>. Buni Python’da modellashtiramiz.</p>
+  <div class="w-py" data-title="Eng mos drayverni tanlash" data-desc="Birinchi qatorda qurilma ID’lari (aniqdan umumiyga, | bilan ajratilgan), ikkinchi qatorda drayverlar soni n, keyin n qator «drayver_nomi mos_ID». Eng aniq ID’ga mos drayver nomini chiqaring; teng aniqlikda — ro‘yxatda birinchi kelgani. Hech biri mos kelmasa — «Kod 28: drayver topilmadi»." data-stdin="USB\VID_0781&amp;PID_5567|USB\Class_08&amp;SubClass_06|USB\Class_08\n3\nusbstor USB\Class_08&amp;SubClass_06\nsandisk_tool USB\VID_0781&amp;PID_5567\ngeneric USB\Class_08">
+  <script type="text/plain" class="kod">
+idlar = input().split("|")
+n = int(input())
+drayverlar = []
+for _ in range(n):
+    nom, mos = input().split()
+    drayverlar.append((nom, mos))
+# eng aniq mos drayverni toping
+  </script>
+  <script type="application/json" class="testlar">[{"in":"USB\\VID_0781&PID_5567|USB\\Class_08&SubClass_06|USB\\Class_08\n3\nusbstor USB\\Class_08&SubClass_06\nsandisk_tool USB\\VID_0781&PID_5567\ngeneric USB\\Class_08","out":"sandisk_tool","nom":"aniq VID/PID"},{"in":"USB\\VID_046D&PID_C31C|USB\\Class_03&SubClass_01|USB\\Class_03\n2\nmouhid USB\\Class_03&SubClass_02\nkbdhid USB\\Class_03\n","out":"kbdhid","nom":"faqat sinf"},{"in":"USB\\VID_055F&PID_0219|USB\\Class_FF\n2\nusbstor USB\\Class_08\nkbdhid USB\\Class_03","out":"Kod 28: drayver topilmadi","nom":"topilmadi"},{"in":"PCI\\VEN_8086&DEV_15F3|PCI\\CC_0200\n3\ne1000 PCI\\CC_0200\nigc PCI\\VEN_8086&DEV_15F3\nigc_old PCI\\VEN_8086&DEV_15F3","out":"igc","nom":"teng aniqlik"}]</script>
+  <script type="text/plain" class="yechim">
+idlar = input().split("|")
+n = int(input())
+drayverlar = []
+for _ in range(n):
+    nom, mos = input().split()
+    drayverlar.append((nom, mos))
+eng = None
+eng_daraja = len(idlar)
+for nom, mos in drayverlar:
+    if mos in idlar:
+        d = idlar.index(mos)
+        if d < eng_daraja:
+            eng, eng_daraja = nom, d
+print(eng if eng else "Kod 28: drayver topilmadi")
+  </script></div>
+
+  <h3>3. So‘rov yo‘li: dasturdan qurilmagacha</h3>
+  <p>Dastur fleshkadagi rasmni o‘qiyapti. Bitta <code>read</code> chaqiruvi qanday yo‘l bosishini qadamma-qadam kuzating. OT’ni tanlang va «Keyingi qadam»ni bosing.</p>
+  <div class="card" id="m11-path">
+    <style>
+      #m11-path .m11p-tabs{display:flex;gap:6px;margin-bottom:10px}
+      #m11-path .m11p-lay{display:flex;flex-direction:column;gap:5px}
+      #m11-path .m11p-lay div{padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-size:.9rem;transition:.2s;position:relative}
+      #m11-path .m11p-lay div.on{border-color:var(--accent);background:rgba(var(--accent-rgb),.2);transform:translateX(6px)}
+      #m11-path .m11p-lay div.up{border-color:var(--ok);background:rgba(52,211,153,.15)}
+      #m11-path .m11p-lay small{color:var(--muted);display:block}
+      #m11-path .m11p-msg{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2);min-height:44px;font-size:.92rem}
+      #m11-path .m11p-k{font-family:var(--f-mono);font-size:.85rem;color:var(--accent)}
+    </style>
+    <h4 style="margin-top:0">:ik-xarita: So‘rov yo‘li</h4>
+    <div class="m11p-tabs"><button class="btn sm primary" type="button" data-os="win">Windows</button><button class="btn sm" type="button" data-os="lin">Linux</button>
+      <button class="btn sm" type="button" style="margin-left:auto" data-x="next">:ik-oldinga: Keyingi qadam</button><button class="btn sm" type="button" data-x="reset">:ik-takror: Boshidan</button></div>
+    <div class="m11p-lay"></div>
+    <div class="m11p-msg">«Keyingi qadam»ni bosing.</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m11-path'); if(!w) return;
+    var P={win:{L:[['Dastur (foto ko‘ruvchi)','ReadFile(h, buf, 65536)'],['ntdll.dll → tizim chaqiruvi','NtReadFile, yadro rejimiga o‘tish'],['I/O menejer','IRP_MJ_READ paketi yaratiladi'],['Fayl tizimi drayveri','exfat.sys / ntfs.sys: fayl ofsetini disk bloklariga aylantiradi'],['Disk sinf drayveri','disk.sys: SCSI READ buyrug‘ini tayyorlaydi'],['Funksional drayver','usbstor.sys: buyruqni USB Bulk paketlariga o‘raydi'],['Shina drayveri','USB xost-kontroller drayveri: DMA bilan uzatish'],['Apparat','Fleshka kontrolleri NAND xotiradan o‘qiydi']],
+      M:['Dastur Windows API funksiyasini chaqirdi. Hozircha hammasi foydalanuvchi rejimida.','ntdll.dll tizim chaqiruvini bajaradi: protsessor yadro rejimiga o‘tadi.','I/O menejer so‘rovni IRP — standart «paket»ga joylaydi va qurilma stekining tepasiga yuboradi.','Fayl tizimi: «rasm.jpg ning 0-baytidan 64 KB» → «diskning 12 345 678-sektoridan 128 ta sektor». Kesh tekshiriladi — ma’lumot keshda bo‘lsa, yo‘l shu yerda tugaydi!','Disk drayveri umumiy disk buyrug‘ini (SCSI READ(10)) shakllantiradi.','usbstor.sys buyruqni USB «Bulk-Only Transport» formatiga o‘raydi.','USB xost drayveri ma’lumotni DMA orqali uzatishni boshlaydi. Protsessor bo‘shaydi — boshqa ishlar bilan band bo‘ladi.','Fleshka ma’lumotni yuboradi → DMA RAM’ga yozadi → uzilish → har bir drayver IRP’ni yuqoriga qaytaradi (IoCompleteRequest) → ReadFile qaytadi.']},
+      lin:{L:[['Dastur (eog / Python)','read(fd, buf, 65536)'],['glibc → syscall','read tizim chaqiruvi, yadro rejimi'],['VFS','umumiy fayl qatlami: file->f_op->read_iter'],['Fayl tizimi (exfat/vfat)','fayl ofseti → bloklar; sahifa keshi tekshiriladi'],['Blok qatlami','bio so‘rovi, I/O rejalashtiruvchi (mq-deadline)'],['SCSI + usb-storage','SCSI READ(10) → USB Bulk-Only Transport'],['xhci_hcd','USB xost-kontroller drayveri, DMA'],['Apparat','Fleshka kontrolleri']],
+      M:['Dastur oddiy read() chaqiradi — u qurilma turini bilmaydi.','glibc syscall buyrug‘ini bajaradi: protsessor yadro rejimiga o‘tadi.','VFS (Virtual File System) — barcha fayl tizimlari uchun umumiy qatlam. U fayl obyektidagi funksiyalar jadvali (f_op) orqali kerakli fayl tizimini chaqiradi.','Fayl tizimi kerakli bloklarni hisoblaydi. Ma’lumot sahifa keshida (page cache) bo‘lsa — diskka murojaat umuman bo‘lmaydi!','Blok qatlami so‘rovni bio tuzilmasiga joylaydi va I/O rejalashtiruvchi navbatiga qo‘yadi.','SCSI qatlami va usb-storage drayveri buyruqni USB formatiga o‘raydi.','xhci_hcd DMA uzatishni boshlaydi; jarayon kutish holatiga o‘tadi, protsessor boshqa jarayonga beriladi.','Ma’lumot keldi → uzilish → bio yakunlandi → jarayon uyg‘otildi → read() o‘qilgan baytlar sonini qaytardi.']}};
+    var os='win', k=-1, lay=w.querySelector('.m11p-lay'), msg=w.querySelector('.m11p-msg');
+    function draw(){ var d=P[os], n=d.L.length;
+      lay.innerHTML=d.L.map(function(x,i){ var c=''; if(k>=n){c='up';} else if(i===k)c='on'; else if(i<k)c='up'; return '<div class="'+c+'"><b>'+x[0]+'</b><small class="m11p-k">'+x[1]+'</small></div>'; }).join('');
+      msg.innerHTML = k<0?'«Keyingi qadam»ni bosing.':(k<n?'<b>'+(k+1)+'-qadam.</b> '+d.M[k]:'<b>Javob yuqoriga qaytdi.</b> Butun yo‘l bir necha mikrosekunddan millisekundlargacha davom etadi — bu vaqt asosan qurilmaning o‘ziga bog‘liq.');
+    }
+    w.querySelectorAll('[data-os]').forEach(function(b){ b.addEventListener('click',function(){ os=b.getAttribute('data-os'); k=-1; w.querySelectorAll('[data-os]').forEach(function(x){x.classList.toggle('primary',x===b);}); draw(); }); });
+    w.querySelector('[data-x=next]').addEventListener('click',function(){ if(k<P[os].L.length) k++; draw(); });
+    w.querySelector('[data-x=reset]').addEventListener('click',function(){ k=-1; draw(); });
+    draw();
+  })();
+  </script>
+
+  <h3>4. Drayver va tizim barqarorligi, xavfsizligi</h3>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">:ik-bosh-suyak: Yadro rejimi — katta mas’uliyat</h4><p style="margin:0">Yadro drayveridagi bitta xato (masalan, bo‘shatilgan xotiraga murojaat) butun tizimni to‘xtatadi: Windows’da BSOD (masalan, <code>DRIVER_IRQL_NOT_LESS_OR_EQUAL</code>), Linux’da kernel oops yoki panic. 2024-yil iyulida bitta xavfsizlik dasturining (CrowdStrike Falcon) nosoz kontent yangilanishi uning yadro rejimidagi drayverini qulatib, butun dunyo bo‘ylab millionlab Windows kompyuterlarini ko‘k ekranga tushirgani bunga yorqin misol.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-qalqon: Himoya choralari</h4><p style="margin:0"><b>Raqamli imzo</b>: 64-bitli Windows imzosiz yadro drayverini yuklamaydi. <b>Foydalanuvchi rejimi drayverlari</b> (UMDF): xato faqat drayver jarayonini to‘xtatadi. <b>Driver Verifier</b> (<code>verifier.exe</code>) drayverlarni stress-test qiladi. Linux’da Secure Boot yoqilgan bo‘lsa, imzosiz modullar yuklanmasligi mumkin.</p></div>
+  </div>
+  <div class="callout warn"><span class="ct">Xavfsizlik</span><p>Drayver yadro huquqi bilan ishlagani uchun hujumchilar uchun qimmatli nishon. «Zaif drayverni olib kelish» (BYOVD — Bring Your Own Vulnerable Driver) hujumida jinoyatchi qonuniy imzolangan, lekin zaifligi bor eski drayverni o‘rnatib, u orqali yadroga kiradi. Shuning uchun drayverlarni faqat rasmiy manbadan oling, eskilarini yangilang, keraksizlarini o‘chiring.</p></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd — driverquery (qisqartirilgan namunaviy chiqish)</span></div><pre>C:\&gt; driverquery /fo table | more
+Module Name  Display Name                 Driver Type   Link Date
+============ ============================ ============= ======================
+ACPI         Microsoft ACPI Driver        Kernel
+disk         Disk Driver                  Kernel
+kbdhid       Keyboard HID Driver          Kernel
+Ntfs         Ntfs                         File System
+usbstor      USB Mass Storage Driver      Kernel
+WUDFRd       Windows Driver Foundation -  Kernel</pre></div>
+  <p><code>driverquery /v</code> har bir drayverning holatini (Running/Stopped) va fayl yo‘lini, <code>driverquery /si</code> esa imzolanganligini ko‘rsatadi. <code>pnputil /enum-drivers</code> — DriverStore’dagi o‘rnatilgan paketlar ro‘yxati.</p>
+
+  <div class="w-order" data-title="Fleshka ulangandan /dev/sdb paydo bo‘lguncha" data-desc="Bosqichlarni to‘g‘ri tartibga keltiring."><script type="application/json">
+  ["Xost-kontroller drayveri yangi qurilmani aniqlaydi","Qurilma deskriptori o‘qiladi: VID, PID, sinf","Mos drayver alias/INF bo‘yicha izlanadi","usb-storage moduli yuklanadi va probe() chaqiriladi","Disk drayveri qurilmani blokli qurilma sifatida ro‘yxatdan o‘tkazadi","udev /dev/sdb tugunini yaratadi"]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar va noto‘g‘ri tasavvurlar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Noto‘g‘ri fikr yoki harakat</th><th>Aslida / to‘g‘risi</th></tr></thead><tbody>
+    <tr><td>«Drayver — bu qurilma bilan birga kelgan diskdagi dastur»</td><td>Drayver — yadro moduli. Ko‘p qurilmalar uchun u allaqachon OT ichida bor (sinf drayverlari).</td></tr>
+    <tr><td>«Driver pack» saytlaridan hammasini bir yo‘la o‘rnatish</td><td>Imzosiz yoki eski, zaif drayverlar va reklama dasturlari xavfi. Windows Update va ishlab chiqaruvchi sayti — to‘g‘ri manba.</td></tr>
+    <tr><td>«Eng yangi drayver har doim eng yaxshi»</td><td>Yangi versiya ba’zan yangi xato olib keladi. Shuning uchun Qurilmalar dispetcherida «Roll Back Driver» (oldingi versiyaga qaytish) bor.</td></tr>
+    <tr><td>«Ko‘k ekran — Windows’ning aybi»</td><td>BSOD sabablari ko‘pincha uchinchi tomon drayverlari yoki apparat nosozligi. Xato kodi va dump fayli (<code>C:\Windows\Minidump</code>) aybdor drayverni ko‘rsatadi.</td></tr>
+    <tr><td>Fleshkani «Xavfsiz chiqarish»siz sug‘urish</td><td>Kesh/buferdagi ma’lumot hali yozilmagan bo‘lishi mumkin; drayver va fayl tizimi «remove» jarayonini to‘g‘ri yakunlay olmaydi.</td></tr>
+    <tr><td>Linux’da qurilma ishlamasa «drayver yo‘q» deb darhol xulosa qilish</td><td>Avval <code>dmesg</code>, <code>lsusb</code>/<code>lspci -k</code> ni ko‘ring: qurilma aniqlanganmi, qaysi drayver biriktirilgan, xato bormi.</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="minut"><h4>// 1 DAQIQADA ESLAB QOLING</h4><ol>
+    <li>Drayver — qurilmani boshqaruvchi yadro (ba’zan foydalanuvchi rejimi) moduli.</li>
+    <li>Turlari: yadro/foydalanuvchi rejimi; sinf/ishlab chiqaruvchi; shina/funksional/filtr; haqiqiy/virtual.</li>
+    <li>Kirish nuqtalari: init/probe, open, read, write, ioctl, ISR, suspend/resume, remove.</li>
+    <li>PnP: aniqlash → ID’lar → eng aniq mos drayver → yuklash → probe → /dev yoki Device Manager.</li>
+    <li>So‘rov yo‘li: dastur → tizim chaqiruvi → I/O menejer/VFS → fayl tizimi → drayverlar steki → apparat; javob uzilish orqali qaytadi.</li>
+    <li>Yadro drayveri xatosi = butun tizim xatosi; imzo, UMDF, Driver Verifier himoya qiladi.</li>
+  </ol></div>
+  <div class="hayot">
+    <div><span class="e">:ik-oyin:</span><b>Geymerlar</b>Yangi o‘yin chiqqanda NVIDIA/AMD «Game Ready» drayverlari chiqaradi — drayver ichida o‘yin uchun maxsus optimizatsiyalar bor.</div>
+    <div><span class="e">:ik-telefon:</span><b>Android</b>Telefon kamerasi, sensorlari va modemi uchun drayverlar Linux yadrosi ichida; shu sababli eski telefonlarga yangi Android chiqarish qiyin — drayverlar yangi yadroga moslashtirilmagan.</div>
+    <div><span class="e">:ik-hujjat:</span><b>Dekanat printeri</b>Printer «ishlamayapti» shikoyatining katta qismi — noto‘g‘ri yoki eski drayver; to‘g‘ri modelni ishlab chiqaruvchi saytidan o‘rnatish ko‘pincha muammoni hal qiladi.</div>
+  </div>
+  <div class="w-tf" data-title="To‘g‘rimi yoki noto‘g‘rimi?"><script type="application/json">
+  [{"s":"Linux’da <code>cat /dev/salom</code> buyrug‘i drayverning read kirish nuqtasini chaqiradi.","a":true,"e":"cat open/read chaqiradi, VFS esa file_operations orqali drayverga yo‘naltiradi."},
+   {"s":"PnP bir nechta mos drayver topsa, alifbo bo‘yicha birinchisini tanlaydi.","a":false,"e":"Eng aniq ID’ga mos (VID/PID → sinf) drayver tanlanadi; imzo va versiya ham hisobga olinadi."},
+   {"s":"Windows’da IRP drayverlar steki bo‘ylab yuqoridan pastga uzatiladi.","a":true,"e":"Filtr → funksional → shina; yakunlanganda javob yuqoriga qaytadi."},
+   {"s":"Ma’lumot sahifa keshida bo‘lsa ham read() har doim qurilmagacha boradi.","a":false,"e":"Kesh «urilsa», so‘rov fayl tizimi darajasida yakunlanadi — drayver chaqirilmaydi."},
+   {"s":"<code>ioctl</code> read/write’ga sig‘maydigan maxsus boshqaruv buyruqlari uchun ishlatiladi.","a":true,"e":"Masalan, disk geometriyasini so‘rash yoki terminal rejimini o‘zgartirish."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Yakuniy test" data-sub="Nazorat">
+  <h2>Yakuniy test</h2>
+  <div class="w-quiz" data-title="11-ma’ruza bo‘yicha yakuniy test"><script type="application/json">
+  [{"q":"Qurilma drayveri nima?","o":["Aniq qurilmani boshqaruvchi va OT’ga standart interfeys beruvchi dasturiy modul","Qurilmaning tashqi korpusi","BIOS sozlamasi","Foydalanuvchi interfeysi"],"a":0,"e":"Drayver OT so‘rovlarini qurilma buyruqlariga aylantiradi."},
+   {"q":"Qaysi qurilma odatda OT ichidagi sinf drayveri bilan ishlaydi?","o":["USB klaviatura (HID)","Professional skaner","Diskret videokarta","Maxsus o‘lchov asbobi"],"a":0,"e":"HID — standart sinf, kbdhid/usbhid drayverlari bor."},
+   {"q":"Linux’da qurilma ulanganda drayverning qaysi funksiyasi chaqiriladi?","o":["probe()","main()","printf()","exit()"],"a":0,"e":"probe() qurilmani ishga tushiradi va resurslarni ajratadi."},
+   {"q":"Windows’da I/O so‘rovini tashuvchi tuzilma qanday ataladi?","o":["IRP (I/O Request Packet)","PCB","FAT","MBR"],"a":0,"e":"I/O menejer IRP yaratib, drayverlar stekiga yuboradi."},
+   {"q":"Filtr drayverining vazifasi nima?","o":["Boshqa drayver so‘rovlarini kuzatish yoki o‘zgartirish","Qurilmani quvvat bilan ta’minlash","Faqat ekranni yangilash","BIOS’ni yangilash"],"a":0,"e":"Antivirus, shifrlash dasturlari filtr drayverlardan foydalanadi."},
+   {"q":"PnP qaysi ma’lumot asosida drayver tanlaydi?","o":["Qurilma ID’lari (VID/PID, sinf) va INF/alias mosligi","Qurilma rangi","Foydalanuvchi ismi","Fayl kengaytmasi"],"a":0,"e":"Eng aniq mos ID’dagi drayver tanlanadi."},
+   {"q":"Linux’da yuklangan yadro modullarini ko‘rsatuvchi buyruq?","o":["lsmod","ls","top","mount"],"a":0,"e":"lsmod; batafsil ma’lumot — modinfo."},
+   {"q":"Nega 64-bitli Windows imzosiz yadro drayverlarini yuklamaydi?","o":["Yadro huquqidagi zararli yoki o‘zgartirilgan kodni to‘sish uchun","Tezlikni oshirish uchun","Disk joyini tejash uchun","Litsenziya narxi uchun"],"a":0,"e":"Imzo muallifni va butunlikni tasdiqlaydi."},
+   {"q":"Ma’lumot sahifa keshida bo‘lsa, read() so‘rovi qayerda yakunlanadi?","o":["Fayl tizimi/kesh darajasida, qurilmaga bormaydi","Har doim qurilmada","BIOS’da","Tarmoqda"],"a":0,"e":"Kesh disk murojaatini butunlay chetlab o‘tadi."},
+   {"q":"Foydalanuvchi rejimidagi drayverning asosiy afzalligi?","o":["Xatosi butun tizimni yiqitmaydi","Har doim tezroq ishlaydi","Imzo talab qilinmaydi","Uzilishlarni o‘zi qabul qiladi"],"a":0,"e":"U alohida jarayonda, cheklangan huquqlar bilan ishlaydi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Qurilma drayveri nima va u nima uchun alohida modul sifatida yoziladi?</summary><p>Aniq qurilmani boshqaruvchi dasturiy modul. Alohida modul bo‘lgani uchun yadroni qayta yig‘masdan yangi qurilmalarni qo‘llab-quvvatlash, kerak bo‘lmaganda xotirani tejash mumkin.</p></details>
+    <details class="qa"><summary>Yadro va foydalanuvchi rejimidagi drayverlar qanday farqlanadi?</summary><p>Yadro drayveri to‘liq huquq bilan ishlaydi, tez, lekin xatosi butun tizimni yiqitadi. Foydalanuvchi rejimidagisi cheklangan huquqli alohida jarayonda — xavfsizroq, lekin biroz sekinroq.</p></details>
+    <details class="qa"><summary>Sinf drayveri nima? Misollar keltiring.</summary><p>Butun qurilmalar sinfi uchun umumiy drayver: USB Mass Storage (usbstor), HID (klaviatura, sichqoncha), UVC (veb-kamera), audio sinf.</p></details>
+    <details class="qa"><summary>Windows drayverlar stekidagi shina, funksional va filtr drayverlarining vazifalari qanday?</summary><p>Shina drayveri qurilmani aniqlaydi va shina orqali aloqa qiladi; funksional drayver qurilmaning asosiy ishini bajaradi; filtr drayveri so‘rovlarni kuzatadi yoki o‘zgartiradi.</p></details>
+    <details class="qa"><summary>Drayverning asosiy kirish nuqtalarini sanang.</summary><p>init/DriverEntry, probe/AddDevice, open, release, read, write, ioctl, ISR, suspend/resume (quvvat), remove/Unload.</p></details>
+    <details class="qa"><summary>Plug and Play jarayonini bosqichma-bosqich tushuntiring.</summary><p>Aniqlash → deskriptor (VID/PID, sinf) → ID’lar ro‘yxati → eng aniq mos drayverni tanlash → yuklash → probe → qurilmani e’lon qilish (/dev, Device Manager).</p></details>
+    <details class="qa"><summary>Dasturdagi read() qanday yo‘l bilan qurilmagacha yetadi?</summary><p>Tizim chaqiruvi → I/O menejer (IRP) yoki VFS → fayl tizimi (kesh) → blok/disk drayveri → funksional drayver → shina drayveri → apparat; javob uzilish orqali qaytadi.</p></details>
+    <details class="qa"><summary>ioctl nima uchun kerak?</summary><p>O‘qish/yozishga to‘g‘ri kelmaydigan maxsus buyruqlar uchun: sozlash, holatni so‘rash, rejimni o‘zgartirish.</p></details>
+    <details class="qa"><summary>Drayver xatolari tizimga qanday ta’sir qiladi va qanday himoya choralari bor?</summary><p>Yadro drayveri xatosi BSOD/kernel panic’ga olib keladi. Himoya: raqamli imzo, UMDF, Driver Verifier, Secure Boot, faqat rasmiy manbalardan o‘rnatish, «Roll Back».</p></details>
+    <details class="qa"><summary>Windows va Linux’da drayverlarni ko‘rish uchun qaysi vositalar bor?</summary><p>Windows: devmgmt.msc, driverquery, pnputil, msinfo32. Linux: lsmod, modinfo, lspci -k, lsusb, dmesg, udevadm.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Tizim chaqiriqlari (System calls)»</b> (6 soat). Drayverlar bilan bog‘lanish nuqtai nazaridan o‘rganing: dastur qurilmaga faqat tizim chaqiriqlari (open, read, write, ioctl, close) orqali murojaat qiladi.</p>
+  <ol class="num-list">
+    <li>O‘z kompyuteringizda <code>driverquery /v</code> (Windows) yoki <code>lsmod</code> + <code>lspci -k</code> (Linux) natijasidan 10 ta drayver tanlab jadval tuzing: nomi, vazifasi, turi (yadro/foydalanuvchi, sinf/ishlab chiqaruvchi).</li>
+    <li>Variantingizdagi qurilma uchun dasturdan qurilmagacha so‘rov yo‘lini sxemada chizing va har bir qatlamda qaysi tizim chaqiruvi yoki drayver funksiyasi ishlashini yozing.</li>
+    <li>Ma’ruzadagi «virtual drayver» modelini kengaytiring: <code>ioctl UPPER</code> (buferni katta harflarga o‘tkazish) va <code>ioctl STAT</code> (necha marta read/write chaqirilgani) buyruqlarini qo‘shing.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["USB fleshka: ulanishdan fayl o‘qishgacha (dmesg/Event Viewer qaydlari bilan).",
+   "USB klaviatura: HID sinf drayveri va tugma bosilishidan dasturgacha yo‘l.",
+   "Wi-Fi adapter: drayver, firmware va tarmoq steki o‘rtasidagi bog‘liqlik.",
+   "Printer: spuler, printer drayveri va port monitori (Windows chop etish arxitekturasi).",
+   "Veb-kamera: UVC sinf drayveri, video kadrlar buferi va ilova (Zoom/Telegram).",
+   "NVMe SSD: nvme drayveri, navbatlar, read() yo‘li.",
+   "Ovoz kartasi: ALSA (Linux) yoki WASAPI (Windows) va audio drayver.",
+   "Videokarta: foydalanuvchi va yadro qismlari (masalan, DirectX/Vulkan → drayver → GPU).",
+   "Bluetooth quloqchin: Bluetooth stek, profil (A2DP) va drayver.",
+   "Virtual tarmoq adapteri (VPN/VirtualBox): apparatsiz drayver qanday ishlaydi.",
+   "Sensorli ekran (noutbuk/planshet): HID-over-I2C va uzilishlar.",
+   "Smartfon kamerasi (Android): Linux yadrosidagi drayver va HAL qatlami."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Drayverlar jadvali to‘liq, to‘g‘ri tasniflangan</td><td>1</td></tr>
+    <tr><td>So‘rov yo‘li sxemasi to‘g‘ri, tizim chaqiriqlari ko‘rsatilgan</td><td>2</td></tr>
+    <tr><td>Python modeli kengaytirilgan va ishlaydi</td><td>1</td></tr>
+    <tr><td>Xavfsizlik va barqarorlik bo‘yicha xulosa yozilgan</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Drayver</b>Qurilmani boshqaruvchi yuklanadigan modul — OT va apparat o‘rtasidagi tarjimon.</div>
+    <div><b>Turlari</b>Yadro/foydalanuvchi rejimi, sinf/ishlab chiqaruvchi, shina/funksional/filtr, haqiqiy/virtual.</div>
+    <div><b>Kirish nuqtalari</b>probe, open, read, write, ioctl, ISR, suspend/resume, remove.</div>
+    <div><b>Plug and Play</b>VID/PID va sinf ID’lari bo‘yicha eng aniq mos drayver tanlanadi.</div>
+    <div><b>So‘rov yo‘li</b>Tizim chaqiruvi → I/O menejer/VFS → fayl tizimi → drayverlar steki → apparat.</div>
+    <div><b>Hamma narsa fayl</b>cat /dev/salom — oddiy read(), lekin ichida drayver funksiyasi.</div>
+    <div><b>Barqarorlik</b>Yadro drayveri xatosi butun tizimni to‘xtatadi.</div>
+    <div><b>Xavfsizlik</b>Imzo, rasmiy manba, yangilanish va keraksizlarini o‘chirish.</div>
+  </div>
+</section>

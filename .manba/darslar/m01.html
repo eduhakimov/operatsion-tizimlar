@@ -1,0 +1,433 @@
+<!--meta
+{
+  "lead": "Telefoningizda o‘nlab ilova ochiq: Telegram xabar qabul qilyapti, Spotify musiqa chalyapti, kamera rasmni saqlayapti, Click to‘lovni tekshiryapti. Ularning hammasi bitta protsessor, bitta xotira va bitta diskni bo‘lishib ishlaydi — va hech qaysisi boshqasining ishiga xalaqit bermaydi. Bu tartibni kim ta’minlaydi? <b>Operatsion tizim</b> — kompyuter «shahri»ning meri. Bu darsda OT nima ekanini, qanday paydo bo‘lganini va qanday vazifalarni bajarishini o‘rganasiz.",
+  "goals": [
+    "operatsion tizimga ta’rif bera olasiz va uni ikki nuqtai nazardan — «kengaytirilgan mashina» va «resurslar boshqaruvchisi» sifatida tushuntira olasiz",
+    "kompyuter tizimining qatlamlarini (apparat, yadro, tizim dasturlari, ilovalar, foydalanuvchi) farqlay olasiz",
+    "yadro (kernel), qobiq (shell) va utilitalar orasidagi farqni misollar bilan ko‘rsata olasiz",
+    "OT rivojlanishining asosiy bosqichlarini va har bir bosqich qanday muammoni hal qilganini ayta olasiz",
+    "OTning asosiy vazifalarini sanab, har biriga hayotiy misol keltira olasiz",
+    "oddiy resurs taqsimlash va navbat modellarini Python’da yoza olasiz"
+  ],
+  "z": "Kompyuter shahrining meri",
+  "pyto": "Bu fanda biz kompyuterni <b>shahar</b> deb tasavvur qilamiz: jarayonlar — mashinalar, protsessor — chorraha, xotira — avtoturargoh, disk — ombor, OT esa — shahar hokimiyati. Har yangi tushunchani shu shaharda «qayerda turishini» topishga harakat qiling."
+}
+-->
+<div class="hook"><b class="q">Agar kompyuterda operatsion tizim bo‘lmasa, nima bo‘lardi?</b><p>Tasavvur qiling: Andijonda svetofor ham, yo‘l belgisi ham, YPX ham yo‘q. Har bir haydovchi chorrahaga xohlagan paytda kiradi, xohlagan joyda to‘xtaydi. Bir soat ichida shahar tirbandlikka, avariyaga va janjalga to‘ladi. Kompyuterda ham shunday: Chrome, Telegram, o‘yin va antivirus bir vaqtda protsessor, xotira va diskka «yopishsa», hech narsa ishlamaydi. Ularni navbatga qo‘yadigan, joy ajratadigan va bir-biridan himoya qiladigan «hokimiyat» kerak. Bu hokimiyat — <b>operatsion tizim</b>.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <p class="lead-p">Avval atamaning ma’nosini o‘zingiz eslab ko‘ring, keyin kartani bosib tekshiring.</p>
+  <div class="w-flip" data-title="10 ta asosiy atama"><script type="application/json">
+  [
+   {"t":"Operatsion tizim (operating system, OT)","d":"Kompyuter apparat resurslarini boshqaradigan va foydalanuvchi hamda dasturlarga ular bilan qulay ishlash imkonini beradigan dasturlar majmuasi."},
+   {"t":"Apparat ta’minoti (hardware)","d":"Kompyuterning fizik qismlari: protsessor (CPU), operativ xotira (RAM), disk, video karta, tarmoq kartasi, klaviatura va h.k."},
+   {"t":"Resurs (resource)","d":"Dasturlar ishlashi uchun kerak bo‘ladigan va cheklangan narsa: protsessor vaqti, xotira, disk maydoni, printer, tarmoq kanali."},
+   {"t":"Yadro (kernel)","d":"OTning eng muhim, doimo xotirada turadigan qismi. Protsessor, xotira va qurilmalarni bevosita boshqaradi; imtiyozli (kernel) rejimda ishlaydi."},
+   {"t":"Qobiq (shell)","d":"Foydalanuvchi bilan yadro o‘rtasidagi interfeys: buyruqlar satri (cmd, PowerShell, bash) yoki grafik qobiq (Windows Explorer, GNOME)."},
+   {"t":"Tizim chaqiruvi (system call)","d":"Dastur OT yadrosidan xizmat so‘rashining rasmiy yo‘li: faylni ochish, xotira so‘rash, jarayon yaratish. Masalan, Linux’da <code>open()</code>, <code>fork()</code>."},
+   {"t":"Abstraksiya","d":"Murakkab tafsilotni yashirib, sodda tushuncha berish. OT diskdagi sektorlarni yashirib, sizga «fayl» va «papka»ni beradi."},
+   {"t":"Jarayon (process)","d":"Bajarilayotgan dastur: kod + ma’lumotlar + holat (registrlar, ochiq fayllar). Bitta dasturdan bir nechta jarayon ishga tushishi mumkin."},
+   {"t":"Drayver (device driver)","d":"OTga aniq bir qurilma (printer, video karta, Wi-Fi adapter) bilan «gaplashish»ni o‘rgatuvchi maxsus dastur."},
+   {"t":"Multidasturlash (multiprogramming)","d":"Xotirada bir vaqtda bir nechta dasturni saqlab, biri kutayotganda protsessorni boshqasiga berish usuli. Zamonaviy OTlarning asosi."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="OT tushunchasi" data-sub="1.1-mavzu">
+  <h2>Operatsion tizim haqida tushuncha</h2>
+  <p class="lead-p">Kompyuter — bu temir. U faqat juda sodda buyruqlarni tushunadi: «registrga son yoz», «xotiraning 0x7FFE manzilidan o‘qi», «disk kontrolleriga shu baytlarni yubor». Siz esa «rasmni Telegram’ga jo‘nat» deysiz. Bu ikki dunyo o‘rtasidagi ulkan bo‘shliqni to‘ldiradigan dastur — operatsion tizim.</p>
+
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Operatsion tizim (OT)</strong> — kompyuterning apparat va dasturiy resurslarini boshqaradigan, dasturlarning bajarilishini tashkil etadigan hamda foydalanuvchi, amaliy dasturlar va apparat ta’minoti o‘rtasida vositachi (interfeys) vazifasini bajaradigan tizim dasturlari majmuasi.</p></div>
+
+  <h3>Ikki nuqtai nazar: OT nima ish qiladi?</h3>
+  <p>Klassik darsliklarda (Tanenbaum, Silberschatz) OTga ikki tomondan qaraladi. Ikkalasi ham to‘g‘ri — ular bir tanganing ikki tomoni.</p>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-kubik: 1. Kengaytirilgan (virtual) mashina</h4><p style="margin:0">«Yuqoridan» qarash: OT apparatning xunuk tafsilotlarini yashirib, dasturchiga <b>chiroyli abstraksiyalar</b> beradi. Disk sektorlari o‘rniga — <b>fayl</b>, fizik xotira manzillari o‘rniga — <b>har bir dasturga alohida manzil maydoni</b>, protsessor o‘rniga — <b>jarayon</b>. Dasturchi «faylni och» deydi, qaysi disk, qaysi sektor — uning tashvishi emas.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-tarozi: 2. Resurslar boshqaruvchisi</h4><p style="margin:0">«Pastdan» qarash: OT cheklangan resurslarni (CPU vaqti, xotira, disk, printer, tarmoq) raqobatlashayotgan dasturlar orasida <b>adolatli va samarali taqsimlaydi</b>, kim qancha ishlatganini hisobga oladi va ziddiyatlarni hal qiladi. Ikki dastur bir vaqtda printerga yozsa — OT ularni navbatga qo‘yadi.</p></div>
+  </div>
+
+  <h3>Kompyuter tizimining qatlamlari</h3>
+  <p>Kompyuter tizimini qavatli bino deb tasavvur qiling. Har bir qavat faqat qo‘shni qavat bilan «gaplashadi». OT apparatning ustida, ilovalarning ostida turadi.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 680 300" role="img" aria-label="Kompyuter tizimining qatlamlari">
+      <g font-family="Nunito Sans, sans-serif" font-size="14" text-anchor="middle">
+        <rect x="40" y="10" width="600" height="44" rx="10" fill="#60A5FA" fill-opacity=".18" stroke="#60A5FA"/>
+        <text x="340" y="38" fill="currentColor">Foydalanuvchi (talaba, dasturchi, administrator)</text>
+        <rect x="40" y="64" width="600" height="44" rx="10" fill="#34D399" fill-opacity=".18" stroke="#34D399"/>
+        <text x="340" y="92" fill="currentColor">Amaliy dasturlar: Chrome, Telegram, Word, PUBG, Python</text>
+        <rect x="40" y="118" width="600" height="44" rx="10" fill="#A78BFA" fill-opacity=".18" stroke="#A78BFA"/>
+        <text x="340" y="146" fill="currentColor">Tizim dasturlari: qobiq (cmd, bash, Explorer), kompilyatorlar, utilitalar</text>
+        <rect x="40" y="172" width="600" height="58" rx="10" fill="#FB923C" fill-opacity=".22" stroke="#FB923C" stroke-width="2"/>
+        <text x="340" y="196" fill="currentColor" font-weight="700">Operatsion tizim yadrosi (kernel)</text>
+        <text x="340" y="218" fill="currentColor" font-size="12">jarayonlar · xotira · fayl tizimi · drayverlar · xavfsizlik · tarmoq</text>
+        <rect x="40" y="240" width="600" height="48" rx="10" fill="#94A3B8" fill-opacity=".22" stroke="#94A3B8"/>
+        <text x="340" y="270" fill="currentColor">Apparat: CPU · RAM · SSD/HDD · GPU · tarmoq kartasi · klaviatura · ekran</text>
+        <text x="660" y="205" fill="#FB923C" font-size="12" text-anchor="start" transform="rotate(90 660 205)">kernel rejimi</text>
+      </g>
+    </svg>
+    <figcaption><b>1.1-rasm.</b> Kompyuter tizimining qatlamlari. Yadro apparat bilan bevosita ishlaydigan yagona qatlam.</figcaption>
+  </figure>
+
+  <h3>OT nimalardan tashkil topgan?</h3>
+  <div class="table-wrap"><div class="cap">1.1-jadval. OTning uch asosiy tarkibiy qismi</div>
+  <table><thead><tr><th>Qism</th><th>Vazifasi</th><th>Windows’da</th><th>Linux’da</th></tr></thead><tbody>
+    <tr><td><b>Yadro (kernel)</b></td><td>Protsessor, xotira, qurilmalarni bevosita boshqaradi; imtiyozli rejimda ishlaydi</td><td><code>ntoskrnl.exe</code> + HAL</td><td>Linux yadrosi (<code>vmlinuz</code>)</td></tr>
+    <tr><td><b>Qobiq (shell)</b></td><td>Foydalanuvchi buyruqlarini qabul qilib, yadroga yetkazadi</td><td>Explorer (GUI), cmd, PowerShell</td><td>bash, zsh (CLI); GNOME, KDE (GUI)</td></tr>
+    <tr><td><b>Utilitalar va xizmatlar</b></td><td>Tizimni sozlash va kuzatish uchun yordamchi dasturlar</td><td>Task Manager, Disk Management, services</td><td><code>ls</code>, <code>ps</code>, <code>top</code>, <code>systemd</code></td></tr>
+  </tbody></table></div>
+
+  <div class="callout info"><span class="ct">Ikki rejim: user va kernel</span><p>Zamonaviy protsessorlarda kamida ikki ish rejimi bor. <b>Foydalanuvchi rejimi (user mode)</b>da ilovalar ishlaydi: ular qurilmalarga bevosita murojaat qila olmaydi. <b>Yadro rejimi (kernel mode)</b>da esa OT yadrosi har qanday buyruqni bajara oladi. Ilova diskdan o‘qimoqchi bo‘lsa, <b>tizim chaqiruvi</b> orqali yadrodan «iltimos qiladi». Bu xuddi fuqaro omborga o‘zi kirmay, hokimiyatga ariza yozishiga o‘xshaydi.</p></div>
+
+  <h3>Laboratoriya: «Faylni saqlash» ortida nima yashiringan?</h3>
+  <p>Word’da <b>Ctrl + S</b> bosdingiz. Ilova uchun bu bitta qator kod. Lekin OT ichida o‘nlab qadam bajariladi. Pastdagi tugmalarni bosib, qatlamlar bo‘ylab «pastga tushing».</p>
+  <div class="card" id="m01-abs">
+    <style>
+      #m01-abs .m01-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+      #m01-abs .m01-lay{display:grid;gap:8px;margin-top:10px}
+      #m01-abs .m01-l{border:1px solid var(--line-2);border-radius:12px;padding:10px 12px;background:var(--surface-2);opacity:.35;transition:opacity .3s,transform .3s}
+      #m01-abs .m01-l.on{opacity:1;transform:translateX(4px);border-color:var(--accent)}
+      #m01-abs .m01-l b{display:block;font-family:var(--f-display);margin-bottom:2px}
+      #m01-abs .m01-l code{white-space:normal}
+      #m01-abs .m01-cnt{font:700 .95rem var(--f-mono);color:var(--accent)}
+    </style>
+    <h4 style="margin-top:0">:ik-saqlash: Ctrl + S — qatlamlar bo‘ylab sayohat</h4>
+    <div class="m01-row"><button class="btn sm primary m01-nx" type="button">:ik-strelka: Keyingi qatlamga tushish</button><button class="btn sm m01-all" type="button">Hammasini ko‘rsatish</button><button class="btn sm m01-rs" type="button">:ik-takror: Qaytadan</button><span class="m01-cnt"></span></div>
+    <div class="m01-lay"></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m01-abs'); if(!w) return;
+    var L=[
+      ['Foydalanuvchi','Ctrl + S tugmasini bosdi. Uning uchun bu — «saqlash», tamom.'],
+      ['Ilova (Word)','Hujjatni baytlarga aylantiradi va bitta so‘rov yuboradi: <code>WriteFile(fayl, bufer, 48 KB)</code>. Disk qayerda, qanday ishlaydi — Word bilmaydi.'],
+      ['Tizim chaqiruvi','Protsessor user rejimidan kernel rejimiga o‘tadi. Endi boshqaruv OT yadrosida.'],
+      ['Xavfsizlik tekshiruvi','Yadro tekshiradi: bu foydalanuvchining <code>Hujjatlar</code> papkasiga yozish huquqi bormi? Yo‘q bo‘lsa — «Access denied».'],
+      ['Fayl tizimi (NTFS)','«kurs_ishi.docx» nomini katalogdan topadi, diskda bo‘sh klasterlarni qidiradi, fayl yozuviga yangi hajm va o‘zgartirilgan vaqtni yozadi.'],
+      ['Kesh va bufer','Ma’lumot avval RAM’dagi keshga yoziladi — shuning uchun saqlash bir zumda tugagandek tuyuladi. Diskka biroz keyinroq yoziladi.'],
+      ['Drayver (NVMe)','Yadro so‘rovini SSD kontrolleri tushunadigan buyruqqa aylantiradi: «shu blok manzillariga shu baytlarni yoz».'],
+      ['Apparat','SSD kontrolleri flesh-xotira yacheykalariga zaryad yozadi va ish tugaganini <b>uzilish (interrupt)</b> bilan bildiradi. Yadro Word’ga «tayyor» deydi.']
+    ];
+    var box=w.querySelector('.m01-lay'), cnt=w.querySelector('.m01-cnt'), k=0, els=[];
+    L.forEach(function(x,i){var d=document.createElement('div');d.className='m01-l';d.innerHTML='<b>'+(i+1)+'. '+x[0]+'</b>'+x[1];box.appendChild(d);els.push(d);});
+    function upd(){els.forEach(function(e,i){e.className='m01-l'+(i<k?' on':'');});cnt.textContent=k+' / '+L.length+(k===L.length?' — Ilova bitta qator yozdi, OT esa 7 qatlamdan o‘tkazdi!':'');}
+    w.querySelector('.m01-nx').addEventListener('click',function(){if(k<L.length)k++;upd();});
+    w.querySelector('.m01-all').addEventListener('click',function(){k=L.length;upd();});
+    w.querySelector('.m01-rs').addEventListener('click',function(){k=0;upd();});
+    upd();
+  })();
+  </script>
+  <p>Ko‘rdingizmi: Word’ni yozgan dasturchi SSD qanday ishlashini bilmasa ham bo‘ladi. Ertaga diskni HDD’ga almashtirsangiz ham Word o‘zgarmaydi — faqat drayver boshqa. Bu <b>abstraksiya</b>ning kuchi.</p>
+
+  <h3>OT turlari: siz har kuni qaysilaridan foydalanasiz?</h3>
+  <div class="table-wrap"><div class="cap">1.2-jadval. Qurilma turiga ko‘ra keng tarqalgan OTlar</div>
+  <table><thead><tr><th>Qurilma</th><th>OT misollari</th><th>Hayotdan</th></tr></thead><tbody>
+    <tr><td>Shaxsiy kompyuter, noutbuk</td><td>Windows 11, macOS, Ubuntu, Linux Mint</td><td>Universitet kompyuter xonasi, uydagi noutbuk</td></tr>
+    <tr><td>Smartfon, planshet</td><td>Android, iOS / iPadOS</td><td>Telegram, Click, Uzum ilovalari shu OTlarda ishlaydi</td></tr>
+    <tr><td>Server</td><td>Linux (Ubuntu Server, Debian, RHEL), Windows Server</td><td>my.gov.uz, HEMIS, bank tizimlari serverlari</td></tr>
+    <tr><td>O‘rnatilgan tizim (embedded)</td><td>FreeRTOS, Zephyr, Embedded Linux</td><td>Aqlli soat, kir yuvish mashinasi, bankomat, avtomobil bloklari</td></tr>
+  </tbody></table></div>
+
+  <div class="w-tf" data-title="Tez tekshiruv: 1.1-mavzu"><script type="application/json">
+  [{"s":"OT — bu faqat ekrandagi oynalar va ish stoli.","a":false,"e":"Ekrandagi grafik interfeys faqat qobiq. OTning asosiy qismi — yadro — ko‘rinmaydi: u protsessor, xotira va qurilmalarni boshqaradi."},
+   {"s":"Oddiy ilova qurilmaga bevosita emas, tizim chaqiruvi orqali murojaat qiladi.","a":true,"e":"Ilovalar user rejimida ishlaydi; qurilma bilan ishlash uchun yadrodan xizmat so‘raydi."},
+   {"s":"Diskni HDD’dan SSD’ga almashtirsangiz, Word’ni qayta yozish kerak bo‘ladi.","a":false,"e":"Yo‘q, chunki farqni drayver va OT yashiradi — bu abstraksiya."},
+   {"s":"Android — Linux yadrosiga asoslangan mobil OT.","a":true,"e":"Android Linux yadrosini ishlatadi, ustiga o‘z tizim kutubxonalari va ilova muhitini qo‘shadi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Rivojlanish tarixi" data-sub="1.2-mavzu">
+  <h2>Operatsion tizimlarning rivojlanish tarixi</h2>
+  <p class="lead-p">OT tarixi — bu «qimmat protsessor bekor turmasin» degan bitta g‘oyaning 80 yillik hikoyasi. Har bir yangi bosqich oldingi bosqichning eng og‘riqli muammosini hal qilgan. Bu yerda qisqa xarita beramiz, keyingi (2-) ma’ruzada har bir bosqichni chuqur o‘rganamiz.</p>
+
+  <div class="table-wrap"><div class="cap">1.3-jadval. OT avlodlari (A. Tanenbaum tasnifi bo‘yicha)</div>
+  <table><thead><tr><th>Davr</th><th>Apparat</th><th>Ishlash usuli</th><th>Hal qilingan muammo</th></tr></thead><tbody>
+    <tr><td>1945–1955</td><td>Elektron lampalar, kommutatsiya paneli</td><td>OT yo‘q: dasturchi mashinani o‘zi boshqaradi, «navbatga yoziladi»</td><td>— (hamma ish qo‘lda)</td></tr>
+    <tr><td>1955–1965</td><td>Tranzistorlar, perfokarta, magnit lenta</td><td><b>Paketli ishlov</b> (batch): monitor dastur topshiriqlarni ketma-ket yuklaydi</td><td>Operatorning qo‘l mehnati va topshiriqlar orasidagi bo‘sh vaqt</td></tr>
+    <tr><td>1965–1980</td><td>Integral mikrosxemalar</td><td><b>Multidasturlash</b>, spuling, <b>vaqtni taqsimlash</b> (time-sharing)</td><td>Protsessorning kiritish-chiqarishni kutib bo‘sh turishi; javobni soatlab kutish</td></tr>
+    <tr><td>1980 – hozir</td><td>Mikroprotsessorlar (LSI/VLSI)</td><td>Shaxsiy kompyuterlar, grafik interfeys, tarmoq OTlari</td><td>Kompyuter faqat mutaxassislarga emas, hammaga</td></tr>
+    <tr><td>1990 – hozir</td><td>Mobil qurilmalar, bulut</td><td>Mobil OTlar, virtualizatsiya, bulutli xizmatlar</td><td>Doim yoningizdagi kompyuter, energiya tejash</td></tr>
+  </tbody></table></div>
+
+  <div class="callout note"><span class="ct">Esda tuting</span><p>Ko‘pincha <b>GM-NAA I/O</b> (1956, IBM 704 uchun) birinchi operatsion tizimlardan biri deb tilga olinadi. <b>UNIX</b> 1969-yilda Bell Labs’da yaratilgan, 1973-yilda C tilida qayta yozilgan. <b>MS-DOS</b> 1981-yilda IBM PC bilan chiqdi, <b>Linux</b> yadrosi 1991-yilda paydo bo‘ldi, <b>Android</b>li birinchi telefon 2008-yilda sotuvga chiqdi.</p></div>
+
+  <figure class="fig">
+    <svg viewBox="0 0 700 150" role="img" aria-label="OT tarixining qisqa vaqt chizig‘i">
+      <g font-family="Nunito Sans, sans-serif" font-size="12" text-anchor="middle">
+        <line x1="30" y1="70" x2="670" y2="70" stroke="#FB923C" stroke-width="3"/>
+        <g fill="#FB923C"><circle cx="60" cy="70" r="7"/><circle cx="150" cy="70" r="7"/><circle cx="240" cy="70" r="7"/><circle cx="330" cy="70" r="7"/><circle cx="420" cy="70" r="7"/><circle cx="510" cy="70" r="7"/><circle cx="600" cy="70" r="7"/></g>
+        <g fill="currentColor">
+          <text x="60" y="50" font-weight="700">1956</text><text x="60" y="95">GM-NAA I/O</text><text x="60" y="111">paketli ishlov</text>
+          <text x="150" y="50" font-weight="700">1961–64</text><text x="150" y="95">CTSS, OS/360</text><text x="150" y="111">vaqt taqsimlash</text>
+          <text x="240" y="50" font-weight="700">1969</text><text x="240" y="95">UNIX</text><text x="240" y="111">Bell Labs</text>
+          <text x="330" y="50" font-weight="700">1981–85</text><text x="330" y="95">MS-DOS, Mac,</text><text x="330" y="111">Windows 1.0</text>
+          <text x="420" y="50" font-weight="700">1991–93</text><text x="420" y="95">Linux,</text><text x="420" y="111">Windows NT</text>
+          <text x="510" y="50" font-weight="700">2007–08</text><text x="510" y="95">iPhone OS,</text><text x="510" y="111">Android</text>
+          <text x="600" y="50" font-weight="700">2013–21</text><text x="600" y="95">Docker, bulut,</text><text x="600" y="111">Windows 11</text>
+        </g>
+      </g>
+    </svg>
+    <figcaption><b>1.2-rasm.</b> OT tarixining tayanch nuqtalari (batafsil — 2-ma’ruzada)</figcaption>
+  </figure>
+
+  <div class="w-order" data-title="Voqealarni xronologik tartibga keltiring" data-desc="Eng qadimgisi tepada bo‘lsin (sudrang yoki ↑ ↓ bosing)."><script type="application/json">
+  ["Kommutatsiya paneli orqali qo‘lda dasturlash (ENIAC davri)","Paketli ishlov: perfokartadagi topshiriqlar navbati","Vaqtni taqsimlovchi tizimlar (CTSS)","UNIX’ning yaratilishi","MS-DOS va IBM PC","Linux yadrosining paydo bo‘lishi","Android smartfonlarining chiqishi"]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="OT vazifalari" data-sub="1.3-mavzu">
+  <h2>Operatsion tizimlarning asosiy vazifalari</h2>
+  <p class="lead-p">Shahar hokimiyatida bo‘limlar bor: transport, uy-joy, arxiv, xavfsizlik, aloqa. OTda ham har bir resurs uchun alohida «bo‘lim» — quyi tizim (subsystem) ishlaydi.</p>
+
+  <div class="table-wrap"><div class="cap">1.4-jadval. OTning asosiy vazifalari va «shahar» o‘xshatishi</div>
+  <table><thead><tr><th>Vazifa</th><th>Nima qiladi</th><th>Shahardagi o‘xshashi</th><th>Kuzatish vositasi</th></tr></thead><tbody>
+    <tr><td><b>Jarayonlarni boshqarish</b></td><td>Jarayonlarni yaratadi, to‘xtatadi, protsessor vaqtini taqsimlaydi (rejalashtirish), sinxronlaydi</td><td>Chorrahadagi svetofor va YPX</td><td>Task Manager, <code>ps</code>, <code>top</code></td></tr>
+    <tr><td><b>Xotirani boshqarish</b></td><td>Jarayonlarga RAM ajratadi va qaytarib oladi, bir-birining xotirasiga kirishdan himoya qiladi, virtual xotirani tashkil etadi</td><td>Avtoturargoh: kimga qaysi joy</td><td>Task Manager → Memory, <code>free -h</code></td></tr>
+    <tr><td><b>Fayllarni boshqarish</b></td><td>Fayl va kataloglarni yaratadi, nomlaydi, diskka joylaydi, kirish huquqlarini tekshiradi</td><td>Shahar arxivi va ombori</td><td>Explorer, <code>ls</code>, <code>dir</code></td></tr>
+    <tr><td><b>Kiritish-chiqarish (I/O) qurilmalarini boshqarish</b></td><td>Drayverlar orqali disk, printer, kamera, klaviatura bilan ishlaydi, buferlaydi, uzilishlarga javob beradi</td><td>Kommunal xizmatlar: suv, gaz, elektr</td><td>Device Manager, <code>lsusb</code></td></tr>
+    <tr><td><b>Himoya va xavfsizlik</b></td><td>Foydalanuvchilarni autentifikatsiya qiladi, huquqlarni tekshiradi, jarayonlarni bir-biridan ajratadi</td><td>Militsiya, pasport stoli</td><td>Foydalanuvchi hisoblari, <code>chmod</code>, UAC</td></tr>
+    <tr><td><b>Tarmoq bilan ishlash</b></td><td>TCP/IP stekini amalga oshiradi, ulanishlarni boshqaradi</td><td>Pochta va aloqa bo‘limi</td><td><code>ipconfig</code>, <code>ip a</code></td></tr>
+    <tr><td><b>Foydalanuvchi interfeysi</b></td><td>Buyruqlar satri (CLI) yoki grafik interfeys (GUI) orqali muloqot</td><td>Hokimiyatning qabulxonasi</td><td>cmd, bash, ish stoli</td></tr>
+    <tr><td><b>Xatolarni aniqlash va hisob yuritish</b></td><td>Apparat va dastur xatolarini aniqlaydi, jurnal (log) yuritadi, resurs sarfini hisoblaydi</td><td>Statistika boshqarmasi</td><td>Event Viewer, <code>journalctl</code></td></tr>
+  </tbody></table></div>
+
+  <h3>O‘yin: hokimiyat dispetcheri</h3>
+  <p>Siz OT yadrosining dispetcherisiz. Ilovalardan so‘rovlar kelmoqda. Har birini to‘g‘ri «bo‘lim»ga yo‘naltiring. 10 ta so‘rovdan nechtasini to‘g‘ri hal qilasiz?</p>
+  <div class="card" id="m01-hok">
+    <style>
+      #m01-hok .m01-req{font:600 1.05rem var(--f-body);padding:14px 16px;border-radius:14px;background:var(--surface-2);border-left:4px solid var(--accent);min-height:58px}
+      #m01-hok .m01-src{font:700 .8rem var(--f-mono);color:var(--accent);display:block;margin-bottom:4px}
+      #m01-hok .m01-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-top:12px}
+      #m01-hok .m01-opts button{padding:9px 10px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);cursor:pointer;font:600 .92rem var(--f-body);text-align:left}
+      #m01-hok .m01-opts button:hover{border-color:var(--accent)}
+      #m01-hok .m01-opts button.ok{background:rgba(52,211,153,.2);border-color:var(--ok)}
+      #m01-hok .m01-opts button.no{background:rgba(251,113,133,.18);border-color:var(--bad)}
+      #m01-hok .m01-fb{margin-top:10px;min-height:44px;color:var(--text-2)}
+      #m01-hok .m01-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font:700 .9rem var(--f-mono)}
+      #m01-hok .m01-bar{height:8px;border-radius:6px;background:var(--surface-2);overflow:hidden;margin-bottom:10px}
+      #m01-hok .m01-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+    </style>
+    <div class="m01-top"><span>:ik-bino: OT hokimiyati — dispetcher pulti</span><span class="m01-sc">Ball: 0</span></div>
+    <div class="m01-bar"><i></i></div>
+    <div class="m01-req"></div>
+    <div class="m01-opts"></div>
+    <div class="m01-fb"></div>
+    <div class="row" style="margin-top:6px"><button class="btn sm primary m01-next" type="button" disabled>Keyingi so‘rov →</button><button class="btn sm m01-again" type="button">:ik-takror: Qaytadan</button></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m01-hok'); if(!w) return;
+    var B=['Jarayonlarni boshqarish','Xotirani boshqarish','Fayllarni boshqarish','Kiritish-chiqarish (I/O)','Himoya va xavfsizlik','Tarmoq','Foydalanuvchi interfeysi'];
+    var Q=[
+      ['PUBG Mobile','O‘yin ishga tushdi va 3 GB operativ xotira so‘ramoqda.',1,'Xotirani ajratish — xotira boshqaruvchisining ishi. Joy yetmasa, OT boshqa ilovalarni «uxlatadi» yoki yopadi.'],
+      ['Telegram','Serverdan yangi xabar paketi keldi, uni ilovaga yetkazish kerak.',5,'Paketni qabul qilish, TCP ulanishini boshqarish — OTning tarmoq steki.'],
+      ['Word','«kurs_ishi.docx» faylini «Hujjatlar» papkasiga saqlash kerak.',2,'Fayl nomi, papka, diskdagi joy — fayl tizimi vazifasi.'],
+      ['Chrome va Spotify','Ikkala dastur ham hozir protsessorda ishlashni xohlaydi, yadro esa bitta bo‘sh.',0,'Kim qachon protsessorda ishlashini rejalashtiruvchi (scheduler) hal qiladi — bu jarayonlarni boshqarish.'],
+      ['Noma’lum ilova','Foydalanuvchidan ruxsat so‘ramay kamera va mikrofonni yoqmoqchi.',4,'Ruxsatlarni tekshirish — himoya va xavfsizlik quyi tizimi. Android va Windows bunday so‘rovni foydalanuvchiga ko‘rsatadi.'],
+      ['Printer','«Qog‘oz tugadi» signalini yubordi.',3,'Qurilmadan kelgan signal (uzilish) va uni drayver orqali qayta ishlash — I/O boshqaruvi.'],
+      ['Talaba','Ish stolida sichqoncha bilan papkani ikki marta bosdi.',6,'Bosishni qabul qilib, oynani chizish — grafik qobiq, ya’ni foydalanuvchi interfeysi.'],
+      ['Antivirus','Boshqa jarayonning xotirasidagi parolni o‘qimoqchi.',4,'Har bir jarayonning xotirasi boshqalardan izolyatsiyalangan. Begona xotiraga kirishni OT taqiqlaydi — bu himoya.'],
+      ['Python skript','Cheksiz siklga tushib qoldi, «Dastur javob bermayapti».',0,'Osilib qolgan jarayonni topish va majburan tugatish (Task Manager → End task) — jarayonlarni boshqarish.'],
+      ['Fleshka','USB portga yangi fleshka ulandi.',3,'Yangi qurilmani aniqlash, drayverni yuklash — I/O boshqaruvi. Keyin fayl tizimi uni ulaydi (mount).']
+    ];
+    var ord=[],i=0,sc=0,ans=false;
+    var req=w.querySelector('.m01-req'),op=w.querySelector('.m01-opts'),fb=w.querySelector('.m01-fb'),nx=w.querySelector('.m01-next'),scE=w.querySelector('.m01-sc'),bar=w.querySelector('.m01-bar i');
+    function shuf(a){for(var j=a.length-1;j>0;j--){var r=Math.floor(Math.random()*(j+1));var t=a[j];a[j]=a[r];a[r]=t;}return a;}
+    function start(){ord=shuf(Q.map(function(_,j){return j;}));i=0;sc=0;show();}
+    function show(){
+      ans=false;nx.disabled=true;fb.textContent='';scE.textContent='Ball: '+sc+' / '+Q.length;bar.style.width=(i/Q.length*100)+'%';
+      if(i>=Q.length){req.innerHTML='<span class="m01-src">YAKUN</span>'+(sc>=9?':ik-kubok: Ajoyib! Siz tug‘ma dispetchersiz: ':(sc>=6?':ik-ok: Yaxshi natija: ':':ik-kitob: Jadvalni yana bir ko‘rib chiqing: '))+sc+' / '+Q.length+' to‘g‘ri.';op.innerHTML='';return;}
+      var q=Q[ord[i]];req.innerHTML='<span class="m01-src">'+q[0]+'</span>'+q[1];op.innerHTML='';
+      B.forEach(function(b,j){var x=document.createElement('button');x.type='button';x.textContent=b;x.addEventListener('click',function(){
+        if(ans) return; ans=true; var okk=(j===q[2]); if(okk) sc++;
+        x.className=okk?'ok':'no'; op.children[q[2]].className='ok';
+        fb.innerHTML=(okk?':ik-ok: To‘g‘ri! ':':ik-xato: Aslida — «'+B[q[2]]+'». ')+q[3];
+        scE.textContent='Ball: '+sc+' / '+Q.length; nx.disabled=false;
+      });op.appendChild(x);});
+    }
+    nx.addEventListener('click',function(){i++;show();});
+    w.querySelector('.m01-again').addEventListener('click',start);
+    start();
+  })();
+  </script>
+
+  <h3>OT qanday «ishga tushadi»? (yuklanish)</h3>
+  <p>Kompyuterni yoqqanda OT darhol tayyor bo‘lmaydi. U ham ketma-ket «uyg‘onadi»:</p>
+  <ol class="steps">
+    <li><div class="st-title">Firmware (UEFI/BIOS)</div><p>Ona platadagi mikrodastur apparatni tekshiradi (POST) va yuklovchi qurilmani tanlaydi.</p></li>
+    <li><div class="st-title">Yuklovchi (bootloader)</div><p>Windows Boot Manager yoki GRUB diskdan OT yadrosini topib, xotiraga yuklaydi.</p></li>
+    <li><div class="st-title">Yadro ishga tushadi</div><p>Yadro xotira va jarayonlar boshqaruvini sozlaydi, drayverlarni yuklaydi, fayl tizimini ulaydi.</p></li>
+    <li><div class="st-title">Birinchi jarayon va xizmatlar</div><p>Linux’da <code>systemd</code> (PID 1), Windows’da <code>smss.exe</code>, so‘ng xizmatlar va kirish oynasi ishga tushadi.</p></li>
+    <li><div class="st-title">Foydalanuvchi seansi</div><p>Parol tekshiriladi, qobiq (Explorer yoki GNOME) ochiladi. Endi siz ishlay olasiz.</p></li>
+  </ol>
+
+  <div class="w-match" data-title="Vazifa va misolni moslang"><script type="application/json">
+  [["Jarayonlarni boshqarish","Osilib qolgan dasturni Task Manager orqali yopish"],["Xotirani boshqarish","Ilovaga 2 GB RAM ajratish"],["Fayllarni boshqarish","«Hujjatlar» papkasida yangi papka yaratish"],["I/O boshqaruvi","Printerga hujjatni navbat bilan yuborish"],["Xavfsizlik","Parol bilan tizimga kirish va huquqlarni tekshirish"],["Tarmoq","Wi-Fi orqali IP manzil olish"]]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Noto‘g‘ri tasavvur</th><th>Aslida</th></tr></thead><tbody>
+    <tr><td>«OT — bu Windows»</td><td>Windows — OTlardan biri. Linux, macOS, Android, iOS, FreeRTOS ham OT. Serverlarning katta qismi Linux’da ishlaydi.</td></tr>
+    <tr><td>«Ish stoli va oynalar — bu OT»</td><td>Bu faqat grafik qobiq. Linux serverlarda umuman grafik interfeys bo‘lmasligi mumkin, lekin OT to‘liq ishlaydi.</td></tr>
+    <tr><td>«Chrome, Word — OTning bir qismi»</td><td>Ular amaliy dasturlar. OT ularga xizmat ko‘rsatadi, lekin ular OT emas.</td></tr>
+    <tr><td>«Ilova diskka o‘zi yozadi»</td><td>Ilova faqat tizim chaqiruvi orqali OTdan so‘raydi; qurilma bilan yadro va drayver ishlaydi.</td></tr>
+    <tr><td>«Yadro va drayver — bitta narsa»</td><td>Drayver — yadroga qo‘shiladigan modul, u bitta qurilma turi uchun. Yadro esa hamma narsani muvofiqlashtiradi.</td></tr>
+    <tr><td>«Android Linux emas»</td><td>Android Linux yadrosiga asoslangan, lekin GNU utilitalari va oddiy Linux distributivlari muhitidan farq qiladi.</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="minut"><h4>// 1 DAQIQADA ESLAB QOLING</h4><ol>
+    <li>OT — apparat resurslarini boshqaradigan va foydalanuvchi, ilova va apparat orasida vositachi bo‘lgan dasturlar majmuasi.</li>
+    <li>Ikki nuqtai nazar: <b>kengaytirilgan mashina</b> (abstraksiyalar) va <b>resurslar boshqaruvchisi</b>.</li>
+    <li>Tarkibi: <b>yadro</b> (kernel rejimida), <b>qobiq</b> (CLI/GUI), <b>utilitalar</b>.</li>
+    <li>Tarix: qo‘lda → paketli → multidasturlash va vaqt taqsimlash → shaxsiy kompyuter → mobil va bulut.</li>
+    <li>Vazifalar: jarayonlar, xotira, fayllar, I/O, xavfsizlik, tarmoq, interfeys, xatolar va hisob.</li>
+  </ol></div>
+  <div class="hayot">
+    <div><span class="e">:ik-telefon:</span><b>Smartfon</b>Ilovani «yopmasangiz» ham Android uni orqa fonda to‘xtatib qo‘yadi — bu xotira va energiya boshqaruvi.</div>
+    <div><span class="e">:ik-server:</span><b>my.gov.uz</b>Minglab so‘rovlarni bir vaqtda qabul qiluvchi serverlar OT jarayonlar va tarmoq boshqaruviga tayanadi.</div>
+    <div><span class="e">:ik-oyin:</span><b>O‘yin</b>«Ruxsat so‘rash: mikrofon» oynasi — OTning xavfsizlik quyi tizimi ishlayotganining belgisi.</div>
+  </div>
+  <div class="w-tf" data-title="To‘g‘rimi yoki noto‘g‘rimi?"><script type="application/json">
+  [{"s":"Yadro foydalanuvchi rejimida ishlaydi.","a":false,"e":"Yadro imtiyozli — kernel rejimida ishlaydi; ilovalar user rejimida."},
+   {"s":"Bash, cmd va PowerShell — qobiq namunalari.","a":true,"e":"Ular foydalanuvchi buyruqlarini qabul qilib, OTga yetkazadigan buyruq qobiqlari."},
+   {"s":"Paketli ishlov tizimlari protsessorning bo‘sh turishini butunlay yo‘q qildi.","a":false,"e":"Paketli tizimlarda ham protsessor I/O ni kutib bo‘sh turardi. Bu muammoni multidasturlash yengillashtirdi."},
+   {"s":"Printerga navbat bilan yuborish OTning I/O boshqaruvi vazifasiga kiradi.","a":true,"e":"Bu spuling — I/O boshqaruvining klassik usuli."},
+   {"s":"UNIX 1990-yillarda yaratilgan.","a":false,"e":"UNIX 1969-yilda Bell Labs’da yaratilgan. 1991-yilda Linux yadrosi paydo bo‘ldi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Python laboratoriyasi" data-sub="Amaliyot">
+  <h2>Python laboratoriyasi: OT modellari</h2>
+  <p class="lead-p">OT ichidagi g‘oyalarni kichik Python modellari bilan sinab ko‘ramiz. Har bir topshiriqni yozing va <b>Tekshirish</b> tugmasini bosing. <code>input()</code> ni taklif matnisiz yozing, chiqish namunadagidek bo‘lsin.</p>
+
+  <div class="w-py" data-title="Namuna: OT — resurslar boshqaruvchisi" data-desc="RAM 8192 MB. Ilovalar navbat bilan xotira so‘raydi. Yetsa — ajratiladi, yetmasa — rad etiladi. Ishga tushirib, so‘rovlarni o‘zgartirib ko‘ring.">
+  <script type="text/plain" class="kod">
+ram = 8192          # MB
+sorovlar = [("Chrome", 2500), ("Telegram", 600), ("PUBG", 4200), ("Word", 900), ("Spotify", 400)]
+for nom, hajm in sorovlar:
+    if hajm <= ram:
+        ram -= hajm
+        print(f"{nom:9} {hajm:5} MB ajratildi, qoldi {ram} MB")
+    else:
+        print(f"{nom:9} {hajm:5} MB rad etildi (bo‘sh: {ram} MB)")
+  </script></div>
+
+  <div class="w-py" data-title="1. Xotira ajratuvchi" data-desc="Birinchi qatorda umumiy RAM (MB), ikkinchisida so‘rovlar soni n, keyingi n qatorda so‘ralgan hajmlar. Har biri uchun «ajratildi X» yoki «rad etildi X» deb chiqaring (X — so‘ralgan hajm), oxirida «Bo‘sh: Y MB»." data-stdin="4096\n3\n1500\n3000\n2000">
+  <script type="text/plain" class="kod">
+ram = int(input())
+n = int(input())
+# davom ettiring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"4096\n3\n1500\n3000\n2000","out":"ajratildi 1500\nrad etildi 3000\najratildi 2000\nBo‘sh: 596 MB","nom":"o‘rtacha holat"},{"in":"1000\n2\n1000\n1","out":"ajratildi 1000\nrad etildi 1\nBo‘sh: 0 MB","nom":"aynan to‘ldi"},{"in":"2048\n1\n4096","out":"rad etildi 4096\nBo‘sh: 2048 MB","nom":"juda katta so‘rov"}]</script>
+  <script type="text/plain" class="yechim">
+ram = int(input())
+n = int(input())
+for _ in range(n):
+    h = int(input())
+    if h <= ram:
+        ram -= h
+        print("ajratildi", h)
+    else:
+        print("rad etildi", h)
+print(f"Bo‘sh: {ram} MB")
+  </script></div>
+
+  <div class="w-py" data-title="2. Printer navbati (spuling)" data-desc="Printerga hujjatlar keladi. Birinchi qatorda n, keyingi n qatorda «nom sahifalar». Printer 1 sahifani 3 soniyada chop etadi va hujjatlarni kelgan tartibida (FIFO) bajaradi. Har bir hujjat uchun «nom: T s» deb tugash vaqtini chiqaring." data-stdin="3\nreferat 4\nsertifikat 1\nkurs_ishi 10">
+  <script type="text/plain" class="kod">
+n = int(input())
+vaqt = 0
+# davom ettiring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\nreferat 4\nsertifikat 1\nkurs_ishi 10","out":"referat: 12 s\nsertifikat: 15 s\nkurs_ishi: 45 s"},{"in":"1\nariza 2","out":"ariza: 6 s"},{"in":"2\na 0\nb 5","out":"a: 0 s\nb: 15 s","nom":"bo‘sh hujjat"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+vaqt = 0
+for _ in range(n):
+    nom, s = input().split()
+    vaqt += int(s) * 3
+    print(f"{nom}: {vaqt} s")
+  </script></div>
+
+  <div class="w-py" data-title="3. uptime: tizim qancha ishlayapti?" data-desc="OT o‘zi ishga tushganidan beri o‘tgan vaqtni soniyalarda hisoblaydi (Linux’da /proc/uptime). Soniyalar soni kiritiladi; «K kun S soat D daqiqa» ko‘rinishida chiqaring." data-stdin="200000">
+  <script type="text/plain" class="kod">
+s = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"200000","out":"2 kun 7 soat 33 daqiqa"},{"in":"59","out":"0 kun 0 soat 0 daqiqa"},{"in":"86400","out":"1 kun 0 soat 0 daqiqa"},{"in":"3725","out":"0 kun 1 soat 2 daqiqa"}]</script>
+  <script type="text/plain" class="yechim">
+s = int(input())
+k = s // 86400
+s = s % 86400
+print(f"{k} kun {s // 3600} soat {s % 3600 // 60} daqiqa")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Yakuniy test" data-sub="Nazorat">
+  <h2>Yakuniy test</h2>
+  <div class="w-quiz" data-title="1-ma’ruza bo‘yicha yakuniy test"><script type="application/json">
+  [{"q":"Operatsion tizimning eng to‘g‘ri ta’rifi qaysi?","o":["Apparat resurslarini boshqaradigan va foydalanuvchi, ilovalar hamda apparat orasida vositachi bo‘lgan dasturlar majmuasi","Kompyuterdagi barcha dasturlar to‘plami","Ish stoli va oynalarni chizuvchi dastur","Internetga ulanish dasturi"],"a":0,"e":"OT — resurslarni boshqaruvchi va vositachi tizim dasturlari majmuasi."},
+   {"q":"«OT — kengaytirilgan mashina» degan qarash nimani anglatadi?","o":["OT apparat tafsilotlarini yashirib, fayl, jarayon kabi qulay abstraksiyalar beradi","OT kompyuterning tezligini oshiradi","OT qo‘shimcha apparat qurilmasi","OT faqat virtual mashinalarda ishlaydi"],"a":0,"e":"«Yuqoridan» qarash — abstraksiyalar."},
+   {"q":"Qaysi qism OTning doimo xotirada turadigan va kernel rejimida ishlaydigan qismi?","o":["Yadro (kernel)","Qobiq (shell)","Brauzer","Matn muharriri"],"a":0,"e":"Yadro — OTning markazi."},
+   {"q":"Ilova diskdan fayl o‘qishi uchun nima qiladi?","o":["Tizim chaqiruvi orqali yadrodan so‘raydi","Disk kontrolleriga bevosita buyruq yuboradi","BIOS’ga murojaat qiladi","Drayverni o‘zi yozadi"],"a":0,"e":"User rejimidagi ilova qurilmaga bevosita kira olmaydi."},
+   {"q":"Paketli ishlov (batch) tizimlari qaysi davrga xos?","o":["1955–1965, tranzistorli kompyuterlar","1945–1955, elektron lampalar","1980-yillar, shaxsiy kompyuterlar","2000-yillar, smartfonlar"],"a":0,"e":"Tranzistorlar va perfokarta/lenta davri."},
+   {"q":"Multidasturlashning asosiy maqsadi nima edi?","o":["Bir dastur I/O ni kutganda protsessorni boshqa dasturga berib, bo‘sh turishini kamaytirish","Grafik interfeys yaratish","Internetga ulanish","Viruslardan himoyalanish"],"a":0,"e":"Protsessor bo‘sh turmasin — OT tarixining asosiy g‘oyasi."},
+   {"q":"UNIX qachon va qayerda yaratilgan?","o":["1969-yil, Bell Labs","1991-yil, Xelsinki universiteti","1981-yil, IBM","1985-yil, Microsoft"],"a":0,"e":"1991 — Linux yadrosi; UNIX — 1969, Bell Labs."},
+   {"q":"«Ikki dastur bir vaqtda protsessorda ishlamoqchi» — bu qaysi vazifa?","o":["Jarayonlarni boshqarish (rejalashtirish)","Fayllarni boshqarish","Tarmoq","Xotirani boshqarish"],"a":0,"e":"Protsessor vaqtini taqsimlash — rejalashtiruvchi ishi."},
+   {"q":"Qurilma bilan ishlashni OTga «o‘rgatadigan» dastur qanday ataladi?","o":["Drayver","Qobiq","Kompilyator","Antivirus"],"a":0,"e":"Device driver."},
+   {"q":"Quyidagilardan qaysi biri OT emas?","o":["Google Chrome","Android","FreeRTOS","Ubuntu"],"a":0,"e":"Chrome — amaliy dastur (brauzer). ChromeOS esa OT."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Operatsion tizim nima? Ta’rif bering.</summary><p>Kompyuterning apparat va dasturiy resurslarini boshqaradigan, dasturlarning bajarilishini tashkil etadigan va foydalanuvchi, ilovalar hamda apparat o‘rtasida vositachi bo‘lgan tizim dasturlari majmuasi.</p></details>
+    <details class="qa"><summary>OTga qaysi ikki nuqtai nazardan qaraladi?</summary><p>Kengaytirilgan (virtual) mashina — apparatni yashirib abstraksiyalar beradi; resurslar boshqaruvchisi — CPU, xotira, qurilmalarni dasturlar orasida taqsimlaydi.</p></details>
+    <details class="qa"><summary>Yadro, qobiq va utilitalarning farqi nimada?</summary><p>Yadro — apparatni boshqaradigan markaziy qism (kernel rejimi); qobiq — foydalanuvchi buyruqlarini qabul qiluvchi interfeys; utilitalar — sozlash va kuzatish uchun yordamchi dasturlar.</p></details>
+    <details class="qa"><summary>User va kernel rejimlari nima uchun kerak?</summary><p>Ilovalar apparatga bevosita kirib, tizimni buzmasligi uchun. Xavfli amallar faqat kernel rejimida, tizim chaqiruvi orqali bajariladi.</p></details>
+    <details class="qa"><summary>Kompyuter tizimining qatlamlarini sanang.</summary><p>Apparat → OT yadrosi → tizim dasturlari (qobiq, utilitalar) → amaliy dasturlar → foydalanuvchi.</p></details>
+    <details class="qa"><summary>OT rivojlanishining asosiy bosqichlarini ayting.</summary><p>OTsiz qo‘lda boshqarish; paketli ishlov; multidasturlash va vaqt taqsimlash; shaxsiy kompyuter OTlari; mobil va bulutli tizimlar.</p></details>
+    <details class="qa"><summary>OTning asosiy vazifalarini sanang.</summary><p>Jarayonlarni, xotirani, fayllarni, I/O qurilmalarini boshqarish; himoya va xavfsizlik; tarmoq; foydalanuvchi interfeysi; xatolarni aniqlash va resurslar hisobini yuritish.</p></details>
+    <details class="qa"><summary>«Faylni saqlash» amalida OTning qaysi quyi tizimlari ishtirok etadi?</summary><p>Tizim chaqiruvi mexanizmi, xavfsizlik (huquq tekshiruvi), fayl tizimi, kesh/bufer, disk drayveri va uzilishlarni qayta ishlash.</p></details>
+    <details class="qa"><summary>Kompyuter yoqilganda OT qanday yuklanadi?</summary><p>UEFI/BIOS (POST) → yuklovchi (Windows Boot Manager/GRUB) → yadro → birinchi jarayon va xizmatlar → foydalanuvchi seansi va qobiq.</p></details>
+    <details class="qa"><summary>Qurilma turlariga ko‘ra OTlarga misollar keltiring.</summary><p>Kompyuter — Windows, macOS, Ubuntu; smartfon — Android, iOS; server — Linux, Windows Server; o‘rnatilgan tizim — FreeRTOS, Zephyr.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Operatsion tizimga kirish»</b> (6 soat).</p>
+  <ol class="num-list">
+    <li>O‘z kompyuteringiz yoki telefoningiz OTini aniqlang: nomi, versiyasi, yadro turi, arxitekturasi (Windows: <code>winver</code>, Settings → System → About; Android: Sozlamalar → Telefon haqida).</li>
+    <li>Variantingiz bo‘yicha OT vazifasini tanlang va «shahar» o‘xshatishi bilan 1 sahifalik tushuntirish yozing: nima qiladi, qanday vositada kuzatiladi, ekran rasmi.</li>
+    <li>Quyidagi variant bo‘yicha qisqa taqdimot (5–7 slayd) tayyorlang.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Windows 11: tarkibiy qismlari (yadro, qobiq, utilitalar) va Task Manager’da jarayonlar boshqaruvi","Ubuntu Linux: bash qobig‘i va ls, ps, top utilitalari bilan OT vazifalarini kuzatish","Android: Linux yadrosi ustidagi qatlamlar va ilova ruxsatlari (xavfsizlik vazifasi)","iOS: ilovalarning «qum qutisi» (sandbox) va xotira boshqaruvi","macOS: Activity Monitor orqali CPU, xotira, energiya va disk sarfini tahlil qilish","Windows Server: server OTining vazifalari (xizmatlar, foydalanuvchilar, tarmoq)","FreeRTOS: o‘rnatilgan tizimlar uchun OT nima uchun kichik va tezkor bo‘lishi kerak","OT yuklanishi: UEFI → bootloader → yadro → systemd/smss → seans (sxema bilan)","Kompyuterni «faylni saqlash» amali misolida qatlamlar bo‘yicha tushuntirish","OT tarixi: paketli ishlovdan vaqt taqsimlashgacha (5 ta tayanch voqea)","Printer spulingi: navbat, bufer va I/O boshqaruvi","Tizim chaqiruvlari: open, read, write, fork misolida user va kernel rejimlari"]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Mavzu to‘g‘ri va to‘liq yoritilgan, atamalar o‘rinli ishlatilgan</td><td>2</td></tr>
+    <tr><td>O‘z kompyuteri/telefonidan olingan ekran rasmlari va dalillar</td><td>1</td></tr>
+    <tr><td>Sxema yoki jadval (qatlamlar, vazifalar)</td><td>1</td></tr>
+    <tr><td>Taqdimot tuzilishi, xulosa va manbalar (adabiyotlar ro‘yxatidan)</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>OT — vositachi</b>Foydalanuvchi, ilovalar va apparat orasidagi «hokimiyat».</div>
+    <div><b>Ikki qarash</b>Kengaytirilgan mashina (abstraksiya) va resurslar boshqaruvchisi.</div>
+    <div><b>Tarkib</b>Yadro (kernel rejimi), qobiq (CLI/GUI), utilitalar va xizmatlar.</div>
+    <div><b>Ikki rejim</b>Ilovalar user rejimida, yadro kernel rejimida; aloqa — tizim chaqiruvlari.</div>
+    <div><b>Tarix</b>Qo‘lda → paketli → multidasturlash/vaqt taqsimlash → PC → mobil va bulut.</div>
+    <div><b>Vazifalar</b>Jarayonlar, xotira, fayllar, I/O, xavfsizlik, tarmoq, interfeys, xatolar.</div>
+    <div><b>Abstraksiya</b>Ilova bitta qator yozadi, OT o‘nlab qadamni yashiradi.</div>
+    <div><b>Keyingi qadam</b>2-ma’ruzada tarixni chuqur o‘rganamiz: har bir bosqich qanday muammoni hal qilgan.</div>
+  </div>
+</section>

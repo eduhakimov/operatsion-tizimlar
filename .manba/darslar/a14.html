@@ -1,0 +1,671 @@
+<!--meta
+{
+  "lead": "Noutbuk birdan sekinlashdi, ventilyator g‘uvillayapti, batareya ko‘z oldingizda tugayapti. Kim aybdor: Chrome’dagi 23 ta yorliqmi, Windows yangilanishimi yoki yashirincha kriptovalyuta qazayotgan zararli dasturmi? Javobni bitta oyna beradi — <b>Vazifalar dispetcheri</b>. Bu laboratoriyada uning barcha yorliqlarini o‘rganasiz, jarayonlarni xavfsiz tugatish, ustuvorlikni o‘zgartirish, avtoyuklashni tozalashni simulyatorda va haqiqiy Windows’da bajarasiz, so‘ng xuddi shu ishni buyruq satrida (tasklist, taskkill, ps, top, kill, nice) va Python skriptlari bilan avtomatlashtirasiz.",
+  "goals": [
+    "Vazifalar dispetcherini turli usullarda ochib, uning yorliqlari (Processes, Performance, App history, Startup apps, Users, Details, Services) vazifasini tushuntira olasiz",
+    "CPU, xotira, disk va tarmoq yuklamasini o‘qib, tizimni sekinlashtirayotgan jarayonni aniqlay olasiz",
+    "jarayonni xavfsiz tugatish, tizim jarayonlarini farqlash va shubhali jarayonni (joylashuvi, nashriyotchisi) tekshira olasiz",
+    "jarayon ustuvorligini (Windows ustuvorlik sinflari, Linux nice) o‘zgartirish va uning oqibatlarini izohlay olasiz",
+    "avtoyuklash ro‘yxatini tahlil qilib, kompyuter yuklanishini tezlashtira olasiz",
+    "tasklist, taskkill, Get-Process, ps, top, kill, renice natijalarini tahlil qiluvchi Python skriptlarini yoza olasiz"
+  ],
+  "z": "Shahar dispetcherlik markazi",
+  "pyto": "Vazifalar dispetcheri — shaharning dispetcherlik markazi: qaysi «mashina» (jarayon) qancha «yo‘l» (CPU) va «avtoturargoh» (xotira) egallayotganini real vaqtda ko‘rsatadi. Lekin <b>tirbandlikni tarqatish uchun shahar meriyasini (csrss.exe, wininit.exe) yopib qo‘ymang</b> — butun shahar to‘xtaydi!"
+}
+-->
+<div class="hook"><b class="q">Nega «hech narsa ishlatmayotgan» noutbukning protsessori 70% band?</b><p>Talaba Aziz «bepul o‘yin» o‘rnatgandan beri noutbuk qiziydi. Vazifalar dispetcherida eng yuqorida «Windows Update Helper» degan jarayon — protsessorning 60% dan ortig‘ini yeyapti. Nomi rasmiy ko‘rinadi, lekin fayli <code>C:\Users\Aziz\AppData\Roaming</code> papkasida, nashriyotchisi yo‘q, va u har safar Windows yoqilganda avtoyuklashdan ishga tushadi. Bu — yashirin kriptomayner. Uni topish, to‘xtatish va qaytib kelmasligini ta’minlash — bugungi laboratoriyaning bosh missiyasi.</p></div>
+
+<section class="sec" data-toc="Laboratoriya haqida" data-sub="Yo‘riqnoma">
+  <h2>Laboratoriya ishi haqida</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Ish maqsadi</h4><p style="margin:0">Windows Vazifalar dispetcheri va uning buyruq satri muqobillari (tasklist, taskkill, PowerShell) hamda Linux’dagi ps, top, kill, nice vositalari yordamida jarayonlar va tizim resurslarini monitoring qilish, muammoli va shubhali jarayonlarni aniqlash, ularning ustuvorligi va avtoyuklanishini boshqarish ko‘nikmasini hosil qilish.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">Windows 10/11 kompyuteri yoki virtual mashinasi (Vazifalar dispetcheri, Resurslar monitori <code>resmon</code>, cmd, PowerShell); Linux (Ubuntu) VM: <code>ps</code>, <code>top</code>/<code>htop</code>, <code>pstree</code>, <code>kill</code>, <code>nice</code>, <code>renice</code>; shu sahifadagi Vazifalar dispetcheri simulyatori va Python vidjetlari.</p></div>
+  </div>
+  <div class="callout warn"><b>Xavfsizlik texnikasi.</b> Haqiqiy kompyuterda tizim jarayonlarini (System, csrss.exe, wininit.exe, winlogon.exe, services.exe, lsass.exe, smss.exe) <b>hech qachon tugatmang</b> — Windows ishdan chiqadi yoki qayta yuklanadi. Biror jarayonni tugatishdan oldin ochiq hujjatlarni saqlang. «Realtime» ustuvorlikni o‘rnatmang — tizim javob bermay qolishi mumkin. Shubhali faylni o‘zingiz ochmang yoki o‘chirmang: o‘qituvchiga xabar bering va antivirus bilan tekshiring. Zararli dastur namunalari bilan faqat simulyatorda ishlaymiz.</div>
+  <h3>Bajarish tartibi</h3>
+  <ol class="num-list">
+    <li>Nazariy eslatma: jarayon, PID, resurslar, ustuvorlik sinflari, tizim jarayonlari (10 daqiqa).</li>
+    <li>Namunaviy topshiriq 1–2: Vazifalar dispetcherini ochish, Processes va Performance yorliqlarini o‘qish.</li>
+    <li>Simulyatorda «Kriptomayner ovi» missiyasini bajarish (5 ta vazifa).</li>
+    <li>Namunaviy topshiriq 3–4: Details, Startup, Services yorliqlari; tasklist/taskkill, PowerShell va Linux’dagi ps/top/kill/nice.</li>
+    <li>Mustaqil topshiriqlar (7 ta Python skript), Boss level, Mustahkamlash; hisobotni Discord’dagi dars postiga yuborish.</li>
+  </ol>
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Titul: F.I.Sh., guruh, ish nomi, sana, Windows versiyasi, protsessor va RAM (Performance yorlig‘idan)</li>
+    <li data-pts="2">Processes va Performance yorliqlari ekran rasmlari: CPU va xotirani eng ko‘p ishlatayotgan 5 ta jarayon jadvali</li>
+    <li data-pts="1">Avtoyuklash ro‘yxati: dasturlar, ta’siri (Startup impact), qaysilarini o‘chirdingiz va nega</li>
+    <li data-pts="2">Buyruq satri: <code>tasklist</code>, <code>taskkill</code>, <code>Get-Process</code> va Linux’da <code>ps</code>, <code>top</code>, <code>renice</code> natijalari izoh bilan</li>
+    <li data-pts="1">Simulyator missiyasi (5/5) va xulosa: shubhali jarayonni qanday belgilar bo‘yicha aniqladingiz</li>
+    <li data-pts="1">Python topshiriqlari (7/7) va Boss level natijasi</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="8 ta atama"><script type="application/json">
+  [
+   {"t":"Vazifalar dispetcheri (Task Manager)","d":"Windows’dagi jarayonlar, resurslar unumdorligi, avtoyuklash, foydalanuvchilar va xizmatlarni kuzatish va boshqarish vositasi. Tez ochish: Ctrl+Shift+Esc."},
+   {"t":"Jarayon va PID","d":"Jarayon — bajarilayotgan dastur nusxasi; PID (Process ID) — uning noyob raqami. Bitta Chrome o‘nlab jarayondan iborat bo‘lishi mumkin."},
+   {"t":"CPU yuklamasi","d":"Jarayon so‘nggi vaqt oralig‘ida barcha protsessor yadrolari vaqtining necha foizini ishlatgani."},
+   {"t":"Xotira (Memory)","d":"Dispetcherdagi «Memory» ustuni — jarayonning shaxsiy ishchi to‘plami (private working set): faqat unga tegishli va hozir RAM’da turgan sahifalar."},
+   {"t":"Ustuvorlik sinfi (priority class)","d":"Rejalashtiruvchi jarayon oqimlariga beradigan nisbiy muhimlik: Realtime, High, Above normal, Normal, Below normal, Low."},
+   {"t":"nice (Linux)","d":"Jarayonning «muloyimligi»: −20 (eng yuqori ustuvorlik) dan 19 gacha (eng past). Oddiy foydalanuvchi faqat oshira (ustuvorlikni pasaytira) oladi."},
+   {"t":"Avtoyuklash (Startup apps)","d":"Windows’ga kirganda avtomatik ishga tushadigan dasturlar. «Startup impact» — yuklanishni qanchalik sekinlashtirishi."},
+   {"t":"Xizmat (service)","d":"Foydalanuvchi interfeysisiz fonda ishlaydigan dastur (Windows Update, Print Spooler). Ko‘pchiligi svchost.exe ichida yashaydi."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <div class="table-wrap"><div class="cap">14.1-jadval. Windows 11 Vazifalar dispetcheri yorliqlari</div>
+  <table><thead><tr><th>Yorliq</th><th>Nimani ko‘rsatadi</th><th>Qachon kerak</th></tr></thead><tbody>
+    <tr><td>Processes (Jarayonlar)</td><td>Ilovalar, fon jarayonlari, Windows jarayonlari; CPU, xotira, disk, tarmoq ustunlari</td><td>«Kim sekinlashtiryapti?», javob bermayotgan dasturni yopish</td></tr>
+    <tr><td>Performance (Unumdorlik)</td><td>CPU, xotira, disk, Wi-Fi/Ethernet, GPU grafiklari; yadrolar, chastota, ishlash vaqti</td><td>Tizim umuman qanchalik yuklangan, qaysi resurs «tor joy»</td></tr>
+    <tr><td>App history</td><td>Ilovalarning CPU va tarmoq sarfi tarixi</td><td>Mobil internetni kim yeb qo‘yganini aniqlash</td></tr>
+    <tr><td>Startup apps (Avtoyuklash)</td><td>Kirishda ishga tushadigan dasturlar va ularning ta’siri</td><td>Yuklanishni tezlashtirish, keraksiz yoki shubhali avtoyuklashni o‘chirish</td></tr>
+    <tr><td>Users</td><td>Tizimga kirgan foydalanuvchilar va ularning resurs sarfi</td><td>Umumiy kompyuterda boshqa sessiyalar</td></tr>
+    <tr><td>Details (Tafsilotlar)</td><td>Barcha jarayonlar: fayl nomi, PID, holat, foydalanuvchi, ustuvorlik, arxitektura</td><td>Ustuvorlik, yadrolarga bog‘lash (affinity), dump fayl yaratish</td></tr>
+    <tr><td>Services (Xizmatlar)</td><td>Xizmatlar, holati, PID, guruhi</td><td>Xizmatni to‘xtatish/qayta ishga tushirish (to‘liq boshqaruv — <code>services.msc</code>)</td></tr>
+  </tbody></table></div>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">Windows ustuvorlik sinflari</h4><p style="margin:0">Realtime — 24, High — 13, Above normal — 10, <b>Normal — 8</b>, Below normal — 6, Low (Idle) — 4 (asosiy ustuvorlik). Realtime uchun maxsus huquq kerak; huquq bo‘lmasa, so‘rov High bilan almashtiriladi.</p></div>
+    <div class="card"><h4 style="margin-top:0">Linux nice</h4><p style="margin:0">−20 … 19, sukut 0. <code>top</code>dagi PR = 20 + NI (oddiy jarayonlar uchun). Oddiy foydalanuvchi nice’ni faqat oshira oladi (sukut bo‘yicha); kamaytirish — <code>sudo</code> bilan.</p></div>
+  </div>
+  <div class="table-wrap"><div class="cap">14.2-jadval. Tegib bo‘lmaydigan va «qayta ishga tushirsa bo‘ladigan» jarayonlar</div>
+  <table><thead><tr><th>Jarayon</th><th>Vazifasi</th><th>Tugatilsa</th></tr></thead><tbody>
+    <tr><td>System (PID 4), smss.exe</td><td>Yadro oqimlari; seans menejeri</td><td>Tizim ishdan chiqadi</td></tr>
+    <tr><td>csrss.exe, wininit.exe</td><td>Windows quyi tizimi; yuklanish va asosiy xizmatlar</td><td>Ko‘k ekran (kritik jarayon)</td></tr>
+    <tr><td>winlogon.exe, lsass.exe</td><td>Kirish/chiqish; autentifikatsiya va xavfsizlik siyosati</td><td>Seans tugaydi yoki tizim qayta yuklanadi</td></tr>
+    <tr><td>services.exe, svchost.exe</td><td>Xizmatlar menejeri; xizmatlar «uyi»</td><td>Ko‘plab funksiyalar (tarmoq, ovoz, yangilanish) to‘xtaydi</td></tr>
+    <tr><td>explorer.exe</td><td>Ish stoli, vazifalar paneli, Provodnik</td><td>Panel yo‘qoladi — <b>Restart</b> yoki «Run new task → explorer» bilan qaytariladi</td></tr>
+  </tbody></table></div>
+  <div class="w-tf" data-title="Isinish: 4 ta fikr"><script type="application/json">
+  [{"s":"Ctrl+Shift+Esc Vazifalar dispetcherini to‘g‘ridan-to‘g‘ri ochadi.","a":true,"e":"Ctrl+Alt+Del esa xavfsizlik ekranini ochadi, u yerdan ham tanlash mumkin."},
+   {"s":"Bitta dastur (masalan, Chrome) Details yorlig‘ida bir nechta PID bilan ko‘rinishi mumkin.","a":true,"e":"Brauzerlar har bir yorliq va kengaytmani alohida jarayonda ishga tushiradi."},
+   {"s":"Jarayonning ustuvorligini Realtime’ga qo‘yish o‘yinlarni har doim tezlashtiradi va xavfsiz.","a":false,"e":"Realtime oqimlari tizim oqimlaridan ham ustun bo‘lib, sichqoncha va klaviatura javob bermay qolishi mumkin."},
+   {"s":"explorer.exe tugatilsa, Windows ko‘k ekran bilan to‘xtaydi.","a":false,"e":"Faqat ish stoli va vazifalar paneli yo‘qoladi; uni qayta ishga tushirish mumkin."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Task Manager bilan ishlash" data-sub="14.1-mavzu">
+  <h2>Vazifalar dispetcheri (Task Manager) bilan ishlash</h2>
+  <p class="lead-p">Avval haqiqiy Windows’da dispetcherni o‘rganing (1–2-topshiriqlar), so‘ng simulyatorda missiyani bajaring, keyin buyruq satriga o‘ting (3–4-topshiriqlar).</p>
+
+  <h3>Namunaviy topshiriq 1. Ochish va Processes yorlig‘i</h3>
+  <ol class="steps">
+    <li><div class="st-title">Ochishning 5 usuli</div><p><code>Ctrl+Shift+Esc</code>; <code>Ctrl+Alt+Del</code> → Task Manager; vazifalar paneli → o‘ng tugma → Task Manager (Windows 11 22H2’dan beri qaytarilgan); <code>Win+X</code> → Task Manager; <code>Win+R</code> → <code>taskmgr</code>.</p></li>
+    <li><div class="st-title">To‘liq ko‘rinish</div><p>Ixcham oyna ochilsa — «More details». Windows 11’da yorliqlar chap menyuda.</p></li>
+    <li><div class="st-title">Saralash</div><p>«CPU» ustuni sarlavhasini bosing — eng ko‘p ishlatayotganlar tepaga chiqadi. «Memory», «Disk» bo‘yicha ham takrorlang. Ustun sarlavhasiga o‘ng tugma — qo‘shimcha ustunlar (PID, Publisher, Process name, Command line).</p></li>
+    <li><div class="st-title">Guruhlar</div><p>Apps — oynasi bor ilovalar; Background processes — fon jarayonlari; Windows processes — tizimniki. Ilovaning chapidagi strelka uning ichki jarayonlarini ochadi. Yashil barg belgisi — «Efficiency mode» (samaradorlik rejimi).</p></li>
+    <li><div class="st-title">Batafsil</div><p>Jarayonga o‘ng tugma: «Open file location» (fayl qayerda?), «Search online», «Go to details», «Properties» → Digital Signatures (nashriyotchi kim?).</p></li>
+  </ol>
+
+  <h3>Namunaviy topshiriq 2. Performance yorlig‘i</h3>
+  <ol class="steps">
+    <li><div class="st-title">CPU</div><p>Utilization (yuklama), Speed (joriy chastota), Processes/Threads/Handles soni, Up time (oxirgi yuklanishdan beri). Grafikka o‘ng tugma → «Change graph to → Logical processors» — har bir yadro alohida.</p></li>
+    <li><div class="st-title">Memory</div><p>In use (ishlatilmoqda), Available, Committed (va’da qilingan / chegarasi), Cached; Speed va slotlar soni — RAM qo‘shish mumkinmi?</p></li>
+    <li><div class="st-title">Disk va tarmoq</div><p>Disk «Active time» doimiy 100% bo‘lsa — disk «tor joy» (ayniqsa HDD’da). Wi-Fi grafigida yuborish/qabul tezligi.</p></li>
+    <li><div class="st-title">Resurslar monitori</div><p>Pastdagi «Open Resource Monitor» (<code>resmon</code>) — qaysi jarayon qaysi faylni o‘qiyotgani, qaysi manzilga ulanganini ko‘rsatadi.</p></li>
+  </ol>
+
+  <h3>Simulyator: «Kriptomayner ovi»</h3>
+  <p>Aziz noutbukining Vazifalar dispetcheri. Missiyalar ro‘yxatini bajaring. Ustun sarlavhalarini bosib saralang, qatorni tanlang, pastdagi tugmalardan foydalaning. Ehtiyot bo‘ling: noto‘g‘ri jarayonni tugatish qimmatga tushadi!</p>
+  <div class="card" id="a14-tm">
+    <style>
+      #a14-tm{padding:0;overflow:hidden}
+      #a14-tm .a14-top{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--surface-2);border-bottom:1px solid var(--line);flex-wrap:wrap}
+      #a14-tm .a14-top b{font-family:var(--f-display)}
+      #a14-tm .a14-g{display:grid;grid-template-columns:150px 1fr}
+      @media (max-width:720px){#a14-tm .a14-g{grid-template-columns:1fr}}
+      #a14-tm .a14-nav{display:flex;flex-direction:column;gap:2px;padding:8px;border-right:1px solid var(--line);background:var(--surface-2)}
+      @media (max-width:720px){#a14-tm .a14-nav{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line)}}
+      #a14-tm .a14-nav button{text-align:left;border:0;background:transparent;color:var(--text);padding:7px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:.9rem}
+      #a14-tm .a14-nav button.on{background:rgba(var(--accent-rgb),.18);font-weight:700}
+      #a14-tm .a14-main{padding:10px 12px;min-height:330px;overflow-x:auto}
+      #a14-tm table{width:100%;border-collapse:collapse;font-size:.84rem}
+      #a14-tm th{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line-2);cursor:pointer;white-space:nowrap;font-weight:600}
+      #a14-tm td{padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+      #a14-tm td.n{text-align:right;font-family:var(--f-mono)}
+      #a14-tm tr.grp td{font-weight:700;color:var(--accent);background:transparent}
+      #a14-tm tr.row{cursor:pointer}
+      #a14-tm tr.row.sel td{background:rgba(var(--accent-rgb),.16)}
+      #a14-tm td.hot{background:rgba(251,146,60,.35)}
+      #a14-tm td.warm{background:rgba(251,191,36,.18)}
+      #a14-tm .a14-bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+      #a14-tm .a14-info{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--surface-2);font-size:.86rem;min-height:36px}
+      #a14-tm canvas{width:100%;height:170px;background:var(--surface-2);border-radius:10px;border:1px solid var(--line)}
+      #a14-tm .a14-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+      @media (max-width:640px){#a14-tm .a14-stats{grid-template-columns:repeat(2,1fr)}}
+      #a14-tm .a14-stats div{padding:6px 8px;border-radius:8px;background:var(--surface-2);font-size:.8rem}
+      #a14-tm .a14-stats b{display:block;font-family:var(--f-mono);font-size:1rem}
+      #a14-tm select{padding:2px 4px;border-radius:6px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font:inherit;font-size:.82rem}
+      #a14-tm .a14-mis{padding:10px 12px;border-top:1px solid var(--line);background:var(--surface-2);font-size:.88rem}
+      #a14-tm .a14-mis li{margin:2px 0}
+      #a14-tm .a14-mis li.ok{color:var(--ok);text-decoration:line-through}
+      #a14-tm .a14-modal{position:absolute;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:5}
+      #a14-tm .a14-modal div{background:var(--surface);color:var(--text);border-radius:12px;padding:16px;max-width:420px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+      #a14-tm .a14-wrap{position:relative}
+      #a14-tm .a14-tb{padding:6px 12px;border-top:1px solid var(--line);font-size:.8rem;color:var(--muted);display:flex;gap:10px;align-items:center}
+    </style>
+    <div class="a14-wrap">
+      <div class="a14-top"><b>:ik-grafik: Task Manager</b><span style="color:var(--muted);font-size:.85rem">— DESKTOP-AZIZ</span><span style="margin-left:auto;font-family:var(--f-mono);font-size:.85rem">CPU <b class="a14-cpu">0%</b> · Xotira <b class="a14-mem">0%</b></span></div>
+      <div class="a14-g">
+        <div class="a14-nav">
+          <button type="button" data-t="proc" class="on">Processes</button>
+          <button type="button" data-t="perf">Performance</button>
+          <button type="button" data-t="det">Details</button>
+          <button type="button" data-t="start">Startup apps</button>
+        </div>
+        <div class="a14-main"></div>
+      </div>
+      <div class="a14-tb"><span class="a14-taskbar">Vazifalar paneli: Pusk · Chrome · Telegram · Word · VS Code</span></div>
+      <div class="a14-mis"><b>:ik-maqsad: Missiyalar — <span class="a14-sc">0/5</span></b><ol class="a14-ml"></ol><div class="a14-note" style="margin-top:4px"></div></div>
+      <div class="a14-modal"><div><p class="a14-mt"></p><div class="row" style="gap:8px;justify-content:flex-end;display:flex"><button class="btn sm a14-no" type="button">Bekor qilish</button><button class="btn sm primary a14-yes" type="button">Baribir tugatish</button></div></div></div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a14-tm'); if(!w) return;
+    var BASE=[
+      {n:'Google Chrome (23)',img:'chrome.exe',pid:10240,c:9,m:1450,g:'Apps',path:'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',pub:'Google LLC'},
+      {n:'Telegram Desktop',img:'Telegram.exe',pid:7712,c:1.5,m:310,g:'Apps',path:'C:\\Users\\Aziz\\AppData\\Roaming\\Telegram Desktop\\Telegram.exe',pub:'Telegram FZ-LLC'},
+      {n:'Microsoft Word — Kurs_ishi.docx*',img:'WINWORD.EXE',pid:9012,c:0.8,m:240,g:'Apps',path:'C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE',pub:'Microsoft Corporation',unsaved:true},
+      {n:'Visual Studio Code',img:'Code.exe',pid:6640,c:2,m:520,g:'Apps',path:'C:\\Users\\Aziz\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe',pub:'Microsoft Corporation'},
+      {n:'Windows Update Helper',img:'wuhelper.exe',pid:8844,c:62,m:180,g:'Background processes',path:'C:\\Users\\Aziz\\AppData\\Roaming\\wuhelper\\wuhelper.exe',pub:'—',bad:true},
+      {n:'Antimalware Service Executable',img:'MsMpEng.exe',pid:3376,c:3,m:210,g:'Background processes',path:'C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\MsMpEng.exe',pub:'Microsoft Corporation',prot:true},
+      {n:'Steam Client Bootstrapper',img:'steam.exe',pid:5520,c:0.5,m:120,g:'Background processes',path:'C:\\Program Files (x86)\\Steam\\steam.exe',pub:'Valve Corp.'},
+      {n:'Microsoft OneDrive',img:'OneDrive.exe',pid:4410,c:0.3,m:90,g:'Background processes',path:'C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe',pub:'Microsoft Corporation'},
+      {n:'System',img:'System',pid:4,c:1,m:0.1,g:'Windows processes',path:'(yadro)',pub:'Microsoft Windows',crit:true},
+      {n:'Client Server Runtime Process',img:'csrss.exe',pid:712,c:0.4,m:2,g:'Windows processes',path:'C:\\Windows\\System32\\csrss.exe',pub:'Microsoft Windows',crit:true},
+      {n:'Windows Logon Application',img:'winlogon.exe',pid:880,c:0.1,m:3,g:'Windows processes',path:'C:\\Windows\\System32\\winlogon.exe',pub:'Microsoft Windows',crit:true},
+      {n:'Service Host: Local System',img:'svchost.exe',pid:1320,c:1.2,m:45,g:'Windows processes',path:'C:\\Windows\\System32\\svchost.exe',pub:'Microsoft Windows',svc:true},
+      {n:'Windows Explorer',img:'explorer.exe',pid:5120,c:1,m:140,g:'Windows processes',path:'C:\\Windows\\explorer.exe',pub:'Microsoft Windows',expl:true}
+    ];
+    var START=[{n:'Telegram Desktop',p:'Telegram FZ-LLC',imp:'O‘rta',on:true},{n:'Steam',p:'Valve Corp.',imp:'Yuqori',on:true},{n:'Microsoft OneDrive',p:'Microsoft Corporation',imp:'Yuqori',on:true},{n:'Windows Update Helper',p:'—',imp:'Yuqori',on:true,bad:true},{n:'Spotify',p:'Spotify AB',imp:'O‘rta',on:true},{n:'Realtek Audio Console',p:'Realtek Semiconductor',imp:'Past',on:true}];
+    var PR=['Realtime','High','Above normal','Normal','Below normal','Low'];
+    var MIS=['CPU’ni eng ko‘p yeyayotgan jarayonni toping (Processes’da CPU bo‘yicha saralab, uni tanlang)','Uning fayl joyi va nashriyotchisini tekshiring («Batafsil» tugmasi)','Shubhali jarayonni tugating («End task»)','Startup apps’da shubhali dasturni va yana kamida bitta «Yuqori» ta’sirli dasturni o‘chiring','Kompyuterni qayta yuklang va Performance’da CPU 25% dan pastligini ko‘ring'];
+    var done=[0,0,0,0,0], P, tab='proc', sel=null, sort='c', hist=[], up=0, boot=0, explOff=false, pending=null;
+    var main=w.querySelector('.a14-main'), note=w.querySelector('.a14-note');
+    var STI={'Telegram.exe':0,'steam.exe':1,'OneDrive.exe':2,'wuhelper.exe':3};
+    function clone(){ P=BASE.filter(function(x){ return !(x.img in STI) || START[STI[x.img]].on; }).map(function(x){ var y={}; for(var k in x) y[k]=x[k]; y.cur=x.c; y.pr='Normal'; return y; }); }
+    function mis(){ w.querySelector('.a14-ml').innerHTML=MIS.map(function(m,i){return '<li class="'+(done[i]?'ok':'')+'">'+m+'</li>';}).join(''); var s=done.filter(Boolean).length; w.querySelector('.a14-sc').textContent=s+'/5'; if(s===5) note.innerHTML=':ik-kubok: <b>Missiya bajarildi!</b> Mayner topildi, to‘xtatildi va avtoyuklashdan o‘chirildi. Haqiqiy hayotda bundan keyin antivirus bilan to‘liq tekshiruv o‘tkazing va parollarni almashtiring.'; }
+    function tot(){ var c=0,m=0; P.forEach(function(x){c+=x.cur;m+=x.m;}); return [Math.min(100,c),Math.min(99,(m+2300)/8192*100)]; }
+    function tick(){ P.forEach(function(x){ var k=x.pr==='Below normal'||x.pr==='Low'?0.6:x.pr==='High'||x.pr==='Realtime'?1.15:1; x.cur=Math.max(0,Math.round(x.c*k*(0.7+Math.random()*0.6)*10)/10); });
+      var t=tot(); hist.push(t[0]); if(hist.length>60) hist.shift(); up++;
+      w.querySelector('.a14-cpu').textContent=Math.round(t[0])+'%'; w.querySelector('.a14-mem').textContent=Math.round(t[1])+'%';
+      if(tab==='perf' && boot>0 && t[0]<25 && !done[4] && !START[3].on){ done[4]=1; mis(); }
+      draw(); }
+    function cls(v){ return v>=30?'hot':v>=5?'warm':''; }
+    function draw(){
+      if(tab==='proc'){
+        var groups=['Apps','Background processes','Windows processes'], h='<table><tr><th data-s="n">Nomi</th><th data-s="c">CPU</th><th data-s="m">Xotira</th><th>Holat</th></tr>';
+        groups.forEach(function(g){ var L=P.filter(function(x){return x.g===g;}); if(!L.length) return; L.sort(function(a,b){ return sort==='n'? a.n.localeCompare(b.n) : (sort==='c'? b.cur-a.cur : b.m-a.m); });
+          h+='<tr class="grp"><td colspan="4">'+g+' ('+L.length+')</td></tr>'; L.forEach(function(x){ h+='<tr class="row'+(sel===x.pid?' sel':'')+'" data-p="'+x.pid+'"><td>'+x.n+'</td><td class="n '+cls(x.cur)+'">'+x.cur.toFixed(1)+'%</td><td class="n">'+(x.m<1?'0.1':Math.round(x.m))+' MB</td><td>'+(x.pr!=='Normal'?x.pr:'')+'</td></tr>'; }); });
+        h+='</table><div class="a14-bar"><button class="btn sm primary" type="button" data-a="end">:ik-toxta: End task</button><button class="btn sm" type="button" data-a="info">:ik-papka: Batafsil (fayl joyi)</button>'+(explOff?'<button class="btn sm" type="button" data-a="runexp">:ik-ijro: Run new task: explorer</button>':'')+'</div><div class="a14-info">'+info()+'</div>';
+        main.innerHTML=h;
+        main.querySelectorAll('th[data-s]').forEach(function(t){ t.addEventListener('click',function(){ sort=t.dataset.s; draw(); }); });
+        main.querySelectorAll('tr.row').forEach(function(r){ r.addEventListener('click',function(){ sel=+r.dataset.p; var x=get(sel); if(x&&x.bad&&sort==='c') { done[0]=1; mis(); } else if(x&&x.bad){ note.textContent='Topdingiz! Lekin birinchi missiya uchun avval CPU ustuni bo‘yicha saralang.'; } draw(); }); });
+        main.querySelectorAll('[data-a]').forEach(function(b){ b.addEventListener('click',function(){ act(b.dataset.a); }); });
+      } else if(tab==='perf'){
+        var t=tot(); main.innerHTML='<b>CPU</b> — Intel Core i5 (4 yadro, 8 mantiqiy protsessor)<canvas width="600" height="170"></canvas><div class="a14-stats"><div>Utilization<b>'+Math.round(t[0])+'%</b></div><div>Processes<b>'+(P.length+139)+'</b></div><div>Xotira (8 GB)<b>'+(t[1]*8/100).toFixed(1)+' GB</b></div><div>Up time<b>0:00:'+String(up%60).padStart(2,'0')+'</b></div></div><div class="a14-info">'+(boot?'Qayta yuklangandan keyingi '+boot+'-holat. Yuklanish vaqti (shartli): '+bootTime()+' s.':'Grafik — so‘nggi 60 soniya. Mayner ishlayotganda chiziq 70% atrofida.')+'</div>';
+        var cv=main.querySelector('canvas'), x=cv.getContext('2d'), W=cv.width, H=cv.height, col=getComputedStyle(w).getPropertyValue('--info')||'#60A5FA';
+        x.clearRect(0,0,W,H); x.strokeStyle='rgba(128,128,128,.25)'; for(var i=1;i<4;i++){ x.beginPath(); x.moveTo(0,H*i/4); x.lineTo(W,H*i/4); x.stroke(); }
+        x.beginPath(); hist.forEach(function(v,i){ var px=W-(hist.length-1-i)*(W/59), py=H-v/100*H; if(i) x.lineTo(px,py); else x.moveTo(px,py); }); x.strokeStyle=col.trim()||'#60A5FA'; x.lineWidth=2; x.stroke();
+        x.lineTo(W,H); x.lineTo(W-(hist.length-1)*(W/59),H); x.closePath(); x.fillStyle='rgba(96,165,250,.18)'; x.fill();
+      } else if(tab==='det'){
+        var h2='<table><tr><th>Name</th><th>PID</th><th>Status</th><th>CPU</th><th>Base priority</th></tr>';
+        P.slice().sort(function(a,b){return a.img.localeCompare(b.img);}).forEach(function(x){ h2+='<tr><td>'+x.img+'</td><td class="n">'+x.pid+'</td><td>Running</td><td class="n">'+Math.round(x.cur)+'</td><td><select data-p="'+x.pid+'">'+PR.map(function(p){return '<option'+(p===x.pr?' selected':'')+'>'+p+'</option>';}).join('')+'</select></td></tr>'; });
+        main.innerHTML=h2+'</table><div class="a14-info">Ustuvorlikni o‘zgartiring: masalan, Chrome’ni «Below normal» qilsangiz, u boshqalarga yo‘l beradi.</div>';
+        main.querySelectorAll('select').forEach(function(s){ s.addEventListener('change',function(){ var x=get(+s.dataset.p); x.pr=s.value; var i=main.querySelector('.a14-info');
+          if(s.value==='Realtime') i.innerHTML=':ik-ogoh: <b>Realtime</b> — '+x.img+' oqimlari endi tizim oqimlaridan ham ustun. Haqiqiy kompyuterda sichqoncha qotib qolishi mumkin. Tavsiya etilmaydi!';
+          else if(x.crit) i.innerHTML=':ik-ogoh: Tizim jarayonining ustuvorligini o‘zgartirish tizim barqarorligini buzishi mumkin.';
+          else i.innerHTML=x.img+' ustuvorligi: '+s.value+'. O‘zgarish faqat shu jarayon yopilguncha amal qiladi.'; }); });
+      } else {
+        var h3='<table><tr><th>Nomi</th><th>Nashriyotchi</th><th>Holat</th><th>Ta’sir</th><th></th></tr>';
+        START.forEach(function(s,i){ h3+='<tr><td>'+s.n+'</td><td>'+s.p+'</td><td>'+(s.on?'Enabled':'Disabled')+'</td><td>'+s.imp+'</td><td><button class="btn sm" type="button" data-i="'+i+'">'+(s.on?'Disable':'Enable')+'</button></td></tr>'; });
+        main.innerHTML=h3+'</table><div class="a14-bar"><button class="btn sm primary" type="button" data-a="reboot">:ik-takror: Kompyuterni qayta yuklash</button></div><div class="a14-info">Yuklanish vaqti (shartli hisob): <b>'+bootTime()+' s</b>. «Yuqori» ta’sir — 6 s, «O‘rta» — 3 s, «Past» — 1 s qo‘shadi.</div>';
+        main.querySelectorAll('button[data-i]').forEach(function(b){ b.addEventListener('click',function(){ var s=START[+b.dataset.i]; s.on=!s.on; var hi=START.filter(function(x){return !x.on&&x.imp==='Yuqori'&&!x.bad;}).length; if(!START[3].on&&hi>=1){ done[3]=1; mis(); } draw(); }); });
+        main.querySelector('[data-a=reboot]').addEventListener('click',function(){ act('reboot'); });
+      }
+    }
+    function bootTime(){ var t=18; START.forEach(function(s){ if(s.on) t+= s.imp==='Yuqori'?6:s.imp==='O‘rta'?3:1; }); return t; }
+    function get(pid){ for(var i=0;i<P.length;i++) if(P[i].pid===pid) return P[i]; return null; }
+    function info(){ var x=sel!==null?get(sel):null; return x? '<b>'+x.img+'</b> (PID '+x.pid+') — tanlandi. «Batafsil» bilan fayl joyi va nashriyotchini ko‘ring.' : 'Jarayonni tanlang.'; }
+    function ask(t,fn){ var m=w.querySelector('.a14-modal'); w.querySelector('.a14-mt').innerHTML=t; m.style.display='flex'; pending=fn; }
+    w.querySelector('.a14-no').addEventListener('click',function(){ w.querySelector('.a14-modal').style.display='none'; pending=null; note.textContent='To‘g‘ri qaror: tizim jarayonlariga tegilmaydi.'; });
+    w.querySelector('.a14-yes').addEventListener('click',function(){ w.querySelector('.a14-modal').style.display='none'; if(pending) pending(); pending=null; });
+    function kill(x){ P=P.filter(function(y){return y!==x;}); sel=null; }
+    function act(a){
+      var x=sel!==null?get(sel):null;
+      if(a==='reboot'){ boot++; clone(); sel=null; explOff=false; up=0; hist=[]; w.querySelector('.a14-taskbar').textContent='Vazifalar paneli: Pusk · Chrome · Telegram · Word · VS Code'; note.textContent='Kompyuter qayta yuklandi ('+bootTime()+' s). '+(START[3].on?'Diqqat: «Windows Update Helper» avtoyuklashda qolgan — u yana ishga tushdi!':'Mayner avtoyuklashdan o‘chirilgani uchun qaytib kelmadi. Endi Performance’ni tekshiring.'); draw(); return; }
+      if(a==='runexp'){ explOff=false; P.push(BASE.filter(function(b){return b.expl;}).map(function(b){var y={};for(var k in b)y[k]=b[k];y.cur=b.c;y.pr='Normal';return y;})[0]); w.querySelector('.a14-taskbar').textContent='Vazifalar paneli: Pusk · Chrome · Telegram · Word · VS Code'; note.textContent='explorer.exe qayta ishga tushirildi — vazifalar paneli qaytdi.'; draw(); return; }
+      if(!x){ note.textContent='Avval jarayonni tanlang.'; return; }
+      if(a==='info'){ main.querySelector('.a14-info').innerHTML='<b>'+x.img+'</b><br>Fayl: <code>'+x.path+'</code><br>Nashriyotchi (raqamli imzo): '+x.pub+(x.bad?'<br>:ik-ogoh: <b>Shubhali:</b> tizim xizmatiga o‘xshash nom, lekin foydalanuvchi papkasida (AppData\\Roaming), imzosiz, fonda 60% CPU.':''); if(x.bad&&done[0]){ done[1]=1; mis(); } return; }
+      if(a==='end'){
+        if(x.crit){ ask(':ik-ogoh: <b>'+x.img+'</b> — kritik tizim jarayoni. Uni tugatsangiz, Windows ishdan chiqadi yoki o‘chadi, saqlanmagan ma’lumotlar yo‘qoladi. Davom etasizmi?',function(){ note.innerHTML=':ik-xato: <b>Ko‘k ekran!</b> CRITICAL_PROCESS_DIED. Kompyuter qayta yuklandi, Word’dagi saqlanmagan kurs ishi yo‘qoldi. Saboq: tizim jarayonlariga tegmang.'; act('reboot'); }); return; }
+        if(x.prot){ note.innerHTML=':ik-taqiq: <b>Access is denied.</b> Microsoft Defender — himoyalangan jarayon (PPL); uni zararli dasturlar ham o‘chira olmasligi uchun shunday qilingan.'; return; }
+        if(x.unsaved){ ask(':ik-ogoh: Word’da <b>saqlanmagan</b> hujjat bor (Kurs_ishi.docx*). «End task» uni saqlamasdan yopadi. Avval Word’ga o‘tib saqlash to‘g‘riroq. Baribir tugatasizmi?',function(){ kill(x); note.innerHTML=':ik-xato: Word yopildi — so‘nggi o‘zgarishlar yo‘qoldi (avtotiklash faqat qisman yordam beradi).'; draw(); }); return; }
+        if(x.svc){ ask(':ik-ogoh: <b>svchost.exe</b> ichida bir nechta Windows xizmati ishlaydi (tarmoq, yangilanish…). Tugatilsa, ular to‘xtaydi. Davom etasizmi?',function(){ kill(x); note.textContent='svchost.exe tugatildi: ba’zi xizmatlar to‘xtadi (Wi-Fi uzildi). Bunday jarayonlar o‘rniga aniq xizmatni Services yorlig‘ida qayta ishga tushirish kerak edi.'; draw(); }); return; }
+        if(x.expl){ kill(x); explOff=true; w.querySelector('.a14-taskbar').textContent='Vazifalar paneli: (yo‘q — explorer.exe tugatilgan)'; note.textContent='Ish stoli va vazifalar paneli yo‘qoldi, lekin tizim ishlayapti. «Run new task: explorer» bilan qaytaring (haqiqiy Windows’da: File → Run new task → explorer, yoki Explorer’ni tanlab «Restart»).'; draw(); return; }
+        kill(x); if(x.bad){ done[2]=1; if(!done[0]) done[0]=1; mis(); note.textContent='wuhelper.exe tugatildi — CPU keskin tushdi. Lekin u avtoyuklashda bo‘lsa, keyingi yuklanishda qaytadi!'; } else note.textContent=x.img+' tugatildi.'; draw();
+      }
+    }
+    w.querySelectorAll('.a14-nav button').forEach(function(b){ b.addEventListener('click',function(){ tab=b.dataset.t; w.querySelectorAll('.a14-nav button').forEach(function(y){y.classList.toggle('on',y===b);}); draw(); }); });
+    clone(); mis(); for(var i=0;i<20;i++){ tick(); } setInterval(tick,1000);
+  })();
+  </script>
+
+  <div class="w-trials" data-title="Bashorat qiling, keyin haqiqiy Windows’da tekshiring"><script type="application/json">
+  [{"t":"Chrome nechta jarayon?","task":"<p>Chrome’da 5 ta yorliq oching. Processes’da Chrome yonidagi strelkani bosing, keyin Details’da <code>chrome.exe</code> larni sanang.</p>","predict":{"q":"Details’da nechta chrome.exe bo‘ladi?","o":["1 ta","Aniq 5 ta","5 tadan ko‘p (yorliqlar + GPU, tarmoq, kengaytmalar jarayonlari)","0 ta"],"a":2},"result":"Odatda 5 tadan ko‘p","why":"Chrome ko‘p jarayonli arxitekturaga ega: brauzer jarayoni, GPU jarayoni, tarmoq xizmati, har bir sayt/yorliq va kengaytma uchun alohida renderer. Bitta yorliq «qulasa», qolganlari ishlayveradi.","more":"Shift+Esc — Chrome’ning o‘z vazifalar dispetcheri, qaysi yorliq qancha xotira yeyayotganini ko‘rsatadi."},
+   {"t":"Explorer’ni tugatish","task":"<p>Processes’da Windows Explorer’ni tanlang. Tugma nomiga e’tibor bering.</p>","predict":{"q":"Tugmada nima yozilgan?","o":["End task","Restart","Delete","Disable"],"a":1},"result":"<b>Restart</b>","why":"Explorer uchun dispetcher «Restart» taklif qiladi: jarayon yopilib, darhol qayta ishga tushiriladi — vazifalar paneli qotib qolganda foydali.","more":"Boshqa jarayonlarda «End task»."},
+   {"t":"Memory va Commit","task":"<p>Performance → Memory’da «In use» va «Committed» ni solishtiring.</p>","predict":{"q":"Odatda qaysi biri katta?","o":["In use","Committed (birinchi son)","Ular har doim teng","Ikkalasi 0"],"a":1},"result":"Odatda Committed katta","why":"Committed — jarayonlarga va’da qilingan barcha xotira (RAM + sahifa fayli), In use — hozir fizik RAM’da turgani. Hamma va’da qilingan sahifa ham RAM’da emas.","more":"Committed chegaraga yetsa, Windows «xotira yetishmayapti» deb ogohlantiradi."}]
+  </script></div>
+
+  <h3>Namunaviy topshiriq 3. Buyruq satri: tasklist, taskkill, PowerShell</h3>
+  <ol class="steps">
+    <li><div class="st-title">Ro‘yxat</div><p><code>tasklist</code> — barcha jarayonlar; <code>tasklist /fi "imagename eq chrome.exe"</code> — filtr; <code>tasklist /fo csv /nh</code> — CSV (dastur uchun qulay); <code>tasklist /svc</code> — har bir svchost ichidagi xizmatlar.</p></li>
+    <li><div class="st-title">Tugatish</div><p><code>taskkill /PID 8844</code> — oddiy so‘rov (dastur yopilishga rozi bo‘lishi kerak); <code>/F</code> — majburan; <code>/T</code> — bola jarayonlari bilan birga; <code>taskkill /IM notepad.exe</code> — nomi bo‘yicha.</p></li>
+    <li><div class="st-title">PowerShell</div><p><code>Get-Process | Sort-Object CPU -Descending | Select-Object -First 5 Name,Id,CPU,WS</code>; <code>Get-Process chrome | Measure-Object WS -Sum</code>; <code>Stop-Process -Id 8844</code>; <code>Get-CimInstance Win32_Process -Filter "ProcessId=8844" | Select ExecutablePath,ParentProcessId</code> — fayl joyi va ota jarayon.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd — tasklist (qisqartirilgan namunaviy chiqish)</span></div><pre>C:\&gt; tasklist
+Image Name                     PID Session Name        Session#    Mem Usage
+========================= ======== ================ =========== ============
+System Idle Process              0 Services                   0          8 K
+System                           4 Services                   0      2,340 K
+csrss.exe                      712 Services                   0      5,220 K
+chrome.exe                   10240 Console                    1    215,332 K
+Telegram.exe                  7712 Console                    1    187,904 K
+wuhelper.exe                  8844 Console                    1    184,096 K
+
+C:\&gt; taskkill /PID 8844 /T /F
+SUCCESS: The process with PID 8844 (child process of PID 5120) has been terminated.</pre></div>
+  <p><code>tasklist</code>dagi «Mem Usage» — ishchi to‘plam (working set), u dispetcherdagi «Memory» ustunidan (shaxsiy ishchi to‘plam) biroz katta bo‘ladi, chunki umumiy kutubxonalar sahifalarini ham o‘z ichiga oladi.</p>
+
+  <h3>Namunaviy topshiriq 4. Linux: ps, top, kill, nice</h3>
+  <ol class="steps">
+    <li><div class="st-title">Ro‘yxat va daraxt</div><p><code>ps aux --sort=-%cpu | head</code>; <code>ps -eo pid,ppid,ni,comm</code>; <code>pstree -p</code> — jarayonlar daraxti (keyingi laboratoriyada fork() bilan o‘zingiz yaratasiz).</p></li>
+    <li><div class="st-title">Jonli monitoring</div><p><code>top</code>: <code>P</code> — CPU bo‘yicha, <code>M</code> — xotira bo‘yicha saralash, <code>k</code> — signal yuborish, <code>r</code> — renice, <code>q</code> — chiqish. Qulayroq — <code>htop</code>.</p></li>
+    <li><div class="st-title">Signallar</div><p><code>kill PID</code> = <code>kill -15</code> (SIGTERM, «iltimos, yopil»); <code>kill -9</code> (SIGKILL, majburan, ushlab bo‘lmaydi); <code>kill -STOP</code>/<code>-CONT</code> — to‘xtatib turish va davom ettirish.</p></li>
+    <li><div class="st-title">Ustuvorlik</div><p><code>nice -n 10 ./hisob.sh</code> — past ustuvorlik bilan ishga tushirish; <code>renice -n 5 -p 2301</code> — mavjud jarayon; <code>sudo renice -n -5 -p 2301</code> — ustuvorlikni oshirish faqat root.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — top (sarlavha va 3 qator, namunaviy)</span></div><pre>top - 10:42:17 up  2:13,  1 user,  load average: 0.52, 0.61, 0.70
+Tasks: 214 total,   1 running, 213 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  6.1 us,  2.0 sy,  0.0 ni, 91.4 id,  0.3 wa,  0.0 hi,  0.2 si,  0.0 st
+MiB Mem :   7823.4 total,   2101.6 free,   3320.9 used,   2400.9 buff/cache
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   4102.7 avail Mem
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   1543 aziz      20   0 4512344 412300 120004 S  12.3   5.1   3:12.45 firefox
+   2301 aziz      30  10   25480  10240   5120 R   9.8   0.1   0:41.02 python3
+    845 root      20   0   15432   9004   7800 S   0.0   0.1   0:00.03 sshd</pre></div>
+  <p>Load average — so‘nggi 1, 5 va 15 daqiqadagi o‘rtacha «ishlashni kutayotgan yoki ishlayotgan» jarayonlar soni; uni yadrolar soni bilan solishtiring (4 yadroda 4.0 — to‘liq yuklama). <code>us</code> — foydalanuvchi kodi, <code>sy</code> — yadro, <code>id</code> — bo‘sh, <code>wa</code> — I/O kutish. <code>python3</code> qatorida <code>NI 10</code> va <code>PR 30</code> — u <code>nice -n 10</code> bilan ishga tushirilgan.</p>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">Administrator har kuni yuzlab jarayonlarni ko‘zdan kechira olmaydi — buni skriptlar qiladi. Yetti topshiriqda monitoring skriptlarini yozasiz. <code>input()</code> taklifsiz, har birini <b>Tekshirish</b> bilan sinang.</p>
+
+  <div class="w-py" data-title="1. tasklist CSV: kim ko‘p xotira yeydi?" data-desc="1-qator: N. Keyin «tasklist /fo csv /nh» qatorlari, oxirida END. Har bir qatorda: &quot;nom&quot;,&quot;PID&quot;,&quot;seans&quot;,&quot;seans#&quot;,&quot;12,345 K&quot;. Xotirani nom bo‘yicha jamlang (bir nomli bir nechta jarayon). Eng ko‘p N tasini kamayish tartibida (teng bo‘lsa — nom bo‘yicha) chiqaring: «nom: k ta jarayon, X.X MB» (MB = KB / 1024)." data-stdin="3\n&quot;System Idle Process&quot;,&quot;0&quot;,&quot;Services&quot;,&quot;0&quot;,&quot;8 K&quot;\n&quot;System&quot;,&quot;4&quot;,&quot;Services&quot;,&quot;0&quot;,&quot;2,340 K&quot;\n&quot;chrome.exe&quot;,&quot;10240&quot;,&quot;Console&quot;,&quot;1&quot;,&quot;215,332 K&quot;\n&quot;chrome.exe&quot;,&quot;10388&quot;,&quot;Console&quot;,&quot;1&quot;,&quot;98,120 K&quot;\n&quot;Telegram.exe&quot;,&quot;7712&quot;,&quot;Console&quot;,&quot;1&quot;,&quot;187,904 K&quot;\n&quot;chrome.exe&quot;,&quot;11020&quot;,&quot;Console&quot;,&quot;1&quot;,&quot;64,500 K&quot;\n&quot;MsMpEng.exe&quot;,&quot;3376&quot;,&quot;Services&quot;,&quot;0&quot;,&quot;210,988 K&quot;\n&quot;explorer.exe&quot;,&quot;5120&quot;,&quot;Console&quot;,&quot;1&quot;,&quot;120,444 K&quot;\nEND">
+  <script type="text/plain" class="kod">
+import csv
+n = int(input())
+qatorlar = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    qatorlar.append(s)
+for q in csv.reader(qatorlar):
+    nom, pid, seans, raqam, xotira = q
+    # xotira: "215,332 K" -> 215332
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\n\"System Idle Process\",\"0\",\"Services\",\"0\",\"8 K\"\n\"System\",\"4\",\"Services\",\"0\",\"2,340 K\"\n\"chrome.exe\",\"10240\",\"Console\",\"1\",\"215,332 K\"\n\"chrome.exe\",\"10388\",\"Console\",\"1\",\"98,120 K\"\n\"Telegram.exe\",\"7712\",\"Console\",\"1\",\"187,904 K\"\n\"chrome.exe\",\"11020\",\"Console\",\"1\",\"64,500 K\"\n\"MsMpEng.exe\",\"3376\",\"Services\",\"0\",\"210,988 K\"\n\"explorer.exe\",\"5120\",\"Console\",\"1\",\"120,444 K\"\nEND","out":"chrome.exe: 3 ta jarayon, 369.1 MB\nMsMpEng.exe: 1 ta jarayon, 206.0 MB\nTelegram.exe: 1 ta jarayon, 183.5 MB"},{"in":"2\n\"svchost.exe\",\"1320\",\"Services\",\"0\",\"45,056 K\"\n\"svchost.exe\",\"1408\",\"Services\",\"0\",\"12,288 K\"\n\"Code.exe\",\"6640\",\"Console\",\"1\",\"57,344 K\"\n\"notepad.exe\",\"7001\",\"Console\",\"1\",\"9,216 K\"\nEND","out":"Code.exe: 1 ta jarayon, 56.0 MB\nsvchost.exe: 2 ta jarayon, 56.0 MB","nom":"teng xotira — nom bo‘yicha"}]</script>
+  <script type="text/plain" class="yechim">
+import csv
+n = int(input())
+qatorlar = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    qatorlar.append(s)
+jami, soni = {}, {}
+for q in csv.reader(qatorlar):
+    nom, pid, seans, raqam, xotira = q
+    kb = int(xotira.replace(",", "").replace(" K", ""))
+    jami[nom] = jami.get(nom, 0) + kb
+    soni[nom] = soni.get(nom, 0) + 1
+tartib = sorted(jami, key=lambda x: (-jami[x], x))
+for nom in tartib[:n]:
+    print(f"{nom}: {soni[nom]} ta jarayon, {jami[nom] / 1024:.1f} MB")
+  </script></div>
+
+  <div class="w-py" data-title="2. top sarlavhasini tahlil qilish" data-desc="1-qator: yadrolar soni. Keyin top’ning 5 qatorli sarlavhasi. Chiqaring: «Yuklama: a / b / c (k yadro)», «Jarayonlar: T, ishlayapti R, zombi Z», «CPU band: X.X%» (100 − id), «Xotira band: Y.Y%» (used / total × 100), «Swap: S MiB» (ishlatilgani, 1 xona), «Holat: …»: 1-daqiqalik yuklama yadrolardan katta → «OGOH: protsessor ortiqcha yuklangan»; aks holda zombi bor → «OGOH: zombi jarayonlar bor»; aks holda xotira band > 90% va swap ishlatilgan → «OGOH: xotira yetishmayapti»; aks holda «me’yorda»." data-stdin="4\ntop - 10:42:17 up  2:13,  1 user,  load average: 0.52, 0.61, 0.70\nTasks: 214 total,   1 running, 213 sleeping,   0 stopped,   0 zombie\n%Cpu(s):  6.1 us,  2.0 sy,  0.0 ni, 91.4 id,  0.3 wa,  0.0 hi,  0.2 si,  0.0 st\nMiB Mem :   7823.4 total,   2101.6 free,   3320.9 used,   2400.9 buff/cache\nMiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   4102.7 avail Mem">
+  <script type="text/plain" class="kod">
+import re
+yadro = int(input())
+s = "\n".join(input() for _ in range(5))
+yuk = re.search(r"load average: ([\d.]+), ([\d.]+), ([\d.]+)", s).groups()
+# qolganlarini ham regex bilan ajrating
+  </script>
+  <script type="application/json" class="testlar">[{"in":"4\ntop - 10:42:17 up  2:13,  1 user,  load average: 0.52, 0.61, 0.70\nTasks: 214 total,   1 running, 213 sleeping,   0 stopped,   0 zombie\n%Cpu(s):  6.1 us,  2.0 sy,  0.0 ni, 91.4 id,  0.3 wa,  0.0 hi,  0.2 si,  0.0 st\nMiB Mem :   7823.4 total,   2101.6 free,   3320.9 used,   2400.9 buff/cache\nMiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   4102.7 avail Mem","out":"Yuklama: 0.52 / 0.61 / 0.70 (4 yadro)\nJarayonlar: 214, ishlayapti 1, zombi 0\nCPU band: 8.6%\nXotira band: 42.4%\nSwap: 0.0 MiB\nHolat: me’yorda"},{"in":"2\ntop - 23:05:01 up 5 days,  3:01,  2 users,  load average: 3.84, 3.10, 2.75\nTasks: 301 total,   4 running, 295 sleeping,   0 stopped,   2 zombie\n%Cpu(s): 88.0 us,  9.5 sy,  0.0 ni,  2.1 id,  0.4 wa,  0.0 hi,  0.0 si,  0.0 st\nMiB Mem :   3911.2 total,    120.4 free,   3600.0 used,    190.8 buff/cache\nMiB Swap:   2048.0 total,    800.5 free,   1247.5 used.     98.3 avail Mem","out":"Yuklama: 3.84 / 3.10 / 2.75 (2 yadro)\nJarayonlar: 301, ishlayapti 4, zombi 2\nCPU band: 97.9%\nXotira band: 92.0%\nSwap: 1247.5 MiB\nHolat: OGOH: protsessor ortiqcha yuklangan","nom":"og‘ir yuklama"},{"in":"8\ntop - 09:00:00 up 1:00,  1 user,  load average: 1.00, 0.90, 0.80\nTasks: 150 total,   1 running, 147 sleeping,   0 stopped,   2 zombie\n%Cpu(s): 10.0 us,  2.5 sy,  0.0 ni, 87.5 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st\nMiB Mem :  15890.0 total,   9000.0 free,   4000.0 used,   2890.0 buff/cache\nMiB Swap:      0.0 total,      0.0 free,      0.0 used.  11500.0 avail Mem","out":"Yuklama: 1.00 / 0.90 / 0.80 (8 yadro)\nJarayonlar: 150, ishlayapti 1, zombi 2\nCPU band: 12.5%\nXotira band: 25.2%\nSwap: 0.0 MiB\nHolat: OGOH: zombi jarayonlar bor","nom":"zombi"}]</script>
+  <script type="text/plain" class="yechim">
+import re
+yadro = int(input())
+s = "\n".join(input() for _ in range(5))
+yuk = re.search(r"load average: ([\d.]+), ([\d.]+), ([\d.]+)", s).groups()
+t = re.search(r"Tasks:\s*(\d+) total,\s*(\d+) running,\s*(\d+) sleeping,\s*(\d+) stopped,\s*(\d+) zombie", s)
+idle = float(re.search(r"([\d.]+) id", s).group(1))
+m = re.search(r"Mem\s*:\s*([\d.]+) total,\s*([\d.]+) free,\s*([\d.]+) used", s)
+sw = re.search(r"Swap\s*:\s*([\d.]+) total,\s*([\d.]+) free,\s*([\d.]+) used", s)
+jami, ishl, zombi = int(t.group(1)), int(t.group(2)), int(t.group(5))
+xot = float(m.group(3)) / float(m.group(1)) * 100
+swap = float(sw.group(3))
+print(f"Yuklama: {yuk[0]} / {yuk[1]} / {yuk[2]} ({yadro} yadro)")
+print(f"Jarayonlar: {jami}, ishlayapti {ishl}, zombi {zombi}")
+print(f"CPU band: {100 - idle:.1f}%")
+print(f"Xotira band: {xot:.1f}%")
+print(f"Swap: {swap:.1f} MiB")
+if float(yuk[0]) > yadro:
+    holat = "OGOH: protsessor ortiqcha yuklangan"
+elif zombi > 0:
+    holat = "OGOH: zombi jarayonlar bor"
+elif xot > 90 and swap > 0:
+    holat = "OGOH: xotira yetishmayapti"
+else:
+    holat = "me’yorda"
+print("Holat:", holat)
+  </script></div>
+
+  <div class="w-py" data-title="3. Jarayonlar daraxti (pstree)" data-desc="Kirish: «ps -eo pid,ppid,comm» natijasi (1-qator — sarlavha), oxirida END. Ildizlar — PPID’i ro‘yxatda yo‘q jarayonlar. Daraxtni chuqurlik bo‘yicha chiqaring: har bir daraja uchun 2 bo‘sh joy chekinish, «PID nom», bolalar PID o‘sishi tartibida; ildizlar ham PID tartibida." data-stdin="    PID    PPID COMMAND\n      1       0 systemd\n    512       1 systemd-journal\n    845       1 sshd\n   2210     845 sshd\n   2215    2210 bash\n   2301    2215 python3\n   2302    2301 python3\n    901       1 cron\nEND">
+  <script type="text/plain" class="kod">
+input()                      # sarlavha
+jar = {}
+while True:
+    s = input()
+    if s == "END":
+        break
+    pid, ppid, nom = s.split(None, 2)
+    jar[int(pid)] = (int(ppid), nom)
+  </script>
+  <script type="application/json" class="testlar">[{"in":"    PID    PPID COMMAND\n      1       0 systemd\n    512       1 systemd-journal\n    845       1 sshd\n   2210     845 sshd\n   2215    2210 bash\n   2301    2215 python3\n   2302    2301 python3\n    901       1 cron\nEND","out":"1 systemd\n  512 systemd-journal\n  845 sshd\n    2210 sshd\n      2215 bash\n        2301 python3\n          2302 python3\n  901 cron"},{"in":"PID PPID COMMAND\n2 0 kthreadd\n1 0 systemd\n15 2 ksoftirqd/0\n3 2 rcu_gp\n700 1 NetworkManager\nEND","out":"1 systemd\n  700 NetworkManager\n2 kthreadd\n  3 rcu_gp\n  15 ksoftirqd/0","nom":"ikki ildiz"}]</script>
+  <script type="text/plain" class="yechim">
+input()
+jar = {}
+while True:
+    s = input()
+    if s == "END":
+        break
+    pid, ppid, nom = s.split(None, 2)
+    jar[int(pid)] = (int(ppid), nom)
+bolalar = {}
+for pid, (ppid, nom) in jar.items():
+    bolalar.setdefault(ppid, []).append(pid)
+
+def chiz(pid, d):
+    print("  " * d + f"{pid} {jar[pid][1]}")
+    for b in sorted(bolalar.get(pid, [])):
+        chiz(b, d + 1)
+
+for pid in sorted(p for p in jar if jar[p][0] not in jar):
+    chiz(pid, 0)
+  </script></div>
+
+  <div class="w-py" data-title="4. CPU foizini hisoblash" data-desc="1-qator: o‘lchov oralig‘i (ms) va yadrolar soni. 2-qator: n. Keyin n qator «nom t1 t2» — jarayonning ikki o‘lchovdagi jami CPU vaqti (ms). Task Manager kabi barcha yadrolarga nisbatan: CPU% = (t2 − t1) / (oraliq × yadrolar) × 100. Kamayish tartibida (teng bo‘lsa — nom bo‘yicha) «nom: X.X%», oxirida «Jami: Y.Y%»." data-stdin="1000 4\n4\nchrome.exe 12000 12800\nwuhelper.exe 50000 52000\nTelegram.exe 3000 3040\nexplorer.exe 9000 9000">
+  <script type="text/plain" class="kod">
+oraliq, yadro = map(int, input().split())
+n = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"1000 4\n4\nchrome.exe 12000 12800\nwuhelper.exe 50000 52000\nTelegram.exe 3000 3040\nexplorer.exe 9000 9000","out":"wuhelper.exe: 50.0%\nchrome.exe: 20.0%\nTelegram.exe: 1.0%\nexplorer.exe: 0.0%\nJami: 71.0%"},{"in":"2000 8\n3\nblender.exe 100 16100\ngame.exe 0 4000\ncode.exe 0 4000","out":"blender.exe: 100.0%\ncode.exe: 25.0%\ngame.exe: 25.0%\nJami: 150.0%","nom":"teng qiymatlar; noto‘g‘ri o‘lchov ham ko‘rinadi"}]</script>
+  <script type="text/plain" class="yechim">
+oraliq, yadro = map(int, input().split())
+n = int(input())
+r = []
+for _ in range(n):
+    nom, t1, t2 = input().split()
+    r.append((nom, (int(t2) - int(t1)) / (oraliq * yadro) * 100))
+r.sort(key=lambda x: (-x[1], x[0]))
+for nom, f in r:
+    print(f"{nom}: {f:.1f}%")
+print(f"Jami: {sum(f for _, f in r):.1f}%")
+  </script></div>
+
+  <div class="w-py" data-title="5. Windows ustuvorlik sinflari" data-desc="1-qator: foydalanuvchi huquqi (admin yoki standart). 2-qator: n. Keyin n qator «jarayon Sinf», Sinf: Realtime, High, AboveNormal, Normal, BelowNormal, Idle (asosiy ustuvorlik: 24, 13, 10, 8, 6, 4). Chiqish: «jarayon: Sinf (N)». Standart foydalanuvchi Realtime so‘rasa: «jarayon: Realtime so‘raldi -> High (13), huquq yetmaydi». Admin Realtime qo‘ysa: «jarayon: Realtime (24) - OGOH: tizim javob bermay qolishi mumkin»." data-stdin="standart\n3\nobs64.exe High\ngame.exe Realtime\nbackup.exe Idle">
+  <script type="text/plain" class="kod">
+BAZA = {"Realtime": 24, "High": 13, "AboveNormal": 10, "Normal": 8, "BelowNormal": 6, "Idle": 4}
+huquq = input()
+n = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"standart\n3\nobs64.exe High\ngame.exe Realtime\nbackup.exe Idle","out":"obs64.exe: High (13)\ngame.exe: Realtime so‘raldi -> High (13), huquq yetmaydi\nbackup.exe: Idle (4)"},{"in":"admin\n3\naudio.exe Realtime\nchrome.exe BelowNormal\nword.exe Normal","out":"audio.exe: Realtime (24) - OGOH: tizim javob bermay qolishi mumkin\nchrome.exe: BelowNormal (6)\nword.exe: Normal (8)"},{"in":"standart\n1\nzoom.exe AboveNormal","out":"zoom.exe: AboveNormal (10)"}]</script>
+  <script type="text/plain" class="yechim">
+BAZA = {"Realtime": 24, "High": 13, "AboveNormal": 10, "Normal": 8, "BelowNormal": 6, "Idle": 4}
+huquq = input()
+n = int(input())
+for _ in range(n):
+    j, s = input().split()
+    if s == "Realtime" and huquq != "admin":
+        print(f"{j}: Realtime so‘raldi -> High (13), huquq yetmaydi")
+    elif s == "Realtime":
+        print(f"{j}: Realtime (24) - OGOH: tizim javob bermay qolishi mumkin")
+    else:
+        print(f"{j}: {s} ({BAZA[s]})")
+  </script></div>
+
+  <div class="w-py" data-title="6. renice: ruxsat bormi?" data-desc="n va n qator «foydalanuvchi joriy yangi» (foydalanuvchi: root yoki oddiy). Qoidalar: yangi qiymat −20..19 dan tashqarida → «XATO: diapazon -20..19»; root → «RUXSAT»; oddiy foydalanuvchi: yangi ≥ joriy → «RUXSAT», aks holda «RAD: ustuvorlikni oshirish faqat root uchun». Har bir qator «joriy -> yangi: natija» ko‘rinishida." data-stdin="4\noddiy 0 10\noddiy 10 5\nroot 0 -5\noddiy 0 25">
+  <script type="text/plain" class="kod">
+n = int(input())
+for _ in range(n):
+    kim, joriy, yangi = input().split()
+    joriy, yangi = int(joriy), int(yangi)
+  </script>
+  <script type="application/json" class="testlar">[{"in":"4\noddiy 0 10\noddiy 10 5\nroot 0 -5\noddiy 0 25","out":"0 -> 10: RUXSAT\n10 -> 5: RAD: ustuvorlikni oshirish faqat root uchun\n0 -> -5: RUXSAT\n0 -> 25: XATO: diapazon -20..19"},{"in":"3\nroot 5 -21\noddiy 19 19\noddiy -3 -2","out":"5 -> -21: XATO: diapazon -20..19\n19 -> 19: RUXSAT\n-3 -> -2: RUXSAT","nom":"chegaralar"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+for _ in range(n):
+    kim, joriy, yangi = input().split()
+    joriy, yangi = int(joriy), int(yangi)
+    if not -20 <= yangi <= 19:
+        r = "XATO: diapazon -20..19"
+    elif kim == "root" or yangi >= joriy:
+        r = "RUXSAT"
+    else:
+        r = "RAD: ustuvorlikni oshirish faqat root uchun"
+    print(f"{joriy} -> {yangi}: {r}")
+  </script></div>
+
+  <div class="w-py" data-title="7. Shubhali jarayonlar detektori" data-desc="n va n qator «nom|yo‘l|nashriyotchi|cpu». Tizim nomlari: svchost.exe, csrss.exe, lsass.exe, winlogon.exe, services.exe, smss.exe, wininit.exe (to‘g‘ri papka C:\Windows\System32) va explorer.exe (C:\Windows). Belgilar (katta-kichik harf farqsiz): (1) tizim nomi, lekin papkasi boshqa → «soxta tizim jarayoni»; (2) tizim nomi emas, lekin biriga bitta harf almashtirish/qo‘shish/o‘chirish yoki qo‘shni ikki harf o‘rnini almashtirish bilan o‘xshash → «nomi X ga o‘xshatilgan»; (3) yo‘lda \appdata\ yoki \temp\ bor va nashriyotchi «-» → «imzosiz, foydalanuvchi papkasidan». (1)–(3) dan biri bo‘lsa, jarayon shubhali; unga CPU ≥ 50 bo‘lsa «yuqori CPU (N%)» ham qo‘shiladi. Chiqish: «nom: sabab1; sabab2» yoki hech biri bo‘lmasa «Shubhali jarayon topilmadi»." data-stdin="5\nsvchost.exe|C:\Windows\System32\svchost.exe|Microsoft Windows|1\nscvhost.exe|C:\Users\Aziz\AppData\Roaming\scvhost.exe|-|71\nlsass.exe|C:\Users\Public\lsass.exe|-|3\nchrome.exe|C:\Program Files\Google\Chrome\Application\chrome.exe|Google LLC|60\nupd.exe|C:\Users\Aziz\AppData\Local\Temp\upd.exe|-|2">
+  <script type="text/plain" class="kod">
+TIZIM = {"svchost.exe": "c:\\windows\\system32", "csrss.exe": "c:\\windows\\system32",
+         "lsass.exe": "c:\\windows\\system32", "winlogon.exe": "c:\\windows\\system32",
+         "services.exe": "c:\\windows\\system32", "smss.exe": "c:\\windows\\system32",
+         "wininit.exe": "c:\\windows\\system32", "explorer.exe": "c:\\windows"}
+
+def oxshash(a, b):
+    """Bitta tahrir yoki qo‘shni harflar almashinuvi bilan teng bo‘lsa True."""
+    pass
+
+n = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"5\nsvchost.exe|C:\\Windows\\System32\\svchost.exe|Microsoft Windows|1\nscvhost.exe|C:\\Users\\Aziz\\AppData\\Roaming\\scvhost.exe|-|71\nlsass.exe|C:\\Users\\Public\\lsass.exe|-|3\nchrome.exe|C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe|Google LLC|60\nupd.exe|C:\\Users\\Aziz\\AppData\\Local\\Temp\\upd.exe|-|2","out":"scvhost.exe: nomi svchost.exe ga o‘xshatilgan; imzosiz, foydalanuvchi papkasidan; yuqori CPU (71%)\nlsass.exe: soxta tizim jarayoni\nupd.exe: imzosiz, foydalanuvchi papkasidan"},{"in":"3\nexplorer.exe|C:\\Windows\\explorer.exe|Microsoft Windows|2\ncsrss.exe|C:\\Windows\\System32\\csrss.exe|Microsoft Windows|0\nCode.exe|C:\\Users\\Aziz\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe|Microsoft Corporation|55","out":"Shubhali jarayon topilmadi","nom":"hammasi toza"},{"in":"3\nsvhost.exe|C:\\ProgramData\\svhost.exe|-|90\nexplorer.exe|C:\\Windows\\System32\\explorer.exe|-|1\nwinlogin.exe|C:\\Windows\\winlogin.exe|-|0","out":"svhost.exe: nomi svchost.exe ga o‘xshatilgan; yuqori CPU (90%)\nexplorer.exe: soxta tizim jarayoni\nwinlogin.exe: nomi winlogon.exe ga o‘xshatilgan","nom":"harf tushib qolgan, almashtirilgan"}]</script>
+  <script type="text/plain" class="yechim">
+TIZIM = {"svchost.exe": "c:\\windows\\system32", "csrss.exe": "c:\\windows\\system32",
+         "lsass.exe": "c:\\windows\\system32", "winlogon.exe": "c:\\windows\\system32",
+         "services.exe": "c:\\windows\\system32", "smss.exe": "c:\\windows\\system32",
+         "wininit.exe": "c:\\windows\\system32", "explorer.exe": "c:\\windows"}
+
+def oxshash(a, b):
+    if a == b:
+        return False
+    if len(a) == len(b):
+        farq = [i for i in range(len(a)) if a[i] != b[i]]
+        if len(farq) == 1:
+            return True
+        if len(farq) == 2 and farq[1] == farq[0] + 1 and a[farq[0]] == b[farq[1]] and a[farq[1]] == b[farq[0]]:
+            return True
+        return False
+    if abs(len(a) - len(b)) == 1:
+        q, u = (a, b) if len(a) < len(b) else (b, a)
+        return any(u[:i] + u[i + 1:] == q for i in range(len(u)))
+    return False
+
+n = int(input())
+topildi = False
+for _ in range(n):
+    nom, yol, nashr, cpu = input().split("|")
+    kn, ky = nom.lower(), yol.lower()
+    papka = ky.rsplit("\\", 1)[0]
+    sabab = []
+    if kn in TIZIM and papka != TIZIM[kn]:
+        sabab.append("soxta tizim jarayoni")
+    if kn not in TIZIM:
+        for t in TIZIM:
+            if oxshash(kn, t):
+                sabab.append(f"nomi {t} ga o‘xshatilgan")
+                break
+    if ("\\appdata\\" in ky or "\\temp\\" in ky) and nashr == "-":
+        sabab.append("imzosiz, foydalanuvchi papkasidan")
+    if sabab:
+        if int(cpu) >= 50:
+            sabab.append(f"yuqori CPU ({cpu}%)")
+        print(f"{nom}: " + "; ".join(sabab))
+        topildi = True
+if not topildi:
+    print("Shubhali jarayon topilmadi")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td>«Notanish» svchost.exe yoki csrss.exe ni tugatish</td><td>Xizmatlar to‘xtaydi yoki ko‘k ekran</td><td>Avval «Open file location» va imzoni tekshiring; tizimnikiga tegmang</td></tr>
+    <tr><td>Shubhali jarayonni faqat tugatish</td><td>Keyingi yuklanishda qaytib keladi</td><td>Avtoyuklashdan o‘chirish, antivirus bilan to‘liq tekshiruv</td></tr>
+    <tr><td>Saqlanmagan hujjatli dasturni «End task» bilan yopish</td><td>Ma’lumot yo‘qoladi</td><td>Avval dasturning o‘zida saqlash; dastur qotgan bo‘lsa — biroz kutish</td></tr>
+    <tr><td>Hamma narsani <code>kill -9</code> / <code>taskkill /F</code> bilan yopish</td><td>Dastur fayllarini to‘g‘ri yopa olmaydi, ma’lumot buzilishi mumkin</td><td>Avval SIGTERM / oddiy taskkill, javob bo‘lmasa — majburan</td></tr>
+    <tr><td>O‘yinni «Realtime» ustuvorlikka qo‘yish</td><td>Sichqoncha, ovoz, tizim xizmatlari qotadi</td><td>Ko‘pi bilan High; odatda Normal yetarli</td></tr>
+    <tr><td>CPU 100% ni ko‘rib darhol virus deb o‘ylash</td><td>Keraksiz vahima</td><td>Qaysi jarayon ekanini aniqlang: yangilanish, indekslash, antivirus skaneri qisqa vaqt yuklashi normal</td></tr>
+    <tr><td>Load average’ni foiz deb o‘qish</td><td>Noto‘g‘ri xulosa</td><td>Yadrolar soni bilan solishtiring: 2 yadroda 2.0 — to‘liq yuklama</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: mayner va uning «oilasi»</h3>
+    <p>Kriptomayner o‘zini himoya qilish uchun bola jarayonlar yaratadi: biri o‘ldirilsa, boshqasi qayta ishga tushiradi. Shuning uchun butun daraxtni tugatish kerak (<code>taskkill /T</code>). Skript yozing: shubhali jarayonlarni toping va har bir shubhali «ildiz» uchun buyruq va tugatiladigan jarayonlar tartibini chiqaring. <span class="xp">+60 XP</span></p>
+    <p><b>Kirish:</b> qatorlar «pid|ppid|nom|cpu|yo‘l», oxirida <code>END</code>. <b>Shubhali:</b> yo‘lda (katta-kichik harf farqsiz) <code>\appdata\</code> yoki <code>\temp\</code> bor va CPU ≥ 30. <b>Ildiz</b> — ota jarayoni shubhali bo‘lmagan shubhali jarayon. Har bir ildiz uchun (PID o‘sish tartibida): <code>taskkill /PID p /T /F</code>, keyingi qatorda <code>  tugatiladi: nom(pid), …</code> — butun daraxt, avval bolalar (bolalar PID o‘sishida, har birining o‘z bolalari undan oldin), oxirida ildiz. Oxirida <code>Bo‘shatilgan CPU: X%</code> (tugatiladigan barcha jarayonlar CPU yig‘indisi). Shubhali yo‘q bo‘lsa — <code>Shubhali jarayon topilmadi</code>.</p>
+    <div class="w-py" data-title="Daraxt bilan tugatish" data-stdin="5120|880|explorer.exe|1|C:\Windows\explorer.exe\n8844|5120|wuhelper.exe|62|C:\Users\Aziz\AppData\Roaming\wuhelper\wuhelper.exe\n8850|8844|xmr.exe|8|C:\Users\Aziz\AppData\Roaming\wuhelper\xmr.exe\n8851|8844|guard.exe|0|C:\Users\Aziz\AppData\Roaming\wuhelper\guard.exe\n8900|8850|conhost.exe|0|C:\Windows\System32\conhost.exe\n10240|5120|chrome.exe|9|C:\Program Files\Google\Chrome\Application\chrome.exe\nEND" data-rows="16">
+    <script type="text/plain" class="kod">
+jar = {}
+while True:
+    s = input()
+    if s == "END":
+        break
+    pid, ppid, nom, cpu, yol = s.split("|")
+    jar[int(pid)] = (int(ppid), nom, float(cpu), yol)
+# shubhali -> ildizlar -> post-order daraxt
+    </script>
+    <script type="application/json" class="testlar">[{"in":"5120|880|explorer.exe|1|C:\\Windows\\explorer.exe\n8844|5120|wuhelper.exe|62|C:\\Users\\Aziz\\AppData\\Roaming\\wuhelper\\wuhelper.exe\n8850|8844|xmr.exe|8|C:\\Users\\Aziz\\AppData\\Roaming\\wuhelper\\xmr.exe\n8851|8844|guard.exe|0|C:\\Users\\Aziz\\AppData\\Roaming\\wuhelper\\guard.exe\n8900|8850|conhost.exe|0|C:\\Windows\\System32\\conhost.exe\n10240|5120|chrome.exe|9|C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe\nEND","out":"taskkill /PID 8844 /T /F\n  tugatiladi: conhost.exe(8900), xmr.exe(8850), guard.exe(8851), wuhelper.exe(8844)\nBo‘shatilgan CPU: 70%","nom":"bitta mayner daraxti"},{"in":"4000|1|svchost.exe|2|C:\\Windows\\System32\\svchost.exe\n4100|4000|upd.exe|35|C:\\Users\\Ali\\AppData\\Local\\Temp\\upd.exe\n4200|4100|upd.exe|31|C:\\Users\\Ali\\AppData\\Local\\Temp\\upd.exe\n3900|1|miner.exe|40|C:\\TEMP\\miner.exe\nEND","out":"taskkill /PID 3900 /T /F\n  tugatiladi: miner.exe(3900)\ntaskkill /PID 4100 /T /F\n  tugatiladi: upd.exe(4200), upd.exe(4100)\nBo‘shatilgan CPU: 106%","nom":"ikki ildiz, ichma-ich shubhali"},{"in":"1|0|System|1|(yadro)\n10240|1|chrome.exe|80|C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe\n5000|1|helper.exe|5|C:\\Users\\Ali\\AppData\\Local\\helper.exe\nEND","out":"Shubhali jarayon topilmadi","nom":"toza"}]</script>
+    <script type="text/plain" class="yechim">
+jar = {}
+while True:
+    s = input()
+    if s == "END":
+        break
+    pid, ppid, nom, cpu, yol = s.split("|")
+    jar[int(pid)] = (int(ppid), nom, float(cpu), yol)
+
+def shubhali(p):
+    y = jar[p][3].lower()
+    return ("\\appdata\\" in y or "\\temp\\" in y) and jar[p][2] >= 30
+
+bolalar = {}
+for p, (pp, _, _, _) in jar.items():
+    bolalar.setdefault(pp, []).append(p)
+
+def post(p, nat):
+    for b in sorted(bolalar.get(p, [])):
+        post(b, nat)
+    nat.append(p)
+    return nat
+
+ildiz = sorted(p for p in jar if shubhali(p) and not (jar[p][0] in jar and shubhali(jar[p][0])))
+if not ildiz:
+    print("Shubhali jarayon topilmadi")
+else:
+    jami = 0
+    for p in ildiz:
+        daraxt = post(p, [])
+        print(f"taskkill /PID {p} /T /F")
+        print("  tugatiladi: " + ", ".join(f"{jar[q][1]}({q})" for q in daraxt))
+        jami += sum(jar[q][2] for q in daraxt)
+    print(f"Bo‘shatilgan CPU: {jami:g}%")
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"Jarayon ustuvorligini qaysi yorliqda o‘zgartirasiz?","o":["Details","Startup apps","App history","Users"],"a":0,"e":"Details → jarayonga o‘ng tugma → Set priority."},
+   {"q":"Shubhali jarayonni aniqlashda eng ishonchli belgi qaysi?","o":["Tizimga o‘xshash nom, lekin foydalanuvchi papkasida va raqamli imzosiz","Nomi uzun","Xotirani kam ishlatadi","Apps guruhida turadi"],"a":0,"e":"Fayl joyi va nashriyotchi (imzo) — asosiy dalillar."},
+   {"q":"<code>taskkill /PID 8844 /T /F</code> dagi /T nimani bildiradi?","o":["Bola jarayonlari bilan birga tugatish","Vaqt bo‘yicha","Matnli chiqish","Faqat test rejimi"],"a":0,"e":"/T — tree (daraxt), /F — force (majburan)."},
+   {"q":"4 yadroli serverda load average 6.0. Bu nimani bildiradi?","o":["Navbatda kutayotganlar bor — ortiqcha yuklama","CPU 6% band","Hammasi joyida","6 ta yadro ishlayapti"],"a":0,"e":"Yuklama yadrolar sonidan katta — jarayonlar CPU kutmoqda."},
+   {"q":"Oddiy foydalanuvchi Linux’da nice qiymatini 10 dan 5 ga tushira oladimi?","o":["Yo‘q, bu ustuvorlikni oshirish — sudo kerak","Ha, istalgan vaqtda","Faqat GUI orqali","Faqat 0 bo‘lsa"],"a":0,"e":"Sukut bo‘yicha oddiy foydalanuvchi faqat nice’ni oshira oladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Vazifalar dispetcherini ochishning qanday usullari bor?</summary><p>Ctrl+Shift+Esc; Ctrl+Alt+Del; vazifalar paneli kontekst menyusi; Win+X; Win+R → taskmgr.</p></details>
+    <details class="qa"><summary>Processes va Details yorliqlarining farqi nimada?</summary><p>Processes — ilovalar bo‘yicha guruhlangan qulay ko‘rinish (resurslar ustunlari bilan); Details — har bir jarayon fayli, PID, holat, foydalanuvchi, ustuvorlik va affinity bilan.</p></details>
+    <details class="qa"><summary>Performance yorlig‘ida CPU va xotira bo‘yicha qaysi ko‘rsatkichlar bor?</summary><p>CPU: yuklama, chastota, jarayonlar/oqimlar/dastaklar soni, ishlash vaqti, yadrolar. Xotira: In use, Available, Committed, Cached, tezlik va slotlar.</p></details>
+    <details class="qa"><summary>Shubhali jarayonni qanday aniqlaysiz?</summary><p>Fayl joyi (System32 emas, AppData/Temp), raqamli imzo yo‘qligi, tizim jarayonlariga o‘xshatilgan nom, fonda yuqori CPU, avtoyuklashda borligi; Search online, antivirus tekshiruvi.</p></details>
+    <details class="qa"><summary>Qaysi jarayonlarni tugatish xavfli va nega?</summary><p>System, smss, csrss, wininit, winlogon, services, lsass — kritik; tugatilsa, tizim ishdan chiqadi yoki seans yopiladi. svchost — muhim xizmatlar to‘xtaydi.</p></details>
+    <details class="qa"><summary>Windows ustuvorlik sinflari va ularning asosiy qiymatlarini ayting.</summary><p>Realtime 24, High 13, Above normal 10, Normal 8, Below normal 6, Low 4.</p></details>
+    <details class="qa"><summary>Avtoyuklashni boshqarish nima beradi?</summary><p>Yuklanish tezlashadi, fon resurs sarfi kamayadi, zararli dasturlarning qayta ishga tushishi to‘xtatiladi.</p></details>
+    <details class="qa"><summary>SIGTERM va SIGKILL farqi nimada?</summary><p>SIGTERM (15) — jarayonga yopilish so‘rovi, u ma’lumotni saqlab chiqishi mumkin; SIGKILL (9) — yadro jarayonni darhol to‘xtatadi, ushlab yoki rad etib bo‘lmaydi.</p></details>
+    <details class="qa"><summary>top’dagi load average, us, sy, id, wa nimani bildiradi?</summary><p>Load average — 1/5/15 daqiqadagi o‘rtacha navbat; us — foydalanuvchi kodi, sy — yadro, id — bo‘sh vaqt, wa — I/O kutish foizi.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Jarayonlar (process) va oqimlar (threads)»</b> (6 soat). Variantingiz bo‘yicha o‘z kompyuteringizda (yoki VM’da) jarayonlar monitoringini o‘tkazing: Vazifalar dispetcheri va buyruq satri natijalarini to‘plang, Python skript bilan tahlil qiling va xulosa yozing.</p>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Brauzerda 1, 10 va 30 ta yorliq ochib, jarayonlar soni va xotira sarfini o‘lchang; grafik chizing.",
+   "Kompyuter yuklangandan keyingi 10 daqiqada CPU va disk yuklamasini kuzating: qaysi jarayonlar faol (indekslash, yangilanish, antivirus)?",
+   "Startup apps ro‘yxatini tahlil qiling: har bir dastur nima qiladi, kerakmi; o‘chirishdan oldin va keyin yuklanish vaqtini o‘lchang.",
+   "tasklist /svc natijasidan svchost.exe ichida qaysi xizmatlar borligini jadvalga soling va 5 tasini izohlang.",
+   "Bir xil hisob-kitob skriptini nice 0 va nice 19 bilan parallel ishga tushirib, bajarilish vaqtini solishtiring (Linux).",
+   "Windows’da bir xil dasturni Normal va Below normal ustuvorlikda ishga tushirib, CPU yuklamasi ostida javob tezligini taqqoslang.",
+   "PowerShell skript: har 5 soniyada CPU bo‘yicha top-5 jarayonni CSV faylga yozsin; 2 daqiqalik natijani tahlil qiling.",
+   "Linux’da pstree -p natijasini tahlil qiling: systemd, sshd, terminal va bash zanjirini tushuntiring.",
+   "Bir dasturni (masalan, Bloknot) Task Manager’da, taskkill bilan va Stop-Process bilan yoping; farqlarini yozing.",
+   "Resource Monitor yordamida qaysi jarayon qaysi tarmoq manziliga ulanganini aniqlang (shaxsiy ma’lumotlarni yashiring).",
+   "App history yorlig‘i bo‘yicha bir haftalik tarmoq sarfi eng ko‘p 5 ilovani aniqlang va tavsiyalar bering.",
+   "«Javob bermayapti» (Not responding) holatini sun’iy hosil qiling (masalan, cheksiz sikl) va Task Manager hamda taskkill bilan hal qiling."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>O‘lchovlar to‘g‘ri bajarilgan, ekran rasmlari va buyruq natijalari bor</td><td>2</td></tr>
+    <tr><td>Natijalar jadval yoki grafikda, Python bilan tahlil qilingan</td><td>1</td></tr>
+    <tr><td>Xulosa jarayonlar, oqimlar va resurslar tushunchalari bilan asoslangan</td><td>1</td></tr>
+    <tr><td>Xavfsizlik qoidalariga rioya qilingan (tizim jarayonlariga tegilmagan, shaxsiy ma’lumotlar yashirilgan)</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Ctrl+Shift+Esc</b>Vazifalar dispetcherini ochishning eng tez yo‘li.</div>
+    <div><b>Processes</b>CPU/xotira/disk bo‘yicha saralang — «tor joy»ni toping.</div>
+    <div><b>Shubhali jarayon</b>Fayl joyi, imzo, nom, fon CPU’si, avtoyuklash — shu beshta dalilni ham tekshiring.</div>
+    <div><b>Tugatish</b>Avval saqlang; tizim jarayonlariga tegmang; Explorer — Restart.</div>
+    <div><b>Ustuvorlik</b>Normal = 8; Realtime xavfli; Linux’da nice −20…19, oshirish — root.</div>
+    <div><b>Startup</b>Avtoyuklashni tozalash — tez yuklanish va qaytib keladigan zararli dasturlarga qarshi chora.</div>
+    <div><b>Buyruqlar</b>tasklist, taskkill /T /F, Get-Process, ps, top, kill, renice.</div>
+  </div>
+</section>

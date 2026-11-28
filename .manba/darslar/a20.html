@@ -1,0 +1,820 @@
+<!--meta
+{
+  "lead": "Butun kurs davomida OT’ni «tashqaridan» — buyruqlar, Task Manager, terminal orqali — ko‘rdik. Bugun kapotni ochamiz: o‘quv yadrosi <b>Xv6</b>da tizim chaqirig‘i foydalanuvchi dasturidan yadrogacha qanday yo‘l bosishini qadamma-qadam kuzatamiz, <b>RTOS</b> rejalashtiruvchisi nega avtomobil tormozini «kechiktirmasligini» simulyatorda sinaymiz va <b>Android</b> telefoningiz yadrosini adb orqali tahlil qilamiz.",
+  "goals": [
+    "Linux/Android, RTOS (FreeRTOS) va Xv6 yadrolarini arxitektura, rejalashtirish va qo‘llanish sohasi bo‘yicha solishtira olasiz",
+    "Xv6’ni QEMU’da yig‘ib, ishga tushirib, uning manba kodidagi asosiy fayllarni topa olasiz",
+    "tizim chaqirig‘ining yo‘lini (usys.S → ecall → trampoline → usertrap → syscall → sys_*) registrlar darajasida tushuntira olasiz",
+    "Xv6’ga yangi tizim chaqirig‘i qo‘shish uchun qaysi fayllarni o‘zgartirish kerakligini bila olasiz",
+    "qat’iy ustuvorlikli (RM), EDF va Round Robin rejalashtirishni muddat (deadline) nuqtai nazaridan baholay olasiz",
+    "Android yadrosi versiyasi, Binder va lmkd kabi o‘ziga xos qismlarini adb orqali tahlil qila olasiz",
+    "Python’da syscall jadvali, RTOS javob vaqti tahlili va mini-yadro dispetcherini yoza olasiz"
+  ],
+  "z": "Kapotni ochamiz",
+  "pyto": "Bu laboratoriyada bitta oltin fikrni ushlang: <b>har qanday OT yadrosi — bu jadvallar va navbatlar</b>. Xv6’da tizim chaqiriqlari jadvali, RTOS’da ustuvorlik bo‘yicha tayyor vazifalar ro‘yxati, Android’da oom_score_adj bo‘yicha jarayonlar navbati. Jadvalni topsangiz — yadroni tushundingiz."
+}
+-->
+<div class="hook"><b class="q">Telefoningiz, avtomobilingizning tormoz bloki va MIT talabalari o‘qiydigan o‘quv OT’ining umumiy jihati nima?</b><p>Uchalasida ham yadro bor, uchalasi ham jarayonlarni (vazifalarni) navbatga qo‘yadi va «hozir kim ishlaydi?» degan savolga javob beradi. Lekin javoblari turlicha: Android’dagi Linux yadrosi «hammaga adolatli» bo‘lishga intiladi, avtomobildagi RTOS esa «tormoz vazifasi har doim 2 ms ichida bajarilsin, displey kutib tursin» deydi, Xv6 esa butun yadroni bir necha ming qatorda shunday yozadiki, uni bir hafta ichida to‘liq o‘qib chiqish mumkin. Bugun uchalasini ham ochib ko‘ramiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="10 ta atama"><script type="application/json">
+  [
+   {"t":"Xv6","d":"MIT’da o‘qitish uchun yaratilgan kichik Unix’simon OT: Unix V6 g‘oyalarining zamonaviy C’dagi qayta yozilgan varianti. Hozirgi versiyasi RISC-V uchun, QEMU emulyatorida ishlaydi."},
+   {"t":"Tizim chaqirig‘i (system call)","d":"Foydalanuvchi dasturining yadrodan xizmat so‘rashi: fayl o‘qish, jarayon yaratish, xotira olish. Xv6’da 21 ta: fork, exit, wait, pipe, read, write, exec …"},
+   {"t":"ecall","d":"RISC-V protsessor ko‘rsatmasi: foydalanuvchi rejimidan (U) supervisor (yadro, S) rejimiga «tuzoq» (trap) orqali o‘tadi. x86’da shunga o‘xshash — <code>syscall</code>."},
+   {"t":"Trapframe","d":"Tuzoq paytida jarayonning barcha foydalanuvchi registrlari saqlanadigan sahifa. Yadro argumentlarni (a0–a5) va syscall raqamini (a7) shu yerdan o‘qiydi, natijani a0 ga yozadi."},
+   {"t":"RTOS","d":"Real vaqt OT (Real-Time Operating System): javob vaqti oldindan kafolatlanadi. FreeRTOS, Zephyr, VxWorks. Mikrokontrollerlarda, avtomobil, tibbiy va sanoat qurilmalarida."},
+   {"t":"Deadline (muddat)","d":"Vazifa bajarilib bo‘lishi shart bo‘lgan vaqt. Qattiq real vaqtda (hard real-time) muddatni o‘tkazib yuborish — tizim xatosi (masalan, airbag kechikishi)."},
+   {"t":"Rate Monotonic (RM)","d":"Statik ustuvorlik qoidasi: davri qisqa vazifa — ustuvorligi yuqori. Liu va Leyland chegarasi: U ≤ n(2<sup>1/n</sup> − 1) bo‘lsa, barcha muddatlar kafolatlanadi."},
+   {"t":"Ustuvorlik inversiyasi","d":"Past ustuvorlikli vazifa resursni (mutex) ushlab turgani uchun yuqori ustuvorlikli vazifa kutib qoladi, o‘rtadagi vazifa esa ishlayveradi. Yechim — ustuvorlikni meros qilish (priority inheritance)."},
+   {"t":"Binder","d":"Android’ning asosiy jarayonlararo aloqa (IPC) mexanizmi: yadro drayveri (<code>/dev/binder</code>) orqali ilova va tizim xizmatlari bir-birining funksiyalarini chaqiradi."},
+   {"t":"GKI va lmkd","d":"GKI (Generic Kernel Image) — Android uchun yagona umumiy yadro, ishlab chiqaruvchi qismlari modul sifatida. lmkd — xotira kam qolganda fon ilovalarini oom_score_adj bo‘yicha yopuvchi xizmat."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ish tartibi" data-sub="Laboratoriya">
+  <h2>Laboratoriya ishi haqida</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Ish maqsadi</h4><p style="margin:0">Uch xil turdagi OT yadrosini — o‘quv Xv6, real vaqt RTOS (FreeRTOS) va mobil Android (Linux) — amaliy tahlil qilish: Xv6’ni yig‘ish va ishga tushirish, tizim chaqiriqlari jadvali va chaqiruv yo‘lini o‘rganish, yangi syscall qo‘shish tartibini bilish; RTOS rejalashtirishini muddatlar bo‘yicha baholash; Android qurilma yadrosini adb orqali tekshirish.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">4-laboratoriyadagi <b>Ubuntu</b> VM (yoki WSL 2): <code>git</code>, <code>build-essential</code>, <code>qemu-system-misc</code>, <code>gcc-riscv64-linux-gnu</code>. Android smartfon va USB kabel, kompyuterda <b>Android SDK Platform-Tools</b> (adb). RTOS uchun: shu sahifadagi simulyator, ixtiyoriy — Wokwi’dagi ESP32 (FreeRTOS) loyihasi. Python 3.</p></div>
+  </div>
+  <h3>Bajarish tartibi</h3>
+  <ol class="num-list">
+    <li>Nazariy eslatmani o‘qing: uch yadroni solishtirish jadvali (10 daqiqa).</li>
+    <li>Xv6’ni yuklab oling, yig‘ing, QEMU’da ishga tushiring; <code>ls</code>, <code>echo</code>, Ctrl-p bilan jarayonlar ro‘yxatini ko‘ring (20 daqiqa).</li>
+    <li>«Syscall yo‘li» vizualizatorida kamida 4 ta chaqiruvni oxirigacha kuzating; yangi syscall qo‘shish tartibini mashqda tuzing.</li>
+    <li>RTOS simulyatorida uch algoritmni solishtiring va muddat buzilishlarini toping (15 daqiqa).</li>
+    <li>Android telefonda adb bilan yadro versiyasi, Binder qurilmalari va xotira holatini tekshiring (15 daqiqa).</li>
+    <li>Python’dagi mustaqil topshiriqlar va Boss level — mini-Xv6 dispetcherini bajaring; hisobotni Discord’dagi dars postiga yuboring.</li>
+  </ol>
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Titul; QEMU’da ishlayotgan Xv6 (<code>ls</code> natijasi va Ctrl-p jarayonlar ro‘yxati) ekran rasmi</li>
+    <li data-pts="1"><code>kernel/syscall.h</code> dan olingan syscall jadvali va <code>write</code> chaqiruvi yo‘lining o‘z so‘zlaringiz bilan sxemasi</li>
+    <li data-pts="1">RTOS simulyatori: kamida 2 ta to‘plam uchun RM, EDF va RR natijalari jadvali (U, muddat buzilishlari)</li>
+    <li data-pts="1">Android: <code>uname -r</code>, Android versiyasi, <code>/dev/binder*</code> ro‘yxati, <code>/proc/meminfo</code> dan 3 ta qator (ekran rasmi)</li>
+    <li data-pts="1">Xulosa: uch yadroning farqi va har biri qaysi vazifaga mos (5–7 gap)</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <p>4-ma’ruzada OT tuzilishini — monolit yadro, mikroyadro, gibrid — ko‘rgan edik, 5-ma’ruzada esa rejalashtirish algoritmlarini. Bugungi uch «qahramon» shu tushunchalarning jonli misollari.</p>
+  <div class="table-wrap"><div class="cap">20.1-jadval. Android (Linux), RTOS va Xv6 yadrolari</div>
+  <table><thead><tr><th>Mezon</th><th>Android (Linux yadrosi)</th><th>RTOS (FreeRTOS, Zephyr)</th><th>Xv6 (RISC-V)</th></tr></thead><tbody>
+    <tr><td>Maqsad</td><td>smartfon, planshet, TV: ko‘p ilova, quvvat tejash</td><td>mikrokontroller: kafolatlangan javob vaqti</td><td>o‘qitish: yadroni to‘liq tushunish</td></tr>
+    <tr><td>Arxitektura</td><td>monolit yadro + yuklanadigan modullar</td><td>kichik yadro-kutubxona, ilova bilan bitta faylga yig‘iladi</td><td>kichik monolit yadro</td></tr>
+    <tr><td>Hajmi</td><td>o‘nlab million qator kod</td><td>bir necha o‘n ming qator, bir necha KB ROM</td><td>bir necha ming qator</td></tr>
+    <tr><td>Rejalashtirish</td><td>adolatli rejalashtiruvchi (CFS/EEVDF) + real vaqt sinflari</td><td>qat’iy ustuvorlikli, preemptiv; teng ustuvorlikda vaqt bo‘lagi</td><td>oddiy Round Robin: har taymer uzilishida yield</td></tr>
+    <tr><td>Foydalanuvchi/yadro ajratilishi</td><td>bor (MMU, sahifali virtual xotira)</td><td>ko‘pincha yo‘q (MMU yo‘q; MPU bo‘lsa — qisman)</td><td>bor (RISC-V Sv39 sahifalash)</td></tr>
+    <tr><td>IPC</td><td>Binder, socket, pipe, shared memory</td><td>navbatlar (queue), semafor, mutex, event group</td><td>pipe</td></tr>
+    <tr><td>Tipik «jarayon»</td><td>ilova = alohida Linux jarayoni (o‘z UID’i bilan)</td><td>vazifa (task) = funksiya + stek + ustuvorlik</td><td>struct proc (jami NPROC = 64 ta)</td></tr>
+  </tbody></table></div>
+  <figure class="fig">
+    <svg viewBox="0 0 760 230" role="img" aria-label="Xv6 tizim chaqirig‘i yo‘li">
+      <defs><marker id="a20ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#EA580C"/></marker></defs>
+      <g font-family="Ubuntu Mono, monospace" font-size="12.5" text-anchor="middle">
+        <rect x="10" y="14" width="740" height="64" rx="10" fill="rgba(96,165,250,.10)" stroke="#60A5FA"/><text x="60" y="34" fill="#2563EB" text-anchor="start" font-size="12">U-rejim (foydalanuvchi)</text>
+        <rect x="10" y="150" width="740" height="66" rx="10" fill="rgba(251,146,60,.10)" stroke="#FB923C"/><text x="60" y="210" fill="#EA580C" text-anchor="start" font-size="12">S-rejim (yadro)</text>
+        <rect x="30" y="38" width="120" height="30" rx="6" fill="#fff" stroke="#60A5FA"/><text x="90" y="58" fill="#1E3A8A">write(1,buf,6)</text>
+        <rect x="180" y="38" width="150" height="30" rx="6" fill="#fff" stroke="#60A5FA"/><text x="255" y="58" fill="#1E3A8A">usys.S: li a7,16</text>
+        <rect x="360" y="38" width="70" height="30" rx="6" fill="#fff" stroke="#60A5FA"/><text x="395" y="58" fill="#1E3A8A">ecall</text>
+        <rect x="560" y="38" width="170" height="30" rx="6" fill="#fff" stroke="#60A5FA"/><text x="645" y="58" fill="#1E3A8A">return a0 = 6</text>
+        <rect x="350" y="98" width="190" height="34" rx="6" fill="rgba(167,139,250,.18)" stroke="#A78BFA"/><text x="445" y="120" fill="#6D28D9">trampoline: uservec / userret</text>
+        <rect x="30" y="162" width="150" height="30" rx="6" fill="#fff" stroke="#FB923C"/><text x="105" y="182" fill="#9A3412">usertrap()</text>
+        <rect x="210" y="162" width="200" height="30" rx="6" fill="#fff" stroke="#FB923C"/><text x="310" y="182" fill="#9A3412">syscall(): syscalls[a7]</text>
+        <rect x="440" y="162" width="150" height="30" rx="6" fill="#fff" stroke="#FB923C"/><text x="515" y="182" fill="#9A3412">sys_write()</text>
+        <rect x="610" y="162" width="120" height="30" rx="6" fill="#fff" stroke="#FB923C"/><text x="670" y="182" fill="#9A3412">usertrapret()</text>
+        <path d="M150 53H176M330 53H356M430 60L440 96M350 118L120 160M180 177H206M410 177H436M590 177H606M670 162L540 130M540 106L640 70" stroke="#EA580C" stroke-width="1.6" fill="none" marker-end="url(#a20ar)"/>
+      </g>
+    </svg>
+    <figcaption><b>20.1-rasm.</b> Xv6’da <code>write</code> tizim chaqirig‘ining yo‘li: raqam a7 da, argumentlar a0–a2 da, natija a0 da qaytadi</figcaption>
+  </figure>
+  <div class="w-tf" data-title="Isinish: 5 ta fikr"><script type="application/json">
+  [{"s":"Android ilovasi Linux yadrosida alohida jarayon sifatida, o‘zining UID’i bilan ishlaydi.","a":true,"e":"Android har bir ilovaga alohida Linux foydalanuvchi identifikatori (UID) beradi — ilovalar bir-birining fayllarini ko‘rmaydi (12- va 18-laboratoriyalardagi huquqlar mavzusi)."},
+   {"s":"RTOS — bu «juda tez» OT degani.","a":false,"e":"RTOS’ning asosiy xususiyati — tezlik emas, <b>oldindan aytib bo‘ladigan</b> (deterministik) javob vaqti. Sekinroq, lekin har doim muddatida javob beradigan tizim — yaxshi RTOS."},
+   {"s":"Xv6’da tizim chaqirig‘ining raqami a7 registriga yoziladi.","a":true,"e":"usys.S’dagi har bir «stub» <code>li a7, SYS_nom</code> va <code>ecall</code> dan iborat."},
+   {"s":"FreeRTOS’da ustuvorlik raqami qancha katta bo‘lsa, vazifa shuncha muhimroq.","a":true,"e":"FreeRTOS’da 0 — eng past (idle vazifa), configMAX_PRIORITIES − 1 — eng yuqori. Linux’dagi nice qiymatida esa aksincha: kichik nice — yuqori ustuvorlik."},
+   {"s":"Xv6 rejalashtiruvchisi vazifalarni muddatlari bo‘yicha tartiblaydi.","a":false,"e":"Xv6 scheduler() jarayonlar jadvalini aylana bo‘ylab ko‘rib chiqadi (Round Robin), muddat tushunchasi yo‘q."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Yadro tahlili" data-sub="20.1-mavzu">
+  <h2>Android kernel, RTOS, yoki Xv6 tahlili</h2>
+  <p class="lead-p">Fan dasturidagi mavzu uch yadroni sanab o‘tadi. Biz uchalasini ham tahlil qilamiz: asosiy amaliy ish — Xv6 (to‘liq manba kodi bilan), so‘ng RTOS rejalashtirishi va Android yadrosi. O‘qituvchi bilan kelishib, hisobotda bittasini chuqurroq yoritishingiz mumkin.</p>
+
+  <h3>Namunaviy topshiriq 1. Xv6’ni yig‘ish va ishga tushirish</h3>
+  <ol class="steps">
+    <li><div class="st-title">Asboblarni o‘rnatish</div><p>Ubuntu’da RISC-V kompilyatori va QEMU: <code>sudo apt install git build-essential gdb-multiarch qemu-system-misc gcc-riscv64-linux-gnu binutils-riscv64-linux-gnu</code>.</p></li>
+    <li><div class="st-title">Manba kodini olish</div><p><code>git clone https://github.com/mit-pdos/xv6-riscv.git</code>. Ikki asosiy katalog: <code>kernel/</code> (yadro) va <code>user/</code> (foydalanuvchi dasturlari: sh, ls, cat, echo …).</p></li>
+    <li><div class="st-title">Yig‘ish va ishga tushirish</div><p><code>make qemu</code> yadroni va fayl tizimi obrazini (<code>fs.img</code>) yig‘adi hamda QEMU’da ishga tushiradi. <code>$</code> belgisi — Xv6 shell’i.</p></li>
+    <li><div class="st-title">Kuzatish</div><p><code>ls</code> — fayllar (README va dasturlar); <b>Ctrl-p</b> — yadro jarayonlar ro‘yxatini chiqaradi (procdump); chiqish: <b>Ctrl-a</b>, so‘ng <b>x</b>.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — xv6-riscv</span></div><pre>talaba@ubuntu:~$ git clone https://github.com/mit-pdos/xv6-riscv.git
+talaba@ubuntu:~$ cd xv6-riscv &amp;&amp; make qemu
+...
+xv6 kernel is booting
+
+init: starting sh
+$ ls
+.              1 1 1024
+README         2 2 2305
+cat            2 3 ...
+$ echo salom xv6
+salom xv6
+$                         &lt;- Ctrl-p bosildi
+1 sleep  init
+2 sleep  sh</pre></div>
+  <div class="table-wrap"><div class="cap">20.2-jadval. Xv6 manba kodidagi asosiy fayllar</div>
+  <table><thead><tr><th>Fayl</th><th>Vazifasi</th><th>Kurs mavzusi</th></tr></thead><tbody>
+    <tr><td><code>kernel/proc.c</code>, <code>proc.h</code></td><td>struct proc, holatlar (UNUSED, USED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE), fork, exit, wait, scheduler()</td><td>3-, 5-ma’ruza; 15-lab</td></tr>
+    <tr><td><code>kernel/trap.c</code>, <code>trampoline.S</code></td><td>tuzoqlar, uzilishlar, foydalanuvchi ↔ yadro o‘tishi</td><td>10-ma’ruza</td></tr>
+    <tr><td><code>kernel/syscall.c</code>, <code>syscall.h</code></td><td>tizim chaqiriqlari jadvali va dispetcheri</td><td>4-ma’ruza</td></tr>
+    <tr><td><code>kernel/vm.c</code>, <code>kalloc.c</code></td><td>sahifa jadvallari, fizik sahifalar ajratish</td><td>7-ma’ruza; 17-lab</td></tr>
+    <tr><td><code>kernel/fs.c</code>, <code>bio.c</code>, <code>log.c</code></td><td>inode’lar, kataloglar, bufer kesh, jurnal</td><td>8–9-ma’ruza; 13-lab</td></tr>
+    <tr><td><code>kernel/spinlock.c</code>, <code>sleeplock.c</code></td><td>qulflar va sinxronlash</td><td>6-ma’ruza</td></tr>
+    <tr><td><code>kernel/uart.c</code>, <code>virtio_disk.c</code></td><td>konsol va disk drayverlari</td><td>11-ma’ruza</td></tr>
+  </tbody></table></div>
+
+  <h3>Namunaviy topshiriq 2. Tizim chaqiriqlari jadvali</h3>
+  <p><code>kernel/syscall.h</code> faylida har bir chaqiruvning raqami, <code>kernel/syscall.c</code> da esa raqamni funksiyaga bog‘lovchi massiv bor:</p>
+  <pre class="code"><span class="code-cap">kernel/syscall.c (qisqartirilgan)</span><span class="tk">static</span> uint64 (*syscalls[])(<span class="tk">void</span>) = {
+[SYS_fork]    sys_fork,     <span class="tc">//  1</span>
+[SYS_exit]    sys_exit,     <span class="tc">//  2</span>
+[SYS_wait]    sys_wait,     <span class="tc">//  3</span>
+[SYS_pipe]    sys_pipe,     <span class="tc">//  4</span>
+[SYS_read]    sys_read,     <span class="tc">//  5</span>
+<span class="tc">// ... kill 6, exec 7, fstat 8, chdir 9, dup 10, getpid 11, sbrk 12,</span>
+<span class="tc">//     sleep 13, uptime 14, open 15, write 16, mknod 17, unlink 18,</span>
+<span class="tc">//     link 19, mkdir 20, close 21</span>
+};
+
+<span class="tk">void</span> <span class="tb">syscall</span>(<span class="tk">void</span>) {
+  <span class="tk">int</span> num;
+  <span class="tk">struct</span> proc *p = myproc();
+  num = p-&gt;trapframe-&gt;a7;                       <span class="tc">// raqam a7 dan</span>
+  <span class="tk">if</span>(num &gt; <span class="tn">0</span> &amp;&amp; num &lt; NELEM(syscalls) &amp;&amp; syscalls[num]) {
+    p-&gt;trapframe-&gt;a0 = syscalls[num]();         <span class="tc">// natija a0 ga</span>
+  } <span class="tk">else</span> {
+    printf(<span class="ts">"%d %s: unknown sys call %d\n"</span>, p-&gt;pid, p-&gt;name, num);
+    p-&gt;trapframe-&gt;a0 = -<span class="tn">1</span>;
+  }
+}</pre>
+
+  <h3>Vizualizator: tizim chaqirig‘ining yo‘li</h3>
+  <p>Chaqiruvni tanlang va «Keyingi qadam» tugmasini bosing. Har qadamda protsessor rejimi (U yoki S), registrlar va ishlayotgan kod ko‘rinadi. <code>a7 = 22</code> varianti — jadvalda yo‘q raqam: yadro nima qilishini kuzating.</p>
+  <div class="card" id="a20-sc">
+    <style>
+      #a20-sc .a20-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+      #a20-sc select{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text)}
+      #a20-sc .a20-lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+      @media (max-width:700px){#a20-sc .a20-lanes{grid-template-columns:1fr}}
+      #a20-sc .a20-lane{border-radius:12px;padding:8px;min-height:150px;border:1px dashed var(--line-2)}
+      #a20-sc .a20-lane h5{margin:0 0 6px;font-size:.85rem;color:var(--text-2)}
+      #a20-sc .a20-box{font:12.5px var(--f-mono);padding:5px 8px;border-radius:7px;margin-bottom:5px;background:var(--surface-2);opacity:.55;transition:all .25s}
+      #a20-sc .a20-box.on{opacity:1;background:rgba(var(--accent-rgb),.18);outline:2px solid var(--accent);transform:scale(1.02)}
+      #a20-sc .a20-box.done{opacity:.9}
+      #a20-sc .a20-info{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px;margin-top:10px}
+      @media (max-width:700px){#a20-sc .a20-info{grid-template-columns:1fr}}
+      #a20-sc .a20-desc{background:var(--surface-2);border-radius:10px;padding:10px 12px;font-size:.95rem}
+      #a20-sc .a20-desc pre{margin:8px 0 0;white-space:pre-wrap;font:12.5px/1.45 var(--f-mono);background:#0F172A;color:#E2E8F0;border-radius:8px;padding:8px}
+      #a20-sc table{width:100%;border-collapse:collapse;font:13px var(--f-mono)}
+      #a20-sc td{border-bottom:1px solid var(--line);padding:3px 6px}
+      #a20-sc td.ch{color:var(--accent);font-weight:700}
+      #a20-sc .a20-mode{font:700 1.1rem var(--f-mono)}
+    </style>
+    <h4 style="margin-top:0">:ik-kod: Xv6: syscall yo‘li vizualizatori</h4>
+    <div class="a20-top">
+      <select aria-label="Tizim chaqirig‘i"></select>
+      <button class="btn sm primary a20-next" type="button">Keyingi qadam →</button>
+      <button class="btn sm a20-auto" type="button">:ik-ijro: Avtomatik</button>
+      <button class="btn sm a20-reset" type="button">↻ Boshidan</button>
+      <span>Rejim: <span class="a20-mode">U</span></span>
+    </div>
+    <div class="a20-lanes">
+      <div class="a20-lane" style="background:rgba(96,165,250,.06)"><h5>Foydalanuvchi (U-rejim)</h5><div class="a20-box" data-k="0">dastur: C chaqiruvi</div><div class="a20-box" data-k="1">user/usys.S stub</div><div class="a20-box" data-k="8">qaytish: a0 natija</div></div>
+      <div class="a20-lane" style="background:rgba(167,139,250,.06)"><h5>Trampolin sahifasi</h5><div class="a20-box" data-k="2">ecall → stvec</div><div class="a20-box" data-k="3">uservec: registrlarni saqlash</div><div class="a20-box" data-k="7">userret + sret</div></div>
+      <div class="a20-lane" style="background:rgba(251,146,60,.06)"><h5>Yadro (S-rejim)</h5><div class="a20-box" data-k="4">trap.c: usertrap()</div><div class="a20-box" data-k="5">syscall.c: syscall()</div><div class="a20-box" data-k="6">sys_* ishlovchi</div></div>
+    </div>
+    <div class="a20-info">
+      <div class="a20-desc"><b class="a20-st">Chaqiruvni tanlang</b><div class="a20-tx"></div><pre class="a20-code"></pre></div>
+      <div><table class="a20-reg"></table></div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a20-sc'); if(!w) return;
+    var C={
+      write:{c:'write(1, "salom\\n", 6)',n:16,a:['1','0x1f40','6'],h:'sys_write',f:'kernel/sysfile.c',body:'argfd(0, 0, &f); argaddr(1, &p); argint(2, &n);\nreturn filewrite(f, p, n);   // konsolga 6 bayt',r:'6',rd:'yozilgan baytlar soni'},
+      getpid:{c:'getpid()',n:11,a:['—','—','—'],h:'sys_getpid',f:'kernel/sysproc.c',body:'return myproc()->pid;',r:'3',rd:'joriy jarayon PID’i'},
+      fork:{c:'fork()',n:1,a:['—','—','—'],h:'sys_fork',f:'kernel/sysproc.c',body:'return fork();   // proc.c: allocproc(), uvmcopy() —\n// ota jarayon xotirasi nusxalanadi, bolada a0 = 0',r:'4 (otada), 0 (bolada)',rd:'bola PID’i / bolaning o‘zida 0'},
+      sbrk:{c:'sbrk(4096)',n:12,a:['4096','—','—'],h:'sys_sbrk',f:'kernel/sysproc.c',body:'argint(0, &n);\naddr = myproc()->sz;\nif(growproc(n) < 0) return -1;\nreturn addr;   // eski chegara',r:'0x4000',rd:'xotiraning eski chegarasi'},
+      uptime:{c:'uptime()',n:14,a:['—','—','—'],h:'sys_uptime',f:'kernel/sysproc.c',body:'acquire(&tickslock);\nxticks = ticks;\nrelease(&tickslock);\nreturn xticks;',r:'523',rd:'yuklangandan beri taymer «tick»lari'},
+      kill:{c:'kill(99)',n:6,a:['99','—','—'],h:'sys_kill',f:'kernel/sysproc.c',body:'argint(0, &pid);\nreturn kill(pid);   // 99-PID topilmadi',r:'-1',rd:'bunday jarayon yo‘q'},
+      bad:{c:'(qo‘lda) a7 = 22; ecall',n:22,a:['—','—','—'],h:null,f:'',body:'',r:'-1',rd:'noma’lum chaqiruv'}
+    };
+    var sel=w.querySelector('select'); var NOM={write:'write(1, buf, 6)',getpid:'getpid()',fork:'fork()',sbrk:'sbrk(4096)',uptime:'uptime()',kill:'kill(99)',bad:'a7 = 22 (jadvalda yo‘q)'};
+    Object.keys(C).forEach(function(k){ var o=document.createElement('option'); o.value=k; o.textContent=NOM[k]; sel.appendChild(o); });
+    var st=-1, tm=null, R;
+    function steps(x){
+      var nm=x.h?x.h.replace('sys_',''):'?';
+      return [
+        {m:'U',t:'1. Dastur kutubxona funksiyasini chaqiradi',d:'C kompilyatori argumentlarni RISC-V chaqiruv qoidasi bo‘yicha a0, a1, a2 registrlariga joylaydi.',code:'// user/*.c\n'+x.c+';',reg:{a0:x.a[0],a1:x.a[1],a2:x.a[2]}},
+        {m:'U',t:'2. usys.S: raqamni a7 ga yozish',d:'user/usys.pl generatsiya qilgan stub. Har bir chaqiruv uchun atigi 3 ta ko‘rsatma.',code:(x.h?nm:'?')+':\n  li a7, '+(x.h?'SYS_'+nm:'22')+'    # = '+x.n+'\n  ecall\n  ret',reg:{a7:String(x.n)}},
+        {m:'S',t:'3. ecall — tuzoq (trap)',d:'Protsessor S-rejimga o‘tadi, sepc ga ecall manzilini, scause ga 8 ni (U-rejimdan environment call) yozadi va stvec ko‘rsatgan uservec’ga sakraydi.',code:'sepc   = manzil(ecall)\nscause = 8\npc     = stvec  (uservec)',reg:{scause:'8',sepc:'0x3e2'}},
+        {m:'S',t:'4. uservec: registrlarni trapframe’ga saqlash',d:'Trampolin sahifasi foydalanuvchi va yadro sahifa jadvallarida bir xil manzilda turadi — shu sababli satp almashganda ham kod ishlashda davom etadi.',code:'sd ra, 40(a0)   # ... 32 ta registr\n# satp <- yadro sahifa jadvali\njr t0           # usertrap()',reg:{satp:'yadro'}},
+        {m:'S',t:'5. usertrap(): sabab — syscall',d:'scause == 8 bo‘lgani uchun bu tizim chaqirig‘i. Qaytganda ecall’dan keyingi ko‘rsatmaga o‘tish uchun epc 4 ga oshiriladi.',code:'if(r_scause() == 8){\n  if(killed(p)) exit(-1);\n  p->trapframe->epc += 4;\n  intr_on();\n  syscall();\n}',reg:{epc:'0x3e6'}},
+        {m:'S',t:'6. syscall(): jadvaldan ishlovchini topish',d:x.h?('num = a7 = '+x.n+' → syscalls['+x.n+'] = '+x.h+'.'):'num = 22 — jadvalda bunday element yo‘q! Yadro xabar chiqaradi va −1 qaytaradi.',code:x.h?('num = p->trapframe->a7;   // '+x.n+'\np->trapframe->a0 = syscalls[num]();'):'konsol: 3 sh: unknown sys call 22\np->trapframe->a0 = -1;',reg:x.h?{}:{a0:'-1'}},
+        {m:'S',t:x.h?('7. '+x.h+'() — '+x.f):'7. (ishlovchi chaqirilmadi)',d:x.h?'Ishlovchi argumentlarni trapframe’dan argint/argaddr/argfd orqali o‘qiydi va natijani qaytaradi.':'Noma’lum raqam uchun hech qanday sys_* funksiya ishlamaydi.',code:x.body||'—',reg:{a0:x.r}},
+        {m:'U',t:'8. usertrapret() → userret → sret',d:'Registrlar trapframe’dan tiklanadi, satp foydalanuvchi sahifa jadvaliga qaytariladi, sret protsessorni U-rejimga, epc manziliga qaytaradi.',code:'w_sepc(p->trapframe->epc);\n// userret: registrlarni tiklash\nsret',reg:{satp:'foydalanuvchi'}},
+        {m:'U',t:'9. Natija dasturga qaytdi',d:'Stub’dagi <code>ret</code> bajariladi; C funksiyasi a0 ni qaytaradi: '+x.rd+'.',code:'// a0 = '+x.r,reg:{}}
+      ];
+    }
+    function reset(){ clearInterval(tm); tm=null; st=-1; R={a0:'—',a1:'—',a2:'—',a7:'—',scause:'—',sepc:'—',epc:'—',satp:'foydalanuvchi'}; draw({}); w.querySelector('.a20-st').textContent='Chaqiruv: '+NOM[sel.value]+' — «Keyingi qadam»ni bosing'; w.querySelector('.a20-tx').innerHTML=''; w.querySelector('.a20-code').textContent=''; w.querySelector('.a20-mode').textContent='U'; w.querySelectorAll('.a20-box').forEach(function(b){b.className='a20-box';}); }
+    function draw(ch){ var t=''; Object.keys(R).forEach(function(k){ t+='<tr><td>'+k+'</td><td'+(ch[k]?' class="ch"':'')+'>'+R[k]+'</td></tr>'; }); w.querySelector('.a20-reg').innerHTML=t; }
+    function next(){
+      var S=steps(C[sel.value]); if(st>=S.length-1){ clearInterval(tm); tm=null; return; }
+      st++; var s=S[st];
+      Object.keys(s.reg).forEach(function(k){ R[k]=s.reg[k]; }); draw(s.reg);
+      w.querySelector('.a20-st').textContent=s.t; w.querySelector('.a20-tx').innerHTML='<p style="margin:6px 0 0">'+s.d+'</p>'; w.querySelector('.a20-code').textContent=s.code;
+      w.querySelector('.a20-mode').textContent=s.m==='U'?'U (foydalanuvchi)':'S (yadro)';
+      w.querySelectorAll('.a20-box').forEach(function(b){ var k=+b.getAttribute('data-k'); b.className='a20-box'+(k===st?' on':(k<st?' done':'')); });
+      if(st===S.length-1){ clearInterval(tm); tm=null; }
+    }
+    w.querySelector('.a20-next').addEventListener('click',next);
+    w.querySelector('.a20-reset').addEventListener('click',reset);
+    w.querySelector('.a20-auto').addEventListener('click',function(){ if(tm){clearInterval(tm);tm=null;return;} if(st>=8) reset(); tm=setInterval(next,1300); });
+    sel.addEventListener('change',reset);
+    reset();
+  })();
+  </script>
+
+  <h3>Namunaviy topshiriq 3. Xv6’ga yangi tizim chaqirig‘i qo‘shish</h3>
+  <p><b>Shart:</b> <code>hello()</code> chaqirig‘ini qo‘shing: u yadro konsoliga «salom, yadro!» deb yozib, joriy PID’ni qaytarsin. Uni chaqiruvchi <code>user/hello.c</code> dasturini yozing.</p>
+  <pre class="code"><span class="code-cap">o‘zgarishlar (diff ko‘rinishida)</span><span class="tc">// kernel/syscall.h</span>
+<span class="tk">#define</span> SYS_hello  <span class="tn">22</span>
+<span class="tc">// kernel/syscall.c</span>
+<span class="tk">extern</span> uint64 sys_hello(<span class="tk">void</span>);
+[SYS_hello]   sys_hello,                 <span class="tc">// syscalls[] massiviga</span>
+<span class="tc">// kernel/sysproc.c</span>
+uint64 <span class="tb">sys_hello</span>(<span class="tk">void</span>) {
+  printf(<span class="ts">"salom, yadro!\n"</span>);
+  <span class="tk">return</span> myproc()-&gt;pid;
+}
+<span class="tc"># user/usys.pl</span>
+entry(<span class="ts">"hello"</span>);
+<span class="tc">// user/user.h</span>
+<span class="tk">int</span> hello(<span class="tk">void</span>);
+<span class="tc">// user/hello.c</span>
+<span class="tk">#include</span> <span class="ts">"kernel/types.h"</span>
+<span class="tk">#include</span> <span class="ts">"user/user.h"</span>
+<span class="tk">int</span> <span class="tb">main</span>(<span class="tk">void</span>) { printf(<span class="ts">"pid = %d\n"</span>, hello()); exit(<span class="tn">0</span>); }
+<span class="tc"># Makefile: UPROGS ro‘yxatiga</span>
+	$U/_hello\</pre>
+  <div class="w-order" data-title="Yangi syscall qo‘shish tartibi"><script type="application/json">
+  ["kernel/syscall.h ga yangi raqam: #define SYS_hello 22",
+   "kernel/syscall.c ga extern e’lon va syscalls[] massiviga [SYS_hello] sys_hello",
+   "kernel/sysproc.c da sys_hello() funksiyasini yozish",
+   "user/usys.pl ga entry(\"hello\") — stub generatsiyasi uchun",
+   "user/user.h ga int hello(void) prototipi",
+   "user/hello.c dasturini yozish va Makefile’dagi UPROGS ga $U/_hello qo‘shish",
+   "make qemu → Xv6 shell’ida hello buyrug‘ini ishga tushirib tekshirish"]
+  </script></div>
+
+  <h3>Namunaviy topshiriq 4. RTOS: rejalashtirish va muddatlar</h3>
+  <p>Avtomobil boshqaruv blokida uchta davriy vazifa bor: <b>tormoz datchigi</b> (har 2 ms da 1 ms ish), <b>dvigatel boshqaruvi</b> va <b>displey</b>. RTOS’da vazifa shunday yoziladi (FreeRTOS):</p>
+  <pre class="code"><span class="code-cap">FreeRTOS (C)</span><span class="tk">void</span> <span class="tb">vTormoz</span>(<span class="tk">void</span> *p) {
+  TickType_t oxirgi = xTaskGetTickCount();
+  <span class="tk">for</span> (;;) {
+    tormoz_datchigini_oqi();                       <span class="tc">// ~1 ms</span>
+    vTaskDelayUntil(&amp;oxirgi, pdMS_TO_TICKS(<span class="tn">2</span>));   <span class="tc">// aniq har 2 ms da</span>
+  }
+}
+xTaskCreate(vTormoz,  <span class="ts">"tormoz"</span>,  <span class="tn">256</span>, NULL, <span class="tn">3</span>, NULL);   <span class="tc">// eng yuqori ustuvorlik</span>
+xTaskCreate(vDvigatel,<span class="ts">"dvigatel"</span>,<span class="tn">512</span>, NULL, <span class="tn">2</span>, NULL);
+xTaskCreate(vDispley, <span class="ts">"displey"</span>, <span class="tn">512</span>, NULL, <span class="tn">1</span>, NULL);
+vTaskStartScheduler();</pre>
+  <p>Quyidagi simulyator bitta protsessorda uchta davriy vazifani <b>giperdavr</b> (davrlarning EKUK’i) davomida bajaradi. C — bajarilish vaqti, T — davr (muddat = keyingi davr boshi). Uch algoritmni solishtiring:</p>
+  <ul>
+    <li><b>RM</b> — qat’iy ustuvorlik (FreeRTOS’dagi kabi): davri qisqa vazifa ustun va boshqasini to‘xtatib (preempt) qo‘yadi;</li>
+    <li><b>EDF</b> — muddati eng yaqin vazifa ustun (dinamik ustuvorlik, U ≤ 1 da optimal);</li>
+    <li><b>RR</b> — Round Robin, 1 tick kvant (Xv6 va «adolatli» tizimlar g‘oyasi): hamma navbat bilan.</li>
+  </ul>
+  <div class="card" id="a20-rt">
+    <style>
+      #a20-rt .a20-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+      #a20-rt .a20-tk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+      @media (max-width:640px){#a20-rt .a20-tk{grid-template-columns:1fr}}
+      #a20-rt .a20-t{border-radius:10px;padding:6px 10px;background:var(--surface-2);font-size:.9rem}
+      #a20-rt .a20-t input{width:52px;font:inherit;padding:2px 4px;border-radius:6px;border:1px solid var(--line-2);background:var(--surface);color:var(--text)}
+      #a20-rt select{font:inherit;padding:5px 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text)}
+      #a20-rt .a20-g{overflow-x:auto;padding-bottom:4px}
+      #a20-rt .a20-row{display:flex;align-items:center;gap:6px;margin:3px 0;font:12px var(--f-mono)}
+      #a20-rt .a20-row>b{min-width:78px}
+      #a20-rt .a20-c{width:18px;height:22px;flex:none;border-radius:3px;background:var(--surface-2);position:relative}
+      #a20-rt .a20-c.r{border-left:2px solid var(--text-2)}
+      #a20-rt .a20-c.x{background:rgba(220,38,38,.85)!important}
+      #a20-rt .a20-sum{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:.95rem}
+    </style>
+    <h4 style="margin-top:0">:ik-soat: RTOS rejalashtirish simulyatori</h4>
+    <div class="a20-ctl">
+      <label>To‘plam: <select class="a20-pre"><option value="0">Avtomobil bloki</option><option value="1">Dron (U = 0.971)</option><option value="2">Aqlli soat</option><option value="3">Ortiqcha yuk (U &gt; 1)</option></select></label>
+      <label>Algoritm: <select class="a20-alg"><option value="rm">RM — qat’iy ustuvorlik</option><option value="edf">EDF — eng yaqin muddat</option><option value="rr">RR — Round Robin</option></select></label>
+      <button class="btn sm primary a20-go" type="button">:ik-ijro: Simulyatsiya</button>
+    </div>
+    <div class="a20-tk"></div>
+    <div class="a20-g"></div>
+    <div class="a20-sum">To‘plam va algoritmni tanlab, «Simulyatsiya»ni bosing. Qizil katak — muddat buzildi; vertikal chiziq — yangi davr (vazifa tayyor bo‘ldi).</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a20-rt'); if(!w) return;
+    var RANG=['#EA580C','#2563EB','#059669'];
+    var PRE=[[['Tormoz',1,2],['Dvigatel',3,12],['Displey',2,12]],[['Motor',2,5],['Kamera',4,7]],[['Puls',1,4],['Qadam',1,5],['Ekran',4,10]],[['A',2,4],['B',2,5],['C',2,6]]];
+    var tk=w.querySelector('.a20-tk');
+    function load(i){ var P=PRE[i]; tk.innerHTML=''; for(var k=0;k<3;k++){ var t=P[k]; var d=document.createElement('div'); d.className='a20-t'; if(!t){ d.innerHTML='<i style="color:var(--muted)">(bo‘sh — C = 0)</i><input type="hidden" class="c" value="0"><input type="hidden" class="T" value="1"><input type="hidden" class="n" value="-">'; } else d.innerHTML='<b style="color:'+RANG[k]+'">'+t[0]+'</b><input type="hidden" class="n" value="'+t[0]+'"> C = <input class="c" type="number" min="0" max="12" value="'+t[1]+'" aria-label="C"> T = <input class="T" type="number" min="1" max="20" value="'+t[2]+'" aria-label="T">'; tk.appendChild(d); } }
+    function gcd(a,b){ return b?gcd(b,a%b):a; }
+    function sim(){
+      var T=[]; tk.querySelectorAll('.a20-t').forEach(function(d,k){ var c=+d.querySelector('.c').value, p=+d.querySelector('.T').value; if(c>0&&p>0) T.push({n:d.querySelector('.n').value,C:c,T:p,k:k}); });
+      var alg=w.querySelector('.a20-alg').value, H=1; T.forEach(function(t){ H=H*t.T/gcd(H,t.T); }); H=Math.min(H,60);
+      var q=[], rem={}, rows=T.map(function(){return [];}), miss=[], U=0; T.forEach(function(t){U+=t.C/t.T;});
+      for(var t=0;t<H;t++){
+        T.forEach(function(x,i){ if(t%x.T===0){ Object.keys(rem).forEach(function(key){ var p=key.split(':'); if(+p[0]===i&&rem[key]>0){ miss.push(x.n+' (t = '+t+')'); delete rem[key]; q=q.filter(function(z){return z!==key;}); rows[i][t-1]=(rows[i][t-1]||'')+'x'; } }); var key=i+':'+t; rem[key]=x.C; q.push(key); } });
+        var ready=q.filter(function(k){return rem[k]>0;}), pick=null;
+        if(ready.length){
+          if(alg==='rm') pick=ready.slice().sort(function(a,b){ var A=T[+a.split(':')[0]],B=T[+b.split(':')[0]]; return A.T-B.T||(+a.split(':')[0])-(+b.split(':')[0]); })[0];
+          else if(alg==='edf') pick=ready.slice().sort(function(a,b){ var pa=a.split(':'),pb=b.split(':'); return ((+pa[1])+T[+pa[0]].T)-((+pb[1])+T[+pb[0]].T)||(+pa[0])-(+pb[0]); })[0];
+          else pick=ready[0];
+        }
+        T.forEach(function(x,i){ var r=(t%x.T===0)?'r':''; rows[i][t]=(rows[i][t]||'')+r; });
+        if(pick){ var i=+pick.split(':')[0]; rows[i][t]+='#'; rem[pick]--; q.splice(q.indexOf(pick),1); if(rem[pick]>0){ if(alg==='rr') q.push(pick); else q.unshift(pick); } else delete rem[pick]; }
+      }
+      Object.keys(rem).forEach(function(key){ if(rem[key]>0){ var i=+key.split(':')[0]; miss.push(T[i].n+' (t = '+H+')'); rows[i][H-1]=(rows[i][H-1]||'')+'x'; } });
+      var g=w.querySelector('.a20-g'); g.innerHTML='';
+      T.forEach(function(x,i){ var r=document.createElement('div'); r.className='a20-row'; r.innerHTML='<b style="color:'+RANG[x.k]+'">'+x.n+' ('+x.C+'/'+x.T+')</b>';
+        for(var t=0;t<H;t++){ var c=document.createElement('div'); var v=rows[i][t]||''; c.className='a20-c'+(v.indexOf('r')>=0?' r':'')+(v.indexOf('x')>=0?' x':''); if(v.indexOf('#')>=0) c.style.background=RANG[x.k]; c.title='t = '+t; r.appendChild(c); } g.appendChild(r); });
+      var ax=document.createElement('div'); ax.className='a20-row'; ax.innerHTML='<b>t</b>'; for(var t2=0;t2<H;t2++){ var c2=document.createElement('div'); c2.className='a20-c'; c2.style.background='none'; c2.style.fontSize='10px'; c2.textContent=t2%5===0?t2:''; ax.appendChild(c2);} g.appendChild(ax);
+      var n=T.length, b=n?n*(Math.pow(2,1/n)-1):0;
+      var s='U = '+U.toFixed(3)+' · RM chegarasi n(2^(1/n) − 1) = '+b.toFixed(3)+' · giperdavr = '+H+'<br>';
+      s+= miss.length?('<b style="color:var(--bad)">:ik-xato: Muddat buzildi: '+miss.join(', ')+'</b>'):'<b style="color:var(--ok)">:ik-ok: Barcha muddatlar bajarildi.</b>';
+      s+='<br><small>'+(U>1?'U &gt; 1 — hech qanday algoritm hamma muddatni bajara olmaydi: protsessor jismonan yetmaydi.':U<=b?'U chegaradan kichik — RM muddatlarni kafolatlaydi.':'U chegaradan katta, lekin ≤ 1: RM uchun aniq tahlil kerak (javob vaqti tahlili), EDF esa baribir uddalaydi.')+'</small>';
+      w.querySelector('.a20-sum').innerHTML=s;
+    }
+    w.querySelector('.a20-pre').addEventListener('change',function(){ load(+this.value); sim(); });
+    w.querySelector('.a20-alg').addEventListener('change',sim);
+    w.querySelector('.a20-go').addEventListener('click',sim);
+    load(0); sim();
+  })();
+  </script>
+  <div class="callout note"><span class="ct">Simulyatordan xulosa</span><p>«Avtomobil bloki» to‘plamida RR tormoz vazifasining muddatini buzadi — hamma vazifaga «adolatli» vaqt berish real vaqt uchun xavfli. «Dron» to‘plamida esa RM ham yiqiladi (U = 0.971 chegaradan katta), EDF esa uddalaydi. Shuning uchun RTOS’larda ustuvorliklarni tanlash va javob vaqtini tahlil qilish — loyiha bosqichining majburiy qismi.</p></div>
+  <div class="callout warn"><span class="ct">Haqiqiy voqea: Mars Pathfinder (1997)</span><p>Marsga qo‘ngan Pathfinder apparati VxWorks RTOS’ida ishlardi va vaqti-vaqti bilan o‘z-o‘zini qayta yuklayverdi. Sabab — <b>ustuvorlik inversiyasi</b>: past ustuvorlikli meteo vazifasi umumiy resurs mutex’ini ushlab turdi, yuqori ustuvorlikli ma’lumot shinasi vazifasi uni kutdi, o‘rta ustuvorlikli aloqa vazifasi esa protsessorni egallab oldi. Muhandislar Yerdan turib mutex uchun <b>ustuvorlikni meros qilish</b>ni yoqishdi. FreeRTOS’dagi <code>xSemaphoreCreateMutex()</code> bu mexanizmga ega, oddiy binar semafor esa yo‘q.</p></div>
+
+  <h3>Namunaviy topshiriq 5. Android yadrosini adb orqali tahlil qilish</h3>
+  <ol class="steps">
+    <li><div class="st-title">Dasturchi rejimi</div><p>Telefonda <i>Sozlamalar → Telefon haqida → Build raqami</i> ni 7 marta bosing, so‘ng <i>Dasturchilar uchun</i> bo‘limida <b>USB orqali tuzatish</b>ni yoqing. Kompyuterda Platform-Tools’ni oching va <code>adb devices</code> bilan ulanishni tasdiqlang (telefonda ruxsat so‘raladi).</p></li>
+    <li><div class="st-title">Yadro versiyasi</div><p><code>adb shell uname -r</code> va <code>adb shell cat /proc/version</code>. Natijada Linux yadrosi versiyasi (masalan, 5.10, 5.15, 6.1 …) va «android12-…», «android14-…» kabi GKI belgisi ko‘rinishi mumkin.</p></li>
+    <li><div class="st-title">Android’ga xos qismlar</div><p><code>adb shell ls -l /dev/binder /dev/hwbinder /dev/vndbinder</code> — Binder IPC qurilmalari. <code>adb shell getprop ro.build.version.release</code> — Android versiyasi.</p></li>
+    <li><div class="st-title">Jarayonlar va xotira</div><p><code>adb shell ps -A</code> — barcha jarayonlar (PID 1 — <code>init</code>, keyin <code>zygote</code>, <code>system_server</code>…). <code>adb shell cat /proc/meminfo</code> — MemTotal, MemAvailable. Ilova ochib-yopib, MemAvailable o‘zgarishini kuzating.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd — adb (natijalar qurilmaga qarab farq qiladi)</span></div><pre>C:\platform-tools&gt; adb devices
+List of devices attached
+R58N12ABCDE     device
+C:\platform-tools&gt; adb shell uname -r
+5.15.xxx-android14-...
+C:\platform-tools&gt; adb shell getprop ro.build.version.release
+14
+C:\platform-tools&gt; adb shell ps -A | findstr /i "init zygote system_server"
+root        1     0 ...  init
+root      712     1 ...  zygote64
+system   1504   712 ...  system_server</pre></div>
+  <div class="w-match" data-title="Android arxitekturasi: qism va vazifa"><script type="application/json">
+  [["Linux yadrosi (GKI)","jarayonlar, xotira, drayverlar — barcha qurilmalar uchun umumiy yadro obrazi"],
+   ["Binder","ilova va tizim xizmatlari o‘rtasidagi IPC (yadro drayveri /dev/binder)"],
+   ["lmkd","xotira kam qolganda oom_score_adj yuqori bo‘lgan fon jarayonlarini yopadi"],
+   ["zygote","Java ilovalar uchun oldindan yuklangan «ota» jarayon: yangi ilova fork() orqali tez tug‘iladi"],
+   ["HAL","kamera, sensor kabi qurilmalarga yagona interfeys beruvchi qatlam"],
+   ["ART","Android Runtime: ilova bayt-kodini bajaruvchi muhit"]]
+  </script></div>
+  <div class="callout info"><span class="ct">Bilasizmi?</span><p>zygote modeli — 15-laboratoriyadagi <code>fork()</code> ning eng mashhur qo‘llanishi: har bir yangi Android ilovasi noldan yuklanmaydi, balki kutubxonalari allaqachon yuklangan zygote jarayonidan <b>fork</b> qilinadi, copy-on-write tufayli xotira tejaladi (7-ma’ruza, paging).</p></div>
+
+  <h3>Sinov ishlari: avval bashorat, keyin tekshiruv</h3>
+  <div class="w-trials" data-title="Natijani oldindan ayting"><script type="application/json">
+  [{"t":"Noma’lum syscall","task":"<p>Xv6’da dastur assemblerda <code>li a7, 30</code> va <code>ecall</code> bajardi (jadvalda 21 ta chaqiruv bor).</p>","predict":{"q":"Nima bo‘ladi?","o":["Yadro yiqiladi (panic)","Konsolga xabar chiqadi, dastur −1 oladi va davom etadi","Dastur o‘ldiriladi","Hech narsa bo‘lmaydi, a0 o‘zgarmaydi"],"a":1},"result":"<code>3 sh: unknown sys call 30</code>, a0 = −1","why":"syscall() raqamni tekshiradi: chegaradan tashqari bo‘lsa, xabar chiqarib a0 = −1 qiladi. Foydalanuvchi xatosi yadroni yiqitmasligi shart.","more":"Bu — himoya chegarasi: yadro foydalanuvchidan kelgan har bir qiymatga ishonmaydi."},
+   {"t":"epc += 4 unutilsa","task":"<p>Kimdir usertrap() dan <code>p-&gt;trapframe-&gt;epc += 4;</code> qatorini o‘chirib tashladi.</p>","predict":{"q":"Dasturlar o‘zini qanday tutadi?","o":["Hech narsa o‘zgarmaydi","Har bir syscall cheksiz qayta bajariladi","Faqat write ishlamaydi","Yadro tezroq ishlaydi"],"a":1},"result":"Dastur ecall’ga qayta-qayta qaytadi — cheksiz sikl","why":"sepc ecall ko‘rsatmasining o‘ziga ishora qiladi. 4 bayt qo‘shilmasa, sret yana ecall’ga qaytaradi.","more":"RISC-V’da ko‘rsatmalar 4 bayt (siqilgan C kengaytmasidan tashqari)."},
+   {"t":"RR va tormoz","task":"<p>Tormoz (C = 1, T = 2), dvigatel (C = 3, T = 12), displey (C = 2, T = 12). Round Robin, kvant 1.</p>","predict":{"q":"Tormoz muddatlari bajariladimi?","o":["Ha, hammasi","Yo‘q, kamida bir marta kechikadi","Faqat displey kechikadi","U &gt; 1 bo‘lgani uchun hech kim ulgurmaydi"],"a":1},"result":"Tormoz t = 4 va t = 6 da muddatni buzadi","why":"RR’da tormoz navbatga oxiridan qo‘shiladi va dvigatel/displey ketidan kutadi. U = 0.917 ≤ 1 — RM bilan hammasi ulguradi.","more":"Simulyatorda «Avtomobil bloki» + RR ni tanlab ko‘ring."},
+   {"t":"Ustuvorlik inversiyasi","task":"<p>FreeRTOS: past (L), o‘rta (M), yuqori (H) ustuvorlikli vazifalar. L <b>binar semafor</b>ni oldi, H uni kutyapti, M — uzoq hisob-kitob.</p>","predict":{"q":"H qachon ishlaydi?","o":["Darhol","M tugab, L semaforni qaytargandan keyin","Hech qachon","L’dan oldin"],"a":1},"result":"H, M butun ishini tugatguncha kutadi","why":"M L’dan ustun, shuning uchun L ishlay olmaydi va semaforni qaytarmaydi; H esa bilvosita M’ni kutib qoladi.","more":"Mutex (<code>xSemaphoreCreateMutex</code>) ishlatilsa, L vaqtincha H ustuvorligini «meros» oladi va M’dan oldin ishini tugatadi."},
+   {"t":"Android va oom_score_adj","task":"<p>Xotira tugayapti. Jarayonlar: system_server (−900), ochiq ilova Telegram (0), fondagi o‘yin (900), fondagi kamera ilovasi (950).</p>","predict":{"q":"lmkd birinchi bo‘lib kimni yopadi?","o":["system_server","Telegram","Fondagi o‘yin","Fondagi kamera ilovasi"],"a":3},"result":"Kamera ilovasi (950), so‘ng kerak bo‘lsa — o‘yin (900)","why":"oom_score_adj qancha katta bo‘lsa, jarayon shuncha «arzon» hisoblanadi. Manfiy qiymatlar — tizim uchun muhim jarayonlar.","more":"Shuning uchun fondagi ilova qaytib ochilganda ba’zan «noldan» yuklanadi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">Endi yadro jadvallarini Python’da modellashtiramiz. Ko‘p qatorli kiritish <code>END</code> bilan tugaydi; <code>input()</code> taklif matnisiz.</p>
+
+  <div class="w-py" data-title="1. Xv6 syscall jadvali: nom ↔ raqam" data-desc="Xv6 jadvali: fork 1, exit 2, wait 3, pipe 4, read 5, kill 6, exec 7, fstat 8, chdir 9, dup 10, getpid 11, sbrk 12, sleep 13, uptime 14, open 15, write 16, mknod 17, unlink 18, link 19, mkdir 20, close 21. Har qatorda nom yoki raqam (END gacha). Nom → «write -> 16», raqam → «16 -> write». Topilmasa: «noma’lum: X»." data-stdin="write\n11\nfork\n22\nprintf\nEND">
+  <script type="text/plain" class="kod">
+nomlar = ["fork", "exit", "wait", "pipe", "read", "kill", "exec", "fstat",
+          "chdir", "dup", "getpid", "sbrk", "sleep", "uptime", "open",
+          "write", "mknod", "unlink", "link", "mkdir", "close"]
+# nomlar[0] -> 1-raqam
+  </script>
+  <script type="application/json" class="testlar">[{"in":"write\n11\nfork\n22\nprintf\nEND","out":"write -> 16\n11 -> getpid\nfork -> 1\nnoma’lum: 22\nnoma’lum: printf"},{"in":"close\n1\n21\n0\nexec\nEND","out":"close -> 21\n1 -> fork\n21 -> close\nnoma’lum: 0\nexec -> 7","nom":"chegaralar 0, 1, 21"}]</script>
+  <script type="text/plain" class="yechim">
+nomlar = ["fork", "exit", "wait", "pipe", "read", "kill", "exec", "fstat",
+          "chdir", "dup", "getpid", "sbrk", "sleep", "uptime", "open",
+          "write", "mknod", "unlink", "link", "mkdir", "close"]
+raqam = {n: i + 1 for i, n in enumerate(nomlar)}
+while True:
+    s = input().strip()
+    if s == "END":
+        break
+    if s.isdigit() and 1 <= int(s) <= len(nomlar):
+        print(f"{s} -> {nomlar[int(s) - 1]}")
+    elif s in raqam:
+        print(f"{s} -> {raqam[s]}")
+    else:
+        print("noma’lum:", s)
+  </script></div>
+
+  <div class="w-py" data-title="2. strace jurnalini tahlil qilish" data-desc="Har qatorda «pid nom(argumentlar) = natija» (END gacha). Har bir chaqiruv nomi necha marta uchraganini kamayish tartibida (teng bo‘lsa — nom bo‘yicha alifbo) «nom: soni» ko‘rinishida chiqaring. Oxirida «Xatolar: K» — natijasi -1 bo‘lgan chaqiruvlar soni." data-stdin="3 open(README, 0) = 3\n3 read(3, buf, 512) = 512\n3 read(3, buf, 512) = 210\n3 write(1, buf, 512) = 512\n3 open(yoq.txt, 0) = -1\n3 close(3) = 0\nEND">
+  <script type="text/plain" class="kod">
+while True:
+    s = input()
+    if s == "END":
+        break
+    # nom: birinchi bo‘sh joydan keyin, «(» gacha
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3 open(README, 0) = 3\n3 read(3, buf, 512) = 512\n3 read(3, buf, 512) = 210\n3 write(1, buf, 512) = 512\n3 open(yoq.txt, 0) = -1\n3 close(3) = 0\nEND","out":"open: 2\nread: 2\nclose: 1\nwrite: 1\nXatolar: 1"},{"in":"5 fork() = 6\n6 exec(ls, argv) = -1\n5 wait(0) = 6\n6 exit(1) = 0\n5 kill(99) = -1\n5 getpid() = 5\nEND","out":"exec: 1\nexit: 1\nfork: 1\ngetpid: 1\nkill: 1\nwait: 1\nXatolar: 2","nom":"hammasi bittadan"}]</script>
+  <script type="text/plain" class="yechim">
+son = {}
+xato = 0
+while True:
+    s = input()
+    if s == "END":
+        break
+    qolgan = s.split(" ", 1)[1]
+    nom = qolgan[:qolgan.index("(")]
+    natija = s.rsplit("=", 1)[1].strip()
+    son[nom] = son.get(nom, 0) + 1
+    if natija == "-1":
+        xato += 1
+for nom in sorted(son, key=lambda n: (-son[n], n)):
+    print(f"{nom}: {son[nom]}")
+print("Xatolar:", xato)
+  </script></div>
+
+  <div class="w-py" data-title="3. Xv6 rejalashtiruvchisi: Round Robin" data-desc="Har qatorda «nom burst» (tick’larda, END gacha). Hammasi t = 0 da kiritilish tartibida navbatda. Xv6 kabi kvant = 1 tick: navbat boshidagi jarayon 1 tick ishlaydi, tugamagan bo‘lsa — navbat oxiriga. Tugash tartibida «nom: tugash_vaqti» va oxirida «O‘rtacha aylanish vaqti: X.XX»." data-stdin="sh 3\nls 1\ncat 2\nEND">
+  <script type="text/plain" class="kod">
+from collections import deque
+navbat = deque()
+while True:
+    s = input()
+    if s == "END":
+        break
+    nom, b = s.split()
+    navbat.append([nom, int(b)])
+  </script>
+  <script type="application/json" class="testlar">[{"in":"sh 3\nls 1\ncat 2\nEND","out":"ls: 2\ncat: 5\nsh: 6\nO‘rtacha aylanish vaqti: 4.33"},{"in":"a 2\nb 2\nEND","out":"a: 3\nb: 4\nO‘rtacha aylanish vaqti: 3.50"},{"in":"init 1\nEND","out":"init: 1\nO‘rtacha aylanish vaqti: 1.00","nom":"bitta jarayon"}]</script>
+  <script type="text/plain" class="yechim">
+from collections import deque
+navbat = deque()
+while True:
+    s = input()
+    if s == "END":
+        break
+    nom, b = s.split()
+    navbat.append([nom, int(b)])
+t = 0
+jami = 0
+n = len(navbat)
+while navbat:
+    p = navbat.popleft()
+    t += 1
+    p[1] -= 1
+    if p[1] == 0:
+        print(f"{p[0]}: {t}")
+        jami += t
+    else:
+        navbat.append(p)
+print(f"O‘rtacha aylanish vaqti: {jami / n:.2f}")
+  </script></div>
+
+  <div class="w-py" data-title="4. RM rejalashtirilish testi (Liu–Leyland)" data-desc="Har qatorda vazifa «C T» (END gacha). U = Σ C/T, chegara = n(2^(1/n) − 1). Chiqaring: «U = 0.833», «Chegara = 0.780» (3 xona) va xulosa: U ≤ chegara — «Kafolatlangan (RM)»; chegara &lt; U ≤ 1 — «Aniq tahlil kerak»; U &gt; 1 — «Bajarib bo‘lmaydi»." data-stdin="1 4\n2 6\n3 12\nEND">
+  <script type="text/plain" class="kod">
+vazifalar = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    c, t = map(int, s.split())
+    vazifalar.append((c, t))
+  </script>
+  <script type="application/json" class="testlar">[{"in":"1 4\n2 6\n3 12\nEND","out":"U = 0.833\nChegara = 0.780\nAniq tahlil kerak"},{"in":"1 4\n1 5\nEND","out":"U = 0.450\nChegara = 0.828\nKafolatlangan (RM)"},{"in":"3 4\n2 5\nEND","out":"U = 1.150\nChegara = 0.828\nBajarib bo‘lmaydi"},{"in":"1 2\nEND","out":"U = 0.500\nChegara = 1.000\nKafolatlangan (RM)","nom":"bitta vazifa"}]</script>
+  <script type="text/plain" class="yechim">
+vazifalar = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    c, t = map(int, s.split())
+    vazifalar.append((c, t))
+n = len(vazifalar)
+U = sum(c / t for c, t in vazifalar)
+b = n * (2 ** (1 / n) - 1)
+print(f"U = {U:.3f}")
+print(f"Chegara = {b:.3f}")
+if U <= b:
+    print("Kafolatlangan (RM)")
+elif U <= 1:
+    print("Aniq tahlil kerak")
+else:
+    print("Bajarib bo‘lmaydi")
+  </script></div>
+
+  <div class="w-py" data-title="5. Javob vaqti tahlili (RTA)" data-desc="Vazifalar ustuvorlik kamayishi tartibida: «nom C T» (END gacha). i-vazifa uchun R = C_i dan boshlab takrorlang: R_yangi = C_i + Σ(j yuqoriroq) ceil(R/T_j)·C_j, R o‘zgarmay qolguncha yoki T_i dan oshguncha. Chiqish: «nom: R = X (OK)» yoki «nom: KECHIKADI (R > T)»." data-stdin="Motor 2 5\nKamera 4 7\nEND">
+  <script type="text/plain" class="kod">
+import math
+v = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    nom, c, t = s.split()
+    v.append((nom, int(c), int(t)))
+  </script>
+  <script type="application/json" class="testlar">[{"in":"Motor 2 5\nKamera 4 7\nEND","out":"Motor: R = 2 (OK)\nKamera: KECHIKADI (R > T)"},{"in":"Tormoz 1 4\nDvigatel 2 6\nDispley 3 12\nEND","out":"Tormoz: R = 1 (OK)\nDvigatel: R = 3 (OK)\nDispley: R = 10 (OK)"},{"in":"A 1 3\nB 1 4\nC 3 12\nEND","out":"A: R = 1 (OK)\nB: R = 2 (OK)\nC: R = 8 (OK)"}]</script>
+  <script type="text/plain" class="yechim">
+import math
+v = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    nom, c, t = s.split()
+    v.append((nom, int(c), int(t)))
+for i, (nom, c, t) in enumerate(v):
+    R = c
+    while True:
+        yangi = c + sum(math.ceil(R / tj) * cj for _, cj, tj in v[:i])
+        if yangi > t:
+            R = None
+            break
+        if yangi == R:
+            break
+        R = yangi
+    if R is None:
+        print(f"{nom}: KECHIKADI (R > T)")
+    else:
+        print(f"{nom}: R = {R} (OK)")
+  </script></div>
+
+  <div class="w-py" data-title="6. Android lmkd simulyatori" data-desc="1-qator: «bo‘sh_MB chegara_MB». Keyin «nom oom_score_adj rss_MB» (END gacha). Bo‘sh xotira chegaradan kichik ekan, adj &gt; 0 bo‘lgan jarayonlardan eng katta adj’lisini (teng bo‘lsa — rss kattasini) yoping: «yopildi: nom (+rss MB)». Keyin «Bo‘sh: X MB». Hech kim yopilmasa, avval «Hech kim yopilmadi». Yopadigan jarayon qolmay, baribir chegaraga yetmasa — oxirida «Yetarli emas: X &lt; chegara»." data-stdin="300 800\nsystem_server -900 400\ntelegram 0 350\ninstagram 900 420\noyin 950 600\nkamera 905 150\nEND">
+  <script type="text/plain" class="kod">
+bosh, chegara = map(int, input().split())
+jarayonlar = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    nom, adj, rss = s.split()
+    jarayonlar.append((nom, int(adj), int(rss)))
+  </script>
+  <script type="application/json" class="testlar">[{"in":"300 800\nsystem_server -900 400\ntelegram 0 350\ninstagram 900 420\noyin 950 600\nkamera 905 150\nEND","out":"yopildi: oyin (+600 MB)\nBo‘sh: 900 MB"},{"in":"100 900\nsystem_server -900 400\nkamera 905 150\ninstagram 900 420\nmusiqa 200 90\nEND","out":"yopildi: kamera (+150 MB)\nyopildi: instagram (+420 MB)\nyopildi: musiqa (+90 MB)\nBo‘sh: 760 MB\nYetarli emas: 760 < 900"},{"in":"1200 800\nbrauzer 900 500\nEND","out":"Hech kim yopilmadi\nBo‘sh: 1200 MB","nom":"xotira yetarli"},{"in":"50 200\na 900 100\nb 900 120\nEND","out":"yopildi: b (+120 MB)\nyopildi: a (+100 MB)\nBo‘sh: 270 MB","nom":"teng adj — rss bo‘yicha"}]</script>
+  <script type="text/plain" class="yechim">
+bosh, chegara = map(int, input().split())
+jarayonlar = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    nom, adj, rss = s.split()
+    jarayonlar.append((nom, int(adj), int(rss)))
+nomzod = sorted([j for j in jarayonlar if j[1] > 0], key=lambda j: (-j[1], -j[2]))
+if bosh >= chegara:
+    print("Hech kim yopilmadi")
+    print(f"Bo‘sh: {bosh} MB")
+else:
+    yopildi = False
+    for nom, adj, rss in nomzod:
+        if bosh >= chegara:
+            break
+        bosh += rss
+        print(f"yopildi: {nom} (+{rss} MB)")
+        yopildi = True
+    print(f"Bo‘sh: {bosh} MB")
+    if bosh < chegara:
+        print(f"Yetarli emas: {bosh} < {chegara}")
+  </script></div>
+
+  <div class="w-py" data-title="7. Yangi syscall’lar uchun kod generatori" data-desc="1-qator: jadvaldagi oxirgi raqam (Xv6’da 21). Keyin yangi chaqiruv nomlari (END gacha). Uch blok chiqaring: (1) har biri uchun «#define SYS_nom N» (N ketma-ket); (2) bo‘sh qator va «[SYS_nom] sys_nom,» qatorlari; (3) bo‘sh qator va usys.pl uchun «entry(&quot;nom&quot;);» qatorlari." data-stdin="21\nhello\ngetppid\nEND">
+  <script type="text/plain" class="kod">
+oxirgi = int(input())
+yangi = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    yangi.append(s)
+  </script>
+  <script type="application/json" class="testlar">[{"in":"21\nhello\ngetppid\nEND","out":"#define SYS_hello 22\n#define SYS_getppid 23\n\n[SYS_hello] sys_hello,\n[SYS_getppid] sys_getppid,\n\nentry(\"hello\");\nentry(\"getppid\");"},{"in":"23\ntrace\nEND","out":"#define SYS_trace 24\n\n[SYS_trace] sys_trace,\n\nentry(\"trace\");"}]</script>
+  <script type="text/plain" class="yechim">
+oxirgi = int(input())
+yangi = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    yangi.append(s)
+for i, n in enumerate(yangi):
+    print(f"#define SYS_{n} {oxirgi + i + 1}")
+print()
+for n in yangi:
+    print(f"[SYS_{n}] sys_{n},")
+print()
+for n in yangi:
+    print('entry("' + n + '");')
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td>Xv6 uchun oddiy <code>gcc</code> bilan yig‘ishga urinish</td><td>«unrecognized option», x86 kodi</td><td>RISC-V kross-kompilyatori: <code>gcc-riscv64-linux-gnu</code></td></tr>
+    <tr><td>Yangi syscall’ni faqat <code>syscall.h</code> ga qo‘shish</td><td>«unknown sys call 22» yoki bog‘lash (link) xatosi</td><td>7 ta joyning hammasi: syscall.h/.c, sysproc.c, usys.pl, user.h, dastur, Makefile</td></tr>
+    <tr><td>Makefile’dagi UPROGS ga dastur qo‘shilmagan</td><td>Xv6’da <code>exec hello failed</code></td><td><code>$U/_hello\</code> qatori</td></tr>
+    <tr><td>QEMU’dan Ctrl-C bilan chiqishga urinish</td><td>signal Xv6 ichiga ketadi</td><td>Ctrl-a, so‘ng x</td></tr>
+    <tr><td>RTOS’da ustuvorlikni «muhimlik» bo‘yicha emas, tasodifan berish</td><td>qisqa davrli vazifa muddatni buzadi</td><td>RM: davr qancha qisqa — ustuvorlik shuncha yuqori; javob vaqtini tahlil qiling</td></tr>
+    <tr><td>Umumiy resurs uchun binar semafor</td><td>ustuvorlik inversiyasi</td><td>priority inheritance’li mutex</td></tr>
+    <tr><td>adb «unauthorized»</td><td>buyruqlar bajarilmaydi</td><td>telefonda USB tuzatish ruxsatini tasdiqlang</td></tr>
+  </tbody></table></div>
+  <div class="w-py" data-bug data-title="Bug hunt: RM chegarasi" data-desc="Vazifalar soni n va U (o‘nli son) kiritiladi. Liu–Leyland chegarasi n(2^(1/n) − 1) ni hisoblab, U undan kichik yoki teng bo‘lsa «Kafolatlangan», aks holda «Kafolat yo‘q» deb chiqarish kerak. 3 ta xato bor." data-stdin="3\n0.75">
+  <script type="text/plain" class="kod">
+n = input()
+U = float(input())
+b = n * (2 ** 1 / n - 1)
+if U < b:
+    print("Kafolatlangan")
+else:
+    print("Kafolat yo‘q")
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\n0.75","out":"Kafolatlangan"},{"in":"3\n0.79","out":"Kafolat yo‘q"},{"in":"1\n1.0","out":"Kafolatlangan","nom":"aynan chegarada (n = 1, b = 1)"},{"in":"2\n0.8","out":"Kafolatlangan"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+U = float(input())
+b = n * (2 ** (1 / n) - 1)
+if U <= b:
+    print("Kafolatlangan")
+else:
+    print("Kafolat yo‘q")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: mini-Xv6 syscall dispetcheri</h3>
+    <p>Xv6’ning <code>syscall()</code> funksiyasini Python’da modellashtiring: raqam → funksiya lug‘ati (jadval), jarayonlar jadvali va «o‘ldirilgan» bayrog‘i bilan. <span class="xp">+70 XP</span></p>
+    <ul>
+      <li>Boshlang‘ich jarayonlar: PID 1 <code>init</code> (sz = 12288), PID 2 <code>sh</code> (sz = 16384). Keyingi PID — 3. <code>ticks = 0</code>.</li>
+      <li>Har qatorda <code>pid raqam [argument]</code> (END gacha). Har qator qayta ishlangandan keyin <code>ticks</code> 1 ga oshadi.</li>
+      <li>PID jadvalda yo‘q bo‘lsa: <code>pid P: jarayon yo‘q</code>. Jarayon o‘ldirilgan (killed) bo‘lsa, u tuzoqqa tushganda chiqib ketadi: <code>pid P: o‘ldirilgan, chiqdi</code> (jadvaldan o‘chadi, chaqiruv bajarilmaydi).</li>
+      <li>1 <b>fork</b>: yangi PID, nom va sz nusxalanadi → a0 = yangi PID. 2 <b>exit</b>: jarayon o‘chadi → <code>pid P: exit</code>. 6 <b>kill</b>(pid): bor bo‘lsa killed = True, a0 = 0, aks holda −1. 11 <b>getpid</b> → P. 12 <b>sbrk</b>(n): a0 = eski sz, sz += n; agar sz + n &lt; 0 bo‘lsa — a0 = −1, sz o‘zgarmaydi. 14 <b>uptime</b> → ticks.</li>
+      <li>Muvaffaqiyatli chaqiruv chiqishi: <code>pid P: nom -> a0 = V</code>. Jadvalda yo‘q raqam: avval <code>P nom_jarayon: unknown sys call N</code>, so‘ng <code>pid P: ? -> a0 = -1</code>.</li>
+    </ul>
+    <div class="w-py" data-title="mini-Xv6 dispetcher" data-rows="24" data-stdin="2 11\n2 1\n3 12 4096\n3 12 -1000\n2 14\n2 6 3\n3 11\n3 11\n2 99\nEND">
+    <script type="text/plain" class="kod">
+proc = {1: {"nom": "init", "sz": 12288, "killed": False},
+        2: {"nom": "sh", "sz": 16384, "killed": False}}
+keyingi = 3
+ticks = 0
+# syscalls = {1: sys_fork, 2: sys_exit, ...}
+    </script>
+    <script type="application/json" class="testlar">[{"in":"2 11\n2 1\n3 12 4096\n3 12 -1000\n2 14\n2 6 3\n3 11\n3 11\n2 99\nEND","out":"pid 2: getpid -> a0 = 2\npid 2: fork -> a0 = 3\npid 3: sbrk -> a0 = 16384\npid 3: sbrk -> a0 = 20480\npid 2: uptime -> a0 = 4\npid 2: kill -> a0 = 0\npid 3: o‘ldirilgan, chiqdi\npid 3: jarayon yo‘q\n2 sh: unknown sys call 99\npid 2: ? -> a0 = -1"},{"in":"1 1\n3 2\n3 11\n1 6 7\n1 12 -20000\n1 14\nEND","out":"pid 1: fork -> a0 = 3\npid 3: exit\npid 3: jarayon yo‘q\npid 1: kill -> a0 = -1\npid 1: sbrk -> a0 = -1\npid 1: uptime -> a0 = 5","nom":"exit, mavjud bo‘lmagan kill, manfiy sbrk"},{"in":"2 1\n2 1\n4 11\n3 1\n5 12 100\nEND","out":"pid 2: fork -> a0 = 3\npid 2: fork -> a0 = 4\npid 4: getpid -> a0 = 4\npid 3: fork -> a0 = 5\npid 5: sbrk -> a0 = 16384","nom":"ketma-ket fork"}]</script>
+    <script type="text/plain" class="yechim">
+proc = {1: {"nom": "init", "sz": 12288, "killed": False},
+        2: {"nom": "sh", "sz": 16384, "killed": False}}
+keyingi = 3
+ticks = 0
+
+def sys_fork(p, arg):
+    global keyingi
+    yangi = keyingi
+    keyingi += 1
+    proc[yangi] = {"nom": proc[p]["nom"], "sz": proc[p]["sz"], "killed": False}
+    return yangi
+
+def sys_kill(p, arg):
+    if arg in proc:
+        proc[arg]["killed"] = True
+        return 0
+    return -1
+
+def sys_getpid(p, arg):
+    return p
+
+def sys_sbrk(p, arg):
+    eski = proc[p]["sz"]
+    if eski + arg < 0:
+        return -1
+    proc[p]["sz"] = eski + arg
+    return eski
+
+def sys_uptime(p, arg):
+    return ticks
+
+syscalls = {1: ("fork", sys_fork), 6: ("kill", sys_kill), 11: ("getpid", sys_getpid),
+            12: ("sbrk", sys_sbrk), 14: ("uptime", sys_uptime)}
+
+while True:
+    s = input()
+    if s == "END":
+        break
+    q = list(map(int, s.split()))
+    p, num = q[0], q[1]
+    arg = q[2] if len(q) > 2 else 0
+    if p not in proc:
+        print(f"pid {p}: jarayon yo‘q")
+    elif proc[p]["killed"]:
+        del proc[p]
+        print(f"pid {p}: o‘ldirilgan, chiqdi")
+    elif num == 2:
+        del proc[p]
+        print(f"pid {p}: exit")
+    elif num in syscalls:
+        nom, f = syscalls[num]
+        print(f"pid {p}: {nom} -> a0 = {f(p, arg)}")
+    else:
+        print(f"{p} {proc[p]['nom']}: unknown sys call {num}")
+        print(f"pid {p}: ? -> a0 = -1")
+    ticks += 1
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"Xv6’da yadro syscall raqamini qayerdan oladi?","o":["Trapframe’dagi a7 registridan","Stekning tepasidan","Fayl deskriptoridan","Taymer uzilishidan"],"a":0,"e":"usys.S stub’i raqamni a7 ga yozadi, uservec uni trapframe’ga saqlaydi, syscall() o‘qiydi."},
+   {"q":"RTOS’ning umumiy maqsadli OT’dan asosiy farqi?","o":["Javob vaqti oldindan kafolatlanadi (deterministik)","Har doim ko‘proq xotira ishlatadi","Grafik interfeysi bor","Faqat bitta vazifa bajaradi"],"a":0,"e":"Real vaqt — bu tezlik emas, kafolatlangan o‘z vaqtidalik."},
+   {"q":"Rate Monotonic qoidasiga ko‘ra kim yuqori ustuvorlik oladi?","o":["Davri eng qisqa vazifa","Bajarilish vaqti eng uzun vazifa","Birinchi yaratilgan vazifa","Muddati eng uzoq vazifa"],"a":0,"e":"RM — statik qoida: qisqa davr → yuqori ustuvorlik."},
+   {"q":"Android’da Binder nima?","o":["Jarayonlararo aloqa (IPC) mexanizmi va yadro drayveri","Fayl tizimi turi","Ekran drayveri","Paket menejeri"],"a":0,"e":"Ilovalar va tizim xizmatlari Binder orqali bir-birining metodlarini chaqiradi."},
+   {"q":"Xv6’ga yangi syscall qo‘shganda usys.pl ga nima uchun yozuv qo‘shiladi?","o":["Foydalanuvchi tomonidagi stub (li a7, …; ecall) generatsiya qilinishi uchun","Yadro uni avtomatik topishi uchun","Makefile ishlashi uchun","Fayl tizimiga yozish uchun"],"a":0,"e":"usys.pl usys.S faylini yaratadi — har bir chaqiruv uchun kichik assembler funksiyasi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Xv6 nima va u nima uchun yaratilgan?</summary><p>MIT’ning o‘quv OT’i: Unix V6 g‘oyalarini zamonaviy C’da, RISC-V (avval x86) uchun qayta yozgan kichik yadro. Butun yadro manbasini o‘qib, jarayonlar, xotira, fayl tizimi va tuzoqlarni real kodda o‘rganish uchun.</p></details>
+    <details class="qa"><summary>Xv6’da tizim chaqirig‘i qanday bosqichlardan o‘tadi?</summary><p>C funksiyasi → usys.S stub (<code>li a7, N</code>; <code>ecall</code>) → trampolindagi uservec (registrlarni trapframe’ga saqlash) → usertrap() (scause = 8, epc += 4) → syscall() (<code>syscalls[a7]()</code>) → sys_* → natija a0 ga → usertrapret/userret → sret.</p></details>
+    <details class="qa"><summary>Yadro foydalanuvchi argumentlarini qanday o‘qiydi?</summary><p>argint, argaddr, argstr, argfd funksiyalari orqali trapframe’dagi a0–a5 registrlaridan; manzil bo‘lsa — copyin/copyinstr bilan foydalanuvchi xotirasidan tekshirib ko‘chiradi.</p></details>
+    <details class="qa"><summary>Xv6’ga yangi tizim chaqirig‘i qo‘shish uchun qaysi fayllar o‘zgaradi?</summary><p>kernel/syscall.h, kernel/syscall.c, kernel/sysproc.c (yoki sysfile.c), user/usys.pl, user/user.h, yangi foydalanuvchi dasturi va Makefile (UPROGS).</p></details>
+    <details class="qa"><summary>RM, EDF va Round Robin real vaqt nuqtai nazaridan qanday farqlanadi?</summary><p>RM — statik ustuvorlik (qisqa davr ustun), Liu–Leyland chegarasigacha kafolat beradi. EDF — dinamik, eng yaqin muddat ustun, U ≤ 1 bo‘lsa optimal. RR — adolatli, lekin muddatlarni hisobga olmaydi, shuning uchun qattiq real vaqtga mos emas.</p></details>
+    <details class="qa"><summary>Ustuvorlik inversiyasi nima va qanday hal qilinadi?</summary><p>Yuqori ustuvorlikli vazifa past ustuvorlikli vazifa ushlab turgan resursni kutadi, o‘rtadagi vazifa esa protsessorni egallaydi. Yechim — priority inheritance (meros) yoki priority ceiling protokoli.</p></details>
+    <details class="qa"><summary>Android yadrosi oddiy Linux yadrosidan nimasi bilan farq qiladi?</summary><p>Asosi — Linux LTS yadrosi; ustiga Android’ga xos qo‘shimchalar (Binder, xotira va quvvat boshqaruvi xususiyatlari) va GKI modeli: umumiy yadro obrazi + ishlab chiqaruvchi modullari. Xotira tanqisligida lmkd fon jarayonlarini oom_score_adj bo‘yicha yopadi.</p></details>
+    <details class="qa"><summary>Nega FreeRTOS’da ko‘pincha foydalanuvchi va yadro rejimlari ajratilmaydi?</summary><p>Ko‘p mikrokontrollerlarda MMU yo‘q; RTOS ilova bilan bitta dasturga yig‘iladi va minimal kechikish uchun himoya chegarasi qurbon qilinadi. MPU bo‘lsa, qisman himoya qo‘llanadi.</p></details>
+    <details class="qa"><summary>adb orqali Android yadrosi haqida qanday ma’lumot olish mumkin?</summary><p><code>uname -r</code>, <code>/proc/version</code> — yadro versiyasi; <code>getprop</code> — Android versiyasi; <code>ps -A</code> — jarayonlar; <code>/proc/meminfo</code> — xotira; <code>/dev/binder*</code> — IPC qurilmalari.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzulari: <b>«Zamonaviy OT misollari»</b> (6 soat) va <b>«Tizim chaqiriqlari (System calls)»</b> (6 soat). Variantingizdagi vazifani bajaring va 3–5 betlik hisobot tayyorlang: maqsad, o‘zgartirilgan fayllar yoki sozlamalar, natija (ekran rasmlari), xulosa.</p>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Xv6: getppid() tizim chaqirig‘ini qo‘shing (ota jarayon PID’ini qaytarsin) va uni sinovchi dastur yozing.",
+   "Xv6: har bir jarayon necha marta syscall qilganini sanovchi maydon qo‘shib, Ctrl-p (procdump) chiqishiga qo‘shing.",
+   "Xv6: sysinfo() — bo‘sh xotira (bayt) va ishlayotgan jarayonlar sonini qaytaruvchi chaqiruv.",
+   "Xv6: scheduler()’ni o‘rganib, har bir jarayon necha tick ishlaganini hisoblovchi o‘zgarish kiriting.",
+   "Xv6: user/ ichiga «uptime» dasturini yozing — yuklangandan beri o‘tgan tick va soniyani chiqarsin.",
+   "FreeRTOS (Wokwi, ESP32): 3 ta vazifa — LED, tugma, serial — turli ustuvorlikda; vTaskDelayUntil bilan aniq davr.",
+   "FreeRTOS: ustuvorlik inversiyasini binar semafor bilan namoyish qiling, keyin mutex bilan tuzating va farqni yozing.",
+   "FreeRTOS: navbat (xQueue) orqali sensor vazifasidan displey vazifasiga ma’lumot uzatish.",
+   "Android: ikki xil telefonda (yoki emulyatorda) yadro versiyasi, GKI belgisi, Android versiyasi va Binder qurilmalarini solishtiring.",
+   "Android: dumpsys meminfo va /proc/meminfo yordamida 5 ta ilovaning xotira sarfini o‘lchab, lmkd tartibini tushuntiring.",
+   "Zephyr RTOS: native_sim (yoki QEMU) da hello_world va philosophers namunalarini ishga tushirib tahlil qiling.",
+   "Linux: strace bilan ls va cat buyruqlarining tizim chaqiriqlarini yozib oling va Xv6’dagi mos chaqiruvlar bilan solishtiring."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Vazifa ishlaydi: kod yig‘iladi / qurilmadan natija olingan (ekran rasmlari)</td><td>2</td></tr>
+    <tr><td>O‘zgartirilgan fayllar yoki buyruqlar va ularning vazifasi aniq tushuntirilgan</td><td>1</td></tr>
+    <tr><td>Natija kurs nazariyasi (syscall, rejalashtirish, xotira) bilan bog‘langan</td><td>1</td></tr>
+    <tr><td>Xulosa va hisobotning sifati</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Uch yadro — uch maqsad</b>Android/Linux — ko‘p ilova va adolat, RTOS — kafolatlangan muddat, Xv6 — tushunarlilik.</div>
+    <div><b>Syscall — jadval</b>a7 = raqam, a0–a5 = argumentlar, a0 = natija; <code>syscalls[num]()</code>.</div>
+    <div><b>Tuzoq yo‘li</b>usys.S → ecall → uservec → usertrap → syscall → sys_* → userret → sret.</div>
+    <div><b>Yangi syscall</b>7 joy: syscall.h/.c, sysproc.c, usys.pl, user.h, dastur, Makefile.</div>
+    <div><b>Real vaqt</b>RM: qisqa davr ustun; U ≤ n(2<sup>1/n</sup> − 1) — kafolat; aks holda javob vaqti tahlili. EDF — U ≤ 1 gacha.</div>
+    <div><b>Inversiya</b>Umumiy resurs uchun priority inheritance’li mutex.</div>
+    <div><b>Android</b>Linux yadrosi + Binder + GKI; xotira tanqisligida lmkd oom_score_adj bo‘yicha yopadi.</div>
+    <div><b>Keyingi qadam</b>21-laboratoriyada eski tizimni yangi OT’ga ko‘chirishni rejalashtirib, kursni yakunlaymiz.</div>
+  </div>
+</section>

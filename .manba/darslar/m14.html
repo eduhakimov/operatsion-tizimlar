@@ -1,0 +1,506 @@
+<!--meta
+{
+  "lead": "Bitta Linux yadrosi sizning Android telefoningizda, internet-do‘konlar serverlarida, aqlli televizorda va dunyodagi eng kuchli superkompyuterlarda ishlaydi. Windows esa noutbukingizda yuzlab jarayonni boshqaradi va diskni shifrlaydi, avtomobil tormoz bloki esa millisekund kechikishga ham yo‘l qo‘ymaydigan real vaqt OT siga tayanadi. Bu — ma’ruzalar kursining yakunlovchi darsi: 13 ta ma’ruzada o‘rgangan barcha mexanizmlar zamonaviy OT larda qanday birlashganini va ular qayerlarda ishlatilishini ko‘rasiz.",
+  "goals": [
+    "zamonaviy operatsion tizimning asosiy belgilarini sanab, ularni oldingi avlod tizimlaridan farqlay olasiz",
+    "Windows, Linux, macOS/iOS, Android va RTOS oilalarini yadro arxitekturasi (monolit, mikroyadro, gibrid) bo‘yicha taqqoslay olasiz",
+    "ko‘p yadroli va heterogen protsessorlarni rejalashtirish, xotirani siqish, nusxa ko‘chirib-yozish fayl tizimlari kabi imkoniyatlarni tushuntira olasiz",
+    "Secure Boot, TPM, disk shifrlash, sandbox, ASLR va avtomatik yangilanish qaysi tahdidlardan himoya qilishini bog‘lay olasiz",
+    "turli sohalar (server, mobil, o‘rnatilgan, avtomobil, real vaqt, superkompyuter) uchun mos OT ni asoslab tanlay olasiz",
+    "real vaqt tizimida vazifalarni rejalashtirish mumkinligini Liu–Layland mezoni bilan tekshira olasiz"
+  ],
+  "z": "Hammasi birlashgan joy",
+  "pyto": "Shahar meri sifatida so‘nggi yig‘ilish: bugun butun shaharni yuqoridan ko‘ramiz. Jarayonlar (mashinalar), rejalashtiruvchi (svetoforlar), xotira (turargoh), fayl tizimi (arxiv), drayverlar (kommunal xizmatlar), xavfsizlik (politsiya) — hammasi bitta tizimda qanday hamkorlik qilishini kuzating."
+}
+-->
+<div class="hook"><b class="q">Nega bitta telefonda 100 dan ortiq jarayon ishlaydi-yu, batareya kun bo‘yi yetadi?</b><p>Telefoningizda hozir Telegram xabar kutyapti, musiqa ijro etilyapti, GPS joylashuvni yangilayapti, fon rejimida rasmlar bulutga yuklanyapti. Shu bilan birga ekran o‘chiq turganda telefon deyarli quvvat sarflamaydi, notanish ilova esa kontaktlaringizni ruxsatsiz o‘qiy olmaydi. Buning uchun OT bir vaqtning o‘zida <b>rejalashtiruvchi</b>, <b>energiya menejeri</b>, <b>xavfsizlik qo‘riqchisi</b> va <b>xotira iqtisodchisi</b> bo‘lishi kerak. Zamonaviy OT — o‘nlab yillik g‘oyalarning birlashmasi. Bugun ularning hammasini bitta rasmga yig‘amiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <p class="lead-p">Avval ma’nosini eslang, keyin kartani bosib tekshiring.</p>
+  <div class="w-flip" data-title="10 ta asosiy atama"><script type="application/json">
+  [
+   {"t":"Monolit yadro (monolithic kernel)","d":"OT ning barcha asosiy xizmatlari (rejalashtirish, xotira, fayl tizimi, drayverlar, tarmoq) bitta katta dastur sifatida yadro rejimida ishlaydi. Misol: Linux (modullar bilan)."},
+   {"t":"Mikroyadro (microkernel)","d":"Yadroda faqat minimum (IPC, rejalashtirish, xotira asoslari) qoladi; drayverlar va fayl tizimi foydalanuvchi rejimidagi alohida serverlar. Misol: QNX, seL4, MINIX 3."},
+   {"t":"Gibrid yadro (hybrid kernel)","d":"Mikroyadro g‘oyalari asosida qurilgan, lekin tezlik uchun ko‘p xizmatlar yadro rejimida ishlaydi. Misol: Windows NT, Apple XNU."},
+   {"t":"Heterogen protsessor","d":"Bir kristalda turli yadrolar: kuchli (performance, P) va tejamkor (efficiency, E). ARM big.LITTLE, Intel P/E-yadrolari, Apple M seriyasi."},
+   {"t":"Sandbox (qum qutisi)","d":"Ilovani cheklangan muhitda ishlatish: u faqat o‘ziga ruxsat berilgan fayl, qurilma va ma’lumotlarga murojaat qila oladi."},
+   {"t":"Secure Boot","d":"UEFI funksiyasi: yuklanish zanjiridagi har bir komponent (yuklovchi, yadro) raqamli imzosi tekshirilib, faqat ishonchli kod ishga tushiriladi."},
+   {"t":"TPM (Trusted Platform Module)","d":"Kriptografik kalitlarni xavfsiz saqlaydigan va yuklanish holatini o‘lchaydigan apparat moduli. Windows 11 TPM 2.0 ni talab qiladi."},
+   {"t":"RTOS (real vaqt OT)","d":"Natija nafaqat to‘g‘ri, balki belgilangan muddatda (deadline) ham bo‘lishini kafolatlaydigan OT: FreeRTOS, Zephyr, QNX, VxWorks."},
+   {"t":"OTA yangilanish (over-the-air)","d":"OT va ilovalarni tarmoq orqali masofadan yangilash. A/B sxemada yangi versiya ikkinchi bo‘limga o‘rnatiladi va qayta yuklanishda almashtiriladi."},
+   {"t":"Xotirani siqish (memory compression)","d":"Kam ishlatiladigan sahifalarni diskka chiqarish o‘rniga operativ xotiraning o‘zida siqib saqlash: Linux zram, Windows va macOS siqilgan xotira."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Zamonaviy OT tushunchasi" data-sub="14.1-mavzu">
+  <h2>Zamonaviy operatsion tizimlar haqida tushuncha</h2>
+  <p class="lead-p">2-ma’ruzada OT larning tarixini kuzatgan edik: paketli ishlov berish → vaqtni taqsimlash → shaxsiy kompyuterlar → tarmoq va mobil qurilmalar. «Zamonaviy» degani qaysidir aniq yil emas — bu bugungi talablarga javob beradigan <b>xususiyatlar to‘plami</b>.</p>
+
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Zamonaviy operatsion tizim</strong> — ko‘p yadroli va heterogen protsessorlarni, katta hajmli virtual xotirani, tarmoq va bulut xizmatlarini, ko‘p qatlamli xavfsizlikni, energiya tejashni va doimiy masofaviy yangilanishni qo‘llab-quvvatlaydigan, bir vaqtda ko‘plab ilova va foydalanuvchiga xizmat qiluvchi tizim dasturiy ta’minoti.</p></div>
+
+  <div class="table-wrap"><div class="cap">14.1-jadval. Zamonaviy OT ning belgilari va ular kursning qaysi ma’ruzasiga tayanadi</div>
+  <table><thead><tr><th>Belgi</th><th>Mazmuni</th><th>Qayerda o‘rgandik</th></tr></thead><tbody>
+    <tr><td>Siqib chiqaruvchi ko‘p vazifalilik</td><td>Rejalashtiruvchi istalgan paytda jarayonni to‘xtatib, CPU ni boshqasiga beradi</td><td>3, 5-ma’ruzalar</td></tr>
+    <tr><td>Ko‘p yadroli (SMP) va heterogen qo‘llab-quvvatlash</td><td>Oqimlar o‘nlab yadrolarga taqsimlanadi, P va E yadrolar hisobga olinadi</td><td>3, 5-ma’ruzalar</td></tr>
+    <tr><td>64-bitli virtual xotira</td><td>Har bir jarayonga ulkan manzil maydoni, paging, siqish, almashinuv</td><td>7-ma’ruza</td></tr>
+    <tr><td>Ishonchli fayl tizimlari</td><td>Jurnallash, nusxa ko‘chirib-yozish, snapshot, shifrlash</td><td>8, 9-ma’ruzalar</td></tr>
+    <tr><td>Drayverlar modeli va «ulab-ishlat»</td><td>USB, Bluetooth qurilmalari avtomatik aniqlanadi</td><td>10, 11-ma’ruzalar</td></tr>
+    <tr><td>Ko‘p qatlamli xavfsizlik</td><td>Secure Boot, shifrlash, sandbox, ruxsatlar, ASLR</td><td>12-ma’ruza</td></tr>
+    <tr><td>Ichki virtualizatsiya va konteynerlar</td><td>Hyper-V, WSL2, KVM, Docker</td><td>13-ma’ruza</td></tr>
+    <tr><td>Tarmoq, bulut, OTA</td><td>Doimiy aloqa, sinxronlash, masofaviy yangilanish</td><td>shu ma’ruza</td></tr>
+  </tbody></table></div>
+
+  <h3>Asosiy OT oilalari</h3>
+  <div class="table-wrap"><div class="cap">14.2-jadval. Bugungi asosiy OT oilalari</div>
+  <table><thead><tr><th>Oila</th><th>Yadro</th><th>Asosiy maydoni</th><th>Xususiyati</th></tr></thead><tbody>
+    <tr><td><b>Windows</b> (10/11, Server)</td><td>Windows NT — gibrid</td><td>Ish stoli, korporativ tarmoqlar, o‘yinlar, serverlarning bir qismi</td><td>Keng apparat va dasturlar mosligi; NTFS, BitLocker, Hyper-V, WSL2</td></tr>
+    <tr><td><b>Linux</b> distributivlari (Ubuntu, Debian, RHEL, Fedora…)</td><td>Linux — monolit, modulli</td><td>Serverlar va bulut, superkompyuterlar, o‘rnatilgan tizimlar</td><td>Ochiq kod, ko‘p arxitektura, konteynerlar uchun «uy»</td></tr>
+    <tr><td><b>Android</b></td><td>Linux yadrosi + ART + Binder IPC</td><td>Smartfonlar, planshetlar, televizorlar, avtomobil multimediasi</td><td>Ilova sandbox’i, ruxsatlar, SELinux majburiy rejimda</td></tr>
+    <tr><td><b>macOS, iOS, iPadOS, watchOS</b></td><td>XNU — gibrid (Mach + BSD)</td><td>Apple qurilmalari</td><td>Apparat va dasturning qat’iy integratsiyasi, APFS, kuchli sandbox</td></tr>
+    <tr><td><b>ChromeOS</b></td><td>Linux</td><td>Ta’lim va arzon noutbuklar</td><td>Brauzer markazida, tasdiqlangan yuklanish (verified boot)</td></tr>
+    <tr><td><b>BSD</b> oilasi (FreeBSD, OpenBSD)</td><td>Monolit</td><td>Tarmoq qurilmalari, serverlar, xavfsizlikka yo‘naltirilgan tizimlar</td><td>Ixcham, yaxshi hujjatlashtirilgan, ruxsat beruvchi litsenziya</td></tr>
+    <tr><td><b>RTOS</b> (FreeRTOS, Zephyr, QNX, VxWorks)</td><td>Ko‘pincha mikroyadro yoki juda kichik yadro</td><td>Mikrokontrollerlar, avtomobil, sanoat, aviatsiya, tibbiyot</td><td>Deterministik javob vaqti, kichik hajm</td></tr>
+  </tbody></table></div>
+  <div class="callout info"><span class="ct">Bilasizmi?</span><p>2017-yil noyabridan boshlab (2026-yil holatiga ko‘ra ham) dunyodagi eng kuchli 500 ta superkompyuter ro‘yxatining (TOP500) <b>barchasi</b> Linux’da ishlaydi. Qurilmalar soni bo‘yicha esa eng ko‘p tarqalgan mobil OT — Android, ya’ni yana Linux yadrosi.</p></div>
+
+  <h3>Yadro arxitekturalari: uchta yo‘l</h3>
+  <p>4-ma’ruzada OT tuzilishini ko‘rgan edik. Zamonaviy OT lar bu borada uch xil yo‘l tutgan. Farq eng yaxshi bitta oddiy amal — <b>fayldan o‘qish</b> (<code>read()</code>) misolida ko‘rinadi. Arxitekturani tanlang va «Qadam» tugmasini bosing, keyin «Drayver xatosi» tugmasini sinab ko‘ring.</p>
+  <div class="card" id="m14-ker">
+    <style>
+      #m14-ker .m14-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+      #m14-ker .m14-bar button.on{background:var(--accent);color:#fff;border-color:transparent}
+      #m14-ker .m14-g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+      @media(max-width:640px){#m14-ker .m14-g{grid-template-columns:1fr}}
+      #m14-ker .m14-zone{border-radius:12px;padding:8px;border:2px solid var(--line)}
+      #m14-ker .m14-zone h5{margin:0 0 6px;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+      #m14-ker .m14-zu{border-color:#16A34A}#m14-ker .m14-zk{border-color:#EA580C}
+      #m14-ker .m14-c{display:inline-block;margin:3px;padding:6px 10px;border-radius:9px;background:var(--surface-2);border:1px solid var(--line);font-size:.85rem;transition:all .25s}
+      #m14-ker .m14-c.on{background:var(--accent);color:#fff;border-color:transparent;transform:scale(1.06)}
+      #m14-ker .m14-c.dead{background:var(--bad);color:#fff;text-decoration:line-through}
+      #m14-ker .m14-log{margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--surface-2);font-family:var(--f-mono);font-size:.88rem;white-space:pre-wrap;min-height:4.5em}
+      #m14-ker .m14-cnt{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-weight:700}
+    </style>
+    <div class="m14-bar">
+      <button class="btn sm on" type="button" data-a="mono">Monolit (Linux)</button>
+      <button class="btn sm" type="button" data-a="micro">Mikroyadro (QNX, seL4)</button>
+      <button class="btn sm" type="button" data-a="hyb">Gibrid (Windows NT, XNU)</button>
+    </div>
+    <div class="m14-g">
+      <div class="m14-zone m14-zu"><h5>Foydalanuvchi rejimi</h5><div class="m14-u"></div></div>
+      <div class="m14-zone m14-zk"><h5>Yadro rejimi</h5><div class="m14-k"></div></div>
+    </div>
+    <div class="m14-cnt"><span>Rejim almashinuvlari: <b class="m14-sw">0</b></span><span>IPC xabarlari: <b class="m14-ipc">0</b></span></div>
+    <div class="m14-bar" style="margin-top:10px">
+      <button class="btn sm primary m14-q" type="button">▶ Qadam</button>
+      <button class="btn sm m14-bug" type="button">:ik-xato: Drayver xatosi</button>
+      <button class="btn sm m14-rs" type="button">↺ Qaytadan</button>
+    </div>
+    <div class="m14-log">read() chaqiruvini kuzatish uchun «Qadam» tugmasini bosing.</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m14-ker'); if(!w) return;
+    var A={
+      mono:{u:['Ilova'],k:['Tizim chaqiruvi','VFS','ext4','Blok qatlami','Disk drayveri'],
+        s:[['Ilova','read() — tizim chaqiruvi',1,0],['Tizim chaqiruvi','yadroga kirish (trap)',0,0],['VFS','virtual fayl tizimi faylni topadi',0,0],['ext4','fayl bloklari manzili hisoblanadi',0,0],['Blok qatlami','so‘rov navbatga qo‘yiladi',0,0],['Disk drayveri','qurilmaga buyruq; ma’lumot keldi',0,0],['Ilova','natija qaytdi (yadrodan chiqish)',1,0]],
+        bug:'Drayver yadro ichida ishlaydi: undagi xato butun yadroni yiqitishi mumkin (kernel panic). Butun tizim qayta yuklanadi.'},
+      micro:{u:['Ilova','Fayl serveri','Disk drayveri serveri'],k:['Mikroyadro (IPC)'],
+        s:[['Ilova','xabar: «faylni o‘qi»',1,1],['Mikroyadro (IPC)','xabarni fayl serveriga yetkazadi',1,0],['Fayl serveri','bloklarni hisoblaydi; drayverga xabar',1,1],['Mikroyadro (IPC)','xabarni drayver serveriga yetkazadi',1,0],['Disk drayveri serveri','qurilmadan o‘qidi; javob xabari',1,1],['Mikroyadro (IPC)','javob fayl serveriga',1,0],['Fayl serveri','javob ilovaga',1,1],['Ilova','natija qaytdi',1,0]],
+        bug:'Drayver — oddiy foydalanuvchi jarayoni. U yiqilsa, mikroyadro uni qayta ishga tushiradi; qolgan tizim ishlashda davom etadi. Narxi — ko‘proq IPC va rejim almashinuvi.'},
+      hyb:{u:['Ilova','Ayrim xizmatlar (masalan, foydalanuvchi rejimidagi drayverlar)'],k:['Tizim chaqiruvi','I/O menejeri','NTFS','Disk drayveri'],
+        s:[['Ilova','ReadFile() — tizim chaqiruvi',1,0],['Tizim chaqiruvi','yadroga kirish',0,0],['I/O menejeri','so‘rov paketi (IRP) yaratiladi',0,0],['NTFS','fayl bloklari topiladi',0,0],['Disk drayveri','qurilmadan o‘qiladi',0,0],['Ilova','natija qaytdi',1,0]],
+        bug:'Asosiy drayverlar yadroda — jiddiy xato «ko‘k ekran»ga (BSOD) olib kelishi mumkin. Lekin ayrim drayverlar (masalan, ko‘plab USB qurilmalar) foydalanuvchi rejimida ishlay oladi va ular qayta ishga tushiriladi.'}
+    };
+    var a='mono', i=0, sw=0, ipc=0, lg=w.querySelector('.m14-log');
+    function chip(n){ return '<span class="m14-c" data-n="'+n+'">'+n+'</span>'; }
+    function draw(){ var s=A[a]; w.querySelector('.m14-u').innerHTML=s.u.map(chip).join(''); w.querySelector('.m14-k').innerHTML=s.k.map(chip).join(''); w.querySelector('.m14-sw').textContent=sw; w.querySelector('.m14-ipc').textContent=ipc; }
+    function hl(n){ w.querySelectorAll('.m14-c').forEach(function(c){ c.classList.toggle('on',c.getAttribute('data-n')===n); }); }
+    function reset(){ i=0; sw=0; ipc=0; draw(); lg.textContent='read() chaqiruvini kuzatish uchun «Qadam» tugmasini bosing.'; }
+    w.querySelector('.m14-q').addEventListener('click',function(){
+      var s=A[a].s; if(i>=s.length){ lg.textContent+='\n— Tugadi. Jami rejim almashinuvi: '+sw+', IPC xabarlari: '+ipc+'.'; return; }
+      var st=s[i]; sw+=st[2]; ipc+=st[3]; i++; draw(); hl(st[0]);
+      lg.textContent=(i===1?'':lg.textContent+'\n')+i+'. ['+st[0]+'] '+st[1];
+    });
+    w.querySelector('.m14-bug').addEventListener('click',function(){
+      draw(); w.querySelectorAll('.m14-c').forEach(function(c){ if(/drayver/i.test(c.getAttribute('data-n'))) c.classList.add('dead'); });
+      lg.innerHTML=':ik-ogoh: '+A[a].bug;
+    });
+    w.querySelector('.m14-rs').addEventListener('click',reset);
+    w.querySelectorAll('[data-a]').forEach(function(b){ b.addEventListener('click',function(){ w.querySelectorAll('[data-a]').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); a=b.getAttribute('data-a'); reset(); }); });
+    reset();
+  })();
+  </script>
+  <div class="table-wrap"><div class="cap">14.3-jadval. Yadro arxitekturalarini taqqoslash</div>
+  <table><thead><tr><th>Mezon</th><th>Monolit</th><th>Mikroyadro</th><th>Gibrid</th></tr></thead><tbody>
+    <tr><td>Tezlik</td><td>Yuqori (funksiya chaqiruvi)</td><td>Pastroq (IPC xarajati)</td><td>Yuqori</td></tr>
+    <tr><td>Ishonchlilik</td><td>Drayver xatosi butun yadroga xavf</td><td>Xatolar izolyatsiyalangan</td><td>O‘rtacha</td></tr>
+    <tr><td>Yadro hajmi</td><td>Katta (millionlab qator)</td><td>Kichik (o‘n minglab qator)</td><td>Katta</td></tr>
+    <tr><td>Rasmiy tekshirish</td><td>Amalda imkonsiz</td><td>Mumkin (seL4 matematik isbotlangan)</td><td>Amalda imkonsiz</td></tr>
+    <tr><td>Misollar</td><td>Linux, FreeBSD</td><td>QNX, seL4, MINIX 3</td><td>Windows NT, XNU (macOS/iOS)</td></tr>
+  </tbody></table></div>
+
+  <div class="w-match" data-title="OT va uning yadrosi"><script type="application/json">
+  [["Windows 11","Windows NT — gibrid yadro"],["Ubuntu Server","Linux — monolit, yuklanadigan modullar bilan"],["iOS","XNU — Mach va BSD asosidagi gibrid yadro"],["Android","Linux yadrosi + ART ish vaqti muhiti"],["QNX","Mikroyadro, real vaqt OT"],["FreeRTOS","Mikrokontrollerlar uchun kichik real vaqt yadrosi"]]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Asosiy imkoniyatlar" data-sub="14.2-mavzu">
+  <h2>Zamonaviy operatsion tizimlarning asosiy imkoniyatlari</h2>
+  <p class="lead-p">Zamonaviy OT imkoniyatlarini olti guruhga ajratamiz: hisoblash, xotira, ma’lumot saqlash, xavfsizlik, ulanish va energiya, hamda boshqaruv va yangilanish. Har birida oldingi ma’ruzalardagi g‘oyalar yangi bosqichga ko‘tarilgan.</p>
+
+  <h3>1. Ko‘p yadroli va heterogen protsessorlarni boshqarish</h3>
+  <p>Bugungi telefon protsessorida 8 ta yadro bo‘lishi oddiy hol, lekin ular bir xil emas: bir nechtasi kuchli (P — performance), qolganlari tejamkor (E — efficiency). Intel 12-avlod protsessorlari, Apple M seriyasi va ARM big.LITTLE aynan shunday qurilgan. Rejalashtiruvchining yangi vazifasi — <b>qaysi oqim qaysi turdagi yadroda</b> ishlashini tanlash:</p>
+  <ul>
+    <li>interaktiv, foydalanuvchi kutayotgan vazifalar (kamera, o‘yin kadri, sahifani chizish) — kuchli yadroga;</li>
+    <li>fon vazifalari (pochta tekshirish, zaxira nusxa, indekslash) — tejamkor yadroga;</li>
+    <li>Linux’da bu <b>energiyani hisobga oluvchi rejalashtirish</b> (Energy Aware Scheduling), Windows’da Intel Thread Director bilan hamkorlik orqali amalga oshadi.</li>
+  </ul>
+  <div class="w-py" data-title="Kuchli va tejamkor yadrolar: uch strategiya" data-desc="Ishga tushiring va uch strategiyaning vaqti va energiyasini solishtiring. Keyin «Zaxira nusxa» ishini 900 ga oshirib, natija qanday o‘zgarishini ko‘ring.">
+  <script type="text/plain" class="kod">
+# yadro: (nomi, tezligi — ish birligi/ms, quvvati — mVt)
+P = ("P-yadro", 4.0, 2000)
+E = ("E-yadro", 1.5, 300)
+# vazifa: (nomi, ish hajmi, foydalanuvchi kutyaptimi?)
+vazifalar = [("Kamera surati", 120, True), ("Telegram sinxron", 60, False),
+             ("O‘yin kadri", 200, True), ("Pochta tekshiruvi", 30, False),
+             ("Zaxira nusxa", 300, False)]
+
+def ishlat(strategiya):
+    jami_energiya = 0
+    kutish = 0                       # interaktiv vazifalarning vaqti
+    for nom, ish, interaktiv in vazifalar:
+        yadro = strategiya(interaktiv)
+        vaqt = ish / yadro[1]                  # ms
+        jami_energiya += vaqt * yadro[2] / 1000  # mJ
+        if interaktiv:
+            kutish += vaqt
+    return kutish, jami_energiya
+
+strategiyalar = {
+    "Hammasi P-yadroda": lambda interaktiv: P,
+    "Hammasi E-yadroda": lambda interaktiv: E,
+    "Aqlli (EAS g‘oyasi)": lambda interaktiv: P if interaktiv else E,
+}
+print(f"{'Strategiya':22} {'Kutish, ms':>11} {'Energiya, mJ':>13}")
+for nom, s in strategiyalar.items():
+    k, e = ishlat(s)
+    print(f"{nom:22} {k:11.1f} {e:13.1f}")
+  </script></div>
+  <p>Natijaga e’tibor bering: «aqlli» strategiya foydalanuvchi kutish vaqtini «hammasi P-yadroda» bilan bir xil saqlaydi, energiyani esa sezilarli kamaytiradi. Batareya kun bo‘yi yetishining sirlaridan biri shu.</p>
+
+  <h3>2. Xotira: 64 bit, siqish va xavfsiz joylashuv</h3>
+  <div class="grid c3">
+    <div class="feature"><div class="ic">64</div><h4>Ulkan manzil maydoni</h4><p>x86-64 da amalda 48 bitli (256 TB) virtual manzil; 4 darajali sahifa jadvali. Har bir jarayon o‘z «dunyosida».</p></div>
+    <div class="feature"><div class="ic">Z</div><h4>Xotirani siqish</h4><p>Diskka chiqarish (swap) sekin. Linux zram/zswap, Windows va macOS kam ishlatiladigan sahifalarni RAM ning o‘zida siqib saqlaydi — Android telefonlar ham zram ishlatadi.</p></div>
+    <div class="feature"><div class="ic">R</div><h4>ASLR</h4><p>Dastur, kutubxona va stek manzillari har ishga tushganda tasodifiy joylashtiriladi — hujumchi kerakli manzilni oldindan bilmaydi.</p></div>
+  </div>
+
+  <h3>3. Ma’lumot saqlash: jurnallash, CoW, snapshot, shifrlash</h3>
+  <p>NTFS va ext4 <b>jurnallash</b> orqali to‘satdan o‘chib qolishdan keyin tez tiklanadi. Yangi avlod — APFS (Apple), Btrfs va ZFS — <b>nusxa ko‘chirib-yozish</b> (copy-on-write) tamoyilida ishlaydi: ma’lumot hech qachon joyida ustidan yozilmaydi, yangi joyga yoziladi. Bu bir zumda <b>snapshot</b> olish, ma’lumot buzilishini aniqlash (nazorat yig‘indilari) va fayllarni tez klonlash imkonini beradi. Barcha asosiy OT larda butun diskni shifrlash bor: BitLocker (Windows), FileVault (macOS), LUKS (Linux), Android va iOS da fayl darajasidagi shifrlash.</p>
+
+  <h3>4. Ko‘p qatlamli xavfsizlik</h3>
+  <p>12-ma’ruzada xavfsizlik asoslarini o‘rgangan edik. Zamonaviy OT himoyani bitta «devor» emas, ketma-ket qatlamlar sifatida quradi: biri o‘tkazib yuborsa, keyingisi ushlaydi. Quyidagi trenajyorda himoya vositalarini yoqib-o‘chiring va qaysi hujumlar to‘xtatilishini kuzating.</p>
+  <div class="card" id="m14-sec">
+    <style>
+      #m14-sec .m14-f{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+      #m14-sec .m14-f label{display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;border:1px solid var(--line-2);cursor:pointer;font-size:.88rem;user-select:none}
+      #m14-sec .m14-f label.on{background:rgba(var(--accent-rgb),.14);border-color:var(--accent)}
+      #m14-sec .m14-t{display:grid;gap:8px}
+      #m14-sec .m14-th{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+      #m14-sec .m14-th.blk{border-color:var(--ok);background:rgba(52,211,153,.08)}
+      #m14-sec .m14-th.opn{border-color:var(--bad);background:rgba(251,113,133,.07)}
+      #m14-sec .m14-st{flex:0 0 auto;font-weight:800;min-width:92px}
+      #m14-sec .m14-th.blk .m14-st{color:var(--ok)}#m14-sec .m14-th.opn .m14-st{color:var(--bad)}
+      #m14-sec .m14-th small{display:block;color:var(--text-2)}
+      #m14-sec .m14-score{margin-top:10px;font:700 1.05rem var(--f-mono)}
+    </style>
+    <h4 style="margin-top:0">:ik-qalqon: Himoya qatlamlari trenajyori</h4>
+    <div class="m14-f"></div>
+    <div class="m14-t"></div>
+    <div class="m14-score"></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m14-sec'); if(!w) return;
+    var F=[['enc','Diskni shifrlash (BitLocker / FileVault / LUKS)'],['perm','Ilova ruxsatlari va sandbox'],['aslr','ASLR + DEP (NX bit)'],['boot','Secure Boot + TPM'],['upd','Avtomatik yangilanishlar'],['mfa','Ko‘p faktorli autentifikatsiya / passkey']];
+    var T=[
+      ['enc','Noutbuk avtobusda o‘g‘irlandi, o‘g‘ri diskni boshqa kompyuterga ulamoqchi','Shifrlangan diskdagi ma’lumot kalitsiz faqat «shovqin». Kalit TPM da yoki parolda.'],
+      ['perm','«Fonarik» ilovasi kontaktlar va SMS larni o‘qib, serverga yubormoqchi','Sandbox ilovani o‘z papkasiga qamaydi, kontaktlarga murojaat uchun foydalanuvchi ruxsati kerak.'],
+      ['aslr','Brauzerdagi bufer to‘lishi orqali hujumchi o‘z kodini bajarmoqchi','DEP stekdagi ma’lumotni kod sifatida bajarishni taqiqlaydi, ASLR esa kerakli manzillarni topishni qiyinlashtiradi.'],
+      ['boot','Bootkit — OT dan oldin yuklanib, antivirusdan yashirinadigan zararli kod','Secure Boot imzosiz yuklovchini ishga tushirmaydi, TPM yuklanish zanjirini o‘lchaydi.'],
+      ['upd','Bir necha oy oldin yamalgan zaiflik orqali tarqaluvchi qurt (2017-yilgi WannaCry kabi)','WannaCry ishlatgan zaiflik uchun yamoq hujumdan taxminan ikki oy oldin chiqqan edi — yangilangan tizimlar zararlanmadi.'],
+      ['mfa','Fishing sahifasi orqali parol o‘g‘irlandi','Parolning o‘zi yetmaydi: ikkinchi omil (telefon, biometrika, passkey) hujumchida yo‘q.']
+    ];
+    var on={}, fb=w.querySelector('.m14-f');
+    fb.innerHTML=F.map(function(f){ return '<label data-f="'+f[0]+'"><input type="checkbox"> '+f[1]+'</label>'; }).join('');
+    function upd(){
+      var n=0, h='';
+      T.forEach(function(t){ var b=!!on[t[0]]; if(b) n++; h+='<div class="m14-th '+(b?'blk':'opn')+'"><span class="m14-st">'+(b?':ik-qalqon: To‘xtatildi':':ik-ogoh: Ochiq')+'</span><div>'+t[1]+(b?'<small>'+t[2]+'</small>':'')+'</div></div>'; });
+      w.querySelector('.m14-t').innerHTML=h;
+      w.querySelector('.m14-score').textContent='Himoya darajasi: '+n+' / '+T.length+(n===T.length?' — har bir qatlam o‘z tahdidini ushladi. Bitta vosita hammasidan himoya qilmasligiga e’tibor bering!':'');
+    }
+    fb.querySelectorAll('label').forEach(function(l){ var c=l.querySelector('input'); c.addEventListener('change',function(){ on[l.getAttribute('data-f')]=c.checked; l.classList.toggle('on',c.checked); upd(); }); });
+    upd();
+  })();
+  </script>
+  <div class="callout note"><span class="ct">Muhim tamoyil</span><p>«Chuqur himoya» (defense in depth): har bir himoya vositasi faqat <b>o‘z</b> tahdidlar sinfidan saqlaydi. Disk shifrlash fishingdan, antivirus esa o‘g‘irlangan noutbukdan himoya qilmaydi. Shuning uchun zamonaviy OT larda ular <b>birgalikda</b> ishlaydi. Android 5.0 dan buyon SELinux majburiy rejimda, Android 6.0 dan buyon xavfli ruxsatlar ilova ishlayotgan paytda so‘raladi.</p></div>
+
+  <h3>5. Ulanish, bulut va energiya</h3>
+  <ul>
+    <li><b>Tarmoq steki</b>: IPv4/IPv6, Wi-Fi, 4G/5G, Bluetooth, ichki VPN mijozlari va xavfsizlik devori (firewall) OT ning standart qismi.</li>
+    <li><b>Bulut integratsiyasi</b>: OneDrive, iCloud, Google Drive kabi xizmatlar fayl tizimi bilan birlashtirilgan — fayl «ko‘rinadi», lekin kerak bo‘lganda yuklab olinadi.</li>
+    <li><b>Energiya boshqaruvi</b>: protsessor chastotasini dinamik o‘zgartirish, uyqu holatlari, Android’dagi Doze rejimi (ekran o‘chiq va telefon harakatsiz bo‘lsa, fon faolligi guruhlab, kamdan-kam bajariladi).</li>
+  </ul>
+
+  <h3>6. Boshqaruv, virtualizatsiya va yangilanish</h3>
+  <ul>
+    <li><b>Ichki virtualizatsiya</b>: Windows’da Hyper-V, WSL2 va Windows Sandbox; Linux’da KVM; macOS’da Virtualization framework (13-ma’ruza).</li>
+    <li><b>Paket menejerlari</b>: <code>apt</code>, <code>dnf</code>, <code>winget</code>, <code>brew</code> — dasturlarni bitta buyruq bilan o‘rnatish va yangilash.</li>
+    <li><b>OTA va A/B yangilanish</b>: yangi tizim ikkinchi bo‘limga fon rejimida yoziladi; qayta yuklashda almashtiriladi, muammo bo‘lsa eski bo‘limga qaytiladi (Android 7.0 dan buyon mavjud).</li>
+    <li><b>Jonli yamash</b> (live patching): Linux serverlarida ayrim xavfsizlik yamoqlarini yadroni qayta yuklamasdan qo‘llash.</li>
+    <li><b>Sun’iy intellekt</b>: yangi protsessorlardagi NPU (neyron protsessor) uchun OT darajasidagi API lar, qurilmaning o‘zida ishlaydigan nutqni tanish va tarjima.</li>
+    <li><b>Maxsus imkoniyatlar</b> (accessibility): ekran o‘quvchilar (Narrator, TalkBack, VoiceOver), ovozli boshqaruv, kattalashtirish — barcha uchun ochiqlik.</li>
+  </ul>
+
+  <div class="w-tf" data-title="Tez tekshiruv: 14.2-mavzu"><script type="application/json">
+  [{"s":"Energiyani hisobga oluvchi rejalashtiruvchi fon vazifalarini imkon qadar tejamkor yadrolarga joylashtiradi.","a":true,"e":"Interaktiv vazifalar — kuchli yadroga, fon vazifalari — tejamkor yadroga: tezlik saqlanadi, energiya tejaladi."},
+   {"s":"Xotirani siqish va swap — bir xil narsa.","a":false,"e":"Swap sahifani diskka chiqaradi; siqish esa uni operativ xotiraning o‘zida kichraytirib saqlaydi — ancha tezroq."},
+   {"s":"Diskni shifrlash fishing orqali parol o‘g‘irlanishidan himoya qiladi.","a":false,"e":"Shifrlash jismoniy o‘g‘irlikdan himoya qiladi. Fishingdan — ko‘p faktorli autentifikatsiya va foydalanuvchi ehtiyotkorligi."},
+   {"s":"A/B yangilanish sxemasida muvaffaqiyatsiz yangilanishdan keyin eski versiyaga qaytish mumkin.","a":true,"e":"Eski tizim ikkinchi bo‘limda saqlanib qoladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Qo‘llanilish sohalari" data-sub="14.3-mavzu">
+  <h2>Zamonaviy operatsion tizimlarning qo‘llanilish sohalari</h2>
+  <p class="lead-p">«Eng yaxshi OT» degan narsa yo‘q — har bir soha o‘z talablarini qo‘yadi: server — barqarorlik va masshtab, telefon — energiya va xavfsizlik, tormoz bloki — kafolatlangan javob vaqti, aqlli hisoblagich — bir necha kilobayt xotira.</p>
+
+  <div class="table-wrap"><div class="cap">14.4-jadval. Sohalar, talablar va tipik OT lar</div>
+  <table><thead><tr><th>Soha</th><th>Asosiy talab</th><th>Tipik OT lar</th><th>Hayotiy misol</th></tr></thead><tbody>
+    <tr><td>Shaxsiy kompyuter va ofis</td><td>Dasturlar mosligi, qulay interfeys</td><td>Windows, macOS, Linux ish stoli</td><td>Dekanat xodimining noutbuki, kompyuter sinfi</td></tr>
+    <tr><td>Serverlar va bulut</td><td>Barqarorlik, masshtab, masofadan boshqarish</td><td>Linux (Ubuntu Server, RHEL, Debian), Windows Server</td><td>Internet-do‘kon, bank ilovasi, davlat xizmatlari portali serverlari</td></tr>
+    <tr><td>Mobil qurilmalar</td><td>Energiya, sandbox, sensorli interfeys</td><td>Android, iOS/iPadOS</td><td>Smartfondagi to‘lov va taksi ilovalari</td></tr>
+    <tr><td>O‘rnatilgan tizimlar va IoT</td><td>Kichik hajm, arzon apparat, uzoq ishlash</td><td>FreeRTOS, Zephyr, o‘rnatilgan Linux (Yocto, OpenWrt)</td><td>Aqlli hisoblagich, Wi-Fi router, aqlli uy datchiklari</td></tr>
+    <tr><td>Avtomobil</td><td>Funksional xavfsizlik, real vaqt</td><td>QNX, AUTOSAR asosidagi OT lar, Android Automotive OS, Automotive Grade Linux</td><td>Dvigatel va tormoz bloklari, multimedia ekrani</td></tr>
+    <tr><td>Sanoat va real vaqt</td><td>Deterministik javob, ishonchlilik</td><td>VxWorks, QNX, PREEMPT_RT bilan Linux</td><td>Zavod robotlari, metro signalizatsiyasi, elektr tarmoqlari</td></tr>
+    <tr><td>Aviatsiya va kosmos</td><td>Sertifikatlangan ishonchlilik, bo‘limlarga ajratish</td><td>VxWorks, INTEGRITY, LynxOS</td><td>Samolyot bort tizimlari; NASA’ning Curiosity marsoxodi VxWorks’da ishlaydi</td></tr>
+    <tr><td>Superkompyuterlar va HPC</td><td>Maksimal unumdorlik, minglab tugunlar</td><td>Linux</td><td>Ob-havo prognozi, ilmiy hisoblashlar</td></tr>
+    <tr><td>Maishiy elektronika</td><td>Multimedia, arzonlik</td><td>Android TV / Google TV, Tizen, webOS, Wear OS, watchOS</td><td>Aqlli televizor, aqlli soat</td></tr>
+  </tbody></table></div>
+
+  <h3>Real vaqt OT: «tez» emas, «o‘z vaqtida»</h3>
+  <p>RTOS ning asosiy va’dasi — <b>deterministik</b> javob: vazifa har doim belgilangan muddatgacha bajariladi. Bunda farqlanadi:</p>
+  <ul>
+    <li><b>Qattiq real vaqt</b> (hard real-time) — muddatni o‘tkazib yuborish halokatga olib keladi: avtomobil xavfsizlik yostig‘i, tormoz tizimi, yurak stimulyatori.</li>
+    <li><b>Yumshoq real vaqt</b> (soft real-time) — kechikish sifatni pasaytiradi, lekin halokatli emas: video qo‘ng‘iroq, onlayn o‘yin, audio ijro.</li>
+  </ul>
+  <p>Davriy vazifalar uchun klassik usul — <b>Rate Monotonic</b> (RM) rejalashtirish: davri qisqa vazifa yuqori ustuvorlik oladi. Liu va Layland (1973) isbotlashicha, <code>n</code> ta vazifaning protsessor yuklamasi <code>U = Σ Cᵢ/Tᵢ</code> (C — bajarilish vaqti, T — davr) quyidagi chegaradan oshmasa, barcha muddatlar <b>kafolatli</b> bajariladi:</p>
+  <pre class="code"><span class="code-cap">Liu–Layland chegarasi</span>U  ≤  n · (2^(1/n) − 1)        <span class="tc"># n=1 → 1.000, n=2 → 0.828, n=3 → 0.780, n→∞ → ≈0.693</span></pre>
+  <p>Agar U chegaradan katta, lekin 1 dan kichik bo‘lsa, kafolat yo‘q — aniqroq tahlil kerak (balki baribir ishlar). U &gt; 1 bo‘lsa — protsessor fizik jihatdan ulgurmaydi.</p>
+
+  <div class="boss">
+    <h3>Mini-topshiriq: avtomobil bloki uchun RM tekshiruvi</h3>
+    <p>Birinchi qatorda vazifalar soni <code>n</code>, keyingi <code>n</code> qatorda har bir vazifaning <code>C T</code> qiymatlari (ms, butun son). Uch qator chiqaring: <code>U = 0.650</code>, <code>Chegara = 0.780</code> (uch kasr xonasi bilan) va xulosa: U ≤ chegara bo‘lsa <code>Kafolatlangan: barcha muddatlar bajariladi</code>, chegara &lt; U ≤ 1 bo‘lsa <code>Kafolat yo‘q: aniq tahlil kerak</code>, U &gt; 1 bo‘lsa <code>Mumkin emas: protsessor yetmaydi</code>. <span class="xp">+40 XP</span></p>
+    <div class="w-py" data-title="Rate Monotonic tekshiruvi" data-stdin="3\n1 4\n1 5\n2 10">
+    <script type="text/plain" class="kod">
+n = int(input())
+U = 0
+for _ in range(n):
+    c, t = map(int, input().split())
+    # davom ettiring
+    </script>
+    <script type="application/json" class="testlar">[{"in":"3\n1 4\n1 5\n2 10","out":"U = 0.650\nChegara = 0.780\nKafolatlangan: barcha muddatlar bajariladi","nom":"ABS + datchik + displey"},{"in":"2\n2 5\n4 7","out":"U = 0.971\nChegara = 0.828\nKafolat yo‘q: aniq tahlil kerak","nom":"chegaradan yuqori"},{"in":"2\n3 4\n2 5","out":"U = 1.150\nChegara = 0.828\nMumkin emas: protsessor yetmaydi","nom":"U > 1"},{"in":"1\n5 5","out":"U = 1.000\nChegara = 1.000\nKafolatlangan: barcha muddatlar bajariladi","nom":"bitta vazifa, 100%"}]</script>
+    <script type="text/plain" class="yechim">
+n = int(input())
+U = 0
+for _ in range(n):
+    c, t = map(int, input().split())
+    U += c / t
+chegara = n * (2 ** (1 / n) - 1)
+print(f"U = {U:.3f}")
+print(f"Chegara = {chegara:.3f}")
+if U <= chegara:
+    print("Kafolatlangan: barcha muddatlar bajariladi")
+elif U <= 1:
+    print("Kafolat yo‘q: aniq tahlil kerak")
+else:
+    print("Mumkin emas: protsessor yetmaydi")
+    </script></div>
+  </div>
+
+  <h3>Laboratoriya: «Raqamli shahar» uchun OT tanlang</h3>
+  <p>Shahar meri sifatida har bir obyekt uchun eng mos OT ni tanlang va «Tekshirish» tugmasini bosing. Ba’zi obyektlar uchun bir nechta to‘g‘ri javob bor — asosiy talabni o‘ylang.</p>
+  <div class="card" id="m14-map">
+    <style>
+      #m14-map .m14-gr{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+      @media(max-width:640px){#m14-map .m14-gr{grid-template-columns:1fr}}
+      #m14-map .m14-o{padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+      #m14-map .m14-o b{display:block;margin-bottom:6px}
+      #m14-map select{width:100%;padding:7px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font:inherit}
+      #m14-map .m14-o.ok{border-color:var(--ok);background:rgba(52,211,153,.08)}
+      #m14-map .m14-o.no{border-color:var(--bad);background:rgba(251,113,133,.07)}
+      #m14-map .m14-o small{display:block;margin-top:6px;color:var(--text-2)}
+      #m14-map .m14-res{margin-top:12px;font-weight:700}
+    </style>
+    <div class="m14-gr"></div>
+    <div style="margin-top:12px"><button class="btn sm primary m14-chk" type="button">:ik-tekshir: Tekshirish</button></div>
+    <div class="m14-res"></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m14-map'); if(!w) return;
+    var OS=['— tanlang —','Windows 11','Linux server distributivi','Android','iOS','FreeRTOS / Zephyr','QNX / AUTOSAR OT','VxWorks','macOS'];
+    var O=[
+      [':ik-bino: Bankning ma’lumotlar markazi (to‘lov xizmati)',[2],'Serverlar va bulutda Linux ustun: barqarorlik, masofaviy boshqaruv, konteynerlar.'],
+      [':ik-telefon: Talabaning smartfoni',[3,4],'Mobil OT lar: energiya boshqaruvi, ilova sandbox’i, sensorli interfeys.'],
+      [':ik-mashina: Avtomobilning tormoz boshqaruv bloki',[6],'Qattiq real vaqt va funksional xavfsizlik sertifikati kerak.'],
+      [':ik-kalkulyator: Aqlli suv hisoblagichi (bir necha KB xotira)',[5],'Mikrokontroller uchun kichik RTOS: kam xotira, kam energiya.'],
+      [':ik-raketa: Marsoxod bort kompyuteri',[7],'Kosmik va aviatsiya tizimlari uchun sertifikatlangan RTOS — Curiosity aynan VxWorks’da.'],
+      [':ik-noutbuk: Dekanat xodimining ofis noutbuki',[1,8],'Ofis dasturlari mosligi va qulaylik muhim.'],
+      [':ik-video: Videomontaj studiyasi (Final Cut Pro kerak)',[8],'Final Cut Pro ning kompyuter versiyasi faqat macOS uchun chiqariladi.'],
+      [':ik-kompyuter: Universitet superkompyuter klasteri',[2],'TOP500 ning barchasi Linux’da.']
+    ];
+    var gr=w.querySelector('.m14-gr');
+    gr.innerHTML=O.map(function(o,i){ return '<div class="m14-o" data-i="'+i+'"><b>'+o[0]+'</b><select aria-label="OT tanlash">'+OS.map(function(s,j){return '<option value="'+j+'">'+s+'</option>';}).join('')+'</select><small></small></div>'; }).join('');
+    w.querySelector('.m14-chk').addEventListener('click',function(){
+      var n=0;
+      gr.querySelectorAll('.m14-o').forEach(function(d){ var o=O[+d.getAttribute('data-i')], v=+d.querySelector('select').value, ok=o[1].indexOf(v)>=0;
+        if(ok) n++; d.className='m14-o '+(v?(ok?'ok':'no'):''); d.querySelector('small').textContent=v?((ok?'To‘g‘ri. ':'Mos emas. To‘g‘ri javob: '+o[1].map(function(k){return OS[k];}).join(' yoki ')+'. ')+o[2]):'Tanlanmagan.'; });
+      w.querySelector('.m14-res').textContent='Natija: '+n+' / '+O.length+(n===O.length?' — ajoyib, siz shahar uchun to‘g‘ri «infratuzilma» tanladingiz!':'');
+    });
+  })();
+  </script>
+
+  <h3>O‘zbekiston kontekstida</h3>
+  <div class="hayot">
+    <div><span class="e">:ik-pul:</span><b>To‘lov tizimlari</b>Telefondagi to‘lov ilovasi Android/iOS da, uning backend’i esa Linux serverlaridagi konteynerlarda ishlaydi.</div>
+    <div><span class="e">:ik-avtobus:</span><b>Metro va transport</b>Turniketlar, kartani o‘quvchilar va signalizatsiya — o‘rnatilgan va real vaqt tizimlari.</div>
+    <div><span class="e">:ik-globus:</span><b>Davlat xizmatlari</b>Onlayn portallar minglab so‘rovni server OT lari va virtualizatsiya yordamida bir vaqtda qabul qiladi.</div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Noto‘g‘ri tasavvur</th><th>Aslida</th></tr></thead><tbody>
+    <tr><td>«Android — bu Linux distributivi, xuddi Ubuntu kabi»</td><td>Android Linux <b>yadrosidan</b> foydalanadi, lekin foydalanuvchi muhiti (ART, Binder, ilova modeli, kutubxonalar) butunlay boshqa.</td></tr>
+    <tr><td>«Real vaqt OT — bu juda tez OT»</td><td>RTOS ning maqsadi — <b>bashorat qilinadigan</b> (deterministik) javob vaqti. O‘rtacha tezlikda u oddiy OT dan sekinroq ham bo‘lishi mumkin.</td></tr>
+    <tr><td>«Mikroyadro har doim yaxshiroq, chunki ishonchli»</td><td>Ishonchlilik IPC xarajati evaziga keladi. Shuning uchun ommaviy OT lar monolit yoki gibrid yo‘lni tanlagan.</td></tr>
+    <tr><td>«Yangilanishlar faqat yangi funksiyalar uchun, kechiktirsa bo‘ladi»</td><td>Ko‘pchilik yangilanishlar xavfsizlik yamoqlari. Ommaviy hujumlar ko‘pincha allaqachon yamalgan zaifliklardan foydalanadi.</td></tr>
+    <tr><td>«macOS Linux asosida qurilgan»</td><td>macOS — XNU yadrosi (Mach + BSD) asosidagi Unix tizimi; Linux bilan umumiy ajdodlarga ega, lekin u Linux emas.</td></tr>
+    <tr><td>«Ko‘p yadro bo‘lsa, har qanday dastur shuncha marta tez ishlaydi»</td><td>Dastur oqimlarga bo‘linmagan bo‘lsa, faqat bitta yadrodan foydalanadi; ketma-ket qismlar tezlanishni cheklaydi.</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="minut"><h4>// 1 DAQIQADA ESLAB QOLING</h4><ol>
+    <li>Zamonaviy OT: siqib chiqaruvchi ko‘p vazifalilik, ko‘p yadro va heterogen CPU, 64-bit virtual xotira, ishonchli FS, ko‘p qatlamli xavfsizlik, virtualizatsiya, tarmoq/bulut, OTA.</li>
+    <li>Yadrolar: monolit (Linux), mikroyadro (QNX, seL4), gibrid (Windows NT, XNU).</li>
+    <li>Imkoniyatlar: EAS va P/E yadrolar, xotirani siqish, ASLR, CoW fayl tizimlari va snapshot, shifrlash.</li>
+    <li>Xavfsizlik qatlamlari: Secure Boot + TPM, shifrlash, sandbox va ruxsatlar, ASLR + DEP, yangilanishlar, MFA.</li>
+    <li>Sohalar: server — Linux; mobil — Android/iOS; IoT — FreeRTOS/Zephyr; avtomobil — QNX/AUTOSAR; kosmos — VxWorks; HPC — Linux.</li>
+    <li>RTOS — deterministik; RM uchun Liu–Layland: U ≤ n(2^(1/n) − 1).</li>
+  </ol></div>
+  <div class="w-tf" data-title="To‘g‘rimi yoki noto‘g‘rimi?"><script type="application/json">
+  [{"s":"Windows NT yadrosi gibrid yadro hisoblanadi.","a":true,"e":"Mikroyadro g‘oyalari asosida, lekin ko‘p xizmatlar yadro rejimida."},
+   {"s":"Mikroyadroli tizimda drayver xatosi har doim butun tizimni to‘xtatadi.","a":false,"e":"Drayver foydalanuvchi rejimidagi server — uni qayta ishga tushirish mumkin."},
+   {"s":"RM rejalashtirishda davri qisqaroq vazifa yuqoriroq ustuvorlik oladi.","a":true,"e":"Rate Monotonic: ustuvorlik davrga teskari."},
+   {"s":"Secure Boot asosan fishing hujumlaridan himoya qiladi.","a":false,"e":"Secure Boot yuklanish zanjiridagi imzosiz kodni (bootkit) to‘xtatadi."},
+   {"s":"TOP500 ro‘yxatidagi superkompyuterlarning barchasi Linux’da ishlaydi.","a":true,"e":"2017-yil noyabridan beri (2026-yil holatiga ko‘ra) shunday."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Yakuniy test" data-sub="Nazorat">
+  <h2>Yakuniy test</h2>
+  <div class="w-quiz" data-title="14-ma’ruza bo‘yicha yakuniy test"><script type="application/json">
+  [{"q":"Quyidagilardan qaysi biri zamonaviy OT ning majburiy belgisi emas?","o":["Faqat buyruqlar satri interfeysi","Siqib chiqaruvchi ko‘p vazifalilik","Virtual xotira","Ko‘p qatlamli xavfsizlik"],"a":0,"e":"Zamonaviy OT larda grafik, sensorli va ovozli interfeyslar ham bor; CLI — imkoniyatlardan biri xolos."},
+   {"q":"Linux yadrosi qaysi arxitekturaga mansub?","o":["Monolit (yuklanadigan modullar bilan)","Mikroyadro","Ekzoyadro","Gibrid"],"a":0,"e":"Asosiy xizmatlar yadro rejimida, drayverlar modul sifatida yuklanadi."},
+   {"q":"Mikroyadroli arxitekturaning asosiy kamchiligi nima?","o":["IPC va rejim almashinuvi sababli qo‘shimcha xarajat","Ishonchliligi past","Yadro hajmi juda katta","Drayverlarni qo‘llab-quvvatlamaydi"],"a":0,"e":"Xizmatlar xabar almashib ishlaydi — har bir xabar xarajat."},
+   {"q":"iOS va macOS qaysi yadroga asoslangan?","o":["XNU","Linux","Windows NT","QNX"],"a":0,"e":"XNU — Mach va BSD asosidagi gibrid yadro."},
+   {"q":"Heterogen protsessorda fon rejimidagi zaxira nusxalashni qayerda bajarish energiya jihatdan maqbul?","o":["Tejamkor (E) yadroda","Kuchli (P) yadroda","GPU da","Har doim barcha yadrolarda bir vaqtda"],"a":0,"e":"Foydalanuvchi kutmayotgan ish — tejamkor yadroga."},
+   {"q":"ASLR qanday himoya beradi?","o":["Kod va ma’lumotlar manzillarini tasodifiy joylashtirib, ekspluatatsiyani qiyinlashtiradi","Diskni shifrlaydi","Imzosiz yuklovchini to‘xtatadi","Parolni ikkinchi omil bilan to‘ldiradi"],"a":0,"e":"Address Space Layout Randomization."},
+   {"q":"Copy-on-write fayl tizimiga misol qaysi?","o":["APFS / Btrfs / ZFS","FAT32","ext2","exFAT"],"a":0,"e":"Ular ma’lumotni joyida ustidan yozmaydi va bir zumda snapshot oladi."},
+   {"q":"Avtomobil tormoz bloki uchun qaysi OT turi mos?","o":["Qattiq real vaqt OT (masalan, QNX yoki AUTOSAR OT)","Ish stoli Windows","Android TV","Oddiy Linux ish stoli"],"a":0,"e":"Muddatni o‘tkazib yuborish xavfli — deterministik RTOS kerak."},
+   {"q":"Uch davriy vazifa uchun U = 0.75. Liu–Layland chegarasi (n = 3) ≈ 0.780. Xulosa?","o":["RM bilan barcha muddatlar kafolatli bajariladi","Kafolat yo‘q","Mumkin emas, U > 1","Ma’lumot yetarli emas"],"a":0,"e":"0.75 ≤ 0.780 — kafolatlangan."},
+   {"q":"A/B (seamless) yangilanishning asosiy afzalligi nima?","o":["Yangilanish fonda o‘rnatiladi va muammo bo‘lsa eski versiyaga qaytish mumkin","Yangilanish hajmi nolga teng","Internet kerak emas","Qayta yuklash hech qachon kerak emas"],"a":0,"e":"Ikkinchi bo‘limga yoziladi, eski tizim zaxirada qoladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Zamonaviy operatsion tizim deganda nimani tushunasiz? Kamida 6 ta belgisini ayting.</summary><p>Siqib chiqaruvchi ko‘p vazifalilik, ko‘p yadroli/heterogen CPU ni qo‘llash, 64-bitli virtual xotira, ishonchli fayl tizimlari, ko‘p qatlamli xavfsizlik, ichki virtualizatsiya, tarmoq va bulut integratsiyasi, energiya boshqaruvi, OTA yangilanish.</p></details>
+    <details class="qa"><summary>Monolit, mikroyadro va gibrid yadrolarni taqqoslang.</summary><p>Monolit — barcha xizmatlar yadroda, tez, lekin drayver xatosi xavfli (Linux). Mikroyadro — minimal yadro, xizmatlar foydalanuvchi rejimida, ishonchli, lekin IPC xarajati (QNX, seL4). Gibrid — oraliq yo‘l (Windows NT, XNU).</p></details>
+    <details class="qa"><summary>Android va Linux o‘rtasida qanday bog‘liqlik bor?</summary><p>Android Linux yadrosidan foydalanadi, lekin ustida o‘z ish vaqti muhiti (ART), Binder IPC, ilova va ruxsatlar modeli, SELinux siyosatlari bor. U an’anaviy Linux distributivi emas.</p></details>
+    <details class="qa"><summary>Heterogen protsessorlarda rejalashtiruvchining vazifasi qanday o‘zgardi?</summary><p>Endi faqat «qaysi oqim» emas, «qaysi turdagi yadroda» degan savol ham hal qilinadi: interaktiv ish — P yadroga, fon ishi — E yadroga; maqsad — tezlik va energiya muvozanati.</p></details>
+    <details class="qa"><summary>Xotirani siqish nima va u swapdan nimasi bilan yaxshi?</summary><p>Kam ishlatiladigan sahifalar RAM ning o‘zida siqilgan holda saqlanadi. Diskka yozish/o‘qishdan ancha tez, ayniqsa flesh xotirani ham kamroq yeyiltiradi.</p></details>
+    <details class="qa"><summary>Zamonaviy OT dagi xavfsizlik qatlamlarini va ular himoya qiladigan tahdidlarni sanang.</summary><p>Secure Boot + TPM — bootkitlar; disk shifrlash — jismoniy o‘g‘irlik; sandbox va ruxsatlar — zararli ilovalar; ASLR + DEP — xotira ekspluatlari; yangilanishlar — ma’lum zaifliklar; MFA — parol o‘g‘irlanishi.</p></details>
+    <details class="qa"><summary>Qattiq va yumshoq real vaqt tizimlarining farqi nimada? Misollar keltiring.</summary><p>Qattiq — muddat buzilishi halokatli (tormoz, xavfsizlik yostig‘i, stimulyator). Yumshoq — sifat pasayadi (video qo‘ng‘iroq, o‘yin, audio).</p></details>
+    <details class="qa"><summary>Rate Monotonic rejalashtirish va Liu–Layland mezonini tushuntiring.</summary><p>Davri qisqa vazifa yuqori ustuvorlik oladi. Agar U = Σ C/T ≤ n(2^(1/n) − 1) bo‘lsa, barcha muddatlar kafolatli bajariladi; chegaradan katta, lekin ≤ 1 bo‘lsa — aniq tahlil kerak; U &gt; 1 — mumkin emas.</p></details>
+    <details class="qa"><summary>Server, smartfon va mikrokontroller uchun OT tanlashda qaysi talablar hal qiluvchi?</summary><p>Server — barqarorlik, masshtab, masofadan boshqarish (Linux). Smartfon — energiya, xavfsizlik, ilova ekotizimi (Android/iOS). Mikrokontroller — kichik hajm, kam energiya, deterministik javob (FreeRTOS/Zephyr).</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Zamonaviy OT misollari»</b> (6 soat). Variantingizdagi OT (yoki OT juftligi) bo‘yicha tahliliy hisobot tayyorlang: tarixi, yadro arxitekturasi, asosiy imkoniyatlari (kamida 6 ta), xavfsizlik vositalari, qo‘llanilish sohalari va 14.1-jadval uslubida xulosa jadvali.</p>
+  <ol class="num-list">
+    <li>Iloji bo‘lsa, OT ni virtual mashinada yoki qurilmada ishga tushirib, 3–5 ta imkoniyatini amalda ko‘rsating (ekran rasmlari).</li>
+    <li>Yadro arxitekturasini sxema bilan tasvirlang (foydalanuvchi va yadro rejimlari chegarasi).</li>
+    <li>«Bu OT qaysi vaziyatda eng yaxshi tanlov va qaysi vaziyatda — yo‘q?» degan savolga asoslangan javob yozing.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Windows 11: NT yadrosi, TPM 2.0 va Secure Boot talablari, VBS (virtualizatsiyaga asoslangan xavfsizlik).",
+   "Ubuntu Server LTS: paketlar boshqaruvi, uzoq muddatli qo‘llab-quvvatlash, bulutdagi o‘rni.",
+   "Android: Linux yadrosi, ART, Binder IPC, ruxsatlar modeli va SELinux.",
+   "iOS va iPadOS: XNU yadrosi, ilova sandbox’i, App Store tekshiruvi, energiya boshqaruvi.",
+   "macOS: APFS, FileVault, Gatekeeper, Apple M seriyasi P/E yadrolarida rejalashtirish.",
+   "ChromeOS: verified boot, brauzer markazidagi model, ta’limda qo‘llanilishi.",
+   "FreeRTOS: vazifalar, navbatlar, semaforlar; mikrokontrollerdagi qo‘llanilishi.",
+   "Zephyr RTOS: IoT qurilmalari uchun xavfsizlik va tarmoq imkoniyatlari.",
+   "QNX: mikroyadro, avtomobil va sanoatdagi o‘rni, funksional xavfsizlik.",
+   "FreeBSD va Linux: yadro, litsenziya, tarmoq va serverlardagi qo‘llanilish taqqoslamasi.",
+   "Linux PREEMPT_RT: oddiy Linux real vaqt tizimiga qanday aylanadi; kechikishni o‘lchash (cyclictest).",
+   "Windows va Linux serverlarini taqqoslash: boshqaruv, xavfsizlik, virtualizatsiya, narx."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>OT tarixi va yadro arxitekturasi to‘g‘ri, sxema bilan yoritilgan</td><td>2</td></tr>
+    <tr><td>Kamida 6 ta zamonaviy imkoniyat va xavfsizlik vositalari asoslangan holda tushuntirilgan</td><td>1</td></tr>
+    <tr><td>Amaliy qism (VM/qurilmada sinov, ekran rasmlari) va qo‘llanilish sohalari tahlili</td><td>1</td></tr>
+    <tr><td>Xulosa jadvali, manbalar va mustaqil, aniq bayon</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Zamonaviy OT</b>O‘nlab yillik g‘oyalar birlashmasi: rejalashtirish, virtual xotira, fayl tizimlari, drayverlar, xavfsizlik, virtualizatsiya.</div>
+    <div><b>Oilalar</b>Windows (NT), Linux (server, Android, HPC), Apple (XNU), ChromeOS, BSD, RTOS.</div>
+    <div><b>Yadrolar</b>Monolit — tez; mikroyadro — ishonchli; gibrid — murosali yo‘l.</div>
+    <div><b>Hisoblash</b>Ko‘p yadro va P/E yadrolar: interaktiv — kuchliga, fon — tejamkorga.</div>
+    <div><b>Xotira va disk</b>64-bit, siqish, ASLR; jurnallash, CoW, snapshot, shifrlash.</div>
+    <div><b>Xavfsizlik</b>Chuqur himoya: har qatlam o‘z tahdidini ushlaydi.</div>
+    <div><b>Sohalar</b>Server, mobil, IoT, avtomobil, sanoat, kosmos, HPC — har biriga o‘z talabi va o‘z OT si.</div>
+    <div><b>Real vaqt</b>«Tez» emas, «o‘z vaqtida»: RM va Liu–Layland chegarasi.</div>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h3 style="margin-top:0">:ik-kubok: Ma’ruzalar kursi yakunlandi</h3>
+    <p>Tabriklaymiz! Siz «Operatsion tizimlar» fanining 14 ta ma’ruzasini yakunladingiz. Endi kompyuter shahrini yuqoridan to‘liq ko‘ra olasiz:</p>
+    <div class="table-wrap"><div class="cap">Kursning katta rasmi</div>
+    <table><thead><tr><th>Ma’ruzalar</th><th>Shahar tilida</th><th>Asosiy g‘oya</th></tr></thead><tbody>
+      <tr><td>1–2</td><td>Shahar va uning tarixi</td><td>OT — apparat va foydalanuvchi o‘rtasidagi vositachi va resurslar boshqaruvchisi</td></tr>
+      <tr><td>3, 5, 6</td><td>Mashinalar, svetoforlar, tirbandliklar</td><td>Jarayonlar va oqimlar, rejalashtirish algoritmlari, deadlock</td></tr>
+      <tr><td>4</td><td>Shahar hokimiyatining tuzilishi</td><td>OT arxitekturasi va asosiy qismlari</td></tr>
+      <tr><td>7</td><td>Avtoturargoh</td><td>Fizik va virtual xotira, segmentatsiya, paging</td></tr>
+      <tr><td>8–9</td><td>Arxiv va kutubxona</td><td>Fayllar, kataloglar, fayl tizimlari</td></tr>
+      <tr><td>10–11</td><td>Kommunal xizmatlar</td><td>I/O, buferlash, uzilishlar, drayverlar</td></tr>
+      <tr><td>12</td><td>Politsiya va qulflar</td><td>Axborot xavfsizligi, autentifikatsiya, huquqlar</td></tr>
+      <tr><td>13–14</td><td>Ko‘p qavatli uylar va zamonaviy megapolis</td><td>Virtualizatsiya, konteynerlar, zamonaviy OT lar</td></tr>
+    </tbody></table></div>
+    <p><b>Keyingi qadamlar:</b> qolgan laboratoriya ishlarida (fork/exec, socketlar, MMU va TLB modeli, Linux huquqlari, Docker, Android yadrosi va xv6 tahlili, migratsiya) ma’ruzalardagi g‘oyalarni qo‘l bilan sinab ko‘rasiz. Yakuniy nazoratga tayyorlanishda har bir ma’ruzaning «1 daqiqada eslab qoling» bloki va nazorat savollarini qayta ko‘rib chiqing.</p>
+    <p>Eng muhimi: operatsion tizim endi siz uchun «qora quti» emas. Telefoningiz qotsa, server sekinlashsa yoki dastur «Permission denied» desa — parda ortida nima bo‘layotganini tushunasiz. Bu bilim siz qaysi sohani tanlamang — dasturlash, tarmoq, kiberxavfsizlik yoki multimedia — poydevor bo‘lib xizmat qiladi. Omad, kelajak muhandislari!</p>
+  </div>
+</section>

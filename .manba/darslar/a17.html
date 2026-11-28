@@ -1,0 +1,686 @@
+<!--meta
+{
+  "lead": "7-ma’ruzada har bir virtual manzil sahifa jadvali orqali fizik manzilga aylanishini ko‘rgansiz. Lekin agar har bir murojaat uchun avval jadvalni xotiradan o‘qish kerak bo‘lsa, dastur ikki barobar (4 darajali jadvalda — besh barobar!) sekin ishlardi. Bugun protsessorning <b>MMU</b> bloki va uning «cho‘ntak daftari» — <b>TLB</b> qanday ishlashini simulyatorda kuzatasiz, manzillarni qo‘lda va kodda tarjima qilasiz, samarali murojaat vaqtini hisoblaysiz va oxirida to‘liq MMU simulyatorini yozasiz.",
+  "goals": [
+    "virtual manzilni sahifa raqami (VPN) va siljish (offset) qismlariga ajrata olasiz, bit kengliklarini sahifa o‘lchamidan aniqlay olasiz",
+    "sahifa jadvali bo‘yicha manzilni tarjima qilib, page fault va segmentatsiya xatosini farqlay olasiz",
+    "ko‘p darajali sahifa jadvali (32-bit 10+10+12, x86-64 9+9+9+9+12) uchun indekslarni hisoblay olasiz",
+    "TLB hit/miss ni LRU va FIFO almashtirish siyosatlarida modellashtirib, hit ratio ni topa olasiz",
+    "samarali murojaat vaqtini (EAT) formulasi bilan hisoblab, TLB ning ta’sirini baholay olasiz",
+    "TLB, sahifa jadvali va kadrlar almashtirishini birlashtirgan MMU simulyatorini yoza olasiz"
+  ],
+  "z": "Har manzil — ikki qism",
+  "pyto": "Shahar tilida: virtual manzil — «3-mavze, 2687-uy» kabi yozuv. Sahifa jadvali — butun shahar ma’lumotnomasi (katta, sekin), TLB esa haydovchi yodida tutgan oxirgi bir nechta manzil (kichik, chaqmoqdek tez). Haydovchi har safar ma’lumotnomani varaqlasa, yetkazib berish kechikadi!"
+}
+-->
+<div class="hook"><b class="q">Bir xil dastur, bir xil ma’lumot — nega bir usulda 10 barobar sekin?</b><p>Talaba 1024×1024 o‘lchamli jadvalni ikki usulda aylanib chiqdi: qatorma-qator va ustunma-ustun. Natija bir xil, amallar soni bir xil, lekin ikkinchi usul sezilarli sekinroq ishladi. Sabablardan biri — keshlar va <b>TLB</b>: qatorma-qator yurganda manzillar bitta sahifada «to‘planib» keladi, ustunma-ustun yurganda esa har bir murojaat yangi sahifaga «sakraydi». Bugun buni o‘z simulyatoringizda o‘lchaysiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="8 ta atama"><script type="application/json">
+  [
+   {"t":"MMU (Memory Management Unit)","d":"Protsessordagi apparat blok: har bir virtual manzilni fizik manzilga tarjima qiladi va kirish huquqlarini tekshiradi."},
+   {"t":"VPN va offset","d":"Virtual manzilning yuqori bitlari — virtual sahifa raqami (VPN), quyi bitlari — sahifa ichidagi siljish (offset). 4 KB sahifada offset 12 bit."},
+   {"t":"Kadr (frame)","d":"Fizik xotiraning sahifa o‘lchamidagi bo‘lagi. Sahifa jadvali VPN → kadr raqamini (PFN) beradi."},
+   {"t":"PTE (Page Table Entry)","d":"Sahifa jadvali yozuvi: kadr raqami va bitlar — valid (mavjud), R/W, U/S, accessed (murojaat bo‘ldi), dirty (yozildi)."},
+   {"t":"TLB (Translation Lookaside Buffer)","d":"MMU ichidagi kichik, juda tez kesh: oxirgi tarjimalarni (VPN → kadr) saqlaydi. Odatda o‘nlab – bir necha ming yozuv."},
+   {"t":"TLB hit / miss","d":"Hit — tarjima TLB da topildi (tez). Miss — sahifa jadvalini xotiradan aylanib chiqish kerak (page walk), keyin TLB yangilanadi."},
+   {"t":"Page fault","d":"PTE da valid bit 0 — sahifa xotirada yo‘q. Uzilish yuz beradi, OT sahifani diskdan yuklaydi yoki kadr ajratadi."},
+   {"t":"EAT (Effective Access Time)","d":"O‘rtacha samarali murojaat vaqti: hit va miss vaqtlarining hit ratio bo‘yicha o‘rtachasi."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Laboratoriya ishi haqida" data-sub="Kirish">
+  <h2>Laboratoriya ishi haqida</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Ishning maqsadi</h4><p>MMU tomonidan virtual manzilni fizik manzilga sahifalash (paging) asosida tarjima qilish jarayonini, TLB keshining ishlashini va uning tizim unumdorligiga ta’sirini dasturiy model yordamida o‘rganish; manzil tarjimasi, TLB almashtirish siyosatlari va samarali murojaat vaqtini hisoblash ko‘nikmalarini shakllantirish.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Jihozlar va dasturlar</h4><ul><li>Kompyuter va brauzer (shu sahifadagi simulyator va Python muhiti)</li><li>Ixtiyoriy: Linux (VM) — <code>getconf PAGESIZE</code>, <code>/proc/meminfo</code>, <code>perf stat -e dTLB-load-misses</code></li><li>Kalkulyator (dasturchi rejimi: hex/bin)</li><li>7-ma’ruza (xotira boshqaruvi) konspekti</li></ul></div>
+  </div>
+  <h3>Bajarish tartibi</h3>
+  <ol class="steps">
+    <li><div class="st-title">Nazariy eslatma</div><p>Manzil tuzilishi, PTE bitlari, EAT formulasi.</p></li>
+    <li><div class="st-title">Namunaviy topshiriqlar 1–3</div><p>Manzilni qo‘lda tarjima qilish, TLB simulyatori, EAT va ko‘p darajali jadval.</p></li>
+    <li><div class="st-title">Lokallik tajribasi</div><p>Qatorma-qator va ustunma-ustun aylanishda TLB hit ratio ni o‘lchang.</p></li>
+    <li><div class="st-title">Mustaqil topshiriqlar 1–7 va Boss</div><p>Har biri Tekshirish tugmasidan o‘tsin.</p></li>
+    <li><div class="st-title">Hisobot</div><p>Quyidagi talablar bo‘yicha rasmiylashtiring va Discord’dagi dars postiga yuboring.</p></li>
+  </ol>
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Titul, ish maqsadi, MMU tarjima sxemasi (TLB → sahifa jadvali → page fault)</li>
+    <li data-pts="1">Kamida 3 ta manzilning qo‘lda tarjimasi (hex va ikkilik ko‘rinishda)</li>
+    <li data-pts="1">Simulyatordagi ikki trassa uchun hit ratio va EAT jadvali, lokallik tajribasi natijasi</li>
+    <li data-pts="1">Mustaqil topshiriqlar va Boss kodi, testlar natijasi</li>
+    <li data-pts="1">Xulosa: TLB hajmi, lokallik va sahifa o‘lchami unumdorlikka qanday ta’sir qiladi</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <div class="table-wrap"><div class="cap">17.1-jadval. Asosiy formulalar</div>
+  <table><thead><tr><th>Kattalik</th><th>Formula</th><th>Misol (4 KB sahifa)</th></tr></thead><tbody>
+    <tr><td>Offset bitlari</td><td><code>k = log₂(sahifa o‘lchami)</code></td><td>log₂ 4096 = 12</td></tr>
+    <tr><td>VPN</td><td><code>VA &gt;&gt; k</code> yoki <code>VA // sahifa</code></td><td>0x3A7F &gt;&gt; 12 = 0x3</td></tr>
+    <tr><td>Offset</td><td><code>VA &amp; (sahifa − 1)</code> yoki <code>VA % sahifa</code></td><td>0x3A7F &amp; 0xFFF = 0xA7F</td></tr>
+    <tr><td>Fizik manzil</td><td><code>(kadr &lt;&lt; k) | offset</code></td><td>kadr 5 → 0x5A7F</td></tr>
+    <tr><td>Bir darajali jadval hajmi</td><td><code>2^(VA bitlari − k) × PTE o‘lchami</code></td><td>32-bit, 4 baytli PTE: 2²⁰ × 4 = 4 MB</td></tr>
+    <tr><td>EAT (bir darajali)</td><td><code>h·(ε + m) + (1 − h)·(ε + 2m)</code></td><td>h = 0.98, ε = 20, m = 100 → 122 ns</td></tr>
+    <tr><td>EAT (k darajali)</td><td><code>h·(ε + m) + (1 − h)·(ε + (k+1)·m)</code></td><td>Miss da k ta jadval + 1 ta ma’lumot murojaati</td></tr>
+  </tbody></table></div>
+  <p>Bu yerda <code>h</code> — TLB hit ratio, <code>ε</code> — TLB qidiruv vaqti, <code>m</code> — bitta xotira murojaati vaqti. Page fault vaqti (millisekundlar!) bu formulaga kirmaydi — u alohida hisoblanadi.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 680 150" role="img" aria-label="x86-64 virtual manzil tuzilishi">
+      <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
+        <rect x="10" y="30" width="110" height="44" fill="#64748B" fill-opacity=".25" stroke="#64748B"/><text x="65" y="57" style="fill:var(--text)">47–63: belgi</text>
+        <rect x="120" y="30" width="105" height="44" fill="#2563EB" fill-opacity=".22" stroke="#2563EB"/><text x="172" y="57" style="fill:var(--text)">PML4: 9 bit</text>
+        <rect x="225" y="30" width="105" height="44" fill="#0D9488" fill-opacity=".22" stroke="#0D9488"/><text x="277" y="57" style="fill:var(--text)">PDPT: 9 bit</text>
+        <rect x="330" y="30" width="105" height="44" fill="#7C3AED" fill-opacity=".22" stroke="#7C3AED"/><text x="382" y="57" style="fill:var(--text)">PD: 9 bit</text>
+        <rect x="435" y="30" width="105" height="44" fill="#EA580C" fill-opacity=".22" stroke="#EA580C"/><text x="487" y="57" style="fill:var(--text)">PT: 9 bit</text>
+        <rect x="540" y="30" width="130" height="44" fill="#16A34A" fill-opacity=".22" stroke="#16A34A"/><text x="605" y="57" style="fill:var(--text)">offset: 12 bit</text>
+        <text x="340" y="105" font-size="12" style="fill:var(--text-2)">48 bitli virtual manzil: 4 ta jadval darajasi × 512 yozuv (9 bit) + 4 KB sahifa ichidagi siljish</text>
+        <text x="340" y="125" font-size="12" style="fill:var(--text-2)">TLB miss bo‘lsa: 4 ta jadval murojaati + 1 ta ma’lumot murojaati</text>
+      </g>
+    </svg>
+    <figcaption><b>17.1-rasm.</b> x86-64 dagi 4 darajali sahifalash: 9+9+9+9+12 bit</figcaption>
+  </figure>
+  <div class="w-tf" data-title="Isinish: 4 ta fikr"><script type="application/json">
+  [{"s":"Sahifa o‘lchami 4 KB bo‘lsa, virtual manzilning quyi 12 biti offset bo‘ladi.","a":true,"e":"2¹² = 4096."},
+   {"s":"TLB miss har doim page fault ni anglatadi.","a":false,"e":"TLB miss — faqat tarjima keshda yo‘q. Sahifa xotirada bo‘lishi mumkin: page walk bilan topiladi. Page fault — PTE da valid = 0."},
+   {"s":"Offset tarjima jarayonida o‘zgarmaydi.","a":true,"e":"Faqat VPN kadr raqamiga almashtiriladi, sahifa ichidagi siljish aynan qoladi."},
+   {"s":"Ko‘p darajali jadval TLB miss narxini kamaytiradi.","a":false,"e":"Aksincha, miss da ko‘proq xotira murojaati kerak. Ko‘p darajali jadval xotiradagi jadval hajmini tejaydi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="MMU va TLB modeli" data-sub="17.1-ish">
+  <h2>MMU Paging va TLB’ni ishlashini modellashtirish</h2>
+  <p class="lead-p">Avval manzilni qo‘lda tarjima qilamiz, so‘ng uni simulyatorda bosqichma-bosqich ko‘ramiz, keyin unumdorlikni hisoblaymiz.</p>
+
+  <h3>Namunaviy topshiriq 1. Manzilni qo‘lda tarjima qilish</h3>
+  <p><b>Shart:</b> 16 bitli virtual manzillar, sahifa o‘lchami 4 KB. Sahifa jadvalida VPN 3 → kadr 5. Virtual manzil <code>0x3A7F</code> qaysi fizik manzilga mos keladi?</p>
+  <ol class="steps">
+    <li><div class="st-title">Bitlarni taqsimlang</div><p>4 KB = 2¹² → offset 12 bit. 16 − 12 = 4 bit VPN uchun (16 ta sahifa).</p></li>
+    <li><div class="st-title">Ikkilikka o‘tkazing</div><p><code>0x3A7F</code> = <code>0011 1010 0111 1111</code>. Birinchi 4 bit <code>0011</code> = VPN 3, qolgan 12 bit <code>1010 0111 1111</code> = offset 0xA7F (2687).</p></li>
+    <li><div class="st-title">Jadvaldan kadrni oling</div><p>PTE[3]: valid = 1, kadr = 5. Agar valid = 0 bo‘lsa — page fault.</p></li>
+    <li><div class="st-title">Fizik manzilni yig‘ing</div><p><code>(5 &lt;&lt; 12) | 0xA7F</code> = <code>0x5000 + 0xA7F</code> = <code>0x5A7F</code>. Hex’da 4 KB sahifada bu shunchaki birinchi raqamni almashtirishdir!</p></li>
+  </ol>
+  <div class="w-py" data-title="Tarjimani bit amallari bilan tekshiring" data-desc="Ishga tushiring, keyin va ni 0x7FF4 ga o‘zgartiring. VPN 7 → kadr 3 bo‘lsa, natija qanday bo‘ladi?">
+  <script type="text/plain" class="kod">
+SAHIFA = 4096
+K = SAHIFA.bit_length() - 1        # 12
+jadval = {0: 2, 1: 7, 3: 5, 5: 0, 7: 3}   # VPN -> kadr (yo‘qlari — valid=0)
+
+va = 0x3A7F
+vpn = va >> K
+offset = va & (SAHIFA - 1)
+print(f"VA     = 0x{va:04X} = {va:016b}")
+print(f"VPN    = {vpn}  ({vpn:04b})   offset = 0x{offset:03X} ({offset:012b})")
+if vpn in jadval:
+    pa = (jadval[vpn] << K) | offset
+    print(f"Kadr   = {jadval[vpn]}")
+    print(f"PA     = 0x{pa:04X} = {pa:016b}")
+else:
+    print("PAGE FAULT: sahifa xotirada yo‘q")
+  </script></div>
+
+  <h3>Laboratoriya: TLB qidiruvi simulyatori</h3>
+  <p>Model: 16 bitli manzil, 4 KB sahifa (16 ta virtual sahifa), 8 ta fizik kadr, TLB — 4 yozuv, LRU almashtirish. Vaqtlar: TLB qidiruvi ε = 10 ns, xotira murojaati m = 100 ns. Trassani tanlang va «Keyingi murojaat» tugmasini bosing: manzil qismlarga ajraladi, TLB tekshiriladi, kerak bo‘lsa sahifa jadvali aylanib chiqiladi yoki page fault qayta ishlanadi.</p>
+  <div class="card" id="a17-tlb">
+    <style>
+      #a17-tlb .a17-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+      #a17-tlb .a17-bar button.on{background:var(--accent);color:#fff;border-color:transparent}
+      #a17-tlb input[type=text]{width:110px;padding:6px 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font:600 .95rem var(--f-mono)}
+      #a17-tlb .a17-bits{display:flex;gap:2px;flex-wrap:wrap;margin:6px 0 4px}
+      #a17-tlb .a17-bits span{width:22px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:4px;font:700 .85rem var(--f-mono);color:#fff}
+      #a17-tlb .a17-bits .v{background:#2563EB}#a17-tlb .a17-bits .o{background:#16A34A}
+      #a17-tlb .a17-g{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:12px;margin-top:10px}
+      @media(max-width:720px){#a17-tlb .a17-g{grid-template-columns:1fr}}
+      #a17-tlb h5{margin:0 0 6px;font-size:.82rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+      #a17-tlb table{width:100%;border-collapse:collapse;font:13px var(--f-mono)}
+      #a17-tlb td,#a17-tlb th{padding:3px 6px;border-bottom:1px solid var(--line);text-align:center}
+      #a17-tlb tr.hit td{background:rgba(52,211,153,.25)}
+      #a17-tlb tr.look td{background:rgba(var(--accent-rgb),.18)}
+      #a17-tlb tr.miss td{background:rgba(251,191,36,.25)}
+      #a17-tlb tr.flt td{background:rgba(251,113,133,.25)}
+      #a17-tlb tr.inv td{color:var(--muted)}
+      #a17-tlb .a17-pt{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+      #a17-tlb .a17-fr{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+      #a17-tlb .a17-fr div{padding:6px 2px;border-radius:8px;border:1px solid var(--line);text-align:center;font:12px var(--f-mono)}
+      #a17-tlb .a17-fr div.u{background:rgba(37,99,235,.14);border-color:#2563EB}
+      #a17-tlb .a17-fr div.n{background:rgba(var(--accent-rgb),.25);border-color:var(--accent)}
+      #a17-tlb .a17-log{margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--surface-2);font:13px/1.55 var(--f-mono);white-space:pre-wrap;min-height:5.5em}
+      #a17-tlb .a17-st{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}
+      @media(max-width:640px){#a17-tlb .a17-st{grid-template-columns:repeat(2,1fr)}}
+      #a17-tlb .a17-st div{padding:8px;border-radius:10px;border:1px solid var(--line);text-align:center}
+      #a17-tlb .a17-st b{display:block;font:700 1.15rem var(--f-mono)}
+      #a17-tlb .a17-st small{color:var(--text-2)}
+      #a17-tlb .a17-tr{font:12px var(--f-mono);color:var(--text-2);margin-top:4px;word-break:break-all}
+      #a17-tlb .a17-tr b{color:var(--accent)}
+    </style>
+    <div class="a17-bar">
+      <b>Trassa:</b>
+      <button class="btn sm on" type="button" data-t="0">Lokallik yaxshi</button>
+      <button class="btn sm" type="button" data-t="1">Sahifadan sahifaga sakrash</button>
+      <span style="margin-left:auto">yoki manzil: <input type="text" class="a17-in" value="0x3A7F" aria-label="Virtual manzil (hex)"></span>
+      <button class="btn sm a17-one" type="button">Tarjima qil</button>
+    </div>
+    <div class="a17-tr"></div>
+    <div><span class="a17-va" style="font:700 1.05rem var(--f-mono)">VA = —</span><div class="a17-bits"></div><small style="color:var(--text-2)"><span style="color:#2563EB">■</span> VPN (4 bit) &nbsp; <span style="color:#16A34A">■</span> offset (12 bit)</small></div>
+    <div class="a17-g">
+      <div><h5>TLB (4 yozuv, LRU)</h5><table><thead><tr><th>VPN</th><th>Kadr</th><th>Oxirgi</th></tr></thead><tbody class="a17-tl"></tbody></table></div>
+      <div><h5>Sahifa jadvali (16 PTE)</h5><div class="a17-pt"></div></div>
+      <div><h5>Fizik kadrlar (8)</h5><div class="a17-fr"></div></div>
+    </div>
+    <div class="a17-bar" style="margin-top:10px">
+      <button class="btn sm primary a17-nx" type="button">▶ Keyingi murojaat</button>
+      <button class="btn sm a17-all" type="button">Trassani oxirigacha</button>
+      <button class="btn sm a17-rs" type="button">↺ Qaytadan</button>
+    </div>
+    <div class="a17-log">Trassani tanlang va «Keyingi murojaat» tugmasini bosing.</div>
+    <div class="a17-st">
+      <div><b class="s-n">0</b><small>murojaat</small></div>
+      <div><b class="s-h" style="color:var(--ok)">0</b><small>TLB hit</small></div>
+      <div><b class="s-m" style="color:var(--warn)">0</b><small>TLB miss</small></div>
+      <div><b class="s-f" style="color:var(--bad)">0</b><small>page fault</small></div>
+      <div><b class="s-e">—</b><small>hit ratio / EAT</small></div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a17-tlb'); if(!w) return;
+    var TR=[[0x0010,0x0014,0x0018,0x3A7F,0x3A80,0x0020,0x5004,0x5008,0x3B00,0x0024,0x7FF0,0x7FF4,0x0028,0x3C10],
+            [0x0000,0x1000,0x3000,0x5000,0x7000,0x2000,0x0004,0x1004,0x3004,0x5004,0x7004,0x2004,0x4000,0x6000]];
+    var INI={0:2,1:7,3:5,5:0,7:3}, pt, tlb, fr, fifo, clk, ti, pos, S, busy=false;
+    function hx(v,d){ var s=v.toString(16).toUpperCase(); while(s.length<d) s='0'+s; return s; }
+    function reset(){
+      pt=[]; for(var i=0;i<16;i++) pt.push(INI.hasOwnProperty(i)?{v:1,f:INI[i]}:{v:0,f:null});
+      fr=[]; for(i=0;i<8;i++) fr.push(null); fifo=[]; for(var k in INI){ fr[INI[k]]=+k; fifo.push(+k); }
+      tlb=[]; clk=0; pos=0; S={n:0,h:0,m:0,f:0};
+      bits(null); draw({}); stats(); trace();
+      w.querySelector('.a17-log').textContent='Trassani tanlang va «Keyingi murojaat» tugmasini bosing.';
+    }
+    function trace(){ var t=TR[ti]; w.querySelector('.a17-tr').innerHTML='Trassa: '+t.map(function(a,i){ var s='0x'+hx(a,4); return i===pos?'<b>['+s+']</b>':s; }).join(' '); }
+    function bits(va){
+      var b=w.querySelector('.a17-bits'), h='';
+      if(va===null){ w.querySelector('.a17-va').textContent='VA = —'; b.innerHTML=''; return; }
+      for(var i=15;i>=0;i--) h+='<span class="'+(i>=12?'v':'o')+'">'+((va>>i)&1)+'</span>';
+      b.innerHTML=h; w.querySelector('.a17-va').textContent='VA = 0x'+hx(va,4)+'  →  VPN = '+(va>>12)+',  offset = 0x'+hx(va&0xFFF,3);
+    }
+    function draw(m){
+      var h='', i;
+      for(i=0;i<4;i++){ var e=tlb[i]; h+=e?'<tr class="'+(m.tlbHit===e.vpn?'hit':(m.tlbNew===e.vpn?'miss':''))+'"><td>'+e.vpn+'</td><td>'+e.f+'</td><td>t'+e.t+'</td></tr>':'<tr class="inv"><td>—</td><td>—</td><td>—</td></tr>'; }
+      w.querySelector('.a17-tl').innerHTML=h;
+      var c=['',''];
+      for(i=0;i<16;i++){ var p=pt[i], cl=(m.pte===i?(m.fault?'flt':'look'):'')+(p.v?'':' inv');
+        c[i<8?0:1]+='<tr class="'+cl+'"><td>'+i+'</td><td>'+p.v+'</td><td>'+(p.v?p.f:'—')+'</td></tr>'; }
+      w.querySelector('.a17-pt').innerHTML=c.map(function(x){ return '<table><thead><tr><th>VPN</th><th>V</th><th>Kadr</th></tr></thead><tbody>'+x+'</tbody></table>'; }).join('');
+      h=''; for(i=0;i<8;i++) h+='<div class="'+(fr[i]===null?'':(m.frame===i?'n':'u'))+'">K'+i+'<br>'+(fr[i]===null?'bo‘sh':'VPN '+fr[i])+'</div>';
+      w.querySelector('.a17-fr').innerHTML=h;
+    }
+    function stats(){
+      w.querySelector('.s-n').textContent=S.n; w.querySelector('.s-h').textContent=S.h; w.querySelector('.s-m').textContent=S.m; w.querySelector('.s-f').textContent=S.f;
+      if(S.n){ var h=S.h/S.n, eat=h*(10+100)+(1-h)*(10+200); w.querySelector('.s-e').textContent=(100*h).toFixed(0)+'% / '+eat.toFixed(0)+' ns'; }
+      else w.querySelector('.s-e').textContent='—';
+    }
+    function access(va){
+      var vpn=va>>12, off=va&0xFFF, log=[], m={}, i, e=null;
+      clk++; S.n++; bits(va);
+      log.push('1) VA 0x'+hx(va,4)+' → VPN '+vpn+', offset 0x'+hx(off,3));
+      for(i=0;i<tlb.length;i++) if(tlb[i].vpn===vpn) e=tlb[i];
+      if(e){ S.h++; e.t=clk; m.tlbHit=vpn; log.push('2) TLB da VPN '+vpn+' topildi → HIT (vaqt: ε + m = 110 ns)'); }
+      else {
+        S.m++; log.push('2) TLB da VPN '+vpn+' yo‘q → MISS. Sahifa jadvali o‘qiladi (yana +100 ns).');
+        m.pte=vpn;
+        if(!pt[vpn].v){
+          S.f++; m.fault=true; var f=fr.indexOf(null);
+          if(f<0){ var vic=fifo.shift(); f=pt[vic].f; pt[vic]={v:0,f:null};
+            tlb=tlb.filter(function(x){ return x.vpn!==vic; });
+            log.push('3) PTE['+vpn+'].valid = 0 → PAGE FAULT! Bo‘sh kadr yo‘q: FIFO bo‘yicha VPN '+vic+' chiqarildi (kadr '+f+'), uning TLB yozuvi bekor qilindi.'); }
+          else log.push('3) PTE['+vpn+'].valid = 0 → PAGE FAULT! OT bo‘sh kadr '+f+' ni ajratdi (haqiqiy tizimda — diskdan yuklash, millisekundlar).');
+          pt[vpn]={v:1,f:f}; fr[f]=vpn; fifo.push(vpn);
+        } else log.push('3) PTE['+vpn+']: valid = 1, kadr = '+pt[vpn].f);
+        if(tlb.length>=4){ var o=0; for(i=1;i<tlb.length;i++) if(tlb[i].t<tlb[o].t) o=i; log.push('4) TLB to‘la: LRU bo‘yicha VPN '+tlb[o].vpn+' chiqarildi'); tlb.splice(o,1); }
+        else log.push('4) TLB ga yozildi');
+        tlb.push({vpn:vpn,f:pt[vpn].f,t:clk}); m.tlbNew=vpn;
+      }
+      var pa=(pt[vpn].f<<12)|off; m.frame=pt[vpn].f;
+      log.push('5) PA = (kadr '+pt[vpn].f+' << 12) | 0x'+hx(off,3)+' = 0x'+hx(pa,4));
+      draw(m); stats(); w.querySelector('.a17-log').textContent=log.join('\n');
+    }
+    function next(){ var t=TR[ti]; if(pos>=t.length){ w.querySelector('.a17-log').textContent+='\n— Trassa tugadi. Ikkinchi trassani ham sinab, hit ratio larni solishtiring.'; return; } access(t[pos]); pos++; trace(); }
+    w.querySelector('.a17-nx').addEventListener('click',next);
+    w.querySelector('.a17-all').addEventListener('click',function(){ while(pos<TR[ti].length){ access(TR[ti][pos]); pos++; } trace(); });
+    w.querySelector('.a17-rs').addEventListener('click',reset);
+    w.querySelector('.a17-one').addEventListener('click',function(){ var v=parseInt(w.querySelector('.a17-in').value,16); if(isNaN(v)||v<0||v>0xFFFF){ w.querySelector('.a17-log').textContent='Manzil 0x0000 … 0xFFFF oralig‘idagi hex son bo‘lsin.'; return; } access(v); });
+    w.querySelectorAll('[data-t]').forEach(function(b){ b.addEventListener('click',function(){ w.querySelectorAll('[data-t]').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); ti=+b.getAttribute('data-t'); reset(); }); });
+    ti=0; reset();
+  })();
+  </script>
+  <p><b>Kuzatish uchun savollar:</b> «Lokallik yaxshi» trassasida hit ratio nechaga teng bo‘ldi? «Sakrash» trassasida-chi? Nima uchun ikkinchisida VPN 2, 4, 6 page fault berdi va 4-yozuvdan keyin TLB doimiy almashib turdi? Bu — <b>TLB «thrashing»</b>: ishchi to‘plam (6 ta sahifa) TLB hajmidan (4) katta.</p>
+
+  <h3>Namunaviy topshiriq 2. Samarali murojaat vaqti</h3>
+  <p><b>Shart:</b> TLB qidiruvi 20 ns, xotira murojaati 100 ns, bir darajali jadval. h = 0.80 va h = 0.98 uchun EAT ni toping.</p>
+  <ol class="steps">
+    <li><div class="st-title">Hit vaqti</div><p>TLB + ma’lumot: 20 + 100 = 120 ns.</p></li>
+    <li><div class="st-title">Miss vaqti</div><p>TLB + jadval + ma’lumot: 20 + 100 + 100 = 220 ns.</p></li>
+    <li><div class="st-title">O‘rtacha</div><p>h = 0.80: 0.8·120 + 0.2·220 = 96 + 44 = <b>140 ns</b> (40% sekinlashuv). h = 0.98: 0.98·120 + 0.02·220 = 117.6 + 4.4 = <b>122 ns</b>.</p></li>
+    <li><div class="st-title">4 darajali jadval bilan</div><p>Miss = 20 + 4·100 + 100 = 520 ns. h = 0.98: 117.6 + 10.4 = 128 ns. Hit ratio qanchalik yuqori bo‘lsa, daraja soni shunchalik kam seziladi.</p></li>
+  </ol>
+
+  <h3>Namunaviy topshiriq 3. Lokallik va TLB: qatorma-qator yoki ustunma-ustun</h3>
+  <p>64 qator × 1024 ustunli butun sonlar matritsasi (har element 4 bayt) — har bir qator aynan bitta 4 KB sahifa. TLB — 16 yozuv, LRU. Ikki aylanish usulini simulyatsiya qilamiz (65 536 ta murojaat — tezkor rejimda).</p>
+  <div class="w-py" data-tez data-title="Lokallik tajribasi" data-desc="Ishga tushiring. So‘ng TLB hajmini 64 ga oshiring: ustunma-ustun aylanish natijasi qanday o‘zgaradi va nima uchun?">
+  <script type="text/plain" class="kod">
+from collections import OrderedDict
+
+QATOR, USTUN, ELEMENT, SAHIFA = 64, 1024, 4, 4096
+TLB_HAJMI = 16
+
+def simulyatsiya(manzillar):
+    tlb = OrderedDict()
+    hit = jami = 0
+    for va in manzillar:
+        vpn = va // SAHIFA
+        jami += 1
+        if vpn in tlb:
+            hit += 1
+            tlb.move_to_end(vpn)
+        else:
+            if len(tlb) >= TLB_HAJMI:
+                tlb.popitem(last=False)     # LRU chiqariladi
+            tlb[vpn] = True
+    return hit, jami
+
+def qatorma_qator():
+    for i in range(QATOR):
+        for j in range(USTUN):
+            yield (i * USTUN + j) * ELEMENT
+
+def ustunma_ustun():
+    for j in range(USTUN):
+        for i in range(QATOR):
+            yield (i * USTUN + j) * ELEMENT
+
+for nom, gen in [("Qatorma-qator", qatorma_qator), ("Ustunma-ustun", ustunma_ustun)]:
+    h, n = simulyatsiya(gen())
+    eat = (h / n) * 110 + (1 - h / n) * 210
+    print(f"{nom}: hit {h}/{n} = {100 * h / n:.2f}%   EAT = {eat:.1f} ns")
+  </script></div>
+  <div class="callout tip"><span class="ct">Xulosa</span><p>Qatorma-qator aylanishda har bir sahifaga faqat birinchi murojaat miss bo‘ladi (64 ta miss), qolgan 1023 tasi hit. Ustunma-ustun aylanishda esa har bir murojaat boshqa sahifaga tushadi va 16 yozuvli TLB 64 ta sahifani ushlab tura olmaydi — deyarli hammasi miss. Shu sababli C, Python (NumPy) va boshqa tillarda katta massivlarni xotirada joylashish tartibida aylanish tavsiya etiladi. Katta sahifalar (huge pages, 2 MB) ham TLB qamrovini oshirish usuli.</p></div>
+
+  <h3>Ko‘p darajali jadval indekslari</h3>
+  <p>32 bitli x86 (PAE’siz) da manzil 10 + 10 + 12 bitga bo‘linadi: sahifa katalogi indeksi, sahifa jadvali indeksi, offset. Masalan, <code>0x00403004</code>: yuqori 10 bit = 1, o‘rta 10 bit = 3, offset = 0x004. Ya’ni katalogning 1-yozuvi ko‘rsatgan jadvalning 3-yozuvidagi kadrning 4-bayti.</p>
+  <div class="w-py" data-title="Indekslarni ajratish" data-desc="x86-64 uchun kenglikni [9, 9, 9, 9, 12] ga va manzilni 0x7F3A12345678 ga almashtirib ko‘ring.">
+  <script type="text/plain" class="kod">
+kengliklar = [10, 10, 12]
+va = 0x00403004
+
+siljish = sum(kengliklar)
+for d, k in enumerate(kengliklar[:-1], 1):
+    siljish -= k
+    indeks = (va >> siljish) & ((1 << k) - 1)
+    print(f"{d}-daraja indeksi: {indeks:4}  (bitlar {siljish + k - 1}..{siljish})")
+offset = va & ((1 << kengliklar[-1]) - 1)
+print(f"Offset: 0x{offset:X}")
+  </script></div>
+
+  <h3>Sinov ishlari: avval bashorat, keyin tekshiruv</h3>
+  <div class="w-trials" data-title="Natijani oldindan ayting"><script type="application/json">
+  [{"t":"Sahifa o‘lchami va offset","task":"<p>Sahifa o‘lchami 2 KB. Virtual manzil 32 bitli.</p>","predict":{"q":"Offset va VPN necha bitdan iborat?","o":["offset 11, VPN 21","offset 12, VPN 20","offset 10, VPN 22","offset 2, VPN 30"],"a":0},"result":"offset 11 bit, VPN 21 bit","why":"2 KB = 2¹¹ bayt → 11 bit offset, qolgan 32 − 11 = 21 bit — sahifa raqami."},
+   {"t":"Hit ratio ta’siri","task":"<p>ε = 0 (TLB vaqtini hisobga olmaymiz), m = 100 ns, bir darajali jadval. h 0.90 dan 0.99 ga oshdi.</p>","predict":{"q":"EAT qanchaga kamayadi?","o":["110 → 101 ns","200 → 110 ns","110 → 100 ns","O‘zgarmaydi"],"a":0},"result":"110 ns → 101 ns","why":"0.9·100 + 0.1·200 = 110; 0.99·100 + 0.01·200 = 101."},
+   {"t":"Kontekst almashinuvi va TLB","task":"<p>OT A jarayondan B jarayonga o‘tdi. TLB yozuvlarida jarayon identifikatori (ASID/PCID) yo‘q.</p>","predict":{"q":"TLB bilan nima qilish kerak?","o":["Butunlay tozalash (flush)","Hech narsa — yozuvlar umumiy","Faqat oxirgi yozuvni o‘chirish","Hajmini ikki barobar oshirish"],"a":0},"result":"TLB tozalanadi (flush)","why":"A ning VPN 5 → kadr 9 tarjimasi B uchun noto‘g‘ri. ASID/PCID bo‘lsa, yozuvlar jarayon bilan belgilanadi va tozalash shart emas.","more":"Shu sababli kontekst almashinuvi keyingi bir necha mikrosekundda TLB miss larni ko‘paytiradi (3-ma’ruza)."},
+   {"t":"Jadval hajmi","task":"<p>32 bitli manzil, 4 KB sahifa, PTE — 4 bayt. Bir darajali jadval.</p>","predict":{"q":"Har bir jarayon uchun jadval qancha joy oladi?","o":["4 MB","4 KB","1 MB","16 MB"],"a":0},"result":"4 MB","why":"2²⁰ yozuv × 4 bayt = 4 MB. 100 ta jarayon — 400 MB faqat jadvallarga! Shuning uchun ko‘p darajali jadvallar ishlatiladi: ishlatilmagan qismlar uchun jadval yaratilmaydi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">Oson → qiyin tartibida 7 ta topshiriq. <code>input()</code> ni taklif matnisiz yozing. Hex manzillar <code>0x…</code> ko‘rinishida kiritiladi: <code>int(s, 16)</code> ularni o‘qiydi.</p>
+
+  <div class="w-py" data-title="1. Manzilni bo‘lish" data-desc="Sahifa o‘lchami (2 ning darajasi) va virtual manzil (o‘nlik son) kiritiladi. Uch qator chiqaring: «Offset bitlari: k», «VPN: v», «Offset: o»." data-stdin="4096\n20000">
+  <script type="text/plain" class="kod">
+sahifa = int(input())
+va = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"4096\n20000","out":"Offset bitlari: 12\nVPN: 4\nOffset: 3616"},{"in":"1024\n5000","out":"Offset bitlari: 10\nVPN: 4\nOffset: 904"},{"in":"256\n255","out":"Offset bitlari: 8\nVPN: 0\nOffset: 255","nom":"birinchi sahifa oxiri"},{"in":"65536\n1000000","out":"Offset bitlari: 16\nVPN: 15\nOffset: 16960","nom":"64 KB sahifa"}]</script>
+  <script type="text/plain" class="yechim">
+sahifa = int(input())
+va = int(input())
+k = sahifa.bit_length() - 1
+print("Offset bitlari:", k)
+print("VPN:", va >> k)
+print("Offset:", va & (sahifa - 1))
+  </script></div>
+
+  <div class="w-py" data-title="2. Sahifa jadvali bo‘yicha tarjima" data-desc="1-qator: sahifa o‘lchami. 2-qator: sahifa jadvali — har bir VPN uchun kadr raqami yoki «-» (valid = 0). 3-qator: m, keyin m ta hex manzil. Har biri uchun: «0xVA -> 0xPA», «0xVA -> PAGE FAULT» yoki VPN jadvaldan tashqarida bo‘lsa «0xVA -> SEGFAULT». Hex — katta harflar, kamida 4 raqam: f&quot;0x{x:04X}&quot;." data-stdin="4096\n2 7 - 5\n3\n0x1A3F\n0x2010\n0x3FFF">
+  <script type="text/plain" class="kod">
+sahifa = int(input())
+jadval = input().split()
+m = int(input())
+for _ in range(m):
+    va = int(input(), 16)
+    # davom ettiring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"4096\n2 7 - 5\n3\n0x1A3F\n0x2010\n0x3FFF","out":"0x1A3F -> 0x7A3F\n0x2010 -> PAGE FAULT\n0x3FFF -> 0x5FFF"},{"in":"4096\n2 7 - 5\n2\n0x0000\n0x4000","out":"0x0000 -> 0x2000\n0x4000 -> SEGFAULT","nom":"jadvaldan tashqari"},{"in":"1024\n3 - 0 12 1\n4\n0x0405\n0x0C00\n0x13FF\n0x0805","out":"0x0405 -> PAGE FAULT\n0x0C00 -> 0x3000\n0x13FF -> 0x07FF\n0x0805 -> 0x0005","nom":"1 KB sahifa"}]</script>
+  <script type="text/plain" class="yechim">
+sahifa = int(input())
+jadval = input().split()
+m = int(input())
+k = sahifa.bit_length() - 1
+for _ in range(m):
+    va = int(input(), 16)
+    vpn, off = va >> k, va & (sahifa - 1)
+    if vpn >= len(jadval):
+        print(f"0x{va:04X} -> SEGFAULT")
+    elif jadval[vpn] == "-":
+        print(f"0x{va:04X} -> PAGE FAULT")
+    else:
+        pa = (int(jadval[vpn]) << k) | off
+        print(f"0x{va:04X} -> 0x{pa:04X}")
+  </script></div>
+
+  <div class="w-py" data-title="3. Ko‘p darajali jadval indekslari" data-desc="1-qator: bit kengliklari (yuqoridan pastga, oxirgisi — offset), masalan «10 10 12». 2-qator: hex manzil. Agar manzil jami bit kengligiga sig‘masa — «XATO: manzil juda katta». Aks holda har bir daraja uchun «N-daraja: indeks» (o‘nlik) va oxirida «Offset: 0x…» (offset bitlariga mos hex raqamlar soni bilan, katta harflarda)." data-stdin="10 10 12\n0x00403004">
+  <script type="text/plain" class="kod">
+kengliklar = list(map(int, input().split()))
+va = int(input(), 16)
+  </script>
+  <script type="application/json" class="testlar">[{"in":"10 10 12\n0x00403004","out":"1-daraja: 1\n2-daraja: 3\nOffset: 0x004","nom":"32-bit x86"},{"in":"9 9 9 9 12\n0x7F3A12345678","out":"1-daraja: 254\n2-daraja: 232\n3-daraja: 145\n4-daraja: 325\nOffset: 0x678","nom":"x86-64"},{"in":"4 4 8\n0xABCD","out":"1-daraja: 10\n2-daraja: 11\nOffset: 0xCD","nom":"16 bitli o‘yinchoq"},{"in":"4 4 8\n0x1ABCD","out":"XATO: manzil juda katta"}]</script>
+  <script type="text/plain" class="yechim">
+kengliklar = list(map(int, input().split()))
+va = int(input(), 16)
+jami = sum(kengliklar)
+if va >= 1 << jami:
+    print("XATO: manzil juda katta")
+else:
+    s = jami
+    for d, k in enumerate(kengliklar[:-1], 1):
+        s -= k
+        print(f"{d}-daraja: {(va >> s) & ((1 << k) - 1)}")
+    ob = kengliklar[-1]
+    print(f"Offset: 0x{va & ((1 << ob) - 1):0{(ob + 3) // 4}X}")
+  </script></div>
+
+  <div class="w-py" data-title="4. EAT kalkulyatori" data-desc="Bir qatorda: hit ratio h (kasr), TLB vaqti ε, xotira vaqti m (ns) va jadval darajalari soni k. EAT = h·(ε + m) + (1 − h)·(ε + (k+1)·m). Chiqaring: «EAT = X ns» (2 kasr xonasi) va «Sekinlashuv: Y%» — m ga nisbatan (1 kasr xonasi)." data-stdin="0.8 20 100 1">
+  <script type="text/plain" class="kod">
+h, eps, m, k = input().split()
+h, eps, m, k = float(h), float(eps), float(m), int(k)
+  </script>
+  <script type="application/json" class="testlar">[{"in":"0.8 20 100 1","out":"EAT = 140.00 ns\nSekinlashuv: 40.0%"},{"in":"0.98 20 100 1","out":"EAT = 122.00 ns\nSekinlashuv: 22.0%"},{"in":"0.99 1 100 4","out":"EAT = 105.00 ns\nSekinlashuv: 5.0%","nom":"4 darajali"},{"in":"0 10 80 2","out":"EAT = 250.00 ns\nSekinlashuv: 212.5%","nom":"TLB yo‘qdek"}]</script>
+  <script type="text/plain" class="yechim">
+h, eps, m, k = input().split()
+h, eps, m, k = float(h), float(eps), float(m), int(k)
+eat = h * (eps + m) + (1 - h) * (eps + (k + 1) * m)
+print(f"EAT = {eat:.2f} ns")
+print(f"Sekinlashuv: {(eat / m - 1) * 100:.1f}%")
+  </script></div>
+
+  <div class="w-py" data-title="5. TLB simulyatori (LRU)" data-desc="1-qator: TLB hajmi. 2-qator: VPN lar ketma-ketligi (probel bilan). Har murojaat uchun H (hit) yoki M (miss) belgisini bitta qatorga yonma-yon chiqaring, keyin «Hit: x / n» va «Hit ratio: y%» (2 kasr xonasi). LRU: eng uzoq vaqt ishlatilmagan yozuv chiqariladi." data-stdin="3\n1 2 3 1 4 1 2 5 1">
+  <script type="text/plain" class="kod">
+hajm = int(input())
+vpnlar = input().split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 1 4 1 2 5 1","out":"MMMHMHMMH\nHit: 3 / 9\nHit ratio: 33.33%"},{"in":"2\n7 7 7 8 7 8 9 9","out":"MHHMHHMH\nHit: 5 / 8\nHit ratio: 62.50%","nom":"lokallik"},{"in":"4\n1 2 3 4 5 1 2 3 4 5","out":"MMMMMMMMMM\nHit: 0 / 10\nHit ratio: 0.00%","nom":"thrashing"}]</script>
+  <script type="text/plain" class="yechim">
+from collections import OrderedDict
+hajm = int(input())
+vpnlar = input().split()
+tlb = OrderedDict()
+natija = ""
+for v in vpnlar:
+    if v in tlb:
+        natija += "H"
+        tlb.move_to_end(v)
+    else:
+        natija += "M"
+        if len(tlb) >= hajm:
+            tlb.popitem(last=False)
+        tlb[v] = True
+h = natija.count("H")
+print(natija)
+print(f"Hit: {h} / {len(vpnlar)}")
+print(f"Hit ratio: {100 * h / len(vpnlar):.2f}%")
+  </script></div>
+
+  <div class="w-py" data-title="6. FIFO va LRU taqqoslash" data-desc="Kirish 5-topshiriqdagidek. Ikkala siyosat bo‘yicha hit sonini toping: «FIFO: a hit», «LRU: b hit» va xulosa: «LRU yaxshiroq», «FIFO yaxshiroq» yoki «Teng». FIFO da hit bo‘lganda navbat o‘zgarmaydi." data-stdin="3\n1 2 3 1 4 1 2 5 1">
+  <script type="text/plain" class="kod">
+hajm = int(input())
+vpnlar = input().split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 1 4 1 2 5 1","out":"FIFO: 2 hit\nLRU: 3 hit\nLRU yaxshiroq"},{"in":"2\n1 2 1 3 1 2","out":"FIFO: 1 hit\nLRU: 2 hit\nLRU yaxshiroq","nom":"tez-tez ishlatiladigan sahifa"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 3 hit\nLRU: 2 hit\nFIFO yaxshiroq","nom":"Belady ketma-ketligi"},{"in":"2\n5 6 5 6","out":"FIFO: 2 hit\nLRU: 2 hit\nTeng"}]</script>
+  <script type="text/plain" class="yechim">
+from collections import OrderedDict, deque
+hajm = int(input())
+vpnlar = input().split()
+
+def fifo(seq):
+    q, s, h = deque(), set(), 0
+    for v in seq:
+        if v in s:
+            h += 1
+        else:
+            if len(q) >= hajm:
+                s.discard(q.popleft())
+            q.append(v)
+            s.add(v)
+    return h
+
+def lru(seq):
+    t, h = OrderedDict(), 0
+    for v in seq:
+        if v in t:
+            h += 1
+            t.move_to_end(v)
+        else:
+            if len(t) >= hajm:
+                t.popitem(last=False)
+            t[v] = True
+    return h
+
+a, b = fifo(vpnlar), lru(vpnlar)
+print(f"FIFO: {a} hit")
+print(f"LRU: {b} hit")
+print("LRU yaxshiroq" if b > a else ("FIFO yaxshiroq" if a > b else "Teng"))
+  </script></div>
+
+  <div class="w-py" data-title="7. Sahifa jadvali hajmi va darajalar soni" data-desc="Bir qatorda: virtual manzil bitlari, sahifa o‘lchami (bayt), PTE o‘lchami (bayt). Chiqaring: «Yozuvlar: N» (bir darajali jadvaldagi), «Bir darajali jadval: X KB», «Bir sahifaga sig‘adigan PTE: P» va «Kerakli darajalar: D» — har bir daraja jadvali bitta sahifaga sig‘ishi uchun (D = VPN bitlari / log₂P, yuqoriga yaxlitlangan)." data-stdin="32 4096 4">
+  <script type="text/plain" class="kod">
+va_bit, sahifa, pte = map(int, input().split())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"32 4096 4","out":"Yozuvlar: 1048576\nBir darajali jadval: 4096 KB\nBir sahifaga sig‘adigan PTE: 1024\nKerakli darajalar: 2","nom":"32-bit x86"},{"in":"48 4096 8","out":"Yozuvlar: 68719476736\nBir darajali jadval: 536870912 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 4","nom":"x86-64"},{"in":"57 4096 8","out":"Yozuvlar: 35184372088832\nBir darajali jadval: 274877906944 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 5","nom":"5 darajali (LA57)"},{"in":"39 4096 8","out":"Yozuvlar: 134217728\nBir darajali jadval: 1048576 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 3","nom":"RISC-V Sv39"}]</script>
+  <script type="text/plain" class="yechim">
+va_bit, sahifa, pte = map(int, input().split())
+k = sahifa.bit_length() - 1
+vpn_bit = va_bit - k
+yozuv = 2 ** vpn_bit
+print("Yozuvlar:", yozuv)
+print("Bir darajali jadval:", yozuv * pte // 1024, "KB")
+p = sahifa // pte
+print("Bir sahifaga sig‘adigan PTE:", p)
+b = p.bit_length() - 1
+print("Kerakli darajalar:", (vpn_bit + b - 1) // b)
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td><code>k = sahifa.bit_length()</code></td><td>4096 uchun 13 chiqadi — bitta bitga adashish</td><td><code>sahifa.bit_length() - 1</code> yoki <code>math.log2</code></td></tr>
+    <tr><td><code>offset = va &amp; sahifa</code></td><td>Faqat bitta bit ajraladi</td><td><code>va &amp; (sahifa - 1)</code> — niqob (mask)</td></tr>
+    <tr><td><code>kadr &lt;&lt; k + off</code></td><td>Python’da <code>+</code> ustuvorligi <code>&lt;&lt;</code> dan yuqori: <code>kadr &lt;&lt; (k + off)</code></td><td><code>(kadr &lt;&lt; k) | off</code></td></tr>
+    <tr><td>TLB miss ni page fault deb hisoblash</td><td>EAT va statistika noto‘g‘ri</td><td>Miss — page walk; fault — faqat valid = 0 bo‘lganda</td></tr>
+    <tr><td>Kadr almashtirilganda TLB yozuvini bekor qilmaslik</td><td>Eski tarjima boshqa sahifaga «ishora qiladi» — ma’lumot buziladi</td><td>Kadr chiqarilganda uning TLB yozuvini ham o‘chiring (TLB shootdown)</td></tr>
+    <tr><td>EAT da miss uchun faqat bitta qo‘shimcha murojaat olish</td><td>Ko‘p darajali jadvalda vaqt kam baholanadi</td><td>k darajada miss = ε + (k + 1)·m</td></tr>
+  </tbody></table></div>
+  <div class="w-py" data-bug data-title="Bug hunt: buzuq MMU" data-desc="Sahifa o‘lchami va hex manzil kiritiladi; sahifa jadvali [5, 2, 7, 0]. Dastur fizik manzilni «0x…» (4 xonali hex) ko‘rinishida chiqarishi kerak. Yuqoridagi jadvaldagi uchta xatodan aynan uchtasi shu kodda bor." data-stdin="4096\n0x1A3F">
+  <script type="text/plain" class="kod">
+sahifa = int(input())
+va = int(input(), 16)
+jadval = [5, 2, 7, 0]
+k = sahifa.bit_length()
+vpn = va >> k
+off = va & sahifa
+pa = jadval[vpn] << k + off
+print(f"0x{pa:04X}")
+  </script>
+  <script type="application/json" class="testlar">[{"in":"4096\n0x1A3F","out":"0x2A3F"},{"in":"1024\n0x0C05","out":"0x0005"},{"in":"4096\n0x3FFF","out":"0x0FFF"},{"in":"2048\n0x0FFF","out":"0x17FF"}]</script>
+  <script type="text/plain" class="yechim">
+sahifa = int(input())
+va = int(input(), 16)
+jadval = [5, 2, 7, 0]
+k = sahifa.bit_length() - 1
+vpn = va >> k
+off = va & (sahifa - 1)
+pa = (jadval[vpn] << k) | off
+print(f"0x{pa:04X}")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: to‘liq MMU simulyatori</h3>
+    <p>1-qator: <code>sahifa_o‘lchami tlb_hajmi kadrlar_soni</code>. 2-qator: n, keyin n ta murojaat: <code>R 0x1A3F</code> yoki <code>W 0x2010</code>. Boshida sahifa jadvali bo‘sh (talab bo‘yicha sahifalash). Qoidalar:</p>
+    <ul>
+      <li>TLB — LRU. Hit → <code>HIT</code>.</li>
+      <li>TLB da yo‘q, lekin PTE valid → <code>MISS</code>, tarjima TLB ga qo‘shiladi.</li>
+      <li>PTE valid emas → <code>FAULT</code>: eng kichik raqamli bo‘sh kadr olinadi; bo‘sh kadr bo‘lmasa, <b>eng avval yuklangan</b> sahifa (FIFO) chiqariladi — uning PTE si bekor qilinadi, TLB yozuvi o‘chiriladi, agar u «iflos» (dirty, unga yozilgan) bo‘lsa — diskka yozish hisoblagichi +1. Yangi sahifa yuklanadi va TLB ga qo‘shiladi.</li>
+      <li><code>W</code> murojaatidan keyin sahifa dirty bo‘ladi.</li>
+    </ul>
+    <p>Har murojaat uchun: <code>R 0x1A3F -&gt; FAULT 0x0A3F</code> (amal, VA, holat, PA — hex katta harflarda, 4 xonali). Oxirida: <code>TLB hit: h/n (xx.x%)</code>, <code>Page fault: f</code>, <code>Diskka yozish: d</code>. <span class="xp">+60 XP</span></p>
+    <div class="w-py" data-title="MMU simulyatori" data-rows="18" data-stdin="4096 2 2\n6\nR 0x1A3F\nW 0x1A40\nR 0x2000\nR 0x3004\nR 0x1000\nR 0x2FFF">
+    <script type="text/plain" class="kod">
+from collections import OrderedDict, deque
+
+sahifa, tlb_hajmi, kadrlar = map(int, input().split())
+n = int(input())
+# jadval, tlb, bo‘sh kadrlar, FIFO navbati, dirty to‘plami ...
+for _ in range(n):
+    amal, s = input().split()
+    va = int(s, 16)
+    # davom ettiring
+    </script>
+    <script type="application/json" class="testlar">[{"in":"4096 2 2\n6\nR 0x1A3F\nW 0x1A40\nR 0x2000\nR 0x3004\nR 0x1000\nR 0x2FFF","out":"R 0x1A3F -> FAULT 0x0A3F\nW 0x1A40 -> HIT 0x0A40\nR 0x2000 -> FAULT 0x1000\nR 0x3004 -> FAULT 0x0004\nR 0x1000 -> FAULT 0x1000\nR 0x2FFF -> FAULT 0x0FFF\nTLB hit: 1/6 (16.7%)\nPage fault: 5\nDiskka yozish: 1","nom":"kadrlar yetishmaydi"},{"in":"4096 2 4\n7\nR 0x0010\nR 0x1010\nR 0x2010\nR 0x0014\nW 0x1018\nR 0x2FF0\nR 0x0018","out":"R 0x0010 -> FAULT 0x0010\nR 0x1010 -> FAULT 0x1010\nR 0x2010 -> FAULT 0x2010\nR 0x0014 -> MISS 0x0014\nW 0x1018 -> MISS 0x1018\nR 0x2FF0 -> MISS 0x2FF0\nR 0x0018 -> MISS 0x0018\nTLB hit: 0/7 (0.0%)\nPage fault: 3\nDiskka yozish: 0","nom":"TLB kichik, kadr yetarli"},{"in":"1024 4 3\n8\nW 0x0400\nR 0x0404\nW 0x0800\nR 0x0C00\nR 0x1000\nR 0x0405\nW 0x1004\nR 0x0806","out":"W 0x0400 -> FAULT 0x0000\nR 0x0404 -> HIT 0x0004\nW 0x0800 -> FAULT 0x0400\nR 0x0C00 -> FAULT 0x0800\nR 0x1000 -> FAULT 0x0000\nR 0x0405 -> FAULT 0x0405\nW 0x1004 -> HIT 0x0004\nR 0x0806 -> FAULT 0x0806\nTLB hit: 2/8 (25.0%)\nPage fault: 6\nDiskka yozish: 2","nom":"dirty sahifalar chiqariladi"}]</script>
+    <script type="text/plain" class="yechim">
+from collections import OrderedDict, deque
+
+sahifa, tlb_hajmi, kadrlar = map(int, input().split())
+n = int(input())
+k = sahifa.bit_length() - 1
+jadval = {}
+tlb = OrderedDict()
+bosh = list(range(kadrlar))
+navbat = deque()
+iflos = set()
+hit = fault = yozish = 0
+
+def tlb_qosh(vpn, kadr):
+    if len(tlb) >= tlb_hajmi:
+        tlb.popitem(last=False)
+    tlb[vpn] = kadr
+
+for _ in range(n):
+    amal, s = input().split()
+    va = int(s, 16)
+    vpn, off = va >> k, va & (sahifa - 1)
+    if vpn in tlb:
+        holat = "HIT"
+        hit += 1
+        tlb.move_to_end(vpn)
+    elif vpn in jadval:
+        holat = "MISS"
+        tlb_qosh(vpn, jadval[vpn])
+    else:
+        holat = "FAULT"
+        fault += 1
+        if bosh:
+            kadr = bosh.pop(0)
+        else:
+            qurbon = navbat.popleft()
+            kadr = jadval.pop(qurbon)
+            tlb.pop(qurbon, None)
+            if qurbon in iflos:
+                yozish += 1
+                iflos.discard(qurbon)
+        jadval[vpn] = kadr
+        navbat.append(vpn)
+        tlb_qosh(vpn, kadr)
+    if amal == "W":
+        iflos.add(vpn)
+    pa = (jadval[vpn] << k) | off
+    print(f"{amal} 0x{va:04X} -> {holat} 0x{pa:04X}")
+
+print(f"TLB hit: {hit}/{n} ({100 * hit / n:.1f}%)")
+print("Page fault:", fault)
+print("Diskka yozish:", yozish)
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"Sahifa 4 KB, VA = 0x5ABC, PTE[5] = kadr 2. Fizik manzil?","o":["0x2ABC","0x5ABC","0x2000","0x0ABC"],"a":0,"e":"VPN 5 → kadr 2, offset 0xABC o‘zgarmaydi."},
+   {"q":"h = 0.9, ε = 10 ns, m = 100 ns, bir darajali jadval. EAT?","o":["120 ns","110 ns","200 ns","101 ns"],"a":0,"e":"0.9·110 + 0.1·210 = 99 + 21 = 120 ns."},
+   {"q":"TLB miss bo‘ldi, PTE da valid = 1. Nima sodir bo‘ladi?","o":["Page walk bilan kadr topiladi va TLB yangilanadi","Page fault uzilishi","Jarayon to‘xtatiladi","Sahifa diskdan yuklanadi"],"a":0,"e":"Sahifa xotirada — faqat tarjima keshda yo‘q edi."},
+   {"q":"Nima uchun ko‘p darajali sahifa jadvallari ishlatiladi?","o":["Ishlatilmagan manzil maydoni uchun jadval yaratmasdan xotirani tejash","TLB miss ni tezlashtirish","Offset bitlarini kamaytirish","Page fault larni yo‘qotish"],"a":0,"e":"Siyrak manzil maydonida faqat kerakli jadvallar mavjud bo‘ladi."},
+   {"q":"Kontekst almashinuvida TLB ni tozalamaslik uchun qaysi mexanizm ishlatiladi?","o":["ASID / PCID — jarayon identifikatori bilan belgilangan yozuvlar","Dirty bit","Huge pages","Swap"],"a":0,"e":"Har yozuv qaysi manzil maydoniga tegishli ekani belgilanadi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>MMU qanday vazifalarni bajaradi?</summary><p>Har bir virtual manzilni fizik manzilga tarjima qiladi (TLB va sahifa jadvali orqali), kirish huquqlarini (R/W, foydalanuvchi/yadro) tekshiradi, valid = 0 yoki huquq buzilganda uzilish (page fault) hosil qiladi, accessed/dirty bitlarini yangilaydi.</p></details>
+    <details class="qa"><summary>Virtual manzil qanday qismlarga bo‘linadi? Bit kengliklari qanday aniqlanadi?</summary><p>VPN va offset. Offset bitlari = log₂(sahifa o‘lchami), VPN bitlari = manzil bitlari − offset bitlari. Ko‘p darajali jadvalda VPN o‘z navbatida darajalar indekslariga bo‘linadi.</p></details>
+    <details class="qa"><summary>PTE da qanday bitlar bo‘ladi va ular nima uchun kerak?</summary><p>Valid (sahifa xotirada), R/W (yozish ruxsati), U/S (foydalanuvchi kira oladimi), Accessed (almashtirish algoritmlari uchun), Dirty (chiqarishda diskka yozish kerakmi), NX (bajarish taqiqi) va kadr raqami.</p></details>
+    <details class="qa"><summary>TLB nima va u nima uchun samarali ishlaydi?</summary><p>Oxirgi tarjimalarning kichik, tez keshi. Dasturlar vaqt va fazo bo‘yicha lokallikka ega: bir sahifaga ketma-ket ko‘p murojaat qilinadi, shuning uchun kichik TLB ham yuqori hit ratio beradi.</p></details>
+    <details class="qa"><summary>TLB miss va page fault farqini tushuntiring.</summary><p>Miss — tarjima keshda yo‘q, lekin sahifa xotirada: apparat (yoki OT) jadvalni aylanib chiqadi, nanosekundlar. Fault — sahifa xotirada yo‘q yoki huquq buzilgan: OT ishlovchisi chaqiriladi, diskdan yuklash millisekundlar olishi mumkin.</p></details>
+    <details class="qa"><summary>EAT formulasini yozing va 4 darajali jadval uchun misol keltiring.</summary><p>EAT = h·(ε + m) + (1 − h)·(ε + (k+1)·m). ε = 20, m = 100, k = 4, h = 0.98: 0.98·120 + 0.02·520 = 117.6 + 10.4 = 128 ns.</p></details>
+    <details class="qa"><summary>LRU va FIFO almashtirish siyosatlari qanday farq qiladi?</summary><p>FIFO eng avval kiritilgan yozuvni chiqaradi (ishlatilish chastotasiga qaramaydi), LRU eng uzoq vaqt ishlatilmaganini. LRU odatda lokallikni yaxshiroq hisobga oladi, lekin amalga oshirish qimmatroq; apparatda ko‘pincha taxminiy variantlar ishlatiladi.</p></details>
+    <details class="qa"><summary>TLB thrashing nima va uni qanday kamaytirish mumkin?</summary><p>Ishchi sahifalar soni TLB hajmidan katta bo‘lib, yozuvlar doimiy almashinadi. Yechimlar: ma’lumotlarni lokallikka mos aylanish, katta sahifalar (huge pages), algoritmni bloklarga bo‘lish (tiling).</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Virtual xotira»</b> (6 soat). Variantingiz bo‘yicha Python’da simulyator yozing (yoki Boss kodini kengaytiring), kamida 3 ta trassa bilan tajriba o‘tkazing va natijalarni jadval va grafik ko‘rinishida tahlil qiling.</p>
+  <ol class="num-list">
+    <li>Simulyator kodi va uning tavsifi (qanday model, qanday soddalashtirishlar).</li>
+    <li>Tajriba: kamida 3 ta trassa (lokal, tasodifiy, siklik) va parametrlarning 3 ta qiymati uchun natijalar jadvali.</li>
+    <li>Xulosa: qaysi parametr unumdorlikka eng ko‘p ta’sir qildi va nima uchun.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["TLB hajmini 4, 16, 64 qilib o‘zgartirib, hit ratio va EAT bog‘liqligini grafik bilan ko‘rsating.",
+   "Sahifa o‘lchami 1 KB, 4 KB, 16 KB uchun matritsa ustunma-ustun aylanishida TLB hit ratio ni solishtiring.",
+   "LRU, FIFO va tasodifiy (random) TLB almashtirish siyosatlarini bir xil trassalarda taqqoslang.",
+   "Ikki darajali sahifa jadvali simulyatori: faqat ishlatilgan ichki jadvallar yaratilsin; jadvallar uchun sarflangan xotirani hisoblang.",
+   "ASID li va ASID siz TLB: ikki jarayon navbatma-navbat ishlaganda hit ratio farqini o‘lchang.",
+   "Sahifa almashtirish: FIFO, LRU va Clock (ikkinchi imkoniyat) algoritmlarini page fault soni bo‘yicha taqqoslang.",
+   "Belady anomaliyasi: FIFO da kadrlar ko‘payganda fault lar ham ko‘payadigan trassani toping va isbotlang.",
+   "Dirty bit ta’siri: yozish ulushi 0%, 30%, 70% bo‘lganda diskka yozishlar sonini o‘lchang.",
+   "Huge pages modeli: 4 KB va 2 MB sahifalar aralash bo‘lgan TLB ni modellashtiring; katta massivda foydani baholang.",
+   "Inverted page table: kadrlar bo‘yicha jadval va xesh-qidiruvni modellashtiring; oddiy jadval bilan xotira sarfini solishtiring.",
+   "Working set: Δ oynasi uchun jarayonning ishchi to‘plami hajmini trassa bo‘yicha hisoblang va grafigini chizing.",
+   "Linux’da tajriba: getconf PAGESIZE, /proc/self/maps va perf stat -e dTLB-load-misses bilan ikki aylanish usulini o‘lchang (VM da)."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Simulyator to‘g‘ri ishlaydi, model aniq tavsiflangan</td><td>2</td></tr>
+    <tr><td>Tajriba: kamida 3 trassa × 3 parametr qiymati, natijalar jadvali</td><td>1</td></tr>
+    <tr><td>Grafik va natijalar tahlili (hit ratio, EAT, fault lar)</td><td>1</td></tr>
+    <tr><td>Asoslangan xulosa, kod toza va izohlangan</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Manzil = VPN + offset</b>Offset bitlari = log₂(sahifa); tarjimada faqat VPN kadrga almashadi.</div>
+    <div><b>Bit amallari</b>VPN = va &gt;&gt; k, offset = va &amp; (sahifa − 1), PA = (kadr &lt;&lt; k) | offset.</div>
+    <div><b>TLB</b>Oxirgi tarjimalar keshi; lokallik tufayli kichik hajmda ham yuqori hit ratio.</div>
+    <div><b>Miss ≠ fault</b>Miss — page walk (ns), fault — OT ishlovchisi, ehtimol disk (ms).</div>
+    <div><b>EAT</b>h·(ε + m) + (1 − h)·(ε + (k+1)·m); hit ratio yuqori bo‘lsa, daraja soni kam seziladi.</div>
+    <div><b>Ko‘p darajali jadval</b>Xotirani tejaydi (32-bit: 10+10+12, x86-64: 9+9+9+9+12), lekin miss narxini oshiradi.</div>
+    <div><b>Siyosatlar</b>LRU odatda FIFO dan yaxshi; ishchi to‘plam TLB dan katta bo‘lsa — thrashing.</div>
+    <div><b>Amaliyot</b>Massivlarni xotiradagi tartibda aylaning; kerak bo‘lsa huge pages.</div>
+  </div>
+</section>

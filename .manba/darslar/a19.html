@@ -1,0 +1,890 @@
+<!--meta
+{
+  "lead": "13-ma’ruzada konteyner — «yengil virtual muhit» ekanini ko‘rdik. Bugun uni qo‘l bilan quramiz: obraz yuklaymiz, konteyner ishga tushiramiz, portni ochamiz, ichiga kirib qaraymiz, o‘z <b>Dockerfile</b>imizni yozamiz va <b>docker compose</b> bilan ikki xizmatni birga ko‘taramiz. Hammasini avval sahifadagi <b>Docker CLI trenajori</b>da, so‘ng haqiqiy kompyuterda bajarasiz.",
+  "goals": [
+    "obraz (image), konteyner, qatlam, registry, volume va port xaritasi tushunchalarini farqlay olasiz",
+    "docker run, ps, images, logs, exec, stop, rm, rmi buyruqlari bilan konteyner hayot siklini boshqara olasiz",
+    "-p, -d, --name, -e, -v parametrlari bilan xizmatni tashqariga ochib, ma’lumotini saqlab qola olasiz",
+    "Python ilovasi uchun to‘g‘ri tartibdagi Dockerfile yozib, qatlamlar keshidan unumli foydalana olasiz",
+    "compose.yaml yordamida veb-server va ma’lumotlar bazasini bitta buyruq bilan ko‘tara olasiz",
+    "konteyner namespaces va cgroups ustiga qurilganini amaliy misollarda tushuntira olasiz",
+    "Python’da Dockerfile linteri va port/obraz tahlilchilarini yoza olasiz"
+  ],
+  "z": "Menda ishlaydi — hammada ishlaydi",
+  "pyto": "Konteyner — bu kichik virtual mashina emas, balki <b>xost yadrosida ishlayotgan oddiy jarayon</b>, faqat unga alohida «ko‘zoynak» (namespaces) va «oziq-ovqat limiti» (cgroups) taqib qo‘yilgan. Shu fikrni eslab qolsangiz, Docker’dagi ko‘p savollarga o‘zingiz javob topasiz."
+}
+-->
+<div class="hook"><b class="q">«Mening noutbukimda ishlayapti-ku!» — bu gap nega dasturchilar orasida mem bo‘lib ketgan?</b><p>Sardor Telegram uchun dars jadvali botini yozdi: uning noutbukida Python 3.12, kerakli kutubxonalar, to‘g‘ri sozlamalar bor — bot zo‘r ishlaydi. Kafedra serverida esa Python 3.8, kutubxona versiyalari boshqa, bot birinchi soniyadayoq yiqiladi. Docker bu muammoni shunday hal qiladi: ilova o‘zining <b>butun muhiti</b> — Python, kutubxonalar, sozlamalar — bilan bitta «quti»ga (obrazga) joylanadi va bu quti noutbukda ham, serverda ham, bulutda ham bir xil ishlaydi. Bugun shu qutini o‘zingiz yasaysiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="9 ta atama"><script type="application/json">
+  [
+   {"t":"Obraz (image)","d":"Faqat o‘qiladigan «shablon»: fayl tizimi qatlamlari + ishga tushirish sozlamalari. Masalan, <code>nginx:1.27</code>, <code>python:3.12-slim</code>. Obrazdan istalgancha konteyner yaratish mumkin."},
+   {"t":"Konteyner (container)","d":"Obrazning ishlayotgan nusxasi: obraz qatlamlari ustiga yoziladigan yupqa qatlam qo‘shilgan, alohida namespaces va cgroups bilan cheklangan xost jarayoni."},
+   {"t":"Dockerfile","d":"Obraz qanday yig‘ilishini bosqichma-bosqich yozadigan matnli fayl: <code>FROM</code>, <code>WORKDIR</code>, <code>COPY</code>, <code>RUN</code>, <code>CMD</code> va boshqalar."},
+   {"t":"Qatlam (layer)","d":"Dockerfile’dagi har bir fayl tizimini o‘zgartiruvchi ko‘rsatma (RUN, COPY, ADD) yangi qatlam hosil qiladi. Qatlamlar keshlanadi va obrazlar o‘rtasida bo‘lishiladi."},
+   {"t":"Registry (reestr)","d":"Obrazlar saqlanadigan ombor: Docker Hub (<code>docker.io</code>), GitHub Container Registry (<code>ghcr.io</code>) yoki tashkilotning o‘z registry’si. <code>docker pull</code> / <code>docker push</code>."},
+   {"t":"Port xaritasi (port mapping)","d":"<code>-p 8080:80</code> — xostning 8080-portiga kelgan so‘rov konteynerning 80-portiga uzatiladi. Chap — xost, o‘ng — konteyner."},
+   {"t":"Volume (hajm)","d":"Konteyner o‘chirilsa ham saqlanib qoladigan ma’lumot ombori: <code>-v pgdata:/var/lib/postgresql/data</code>. Ma’lumotlar bazasi uchun majburiy."},
+   {"t":"Docker Compose","d":"Bir nechta konteynerni (veb, baza, kesh) <code>compose.yaml</code> faylida tasvirlab, <code>docker compose up -d</code> bilan birga ko‘tarish vositasi."},
+   {"t":"Namespaces va cgroups","d":"Linux yadrosi mexanizmlari: namespaces — jarayon nimani «ko‘radi» (PID, tarmoq, fayl tizimi, hostname), cgroups — qancha resurs (CPU, xotira) ishlata oladi."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ish tartibi" data-sub="Laboratoriya">
+  <h2>Laboratoriya ishi haqida</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Ish maqsadi</h4><p style="margin:0">Docker yordamida izolyatsiyalangan virtual muhit yaratish: obrazlarni yuklash va yig‘ish, konteynerlarni ishga tushirish, to‘xtatish va o‘chirish, portlarni xostga chiqarish, ma’lumotni volume’da saqlash hamda ko‘p konteynerli ilovani Docker Compose bilan boshqarish ko‘nikmasini hosil qilish; konteynerning OT darajasidagi asoslarini (namespaces, cgroups) amalda kuzatish.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">Kompyuter (8 GB RAM tavsiya etiladi), internet. <b>Windows 10/11:</b> Docker Desktop (WSL 2 bilan). <b>Linux:</b> 4-laboratoriyadagi Ubuntu virtual mashinasi, <code>docker.io</code> yoki Docker Engine paketi. Docker o‘rnatib bo‘lmasa — shu sahifadagi trenajor va brauzerdagi <b>Play with Docker</b> xizmati. Ixtiyoriy: VS Code, Python 3.</p></div>
+  </div>
+  <h3>Bajarish tartibi</h3>
+  <ol class="num-list">
+    <li>Nazariy eslatmani o‘qing: VM va konteyner farqi, obraz qatlamlari, konteyner hayot sikli (10 daqiqa).</li>
+    <li>Docker CLI trenajorida 12 ta missiyani bajaring (30 daqiqa).</li>
+    <li>Haqiqiy kompyuterda 1–4 namunaviy topshiriqni takrorlang: hello-world, nginx + port, o‘z Dockerfile’ingiz, compose (30 daqiqa).</li>
+    <li>Sinov ishlarida natijani oldindan ayting, keyin tekshiring.</li>
+    <li>Python’dagi 7 ta mustaqil topshiriq va Boss level — Dockerfile linterini bajaring.</li>
+    <li>Hisobotni tayyorlab, Discord’dagi dars postiga yuboring.</li>
+  </ol>
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Titul: F.I.Sh., guruh, laboratoriya ishi nomi va sanasi; <code>docker version</code> natijasi (ekran rasmi)</li>
+    <li data-pts="1">nginx konteyneri: <code>docker ps</code> natijasi va brauzerda <code>localhost:8080</code> sahifasi (ekran rasmi)</li>
+    <li data-pts="1">O‘z Dockerfile’ingiz matni, <code>docker build</code> chiqishi (ikkinchi yig‘ishda CACHED qatorlar ko‘rinsin)</li>
+    <li data-pts="1"><code>compose.yaml</code> matni va <code>docker compose ps</code> natijasi; volume’dagi ma’lumot konteyner qayta yaratilgandan keyin saqlanganini isbotlovchi rasm</li>
+    <li data-pts="1">Xulosa: VM va konteyner farqi, namespaces/cgroups qayerda ko‘rindi (5–7 gap)</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <p>Virtual mashina (VirtualBox, Hyper-V) <b>butun kompyuterni</b> — protsessor, disk, tarmoq kartasini — taqlid qiladi va uning ichida alohida OT yadrosi ishlaydi. Konteyner esa xostning <b>o‘sha yadrosidan</b> foydalanadi: Docker yadroga «bu jarayon uchun alohida PID ro‘yxati, alohida tarmoq, alohida fayl tizimi ko‘rinsin, xotirasi 512 MB dan oshmasin» deb aytadi, xolos. Shuning uchun konteyner soniyaning bir qismida ishga tushadi va bir necha MB joy egallaydi.</p>
+  <div class="table-wrap"><div class="cap">19.1-jadval. Virtual mashina va konteyner</div>
+  <table><thead><tr><th>Mezon</th><th>Virtual mashina</th><th>Konteyner</th></tr></thead><tbody>
+    <tr><td>Yadro</td><td>har bir VM o‘z yadrosiga ega</td><td>xost yadrosi umumiy</td></tr>
+    <tr><td>Izolyatsiya</td><td>gipervizor, apparat darajasida — kuchli</td><td>namespaces + cgroups, jarayon darajasida — yengilroq</td></tr>
+    <tr><td>Ishga tushish</td><td>daqiqalar (OT yuklanadi)</td><td>soniyalar va undan tez (jarayon ishga tushadi)</td></tr>
+    <tr><td>Hajm</td><td>gigabaytlar</td><td>megabaytlardan yuzlab MB gacha</td></tr>
+    <tr><td>Boshqa OT ishga tushirish</td><td>mumkin (Linux ichida Windows)</td><td>yo‘q: Linux konteyneri Linux yadrosini talab qiladi</td></tr>
+    <tr><td>Tipik vazifa</td><td>to‘liq server, boshqa OT sinovi</td><td>mikroxizmatlar, CI/CD, bir xil ishlab chiqish muhiti</td></tr>
+  </tbody></table></div>
+  <div class="callout info"><span class="ct">Windows’da Docker qanday ishlaydi?</span><p>Linux konteynerlari Linux yadrosini talab qiladi. Docker Desktop Windows’da <b>WSL 2</b> orqali yengil Linux virtual mashinasini ko‘taradi va konteynerlar o‘sha yadroda ishlaydi. Ya’ni Windows’da «VM ichida konteyner» sxemasi ishlaydi — shuning uchun BIOS’da virtualizatsiya (Intel VT-x / AMD-V) yoqilgan bo‘lishi kerak.</p></div>
+  <figure class="fig">
+    <svg viewBox="0 0 760 250" role="img" aria-label="Obraz qatlamlari va konteyner yoziladigan qatlami">
+      <g font-family="Ubuntu Mono, monospace" font-size="13">
+        <text x="20" y="22" fill="#64748B">Obraz: botim:1.0 (faqat o‘qish)</text>
+        <rect x="20" y="190" width="330" height="34" rx="6" fill="rgba(96,165,250,.18)" stroke="#60A5FA"/><text x="32" y="212" fill="#2563EB">1  FROM python:3.12-slim  (Debian + Python)</text>
+        <rect x="20" y="152" width="330" height="34" rx="6" fill="rgba(96,165,250,.14)" stroke="#60A5FA"/><text x="32" y="174" fill="#2563EB">2  WORKDIR /app</text>
+        <rect x="20" y="114" width="330" height="34" rx="6" fill="rgba(52,211,153,.16)" stroke="#34D399"/><text x="32" y="136" fill="#059669">3  COPY requirements.txt .</text>
+        <rect x="20" y="76" width="330" height="34" rx="6" fill="rgba(52,211,153,.16)" stroke="#34D399"/><text x="32" y="98" fill="#059669">4  RUN pip install -r requirements.txt</text>
+        <rect x="20" y="38" width="330" height="34" rx="6" fill="rgba(251,146,60,.18)" stroke="#FB923C"/><text x="32" y="60" fill="#EA580C">5  COPY . .   (kod — eng tez o‘zgaradi)</text>
+        <rect x="420" y="38" width="150" height="34" rx="6" fill="rgba(251,191,36,.25)" stroke="#F59E0B" stroke-dasharray="5 3"/><text x="432" y="60" fill="#B45309">yoziladigan qatlam</text>
+        <rect x="590" y="38" width="150" height="34" rx="6" fill="rgba(251,191,36,.25)" stroke="#F59E0B" stroke-dasharray="5 3"/><text x="602" y="60" fill="#B45309">yoziladigan qatlam</text>
+        <text x="432" y="100" fill="#475569">konteyner «bot1»</text><text x="602" y="100" fill="#475569">konteyner «bot2»</text>
+        <path d="M495 110 L495 150 L350 150 M665 110 L665 170 L350 170" stroke="#94A3B8" fill="none" stroke-width="1.5"/>
+        <text x="420" y="205" fill="#475569">Ikkala konteyner bir xil obraz</text><text x="420" y="223" fill="#475569">qatlamlarini bo‘lishadi (copy-on-write)</text>
+      </g>
+    </svg>
+    <figcaption><b>19.1-rasm.</b> Obraz — qatlamlar to‘plami; har bir konteyner ustiga faqat o‘zining yupqa yoziladigan qatlamini qo‘shadi</figcaption>
+  </figure>
+  <figure class="fig">
+    <svg viewBox="0 0 760 170" role="img" aria-label="Konteyner hayot sikli">
+      <defs><marker id="a19ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#EA580C"/></marker></defs>
+      <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
+        <rect x="10" y="60" width="110" height="44" rx="22" fill="rgba(96,165,250,.15)" stroke="#60A5FA"/><text x="65" y="87" fill="#2563EB">created</text>
+        <rect x="200" y="60" width="110" height="44" rx="22" fill="rgba(52,211,153,.18)" stroke="#34D399"/><text x="255" y="87" fill="#059669">running</text>
+        <rect x="200" y="125" width="110" height="38" rx="19" fill="rgba(167,139,250,.18)" stroke="#A78BFA"/><text x="255" y="149" fill="#7C3AED">paused</text>
+        <rect x="400" y="60" width="110" height="44" rx="22" fill="rgba(251,191,36,.2)" stroke="#F59E0B"/><text x="455" y="87" fill="#B45309">exited</text>
+        <rect x="610" y="60" width="130" height="44" rx="22" fill="rgba(248,113,113,.15)" stroke="#F87171"/><text x="675" y="87" fill="#DC2626">removed</text>
+        <path d="M120 82H196" stroke="#EA580C" stroke-width="2" marker-end="url(#a19ar)"/><text x="158" y="74" fill="#475569" font-size="11">start</text>
+        <path d="M310 76H396" stroke="#EA580C" stroke-width="2" marker-end="url(#a19ar)"/><text x="353" y="68" fill="#475569" font-size="11">stop / kill</text>
+        <path d="M400 92H314" stroke="#EA580C" stroke-width="2" marker-end="url(#a19ar)"/><text x="357" y="110" fill="#475569" font-size="11">start</text>
+        <path d="M510 82H606" stroke="#EA580C" stroke-width="2" marker-end="url(#a19ar)"/><text x="558" y="74" fill="#475569" font-size="11">rm</text>
+        <path d="M240 104V121" stroke="#7C3AED" stroke-width="2" marker-end="url(#a19ar)"/><path d="M270 125V108" stroke="#7C3AED" stroke-width="2" marker-end="url(#a19ar)"/>
+        <text x="180" y="148" fill="#475569" font-size="11">pause</text><text x="335" y="148" fill="#475569" font-size="11">unpause</text>
+        <text x="65" y="40" fill="#475569" font-size="11">docker create</text><text x="255" y="40" fill="#475569" font-size="11">docker run = create + start</text>
+      </g>
+    </svg>
+    <figcaption><b>19.2-rasm.</b> Konteyner hayot sikli: ishlayotgan konteynerni oddiy <code>rm</code> bilan o‘chirib bo‘lmaydi — avval <code>stop</code> yoki <code>rm -f</code></figcaption>
+  </figure>
+  <div class="w-tf" data-title="Isinish: 5 ta fikr"><script type="application/json">
+  [{"s":"Ubuntu xostida ishlayotgan Alpine konteyneri o‘zining alohida Linux yadrosini yuklaydi.","a":false,"e":"Konteynerda yadro yo‘q — u xost yadrosidan foydalanadi. Alpine faqat foydalanuvchi maydoni (fayllar, kutubxonalar) beradi."},
+   {"s":"<code>-p 8080:80</code> da 8080 — xost porti, 80 — konteyner porti.","a":true,"e":"Tartib: <code>-p XOST:KONTEYNER</code>. Brauzerda localhost:8080 ochasiz, so‘rov konteynerning 80-portiga boradi."},
+   {"s":"Konteyner o‘chirilsa, uning ichidagi volume’ga yozilgan ma’lumot ham avtomatik o‘chadi.","a":false,"e":"Nomli volume konteynerdan mustaqil yashaydi. U faqat <code>docker volume rm</code> bilan o‘chadi."},
+   {"s":"Bitta obrazdan bir vaqtda 10 ta konteyner ishga tushirish mumkin.","a":true,"e":"Obraz — shablon. Har bir konteyner o‘z yoziladigan qatlamini oladi, obraz qatlamlari bo‘lishiladi."},
+   {"s":"Konteyner ichida <code>ps</code> buyrug‘i xostdagi barcha jarayonlarni ko‘rsatadi.","a":false,"e":"PID namespace tufayli konteyner faqat o‘z jarayonlarini ko‘radi, uning bosh jarayoni esa PID 1 bo‘ladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Docker muhit" data-sub="19.1-mavzu">
+  <h2>Docker bilan virtual muhit yaratish</h2>
+  <p class="lead-p">Ishni to‘rt bosqichda bajaramiz: o‘rnatish va tekshirish → tayyor obrazdan xizmat ko‘tarish → o‘z obrazimizni yig‘ish → ko‘p konteynerli muhitni compose bilan boshqarish. Avval trenajorda «qo‘lni sindiramiz», so‘ng haqiqiy terminalda takrorlaymiz.</p>
+
+  <h3>Namunaviy topshiriq 1. Docker’ni o‘rnatish va tekshirish</h3>
+  <ol class="steps">
+    <li><div class="st-title">Windows: Docker Desktop</div><p>docker.com saytidan Docker Desktop’ni yuklab o‘rnating, o‘rnatishda <b>WSL 2</b> variantini qoldiring. Kompyuterni qayta yuklang. Agar «Virtualization must be enabled» xabari chiqsa — BIOS/UEFI’da Intel VT-x yoki AMD-V (SVM) ni yoqing (3- va 4-laboratoriyalarni eslang).</p></li>
+    <li><div class="st-title">Ubuntu: paket menejeri orqali</div><p>Eng oddiy yo‘l — Ubuntu omboridagi paket: <code>sudo apt update &amp;&amp; sudo apt install -y docker.io</code>. Keyin foydalanuvchini <code>docker</code> guruhiga qo‘shing, aks holda har safar <code>sudo</code> kerak bo‘ladi (18-laboratoriyadagi guruhlar mavzusi!).</p></li>
+    <li><div class="st-title">Tekshirish</div><p><code>docker version</code> klient (CLI) va server (Docker Engine, demon) versiyalarini ko‘rsatadi. Agar faqat Client chiqib, «Cannot connect to the Docker daemon» xatosi bo‘lsa — demon ishlamayapti: Docker Desktop’ni oching yoki <code>sudo systemctl start docker</code>.</p></li>
+    <li><div class="st-title">Birinchi konteyner</div><p><code>docker run hello-world</code> — obraz lokal bo‘lmasa, Docker Hub’dan yuklanadi, konteyner xabar chiqaradi va tugaydi.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — Ubuntu VM</span></div><pre>talaba@ubuntu:~$ sudo apt install -y docker.io
+talaba@ubuntu:~$ sudo usermod -aG docker $USER      # keyin chiqib, qayta kiring
+talaba@ubuntu:~$ docker version --format '{{.Server.Version}}'
+talaba@ubuntu:~$ docker run hello-world
+Unable to find image 'hello-world:latest' locally
+latest: Pulling from library/hello-world
+Status: Downloaded newer image for hello-world:latest
+
+Hello from Docker!
+This message shows that your installation appears to be working correctly.</pre></div>
+  <div class="callout warn"><span class="ct">Xavfsizlik eslatmasi</span><p><code>docker</code> guruhidagi foydalanuvchi amalda <b>root huquqiga</b> ega: u xostning istalgan katalogini konteynerga ulab, o‘zgartira oladi. Shuning uchun serverda bu guruhga faqat ishonchli administratorlarni qo‘shing.</p></div>
+
+  <h3>Namunaviy topshiriq 2. nginx: fon rejimi, nom, port</h3>
+  <p><b>Shart:</b> «Kafedra yangiliklari» sahifasini nginx veb-serverida ko‘taring va brauzerda <code>http://localhost:8080</code> orqali oching. So‘ng loglarni ko‘ring, konteyner ichiga kiring, to‘xtating va o‘chiring.</p>
+  <ol class="steps">
+    <li><div class="st-title">Ishga tushirish</div><p><code>docker run -d --name web -p 8080:80 nginx</code>: <code>-d</code> — fon rejimi (detached), <code>--name web</code> — o‘qiladigan nom, <code>-p 8080:80</code> — port xaritasi.</p></li>
+    <li><div class="st-title">Holatni ko‘rish</div><p><code>docker ps</code> — ishlayotganlar; <code>docker ps -a</code> — to‘xtaganlari bilan birga. PORTS ustunida <code>0.0.0.0:8080-&gt;80/tcp</code> ko‘rinadi.</p></li>
+    <li><div class="st-title">Loglar va ichki dunyo</div><p><code>docker logs web</code> — nginx kirish jurnali. <code>docker exec -it web bash</code> — konteyner ichida shell; u yerda <code>ps</code>, <code>hostname</code>, <code>ls /usr/share/nginx/html</code> bajaring va xost bilan solishtiring.</p></li>
+    <li><div class="st-title">Yakunlash</div><p><code>docker stop web</code> (SIGTERM, 10 soniyadan keyin SIGKILL), so‘ng <code>docker rm web</code>. Ikkalasini birdan: <code>docker rm -f web</code>.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — nginx</span></div><pre>$ docker run -d --name web -p 8080:80 nginx
+$ docker ps
+CONTAINER ID   IMAGE   STATUS         PORTS                  NAMES
+4f1c2a9b7e10   nginx   Up 8 seconds   0.0.0.0:8080-&gt;80/tcp   web
+$ curl -s localhost:8080 | grep title
+&lt;title&gt;Welcome to nginx!&lt;/title&gt;
+$ docker exec web hostname
+4f1c2a9b7e10            # hostname = konteyner ID — UTS namespace
+$ docker rm -f web</pre></div>
+
+  <h3>Docker CLI trenajori: 12 ta missiya</h3>
+  <p>Quyidagi terminal — haqiqiy Docker’ning soddalashtirilgan modeli. U obrazlar, konteynerlar, portlar, volume’lar va qatlamlar keshini «eslab qoladi» va xatolarni haqiqiy Docker matnlariga o‘xshash qilib qaytaradi. Missiyalarni tartib bilan bajaring; qiynalsangiz — <code>help</code> yozing yoki missiya yonidagi maslahatni oching. Yuqori/pastki strelka — buyruqlar tarixi.</p>
+  <div class="card" id="a19-dk">
+    <style>
+      #a19-dk .a19-g{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
+      @media (max-width:820px){#a19-dk .a19-g{grid-template-columns:1fr}}
+      #a19-dk .a19-t{background:#05080F;border-radius:12px;border:1px solid #1B2440;overflow:hidden}
+      #a19-dk .a19-out{height:340px;overflow:auto;margin:0;padding:10px 14px;color:#CFFFE3;font:13.5px/1.5 var(--f-mono);white-space:pre-wrap;word-break:break-word}
+      #a19-dk .a19-out .c{color:#FDBA74}#a19-dk .a19-out .e{color:#FCA5A5}#a19-dk .a19-out .o{color:#86EFAC}#a19-dk .a19-out .m{color:#93C5FD}
+      #a19-dk .a19-in{display:flex;align-items:center;gap:8px;border-top:1px solid #1B2440;padding:8px 12px;font:13.5px var(--f-mono);color:#FDBA74}
+      #a19-dk .a19-in input{flex:1;background:transparent;border:0;outline:0;color:#E2FBEA;font:inherit}
+      #a19-dk .a19-ms{list-style:none;margin:0;padding:0;font-size:.92rem}
+      #a19-dk .a19-ms li{padding:6px 8px;border-radius:8px;margin-bottom:4px;background:var(--surface-2);display:flex;gap:8px;align-items:flex-start}
+      #a19-dk .a19-ms li.ok{background:rgba(52,211,153,.16)}
+      #a19-dk .a19-ms li b{min-width:22px;font-family:var(--f-mono)}
+      #a19-dk .a19-ms li details{flex:1}#a19-dk .a19-ms li summary{cursor:pointer}
+      #a19-dk .a19-ms li code{font-size:.85em}
+      #a19-dk .a19-st{font:12.5px/1.45 var(--f-mono);background:var(--surface-2);border-radius:10px;padding:8px 10px;margin-top:10px;white-space:pre-wrap;max-height:180px;overflow:auto}
+      #a19-dk .a19-bar{height:8px;border-radius:5px;background:var(--surface-2);overflow:hidden;margin:6px 0 10px}#a19-dk .a19-bar i{display:block;height:100%;width:0;background:var(--accent-2);transition:width .3s}
+    </style>
+    <h4 style="margin-top:0">:ik-terminal: Docker CLI trenajori</h4>
+    <div class="a19-g">
+      <div>
+        <div class="a19-t"><pre class="a19-out" aria-live="polite"></pre>
+        <div class="a19-in"><span>talaba@ubuntu:~/botim$</span><input type="text" aria-label="Buyruq" spellcheck="false" autocomplete="off" placeholder="docker version"></div></div>
+        <div class="row" style="margin-top:8px"><button class="btn sm a19-reset" type="button">↻ Boshidan</button><button class="btn sm a19-help" type="button">:ik-info: help</button></div>
+      </div>
+      <div>
+        <b>Missiyalar: <span class="a19-n">0</span>/12</b>
+        <div class="a19-bar"><i></i></div>
+        <ul class="a19-ms"></ul>
+        <div class="a19-st"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a19-dk'); if(!w) return;
+    var out=w.querySelector('.a19-out'), inp=w.querySelector('input'), msl=w.querySelector('.a19-ms'), stv=w.querySelector('.a19-st');
+    var REG={'hello-world':{t:'latest',sz:'13.3kB'},'nginx':{t:'latest',sz:'192MB'},'python':{t:'3.12-slim',sz:'124MB'},'postgres':{t:'16',sz:'432MB'},'redis':{t:'7',sz:'117MB'},'alpine':{t:'latest',sz:'7.8MB'},'ubuntu':{t:'24.04',sz:'78MB'}};
+    var DF='FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY . .\nCMD ["python", "bot.py"]';
+    var CY='services:\n  web:\n    image: nginx\n    ports:\n      - "8081:80"\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_PASSWORD: maxfiy\n    volumes:\n      - dbdata:/var/lib/postgresql/data\nvolumes:\n  dbdata:';
+    var NOMLAR=['jasur_tiger','quirky_lovelace','eager_turing','brave_hopper','calm_ritchie','jolly_torvalds'];
+    var S, hist=[], hi=0;
+    var M=[
+      {t:'Docker o‘rnatilganini tekshiring',h:'<code>docker version</code>',k:function(c){return c.cmd==='version';}},
+      {t:'Birinchi konteyner: hello-world',h:'<code>docker run hello-world</code>',k:function(c){return c.cmd==='run'&&c.img==='hello-world:latest'&&c.ok;}},
+      {t:'nginx obrazini oldindan yuklab oling',h:'<code>docker pull nginx</code>',k:function(c){return c.cmd==='pull'&&c.img==='nginx:latest'&&c.ok;}},
+      {t:'nginx’ni fon rejimida, <b>web</b> nomi bilan, xostning 8080-portida ishga tushiring',h:'<code>docker run -d --name web -p 8080:80 nginx</code>',k:function(c){return c.cmd==='run'&&c.ok&&c.name==='web'&&c.det&&c.ports.some(function(p){return p.h==='8080'&&p.c==='80';});}},
+      {t:'Sahifa ochilishini curl bilan tekshiring',h:'<code>curl localhost:8080</code>',k:function(c){return c.cmd==='curl'&&c.ok&&c.port==='8080';}},
+      {t:'Ishlayotgan konteynerlar ro‘yxatini ko‘ring',h:'<code>docker ps</code>',k:function(c){return c.cmd==='ps';}},
+      {t:'web konteyneri loglarini o‘qing',h:'<code>docker logs web</code>',k:function(c){return c.cmd==='logs'&&c.ok&&c.name==='web';}},
+      {t:'web ichida jarayonlarni ko‘ring — PID 1 kim?',h:'<code>docker exec web ps</code>',k:function(c){return c.cmd==='exec'&&c.ok&&c.name==='web'&&c.sub==='ps';}},
+      {t:'web’ni to‘xtatib, keyin o‘chiring',h:'<code>docker stop web</code>, so‘ng <code>docker rm web</code>',k:function(c){return c.cmd==='rm'&&c.ok&&c.names.indexOf('web')>=0;}},
+      {t:'Dockerfile’dan <b>botim:1.0</b> obrazini yig‘ing, <code>nano bot.py</code> bilan kodni o‘zgartirib, qayta yig‘ing (kesh!)',h:'<code>cat Dockerfile</code>, <code>docker build -t botim:1.0 .</code>, <code>nano bot.py</code>, yana build',k:function(c){return c.cmd==='build'&&c.ok&&c.cached>=3;}},
+      {t:'postgres:16 ni parol va <b>pgdata</b> volume bilan ishga tushiring',h:'<code>docker run -d --name db -e POSTGRES_PASSWORD=maxfiy -v pgdata:/var/lib/postgresql/data postgres:16</code>',k:function(c){return c.cmd==='run'&&c.ok&&c.img==='postgres:16'&&c.env.POSTGRES_PASSWORD&&c.vols.length>0;}},
+      {t:'compose.yaml’dagi ikki xizmatni bitta buyruq bilan ko‘taring',h:'<code>cat compose.yaml</code>, <code>docker compose up -d</code>',k:function(c){return c.cmd==='compose-up'&&c.ok;}}
+    ];
+    function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+    function p(s,cl){var d=document.createElement('span');if(cl)d.className=cl;d.textContent=s+'\n';out.appendChild(d);out.scrollTop=out.scrollHeight;}
+    function hex(n){var s='';for(var i=0;i<n;i++)s+='0123456789abcdef'[Math.floor(Math.random()*16)];return s;}
+    function ref(x){ if(!x) return null; var t='latest',n=x; var i=x.lastIndexOf(':'); if(i>0){n=x.slice(0,i);t=x.slice(i+1);} return {n:n,t:t,full:n+':'+t}; }
+    function init(){
+      S={imgs:{},cons:[],vols:{},nets:{},built:null,changed:{code:false,req:false},done:{}};
+      out.innerHTML=''; p('Docker CLI trenajori. «help» — buyruqlar ro‘yxati. Joriy katalog: ~/botim (Dockerfile, compose.yaml, bot.py, requirements.txt)','m');
+      render();
+    }
+    function find(n){ for(var i=0;i<S.cons.length;i++){ if(S.cons[i].name===n||S.cons[i].id.indexOf(n)===0) return S.cons[i]; } return null; }
+    function usedPort(h){ for(var i=0;i<S.cons.length;i++){ var c=S.cons[i]; if(c.st==='running'){ for(var j=0;j<c.ports.length;j++){ if(c.ports[j].h===h) return c; } } } return null; }
+    function pull(r,quiet){
+      if(S.imgs[r.full]) return true;
+      var base=REG[r.n];
+      if(!base && r.full!=='botim:1.0'){ p('Error response from daemon: pull access denied for '+r.n+', repository does not exist or may require \'docker login\'','e'); return false; }
+      if(!quiet) p(r.t+': Pulling from library/'+r.n);
+      p('Status: Downloaded newer image for '+r.full,'o');
+      S.imgs[r.full]={id:hex(12),sz:base?base.sz:'?',age:'2 weeks ago'}; return true;
+    }
+    function render(){
+      var n=0; msl.innerHTML='';
+      M.forEach(function(m,i){ var ok=!!S.done[i]; if(ok)n++; var li=document.createElement('li'); if(ok)li.className='ok';
+        li.innerHTML='<b>'+(ok?'✓':(i+1))+'</b><details><summary>'+m.t+'</summary><small>Maslahat: '+m.h+'</small></details>'; msl.appendChild(li); });
+      w.querySelector('.a19-n').textContent=n; w.querySelector('.a19-bar i').style.width=(n*100/M.length)+'%';
+      var s='OBRAZLAR: '+(Object.keys(S.imgs).join(', ')||'—')+'\nKONTEYNERLAR:\n';
+      S.cons.forEach(function(c){ s+='  '+c.name+' ['+c.img+'] '+c.st+(c.ports.length?' '+c.ports.map(function(q){return q.h+'->'+q.c;}).join(','):'')+'\n'; });
+      if(!S.cons.length) s+='  —\n';
+      s+='VOLUME: '+(Object.keys(S.vols).join(', ')||'—');
+      stv.textContent=s;
+      if(n===M.length && !S.fin){ S.fin=true; p('\n*** Barcha 12 missiya bajarildi! Endi xuddi shu buyruqlarni haqiqiy Docker’da takrorlang. ***','o'); }
+    }
+    function check(c){ M.forEach(function(m,i){ if(!S.done[i]){ try{ if(m.k(c)) S.done[i]=true; }catch(e){} } }); render(); }
+    function logsFor(c){
+      if(c.img.indexOf('nginx')===0) return ['/docker-entrypoint.sh: Configuration complete; ready for start up','nginx: start worker processes'].concat(c.hits.map(function(h){return '172.17.0.1 - - "GET / HTTP/1.1" 200 615 "-" "curl/8.5.0"';}));
+      if(c.img.indexOf('postgres')===0) return c.env.POSTGRES_PASSWORD?['PostgreSQL init process complete; ready for start up.','LOG:  database system is ready to accept connections']:['Error: Database is uninitialized and superuser password is not specified.','       You must specify POSTGRES_PASSWORD to a non-empty value for the superuser.'];
+      if(c.img.indexOf('hello-world')===0) return ['Hello from Docker!','This message shows that your installation appears to be working correctly.'];
+      if(c.img.indexOf('botim')===0) return c.env.BOT_TOKEN?['Bot ishga tushdi: polling rejimi','Yangi xabar: /jadval'] : ['Traceback (most recent call last):','KeyError: \'BOT_TOKEN\'  -> -e BOT_TOKEN=... bilan bering'];
+      if(c.img.indexOf('redis')===0) return ['Ready to accept connections tcp'];
+      return c.cmdline?[c.cmdline.replace(/^echo\s+/,'')]:[];
+    }
+    function run(a){
+      var c={cmd:'run',ok:false,det:false,name:null,ports:[],env:{},vols:[],rm:false};
+      var i=0, img=null, rest=[];
+      while(i<a.length){ var x=a[i];
+        if(img===null && x.charAt(0)==='-'){
+          if(x==='-d'||x==='--detach') c.det=true;
+          else if(x==='-it'||x==='-ti'||x==='-i'||x==='-t'||x==='-dit') { if(x==='-dit') c.det=true; c.it=true; }
+          else if(x==='--rm') c.rm=true;
+          else if(x==='--name'){ c.name=a[++i]; }
+          else if(x==='-p'||x==='--publish'){ var pp=(a[++i]||'').split(':'); if(pp.length<2){ p('simulyator: -p XOST:KONTEYNER ko‘rinishida yozing (masalan, -p 8080:80)','e'); return c; } c.ports.push({h:pp[pp.length-2],c:pp[pp.length-1]}); }
+          else if(x==='-e'||x==='--env'){ var kv=(a[++i]||'').split('='); c.env[kv[0]]=kv.slice(1).join('=')||''; }
+          else if(x==='-v'||x==='--volume'){ var vv=(a[++i]||'').split(':'); if(vv.length<2){ p('simulyator: -v NOM:/yo‘l ko‘rinishida yozing','e'); return c; } c.vols.push({v:vv[0],d:vv[1]}); }
+          else if(x==='--memory'||x==='-m'||x==='--cpus'){ i++; c.lim=true; }
+          else { p('unknown flag: '+x,'e'); return c; }
+        } else if(img===null){ img=x; } else rest.push(x);
+        i++; }
+      if(!img){ p('"docker run" requires at least 1 argument.','e'); return c; }
+      var r=ref(img); c.img=r.full;
+      if(r.full==='botim:1.0' && !S.imgs['botim:1.0']){ p('Unable to find image \'botim:1.0\' locally','e'); p('Error response from daemon: pull access denied for botim — avval docker build qiling','e'); return c; }
+      if(c.name && find(c.name) && find(c.name).name===c.name){ p('docker: Error response from daemon: Conflict. The container name "/'+c.name+'" is already in use. You have to remove (or rename) that container to be able to reuse that name.','e'); return c; }
+      for(var k=0;k<c.ports.length;k++){ var u=usedPort(c.ports[k].h); if(u){ p('docker: Error response from daemon: driver failed programming external connectivity: Bind for 0.0.0.0:'+c.ports[k].h+' failed: port is already allocated.','e'); return c; } var hn=+c.ports[k].h, cn=+c.ports[k].c; if(!(hn>=1&&hn<=65535&&cn>=1&&cn<=65535)){ p('docker: invalid port: '+c.ports[k].h+':'+c.ports[k].c,'e'); return c; } }
+      if(!S.imgs[r.full]){ p('Unable to find image \''+r.full+'\' locally'); if(!pull(r)) return c; }
+      var id=hex(12); var con={id:id,name:c.name||NOMLAR[S.cons.length%NOMLAR.length]+'_'+S.cons.length,img:r.full,ports:c.ports,env:c.env,vols:c.vols,hits:[],cmdline:rest.join(' '),st:'running'};
+      c.vols.forEach(function(v){ if(v.v.charAt(0)!=='/'&&v.v.charAt(0)!=='.') S.vols[v.v]=true; });
+      var server=/^(nginx|redis|postgres|botim)/.test(r.n);
+      if(r.n==='postgres' && !c.env.POSTGRES_PASSWORD) server=false;
+      if(r.n==='botim' && !c.env.BOT_TOKEN) server=false;
+      if(rest.length && /^(alpine|ubuntu|python)/.test(r.n)) server=false;
+      if(!server) con.st='exited';
+      if(!(c.rm && con.st==='exited')) S.cons.push(con);
+      c.name=con.name; c.ok=true;
+      if(c.det) p(id+hex(52));
+      if(!c.det || con.st==='exited'){ var L=logsFor(con); if(r.n==='alpine'||r.n==='ubuntu'||r.n==='python'){ if(!rest.length) p('(konteyner ishga tushdi va darhol tugadi: bosh jarayon yo‘q. Masalan: docker run alpine echo salom)','m'); } L.forEach(function(s){p(s);}); }
+      if(con.st==='exited' && (r.n==='postgres'||r.n==='botim')){ p('(konteyner xato bilan tugadi — docker ps -a va docker logs '+con.name+' bilan tekshiring)','m'); c.ok=(r.n!=='postgres'); }
+      if(!c.det && server) p('(simulyator: -d siz terminal konteyner loglariga «yopishib» qolardi; konteyner ishlayapti)','m');
+      return c;
+    }
+    function ps(all){
+      p('CONTAINER ID   IMAGE                STATUS                    PORTS                  NAMES');
+      S.cons.forEach(function(c){ if(!all && c.st!=='running' && c.st!=='paused') return;
+        var st=c.st==='running'?'Up 2 minutes':c.st==='paused'?'Up 2 minutes (Paused)':c.st==='created'?'Created':'Exited ('+(c.img.indexOf('postgres')===0||c.img.indexOf('botim')===0?'1':'0')+') 1 minute ago';
+        var pt=(c.st==='running'||c.st==='paused')?c.ports.map(function(q){return '0.0.0.0:'+q.h+'->'+q.c+'/tcp';}).join(', '):'';
+        p(c.id+'   '+(c.img+'                     ').slice(0,19)+'  '+(st+'                          ').slice(0,25)+' '+(pt+'                       ').slice(0,22)+' '+c.name); });
+    }
+    function build(a){
+      var c={cmd:'build',ok:false,cached:0};
+      var t=null; for(var i=0;i<a.length;i++){ if(a[i]==='-t') t=a[i+1]; }
+      if(a[a.length-1]!=='.'){ p('ERROR: "docker buildx build" requires exactly 1 argument (kontekst — oxirida nuqta: docker build -t botim:1.0 .)','e'); return c; }
+      if(!t){ p('(ogohlantirish: -t berilmadi — obraz nomsiz <none> bo‘lib qoladi; -t botim:1.0 qo‘shing)','m'); t='<none>'; }
+      var steps=['FROM docker.io/library/python:3.12-slim','WORKDIR /app','COPY requirements.txt .','RUN pip install --no-cache-dir -r requirements.txt','COPY . .'];
+      var prev=S.built, br=99;
+      if(!prev) br=0; else if(S.changed.req) br=2; else if(S.changed.code) br=4;
+      p('[+] Building '+(br===99?'0.6':br===0?'21.4':br>=4?'1.9':'14.8')+'s (10/10) FINISHED');
+      if(!S.imgs['python:3.12-slim']) S.imgs['python:3.12-slim']={id:hex(12),sz:'124MB',age:'2 weeks ago'};
+      steps.forEach(function(s,i){ var ca=(i<br); if(ca) c.cached++; p(' => '+(ca?'CACHED ':'')+'['+(i+1)+'/5] '+s, ca?'o':null); });
+      p(' => exporting to image'); p(' => => naming to docker.io/library/'+t);
+      if(br===0) p('(birinchi yig‘ish: barcha qatlamlar yangidan quriladi)','m'); else if(br===4) p('(faqat kod o‘zgardi — 1–4 qatlam keshdan olindi, pip install qayta bajarilmadi)','m'); else if(br===2) p('(requirements.txt o‘zgardi — undan keyingi barcha qatlamlar qayta qurildi)','m');
+      S.built=true; S.changed={code:false,req:false}; S.imgs[t]={id:hex(12),sz:'161MB',age:'Less than a second ago'};
+      c.ok=(t==='botim:1.0'); return c;
+    }
+    function compose(a){
+      var sub=a[0], c={cmd:'compose-'+sub,ok:false};
+      if(sub==='up'){
+        if(usedPort('8081')){ p('Error: Bind for 0.0.0.0:8081 failed: port is already allocated','e'); return c; }
+        if(find('botim-web-1')&&find('botim-web-1').st==='running'){ p(' ✓ Container botim-db-1   Running\n ✓ Container botim-web-1  Running','o'); c.ok=true; return c; }
+        if(!S.imgs['nginx:latest']) pull(ref('nginx'),true); if(!S.imgs['postgres:16']) pull(ref('postgres:16'),true);
+        p('[+] Running 4/4'); p(' ✓ Network botim_default    Created','o'); p(' ✓ Volume "botim_dbdata"    Created','o'); p(' ✓ Container botim-db-1     Started','o'); p(' ✓ Container botim-web-1    Started','o');
+        S.vols['botim_dbdata']=true;
+        S.cons=S.cons.filter(function(x){return x.name!=='botim-web-1'&&x.name!=='botim-db-1';});
+        S.cons.push({id:hex(12),name:'botim-db-1',img:'postgres:16',ports:[],env:{POSTGRES_PASSWORD:'maxfiy'},vols:[{v:'botim_dbdata',d:'/var/lib/postgresql/data'}],hits:[],st:'running'});
+        S.cons.push({id:hex(12),name:'botim-web-1',img:'nginx:latest',ports:[{h:'8081',c:'80'}],env:{},vols:[],hits:[],st:'running'});
+        if(a.indexOf('-d')<0) p('(simulyator: -d siz compose loglarni ekranga chiqarib turardi)','m');
+        c.ok=true; return c;
+      }
+      if(sub==='down'){ var n=0; S.cons=S.cons.filter(function(x){ if(/^botim-(web|db)-1$/.test(x.name)){n++;return false;} return true; }); p(n?'[+] Running 3/3\n ✓ Container botim-web-1  Removed\n ✓ Container botim-db-1   Removed\n ✓ Network botim_default  Removed':'(compose loyihasi ishlamayapti)', n?'o':'m'); if(n) p('(volume botim_dbdata saqlanib qoldi — o‘chirish uchun: docker compose down -v)','m'); c.ok=true; return c; }
+      if(sub==='ps'){ p('NAME          IMAGE         SERVICE   STATUS'); S.cons.forEach(function(x){ if(/^botim-/.test(x.name)) p(x.name+'   '+x.img+'   '+x.name.split('-')[1]+'       '+(x.st==='running'?'Up':'Exited')); }); c.ok=true; return c; }
+      p('simulyator: docker compose up -d | down | ps','e'); return c;
+    }
+    function exe(line){
+      var a=line.trim().split(/\s+/); if(!a[0]) return;
+      p('$ '+line,'c'); var c={cmd:'?'};
+      if(a[0]==='clear'){ out.innerHTML=''; return; }
+      if(a[0]==='help'){ p('docker version | pull IMG | images | run [-d] [--name N] [-p H:K] [-e K=V] [-v VOL:/yo‘l] [--rm] IMG [buyruq]\ndocker ps [-a] | logs N | exec N buyruq (ls, ps, hostname, env, cat, whoami) | stop/start/restart N | rm [-f] N | rmi IMG\ndocker build -t NOM . | docker volume ls | docker volume create V | docker compose up -d | down | ps\nboshqa: curl localhost:PORT | ls | cat FAYL | nano bot.py | nano requirements.txt | clear','m'); return; }
+      if(a[0]==='ls'){ p('Dockerfile  bot.py  compose.yaml  requirements.txt'); return; }
+      if(a[0]==='pwd'){ p('/home/talaba/botim'); return; }
+      if(a[0]==='cat'){ if(a[1]==='Dockerfile') p(DF); else if(a[1]==='compose.yaml') p(CY); else if(a[1]==='requirements.txt') p('aiogram==3.13.1'); else if(a[1]==='bot.py') p('import os\nTOKEN = os.environ["BOT_TOKEN"]\n# ... jadval boti kodi ...'); else p('cat: '+(a[1]||'')+': No such file or directory','e'); return; }
+      if(a[0]==='nano'){ if(a[1]==='bot.py'){ S.changed.code=true; p('(bot.py tahrirlandi va saqlandi)','m'); } else if(a[1]==='requirements.txt'){ S.changed.req=true; p('(requirements.txt tahrirlandi: yangi kutubxona qo‘shildi)','m'); } else p('(simulyatorda faqat bot.py va requirements.txt tahrirlanadi)','m'); return; }
+      if(a[0]==='curl'){ var u=(a[1]||'').replace(/^https?:\/\//,''); var mm=u.match(/^(localhost|127\.0\.0\.1)(:(\d+))?/); c={cmd:'curl',ok:false};
+        if(!mm){ p('curl: (6) Could not resolve host','e'); check(c); return; }
+        var port=mm[3]||'80', h=usedPort(port); c.port=port;
+        if(!h){ p('curl: (7) Failed to connect to localhost port '+port+' after 0 ms: Connection refused','e'); }
+        else if(h.img.indexOf('nginx')===0){ h.hits.push(1); p('<!DOCTYPE html>\n<html>\n<head>\n<title>Welcome to nginx!</title>\n...\n<h1>Welcome to nginx!</h1>'); c.ok=true; }
+        else { p('curl: (52) Empty reply from server  (bu port HTTP xizmati emas)','e'); }
+        check(c); return; }
+      if(a[0]!=='docker'){ p(a[0]+': command not found (help — buyruqlar ro‘yxati)','e'); return; }
+      var s=a[1], r=a.slice(2);
+      if(s==='version'||s==='--version'||s==='-v'){ p('Client:\n Version:  27.x (simulyator)\nServer: Docker Engine\n Engine:\n  Version:  27.x\n  OS/Arch:  linux/amd64'); c={cmd:'version'}; }
+      else if(s==='pull'){ c={cmd:'pull',ok:false}; if(!r[0]){p('"docker pull" requires exactly 1 argument.','e');} else { var rr=ref(r[0]); c.img=rr.full; if(S.imgs[rr.full]){ p(rr.t+': Pulling from library/'+rr.n+'\nStatus: Image is up to date for '+rr.full,'o'); c.ok=true; } else c.ok=pull(rr); } }
+      else if(s==='images'||(s==='image'&&r[0]==='ls')){ p('REPOSITORY          TAG         IMAGE ID       SIZE'); Object.keys(S.imgs).forEach(function(k){ var q=ref(k); p((q.n+'                    ').slice(0,20)+(q.t+'            ').slice(0,12)+S.imgs[k].id+'   '+S.imgs[k].sz); }); c={cmd:'images'}; }
+      else if(s==='run'){ c=run(r); }
+      else if(s==='ps'){ ps(r.indexOf('-a')>=0||r.indexOf('--all')>=0); c={cmd:'ps',all:r.indexOf('-a')>=0}; }
+      else if(s==='logs'){ var k=find(r[r.length-1]||''); c={cmd:'logs',ok:!!k,name:k&&k.name}; if(!k) p('Error response from daemon: No such container: '+(r[0]||''),'e'); else logsFor(k).forEach(function(x){p(x);}); }
+      else if(s==='exec'){ var j=0; while(r[j]&&r[j].charAt(0)==='-') j++; var k2=find(r[j]||''), sub=r[j+1], arg=r.slice(j+2).join(' '); c={cmd:'exec',ok:false,name:k2&&k2.name,sub:sub};
+        if(!k2) p('Error response from daemon: No such container: '+(r[j]||''),'e');
+        else if(k2.st!=='running') p('Error response from daemon: container '+k2.id+' is not running','e');
+        else if(!sub) p('"docker exec" requires at least 2 arguments.','e');
+        else { c.ok=true; var ng=k2.img.indexOf('nginx')===0;
+          if(sub==='ps'){ p('PID   USER     COMMAND'); p('  1   root     '+(ng?'nginx: master process nginx -g daemon off;':k2.img.indexOf('postgres')===0?'postgres':k2.img.indexOf('redis')===0?'redis-server *:6379':'python bot.py')); if(ng) p(' 29   nginx    nginx: worker process'); p(' 41   root     ps'); p('(PID namespace: konteyner xostdagi jarayonlarni ko‘rmaydi, bosh jarayoni — PID 1)','m'); }
+          else if(sub==='hostname') { p(k2.id); p('(UTS namespace: hostname = konteyner ID)','m'); }
+          else if(sub==='whoami') p('root');
+          else if(sub==='env'){ p('PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\nHOSTNAME='+k2.id); Object.keys(k2.env).forEach(function(e){p(e+'='+k2.env[e]);}); }
+          else if(sub==='ls'){ if(/nginx\/html/.test(arg)) p('50x.html  index.html'); else if(/var\/lib\/postgresql/.test(arg)) p('data'); else p('bin  boot  dev  etc  home  lib  proc  root  run  sbin  srv  sys  tmp  usr  var'); }
+          else if(sub==='cat'){ if(/os-release/.test(arg)) p('PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"'); else if(/index\.html/.test(arg)) p('<h1>Welcome to nginx!</h1>'); else p('cat: '+arg+': No such file or directory','e'); }
+          else if(sub==='bash'||sub==='sh') p('(simulyator: interaktiv shell o‘rniga buyruqni to‘g‘ridan-to‘g‘ri yozing: docker exec '+k2.name+' ps)','m');
+          else { p('OCI runtime exec failed: exec: "'+sub+'": executable file not found in $PATH','e'); c.ok=false; } } }
+      else if(s==='stop'||s==='start'||s==='restart'||s==='kill'||s==='pause'||s==='unpause'){ c={cmd:s,ok:true,names:[]}; if(!r.length){p('"docker '+s+'" requires at least 1 argument.','e');c.ok=false;}
+        r.forEach(function(n){ var k=find(n); if(!k){ p('Error response from daemon: No such container: '+n,'e'); c.ok=false; return; }
+          if(s==='stop'||s==='kill'){ if(k.st==='running'||k.st==='paused') k.st='exited'; }
+          else if(s==='pause'){ if(k.st!=='running'){ p('Error response from daemon: container '+k.id+' is not running','e'); c.ok=false; return; } k.st='paused'; }
+          else if(s==='unpause'){ if(k.st!=='paused'){ p('Error response from daemon: container '+k.id+' is not paused','e'); c.ok=false; return; } k.st='running'; }
+          else { if(s==='start'&&k.st==='running'){ p(n); c.names.push(k.name); return; } var u=null; for(var q=0;q<k.ports.length;q++){ var o=usedPort(k.ports[q].h); if(o&&o!==k) u=o; } if(u){ p('Error response from daemon: Bind for 0.0.0.0 failed: port is already allocated','e'); c.ok=false; return; }
+            k.st=(/^(nginx|redis)/.test(k.img)||(k.img.indexOf('postgres')===0&&k.env.POSTGRES_PASSWORD)||(k.img.indexOf('botim')===0&&k.env.BOT_TOKEN))?'running':'exited'; }
+          p(n); c.names.push(k.name); }); }
+      else if(s==='rm'){ var f=r.indexOf('-f')>=0||r.indexOf('--force')>=0; c={cmd:'rm',ok:true,names:[]};
+        r.filter(function(x){return x.charAt(0)!=='-';}).forEach(function(n){ var k=find(n); if(!k){ p('Error response from daemon: No such container: '+n,'e'); c.ok=false; return; }
+          if((k.st==='running'||k.st==='paused')&&!f){ p('Error response from daemon: cannot remove container "/'+k.name+'": container is running: stop the container before removing or force remove','e'); c.ok=false; return; }
+          S.cons.splice(S.cons.indexOf(k),1); p(n); c.names.push(k.name); }); }
+      else if(s==='rmi'){ c={cmd:'rmi',ok:false}; var q=ref(r.filter(function(x){return x.charAt(0)!=='-';})[0]||''); if(!q||!S.imgs[q.full]){ p('Error response from daemon: No such image: '+(q?q.full:''),'e'); } else { var us=S.cons.filter(function(x){return x.img===q.full;})[0]; if(us&&r.indexOf('-f')<0){ p('Error response from daemon: conflict: unable to remove repository reference "'+q.full+'" (must force) - container '+us.id+' is using its referenced image','e'); } else { delete S.imgs[q.full]; p('Untagged: '+q.full+'\nDeleted: sha256:'+hex(24)); c.ok=true; } } }
+      else if(s==='build'){ c=build(r); }
+      else if(s==='volume'){ c={cmd:'volume'}; if(r[0]==='ls'){ p('DRIVER    VOLUME NAME'); Object.keys(S.vols).forEach(function(v){p('local     '+v);}); } else if(r[0]==='create'&&r[1]){ S.vols[r[1]]=true; p(r[1]); } else if(r[0]==='rm'&&r[1]){ var bz=S.cons.some(function(x){return x.vols.some(function(v){return v.v===r[1];});}); if(bz) p('Error response from daemon: remove '+r[1]+': volume is in use','e'); else { delete S.vols[r[1]]; p(r[1]); } } else p('simulyator: docker volume ls | create NOM | rm NOM','e'); }
+      else if(s==='compose'){ c=compose(r); }
+      else if(s==='inspect'){ var k3=find(r[0]||''); if(!k3) p('Error: No such object: '+(r[0]||''),'e'); else p('[{\n  "Id": "'+k3.id+hex(52)+'",\n  "State": {"Status": "'+k3.st+'"},\n  "Config": {"Image": "'+k3.img+'"},\n  "HostConfig": {"PortBindings": '+JSON.stringify(k3.ports)+'},\n  "Mounts": '+JSON.stringify(k3.vols)+'\n}]'); c={cmd:'inspect'}; }
+      else p('docker: \''+(s||'')+'\' is not a docker command. (help — buyruqlar ro‘yxati)','e');
+      check(c);
+    }
+    inp.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){ var v=inp.value; if(v.trim()){ hist.push(v); hi=hist.length; } inp.value=''; exe(v); }
+      else if(e.key==='ArrowUp'){ if(hi>0){ hi--; inp.value=hist[hi]; } e.preventDefault(); }
+      else if(e.key==='ArrowDown'){ if(hi<hist.length-1){ hi++; inp.value=hist[hi]; } else { hi=hist.length; inp.value=''; } e.preventDefault(); }
+    });
+    w.querySelector('.a19-reset').addEventListener('click',function(){ init(); inp.focus(); });
+    w.querySelector('.a19-help').addEventListener('click',function(){ exe('help'); inp.focus(); });
+    out.addEventListener('click',function(){ inp.focus(); });
+    init();
+  })();
+  </script>
+
+  <h3>Namunaviy topshiriq 3. O‘z obrazimiz: Telegram bot uchun Dockerfile</h3>
+  <p><b>Shart:</b> Sardorning jadval botini konteynerga joylang. Bot <code>aiogram</code> kutubxonasini ishlatadi, tokenni <code>BOT_TOKEN</code> muhit o‘zgaruvchisidan oladi.</p>
+  <pre class="code"><span class="code-cap">Dockerfile</span><span class="tc"># 1. Asos obraz: aniq versiya, yengil «slim» variant</span>
+<span class="tk">FROM</span> python:3.12-slim
+<span class="tc"># 2. Ishchi katalog (cd o‘rniga)</span>
+<span class="tk">WORKDIR</span> /app
+<span class="tc"># 3. Avval faqat bog‘liqliklar ro‘yxati — kesh uchun muhim!</span>
+<span class="tk">COPY</span> requirements.txt .
+<span class="tk">RUN</span> pip install --no-cache-dir -r requirements.txt
+<span class="tc"># 4. Keyin kod (u eng ko‘p o‘zgaradi)</span>
+<span class="tk">COPY</span> . .
+<span class="tc"># 5. Root emas, oddiy foydalanuvchi</span>
+<span class="tk">RUN</span> useradd -m bot
+<span class="tk">USER</span> bot
+<span class="tc"># 6. Exec shakli: signal (SIGTERM) to‘g‘ridan-to‘g‘ri Python’ga boradi</span>
+<span class="tk">CMD</span> [<span class="ts">"python"</span>, <span class="ts">"bot.py"</span>]</pre>
+  <ol class="steps">
+    <li><div class="st-title">.dockerignore</div><p>Kontekstga keraksiz narsalar tushmasin: <code>.git</code>, <code>__pycache__</code>, <code>.env</code> (tokenlar!), <code>venv/</code>. Aks holda obraz kattalashadi va maxfiy fayl obrazga «yopishib» qoladi.</p></li>
+    <li><div class="st-title">Yig‘ish</div><p><code>docker build -t botim:1.0 .</code> — oxiridagi nuqta — <b>kontekst</b> (joriy katalog). Birinchi yig‘ish uzoq: pip kutubxonalarni yuklaydi.</p></li>
+    <li><div class="st-title">Kesh tajribasi</div><p><code>bot.py</code> ga bitta qator qo‘shib, qayta yig‘ing: 1–4 qadamlar <code>CACHED</code>, faqat oxirgi <code>COPY . .</code> qayta bajariladi — soniyalar ichida. Agar <code>COPY . .</code> ni pip’dan <b>oldin</b> yozganingizda, har kod o‘zgarishida kutubxonalar qayta o‘rnatilardi.</p></li>
+    <li><div class="st-title">Ishga tushirish</div><p><code>docker run -d --name bot --restart unless-stopped -e BOT_TOKEN=123:ABC botim:1.0</code>. Tokenni hech qachon Dockerfile ichiga yozmang — <code>docker history</code> uni hammaga ko‘rsatadi.</p></li>
+  </ol>
+
+  <h3>Namunaviy topshiriq 4. Volume va Docker Compose</h3>
+  <p><b>Shart:</b> jadval sayti uchun nginx va PostgreSQL ni birga ko‘taring; baza ma’lumotlari konteyner qayta yaratilganda yo‘qolmasin.</p>
+  <pre class="code"><span class="code-cap">compose.yaml</span><span class="tk">services:</span>
+  <span class="tk">web:</span>
+    image: nginx:1.27
+    ports:
+      - <span class="ts">"8081:80"</span>
+    depends_on:
+      - db
+  <span class="tk">db:</span>
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: maxfiy      <span class="tc"># haqiqiy loyihada .env fayldan</span>
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+<span class="tk">volumes:</span>
+  dbdata:</pre>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — compose</span></div><pre>$ docker compose up -d          # tarmoq, volume, ikki konteyner
+$ docker compose ps
+$ docker compose exec db psql -U postgres -c "CREATE TABLE t(x int); INSERT INTO t VALUES (42);"
+$ docker compose down            # konteynerlar o‘chdi, volume QOLDI
+$ docker compose up -d
+$ docker compose exec db psql -U postgres -c "SELECT * FROM t;"    # 42 joyida!
+$ docker compose down -v         # -v — volume’ni ham o‘chiradi (ehtiyot bo‘ling)</pre></div>
+  <div class="callout tip"><span class="ct">Compose ichida nomlar</span><p>Compose barcha xizmatlarni umumiy tarmoqqa ulaydi va ular bir-biriga <b>xizmat nomi</b> bilan murojaat qiladi: veb-ilova bazaga <code>localhost</code> orqali emas, <code>db:5432</code> orqali ulanadi. Konteyner ichida <code>localhost</code> — konteynerning o‘zi!</p></div>
+
+  <h3>OT nigohi: namespaces va cgroups’ni ko‘rish</h3>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — xost (Linux)</span></div><pre>$ docker run -d --name limit --memory 256m --cpus 0.5 nginx
+$ docker inspect -f '{{.State.Pid}}' limit       # konteyner bosh jarayonining XOSTDAGI PID'i
+21874
+$ ps -p 21874 -o pid,user,cmd                    # xost uni oddiy jarayon sifatida ko‘radi
+$ sudo ls -l /proc/21874/ns                      # net, pid, mnt, uts, ipc ... namespace’lari
+$ docker stats --no-stream limit                 # MEM LIMIT ustunida 256MiB</pre></div>
+  <p>Bir xil jarayon konteyner ichida <b>PID 1</b>, xostda esa <b>21874</b> — bu PID namespace’ning aynan o‘zi. <code>--memory 256m</code> esa cgroup v2 da <code>memory.max</code> faylga, <code>--cpus 0.5</code> — <code>cpu.max</code> ga «50000 100000» (100 ms davrda 50 ms) qiymati sifatida yoziladi.</p>
+
+  <h3>Sinov ishlari: avval bashorat, keyin tekshiruv</h3>
+  <div class="w-trials" data-title="Natijani oldindan ayting"><script type="application/json">
+  [{"t":"Ikki nginx, bitta port","task":"<pre class=\"code\">docker run -d --name a -p 8080:80 nginx\ndocker run -d --name b -p 8080:80 nginx</pre>","predict":{"q":"Ikkinchi buyruq natijasi?","o":["Ikkala konteyner ishlaydi","Xato: port is already allocated","b birinchisini almashtiradi","8081 avtomatik tanlanadi"],"a":1},"result":"<code>Bind for 0.0.0.0:8080 failed: port is already allocated</code>","why":"Xostdagi bitta TCP portni faqat bitta jarayon tinglay oladi. Konteyner ichidagi 80-port esa ikkalasida ham bo‘lishi mumkin — ular alohida tarmoq namespace’ida.","more":"Yechim: <code>-p 8081:80</code>. Konteyner porti bir xil qolaveradi."},
+   {"t":"Konteyner ichidagi fayl","task":"<pre class=\"code\">docker run --name t alpine sh -c \"echo salom &gt; /tmp/a.txt\"\ndocker rm t\ndocker run --name t alpine cat /tmp/a.txt</pre>","predict":{"q":"Oxirgi buyruq nima chiqaradi?","o":["salom","No such file or directory","Bo‘sh qator","Xato: name in use"],"a":1},"result":"<code>cat: can't open '/tmp/a.txt': No such file or directory</code>","why":"Fayl birinchi konteynerning yoziladigan qatlamida edi. <code>docker rm</code> bu qatlamni o‘chirdi; yangi konteyner toza obrazdan boshlanadi.","more":"Saqlanishi kerak bo‘lgan ma’lumot — faqat volume yoki bind mount’da."},
+   {"t":"Ubuntu konteyneri","task":"<pre class=\"code\">docker run -d --name u ubuntu\ndocker ps</pre>","predict":{"q":"docker ps da u ko‘rinadimi?","o":["Ha, Up holatida","Yo‘q — u allaqachon Exited (0)","Ha, Paused","Xato chiqadi"],"a":1},"result":"<code>docker ps</code> bo‘sh; <code>docker ps -a</code> da <code>Exited (0)</code>","why":"Konteyner bosh jarayoni (PID 1) tugashi bilan to‘xtaydi. ubuntu obrazining standart buyrug‘i — <code>bash</code>, terminal ulanmagani uchun u darhol tugaydi.","more":"Konteyner = jarayon. Uzoq ishlaydigan jarayon bo‘lmasa, konteyner ham yashamaydi. Sinash uchun: <code>docker run -it ubuntu bash</code>."},
+   {"t":"Ishlayotganni o‘chirish","task":"<pre class=\"code\">docker run -d --name web nginx\ndocker rm web</pre>","predict":{"q":"Nima bo‘ladi?","o":["web o‘chiriladi","Xato: container is running","web to‘xtatiladi, lekin o‘chmaydi","nginx obrazi o‘chadi"],"a":1},"result":"<code>cannot remove container \"/web\": container is running</code>","why":"Docker ishlayotgan jarayonni ogohlantirishsiz o‘ldirmaydi. Avval <code>docker stop web</code> yoki birdaniga <code>docker rm -f web</code>.","more":"<code>docker rm</code> — konteyner, <code>docker rmi</code> — obraz. Obrazni u ishlatilayotgan konteyner bor ekan o‘chirib bo‘lmaydi."},
+   {"t":"Kesh qachon buziladi?","task":"<pre class=\"code\">FROM python:3.12-slim\nWORKDIR /app\nCOPY . .\nRUN pip install -r requirements.txt\nCMD [\"python\", \"bot.py\"]</pre><p>bot.py’da bitta vergul o‘zgardi va qayta yig‘ildi.</p>","predict":{"q":"pip install qayta bajariladimi?","o":["Yo‘q, keshdan olinadi","Ha, chunki COPY . . o‘zgardi va undan keyingilar qayta quriladi","Faqat CMD qayta quriladi","Butun obraz noldan"],"a":1},"result":"<code>pip install</code> har safar qayta bajariladi","why":"Kesh zanjirli: bir qatlam o‘zgarsa, undan keyingi barcha qatlamlar qayta quriladi. <code>COPY . .</code> kodga bog‘liq, pip esa undan keyin turibdi.","more":"To‘g‘ri tartib: <code>COPY requirements.txt .</code> → <code>RUN pip install</code> → <code>COPY . .</code>."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">Endi Docker’ning «miyasi» ichidagi mantiqni Python’da yozamiz: obraz nomlari, portlar, hayot sikli, kesh, qatlamlar va cgroups. Ma’lumotlar qatorma-qator kiritiladi; ko‘p qatorli kiritish <code>END</code> bilan tugaydi. <code>input()</code> ni taklif matnisiz yozing.</p>
+
+  <div class="w-py" data-title="1. Obraz nomini to‘liq shaklga keltirish" data-desc="Har qatorda obraz nomi (END gacha). Docker qoidasi: registry ko‘rsatilmasa — docker.io; docker.io’da «/» bo‘lmasa — library/ qo‘shiladi; teg bo‘lmasa — :latest (lekin @sha256: digest bo‘lsa teg qo‘shilmaydi). Birinchi qism registry hisoblanadi, agar unda «.» yoki «:» bo‘lsa yoki u localhost bo‘lsa. Har nom uchun to‘liq shaklni chiqaring." data-stdin="nginx\nsardor/botim:1.0\nghcr.io/kafedra/api\nEND">
+  <script type="text/plain" class="kod">
+while True:
+    nom = input()
+    if nom == "END":
+        break
+    # registry / yo‘l / teg ni ajrating
+  </script>
+  <script type="application/json" class="testlar">[{"in":"nginx\nsardor/botim:1.0\nghcr.io/kafedra/api\nEND","out":"docker.io/library/nginx:latest\ndocker.io/sardor/botim:1.0\nghcr.io/kafedra/api:latest"},{"in":"python:3.12-slim\nlocalhost:5000/jadval\nEND","out":"docker.io/library/python:3.12-slim\nlocalhost:5000/jadval:latest","nom":"localhost:5000 — registry"},{"in":"alpine@sha256:abc123\ndocker.io/library/redis:7\nEND","out":"docker.io/library/alpine@sha256:abc123\ndocker.io/library/redis:7","nom":"digest va to‘liq nom"}]</script>
+  <script type="text/plain" class="yechim">
+while True:
+    nom = input()
+    if nom == "END":
+        break
+    qism = nom.split("/")
+    if len(qism) > 1 and ("." in qism[0] or ":" in qism[0] or qism[0] == "localhost"):
+        reg = qism[0]
+        yol = "/".join(qism[1:])
+    else:
+        reg = "docker.io"
+        yol = nom
+    if reg == "docker.io" and "/" not in yol:
+        yol = "library/" + yol
+    oxirgi = yol.split("/")[-1]
+    if "@" not in oxirgi and ":" not in oxirgi:
+        yol += ":latest"
+    print(reg + "/" + yol)
+  </script></div>
+
+  <div class="w-py" data-title="2. Port xaritasini tahlil qilish" data-desc="Har qatorda -p qiymati (END gacha): «XOST:KONTEYNER», «IP:XOST:KONTEYNER» yoki faqat «KONTEYNER»; oxirida «/udp» yoki «/tcp» bo‘lishi mumkin (standart tcp). Chiqish: «0.0.0.0:8080 -> 80/tcp» (IP berilmasa 0.0.0.0); faqat konteyner porti bo‘lsa — «tasodifiy -> 3000/tcp». Port 1..65535 dan tashqarida yoki son emas bo‘lsa — «Xato: QIYMAT»." data-stdin="8080:80\n127.0.0.1:5432:5432\n53:53/udp\n3000\n80:70000\nEND">
+  <script type="text/plain" class="kod">
+while True:
+    s = input()
+    if s == "END":
+        break
+    # protokol, IP, xost va konteyner portlarini ajrating
+  </script>
+  <script type="application/json" class="testlar">[{"in":"8080:80\n127.0.0.1:5432:5432\n53:53/udp\n3000\n80:70000\nEND","out":"0.0.0.0:8080 -> 80/tcp\n127.0.0.1:5432 -> 5432/tcp\n0.0.0.0:53 -> 53/udp\ntasodifiy -> 3000/tcp\nXato: 80:70000"},{"in":"0:80\nabc:80\n443:443/tcp\nEND","out":"Xato: 0:80\nXato: abc:80\n0.0.0.0:443 -> 443/tcp","nom":"0 va son emas"}]</script>
+  <script type="text/plain" class="yechim">
+def port_ok(x):
+    return x.isdigit() and 1 <= int(x) <= 65535
+
+while True:
+    s = input()
+    if s == "END":
+        break
+    asosiy, proto = s, "tcp"
+    if "/" in s:
+        asosiy, proto = s.split("/")
+    q = asosiy.split(":")
+    if len(q) == 1:
+        ip, xost, kon = None, None, q[0]
+    elif len(q) == 2:
+        ip, xost, kon = "0.0.0.0", q[0], q[1]
+    else:
+        ip, xost, kon = q[0], q[1], q[2]
+    if not port_ok(kon) or (xost is not None and not port_ok(xost)):
+        print("Xato:", s)
+    elif xost is None:
+        print(f"tasodifiy -> {kon}/{proto}")
+    else:
+        print(f"{ip}:{xost} -> {kon}/{proto}")
+  </script></div>
+
+  <div class="w-py" data-title="3. Konteyner hayot sikli (holat mashinasi)" data-desc="Konteyner «created» holatida. Har qatorda buyruq (END gacha). Qoidalar: start: created/exited → running (running bo‘lsa o‘zgarmaydi); pause: running → paused; unpause: paused → running; stop: running/paused → exited (created/exited o‘zgarmaydi); restart: istalgan → running; rm: created/exited → removed; «rm -f»: istalgan → removed. Ruxsat etilmagan holatda yoki removed’dan keyin istalgan buyruq — xato. Har buyruqdan keyin «buyruq -> holat» yoki «buyruq -> Xato (holat: X)»." data-stdin="start\npause\nrm\nunpause\nstop\nrm\nstart\nEND">
+  <script type="text/plain" class="kod">
+holat = "created"
+while True:
+    b = input()
+    if b == "END":
+        break
+    # holatni yangilang yoki xato chiqaring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"start\npause\nrm\nunpause\nstop\nrm\nstart\nEND","out":"start -> running\npause -> paused\nrm -> Xato (holat: paused)\nunpause -> running\nstop -> exited\nrm -> removed\nstart -> Xato (holat: removed)"},{"in":"stop\npause\nrestart\nrm -f\nEND","out":"stop -> created\npause -> Xato (holat: created)\nrestart -> running\nrm -f -> removed","nom":"created’da stop, rm -f"},{"in":"start\nstart\nstop\nstart\nEND","out":"start -> running\nstart -> running\nstop -> exited\nstart -> running","nom":"qayta start"}]</script>
+  <script type="text/plain" class="yechim">
+holat = "created"
+while True:
+    b = input()
+    if b == "END":
+        break
+    yangi = None
+    if holat != "removed":
+        if b == "start" and holat in ("created", "exited", "running"):
+            yangi = "running"
+        elif b == "pause" and holat == "running":
+            yangi = "paused"
+        elif b == "unpause" and holat == "paused":
+            yangi = "running"
+        elif b == "stop":
+            yangi = "exited" if holat in ("running", "paused") else holat
+        elif b == "restart":
+            yangi = "running"
+        elif b == "rm" and holat in ("created", "exited"):
+            yangi = "removed"
+        elif b == "rm -f":
+            yangi = "removed"
+    if yangi is None:
+        print(f"{b} -> Xato (holat: {holat})")
+    else:
+        holat = yangi
+        print(f"{b} -> {holat}")
+  </script></div>
+
+  <div class="w-py" data-title="4. Qatlamlar keshi qayerda buziladi?" data-desc="Kiritish: eski Dockerfile ko‘rsatmalari, «---», yangi ko‘rsatmalar, «---», o‘zgargan fayllar ro‘yxati (har qatorda bitta), END. Yangi faylning har bir ko‘rsatmasi uchun «N CACHED» yoki «N BUILD» chiqaring. Qoida: ko‘rsatma matni eskisidagi shu tartib raqamli ko‘rsatma bilan bir xil bo‘lsa va oldingi hamma qadam CACHED bo‘lsa — CACHED; lekin COPY/ADD manbalari ichida «.» yoki o‘zgargan fayl bo‘lsa — BUILD. Bir marta BUILD bo‘lgach, keyingilari ham BUILD. Oxirida «Kesh: K/N»." data-stdin="FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\n---\nFROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\n---\nbot.py\nEND">
+  <script type="text/plain" class="kod">
+def blok():
+    qatorlar = []
+    while True:
+        s = input()
+        if s in ("---", "END"):
+            return qatorlar
+        qatorlar.append(s)
+
+eski = blok()
+yangi = blok()
+ozgargan = blok()
+# har bir yangi ko‘rsatma uchun CACHED yoki BUILD
+  </script>
+  <script type="application/json" class="testlar">[{"in":"FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\n---\nFROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\n---\nbot.py\nEND","out":"1 CACHED\n2 CACHED\n3 CACHED\n4 CACHED\n5 BUILD\nKesh: 4/5","nom":"faqat kod o‘zgardi"},{"in":"FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\n---\nFROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\n---\nrequirements.txt\nEND","out":"1 CACHED\n2 CACHED\n3 BUILD\n4 BUILD\n5 BUILD\nKesh: 2/5","nom":"requirements o‘zgardi"},{"in":"FROM python:3.11-slim\nWORKDIR /app\nCOPY . .\n---\nFROM python:3.12-slim\nWORKDIR /app\nCOPY . .\n---\nEND","out":"1 BUILD\n2 BUILD\n3 BUILD\nKesh: 0/3","nom":"asos obraz yangilandi"},{"in":"FROM alpine:3.20\nRUN apk add curl\n---\nFROM alpine:3.20\nRUN apk add curl\nRUN apk add git\n---\nEND","out":"1 CACHED\n2 CACHED\n3 BUILD\nKesh: 2/3","nom":"yangi qator qo‘shildi"}]</script>
+  <script type="text/plain" class="yechim">
+def blok():
+    qatorlar = []
+    while True:
+        s = input()
+        if s in ("---", "END"):
+            return qatorlar
+        qatorlar.append(s)
+
+eski = blok()
+yangi = blok()
+ozgargan = blok()
+buzildi = False
+kesh = 0
+for i, k in enumerate(yangi):
+    if not buzildi:
+        if i >= len(eski) or eski[i] != k:
+            buzildi = True
+        else:
+            soz = k.split()
+            if soz[0].upper() in ("COPY", "ADD"):
+                manba = soz[1:-1]
+                if "." in manba or any(f in manba for f in ozgargan):
+                    buzildi = True
+    if buzildi:
+        print(i + 1, "BUILD")
+    else:
+        kesh += 1
+        print(i + 1, "CACHED")
+print(f"Kesh: {kesh}/{len(yangi)}")
+  </script></div>
+
+  <div class="w-py" data-title="5. Bo‘lishilgan qatlamlar va disk hajmi" data-desc="Har qatorda obraz: «nom: qatlam_id:MB qatlam_id:MB ...» (END gacha). Bir xil id’li qatlam diskda bir marta saqlanadi. Chiqaring: «Oddiy yig‘indi: X MB», «Haqiqiy hajm: Y MB», «Tejaldi: Z MB» va eng ko‘p obraz bo‘lishgan qatlam: «Eng ommabop: id (k ta obraz)» (teng bo‘lsa — id alifbo tartibida birinchisi)." data-stdin="botim: a1:74 b2:50 c3:12\napi: a1:74 b2:50 d4:30\nweb: e5:180\nEND">
+  <script type="text/plain" class="kod">
+while True:
+    s = input()
+    if s == "END":
+        break
+    nom, qatlamlar = s.split(":", 1)
+    # qatlamlar.split() -> ["a1:74", ...]
+  </script>
+  <script type="application/json" class="testlar">[{"in":"botim: a1:74 b2:50 c3:12\napi: a1:74 b2:50 d4:30\nweb: e5:180\nEND","out":"Oddiy yig‘indi: 470 MB\nHaqiqiy hajm: 346 MB\nTejaldi: 124 MB\nEng ommabop: a1 (2 ta obraz)"},{"in":"x: z9:10\ny: z9:10\nz: z9:10 k1:5\nEND","out":"Oddiy yig‘indi: 35 MB\nHaqiqiy hajm: 15 MB\nTejaldi: 20 MB\nEng ommabop: z9 (3 ta obraz)"},{"in":"solo: q1:7 q2:3\nEND","out":"Oddiy yig‘indi: 10 MB\nHaqiqiy hajm: 10 MB\nTejaldi: 0 MB\nEng ommabop: q1 (1 ta obraz)","nom":"bitta obraz"}]</script>
+  <script type="text/plain" class="yechim">
+oddiy = 0
+hajm = {}
+soni = {}
+while True:
+    s = input()
+    if s == "END":
+        break
+    nom, qatlamlar = s.split(":", 1)
+    for q in qatlamlar.split():
+        qid, mb = q.split(":")
+        mb = int(mb)
+        oddiy += mb
+        hajm[qid] = mb
+        soni[qid] = soni.get(qid, 0) + 1
+haqiqiy = sum(hajm.values())
+print(f"Oddiy yig‘indi: {oddiy} MB")
+print(f"Haqiqiy hajm: {haqiqiy} MB")
+print(f"Tejaldi: {oddiy - haqiqiy} MB")
+eng = sorted(soni, key=lambda k: (-soni[k], k))[0]
+print(f"Eng ommabop: {eng} ({soni[eng]} ta obraz)")
+  </script></div>
+
+  <div class="w-py" data-title="6. Compose: port to‘qnashuvlarini topish" data-desc="Har qatorda «xizmat XOST:KONTEYNER» (END gacha). Bir xil xost porti ikki va undan ortiq xizmatda bo‘lsa — to‘qnashuv. Har bir to‘qnashuvchi portni o‘sish tartibida «PORT: xizmat1, xizmat2» ko‘rinishida chiqaring (xizmatlar kiritilish tartibida). To‘qnashuv bo‘lmasa — «To‘qnashuv yo‘q»." data-stdin="web 8080:80\nadmin 8080:8000\ndb 5432:5432\nadminer 8081:8080\nEND">
+  <script type="text/plain" class="kod">
+portlar = {}
+while True:
+    s = input()
+    if s == "END":
+        break
+    xizmat, xarita = s.split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"web 8080:80\nadmin 8080:8000\ndb 5432:5432\nadminer 8081:8080\nEND","out":"8080: web, admin"},{"in":"a 9000:80\nb 443:443\nc 9000:9000\nd 443:8443\ne 80:80\nEND","out":"443: b, d\n9000: a, c","nom":"ikki to‘qnashuv, son bo‘yicha tartib"},{"in":"web 8080:80\ndb 5432:5432\nEND","out":"To‘qnashuv yo‘q"}]</script>
+  <script type="text/plain" class="yechim">
+portlar = {}
+while True:
+    s = input()
+    if s == "END":
+        break
+    xizmat, xarita = s.split()
+    xost = int(xarita.split(":")[0])
+    portlar.setdefault(xost, []).append(xizmat)
+bor = False
+for p in sorted(portlar):
+    if len(portlar[p]) > 1:
+        bor = True
+        print(f"{p}: " + ", ".join(portlar[p]))
+if not bor:
+    print("To‘qnashuv yo‘q")
+  </script></div>
+
+  <div class="w-py" data-title="7. --memory va --cpus → cgroup v2 fayllari" data-desc="Ikki qator: --memory qiymati (son + birlik b, k, m yoki g; 1k = 1024 bayt) va --cpus qiymati (o‘nli son). cgroup v2 fayllari qiymatini chiqaring: «memory.max = BAYT» va «cpu.max = KVOTA 100000», bu yerda KVOTA = cpus × 100000 (butun). Xotira 6 MB (6291456 bayt) dan kam bo‘lsa — «Xato: minimal xotira 6m» va cpu qatorini chiqarmang." data-stdin="512m\n1.5">
+  <script type="text/plain" class="kod">
+mem = input().strip().lower()
+cpus = float(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"512m\n1.5","out":"memory.max = 536870912\ncpu.max = 150000 100000"},{"in":"2g\n0.5","out":"memory.max = 2147483648\ncpu.max = 50000 100000"},{"in":"262144k\n2","out":"memory.max = 268435456\ncpu.max = 200000 100000"},{"in":"4m\n1","out":"Xato: minimal xotira 6m","nom":"juda kam xotira"},{"in":"10485760b\n0.25","out":"memory.max = 10485760\ncpu.max = 25000 100000","nom":"baytlarda"}]</script>
+  <script type="text/plain" class="yechim">
+mem = input().strip().lower()
+cpus = float(input())
+kop = {"b": 1, "k": 1024, "m": 1024 ** 2, "g": 1024 ** 3}
+bayt = int(mem[:-1]) * kop[mem[-1]]
+if bayt < 6 * 1024 ** 2:
+    print("Xato: minimal xotira 6m")
+else:
+    print("memory.max =", bayt)
+    print("cpu.max =", round(cpus * 100000), 100000)
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td><code>-p 80:8080</code> (tartib adashgan)</td><td>brauzer 8080 da hech narsa topmaydi</td><td><code>-p XOST:KONTEYNER</code> → <code>-p 8080:80</code></td></tr>
+    <tr><td>Bazani volume’siz ishga tushirish</td><td><code>docker rm</code> dan keyin barcha jadvallar yo‘qoladi</td><td><code>-v pgdata:/var/lib/postgresql/data</code></td></tr>
+    <tr><td><code>FROM python</code> (tegsiz)</td><td>ertaga <code>latest</code> boshqa versiya bo‘lib, obraz buziladi</td><td><code>FROM python:3.12-slim</code> — aniq teg</td></tr>
+    <tr><td><code>COPY . .</code> → <code>RUN pip install</code></td><td>har kod o‘zgarishida kutubxonalar qayta o‘rnatiladi</td><td>avval <code>requirements.txt</code>, keyin pip, oxirida kod</td></tr>
+    <tr><td>Token/parol Dockerfile’da (<code>ENV BOT_TOKEN=…</code>)</td><td>obrazni olgan har kim tokenni ko‘radi</td><td><code>-e</code>, <code>.env</code> fayl (<code>.dockerignore</code> ga qo‘shib) yoki secrets</td></tr>
+    <tr><td>Konteyner ichida <code>localhost:5432</code> ga ulanish</td><td>Connection refused — localhost konteynerning o‘zi</td><td>compose’da xizmat nomi: <code>db:5432</code></td></tr>
+    <tr><td><code>docker build -t botim</code> (nuqtasiz)</td><td>«requires exactly 1 argument»</td><td><code>docker build -t botim:1.0 .</code></td></tr>
+  </tbody></table></div>
+  <div class="w-py" data-bug data-title="Bug hunt: port tekshiruvchi" data-desc="Dastur bitta -p qiymatini (XOST:KONTEYNER) oladi va «Xost: X, konteyner: Y» chiqaradi; port 1–65535 oralig‘ida bo‘lmasa «Xato». Dasturda 3 ta xato bor." data-stdin="8080:80">
+  <script type="text/plain" class="kod">
+s = input()
+kon, xost = s.split(":")
+if 1 < int(xost) < 65535 and 1 < int(kon) < 65535:
+    print(f"Xost: {xost}, konteyner: {kon}")
+else:
+    print("Xato")
+  </script>
+  <script type="application/json" class="testlar">[{"in":"8080:80","out":"Xost: 8080, konteyner: 80"},{"in":"1:65535","out":"Xost: 1, konteyner: 65535","nom":"chegaralar"},{"in":"0:80","out":"Xato"},{"in":"8080:65536","out":"Xato"}]</script>
+  <script type="text/plain" class="yechim">
+s = input()
+xost, kon = s.split(":")
+if 1 <= int(xost) <= 65535 and 1 <= int(kon) <= 65535:
+    print(f"Xost: {xost}, konteyner: {kon}")
+else:
+    print("Xato")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: Dockerfile linteri</h3>
+    <p>Haqiqiy loyihalarda Dockerfile’ni <b>hadolint</b> kabi linterlar tekshiradi. O‘zingizning mini-linteringizni yozing. Kirish — Dockerfile qatorlari, oxirida <code>END</code>. Bo‘sh qatorlar va <code>#</code> bilan boshlanuvchi izohlar ham qator raqamiga kiradi, lekin tekshirilmaydi. Ko‘rsatma nomi katta-kichik harfga sezgir emas. <span class="xp">+60 XP</span></p>
+    <div class="table-wrap"><table><thead><tr><th>Kod</th><th>Qoida</th></tr></thead><tbody>
+      <tr><td>L1</td><td>Birinchi ko‘rsatma (ARG’dan tashqari) FROM bo‘lishi kerak — buzilsa, o‘sha qatorda bir marta: <code>birinchi ko‘rsatma FROM emas</code></td></tr>
+      <tr><td>L2</td><td>FROM obrazida teg yo‘q yoki <code>:latest</code> (<code>scratch</code> bundan mustasno): <code>aniq teg ko‘rsating</code></td></tr>
+      <tr><td>L3</td><td>RUN’da <code>apt-get install</code> bor, lekin <code>-y</code> yo‘q: <code>apt-get install -y kerak</code></td></tr>
+      <tr><td>L4</td><td>RUN <code>cd </code> bilan boshlanadi: <code>cd o‘rniga WORKDIR</code></td></tr>
+      <tr><td>L5</td><td>ADD manbai <code>http</code> bilan boshlanmaydi: <code>ADD o‘rniga COPY</code></td></tr>
+      <tr><td>L6</td><td>RUN’da <code>apt-get update</code> bor, lekin <code>apt-get install</code> yo‘q: <code>update va install bitta RUN da</code></td></tr>
+      <tr><td>L7</td><td>CMD exec shaklida emas (<code>[</code> bilan boshlanmaydi): <code>CMD exec shaklida bo‘lsin</code></td></tr>
+      <tr><td>L8</td><td>Faylda USER yo‘q yoki oxirgi USER — root: oxirida <code>fayl: L8 konteyner root bilan ishlaydi</code></td></tr>
+    </tbody></table></div>
+    <p>Har bir topilma: <code>qator N: KOD xabar</code> (qator tartibida, bir qatorda bir nechta bo‘lsa — kod tartibida), so‘ng L8 bo‘lsa uning qatori, oxirida <code>Jami: K</code>. Hech narsa topilmasa — faqat <code>Jami: 0</code>.</p>
+    <div class="w-py" data-title="Dockerfile linteri" data-rows="22" data-stdin="FROM python\nRUN cd /app\nRUN apt-get update\nRUN apt-get install curl\nADD bot.py /app/\nCMD python bot.py\nEND">
+    <script type="text/plain" class="kod">
+qatorlar = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    qatorlar.append(s)
+# qoidalarni tekshiring
+    </script>
+    <script type="application/json" class="testlar">[{"in":"FROM python\nRUN cd /app\nRUN apt-get update\nRUN apt-get install curl\nADD bot.py /app/\nCMD python bot.py\nEND","out":"qator 1: L2 aniq teg ko‘rsating\nqator 2: L4 cd o‘rniga WORKDIR\nqator 3: L6 update va install bitta RUN da\nqator 4: L3 apt-get install -y kerak\nqator 5: L5 ADD o‘rniga COPY\nqator 6: L7 CMD exec shaklida bo‘lsin\nfayl: L8 konteyner root bilan ishlaydi\nJami: 7"},{"in":"# toza fayl\nFROM python:3.12-slim\nWORKDIR /app\nCOPY . .\nRUN apt-get update && apt-get install -y curl\nUSER bot\nCMD [\"python\", \"bot.py\"]\nEND","out":"Jami: 0","nom":"toza Dockerfile"},{"in":"WORKDIR /app\nfrom ubuntu:latest\nadd https://example.com/a.tar.gz /tmp/\nUSER app\nUSER root\nEND","out":"qator 1: L1 birinchi ko‘rsatma FROM emas\nqator 2: L2 aniq teg ko‘rsating\nfayl: L8 konteyner root bilan ishlaydi\nJami: 3","nom":"FROM birinchi emas, kichik harflar, oxirgi USER root"},{"in":"ARG VER=3.12\nFROM python:${VER}-slim AS build\nRUN apt-get install vim\nFROM scratch\nUSER 1000\nCMD [\"/app\"]\nEND","out":"qator 3: L3 apt-get install -y kerak\nJami: 1","nom":"ARG va scratch"}]</script>
+    <script type="text/plain" class="yechim">
+qatorlar = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    qatorlar.append(s)
+top = []
+birinchi = True
+user = None
+for n, q in enumerate(qatorlar, 1):
+    q = q.strip()
+    if not q or q.startswith("#"):
+        continue
+    soz = q.split()
+    ins = soz[0].upper()
+    arg = q[len(soz[0]):].strip()
+    if birinchi and ins != "ARG":
+        birinchi = False
+        if ins != "FROM":
+            top.append(f"qator {n}: L1 birinchi ko‘rsatma FROM emas")
+    if ins == "FROM":
+        obraz = soz[1]
+        oxiri = obraz.split("/")[-1]
+        if obraz != "scratch" and (":" not in oxiri or oxiri.endswith(":latest")):
+            top.append(f"qator {n}: L2 aniq teg ko‘rsating")
+    elif ins == "RUN":
+        if "apt-get install" in arg and "-y" not in arg:
+            top.append(f"qator {n}: L3 apt-get install -y kerak")
+        if arg.startswith("cd "):
+            top.append(f"qator {n}: L4 cd o‘rniga WORKDIR")
+        if "apt-get update" in arg and "apt-get install" not in arg:
+            top.append(f"qator {n}: L6 update va install bitta RUN da")
+    elif ins == "ADD":
+        if not soz[1].startswith("http"):
+            top.append(f"qator {n}: L5 ADD o‘rniga COPY")
+    elif ins == "CMD":
+        if not arg.startswith("["):
+            top.append(f"qator {n}: L7 CMD exec shaklida bo‘lsin")
+    elif ins == "USER":
+        user = soz[1]
+for t in top:
+    print(t)
+jami = len(top)
+if user is None or user in ("root", "0"):
+    print("fayl: L8 konteyner root bilan ishlaydi")
+    jami += 1
+print("Jami:", jami)
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"Konteyner virtual mashinadan nimasi bilan tubdan farq qiladi?","o":["Xost yadrosini bo‘lishadi, alohida yadro yuklamaydi","Faqat Windows’da ishlaydi","Doim kamroq xavfsiz bo‘lgani uchun ishlatilmaydi","Protsessorni apparat darajasida taqlid qiladi"],"a":0,"e":"Konteyner — namespaces va cgroups bilan cheklangan oddiy jarayon; VM esa o‘z yadrosiga ega."},
+   {"q":"Brauzerda localhost:3000 orqali konteynerdagi 80-portdagi saytni ochish uchun qaysi parametr kerak?","o":["<code>-p 3000:80</code>","<code>-p 80:3000</code>","<code>--port 80</code>","<code>-e PORT=3000</code>"],"a":0,"e":"-p XOST:KONTEYNER."},
+   {"q":"<code>docker compose down</code> dan keyin nomli volume’dagi ma’lumot nima bo‘ladi?","o":["Saqlanib qoladi","O‘chadi","Boshqa volume’ga ko‘chadi","Obrazga yoziladi"],"a":0,"e":"Volume’ni faqat <code>down -v</code> yoki <code>docker volume rm</code> o‘chiradi."},
+   {"q":"Dockerfile’da <code>COPY requirements.txt .</code> ni <code>COPY . .</code> dan oldin yozishning sababi?","o":["Kod o‘zgarganda pip install qatlami keshdan olinadi","Obraz hajmi ikki baravar kamayadi","Aks holda Docker xato beradi","requirements.txt maxfiy fayl"],"a":0,"e":"Qatlamlar keshi zanjirli: kamroq o‘zgaradigan qadamlarni yuqoriga qo‘ying."},
+   {"q":"Konteyner ichida <code>ps</code> bajarilganda bosh jarayonning PID’i odatda qancha bo‘ladi?","o":["1","0","Xostdagi PID bilan bir xil","Har doim 1000"],"a":0,"e":"PID namespace’da konteynerning birinchi jarayoni PID 1 — xuddi init kabi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Obraz va konteyner o‘rtasidagi farq nima?</summary><p>Obraz — faqat o‘qiladigan qatlamlar to‘plami va ishga tushirish sozlamalari (shablon). Konteyner — obrazning ishlayotgan nusxasi: ustiga yoziladigan qatlam qo‘shilgan, alohida namespaces/cgroups bilan cheklangan jarayon.</p></details>
+    <details class="qa"><summary>Docker konteyner izolyatsiyasini qaysi yadro mexanizmlari bilan ta’minlaydi?</summary><p>Namespaces (PID, NET, MNT, UTS, IPC, USER) — jarayon nimani ko‘rishini; cgroups — CPU, xotira, I/O limitlarini; qo‘shimcha ravishda capabilities, seccomp va union fayl tizimi (overlayfs).</p></details>
+    <details class="qa"><summary><code>-p 8080:80</code> qanday ishlaydi?</summary><p>Docker xostning 8080-portiga kelgan TCP ulanishlarni konteyner tarmoq namespace’idagi 80-portga yo‘naltiradi (iptables/NAT qoidalari yoki docker-proxy orqali).</p></details>
+    <details class="qa"><summary>Nega bazani volume’siz ishlatish xavfli?</summary><p>Konteyner ichidagi o‘zgarishlar uning yoziladigan qatlamida turadi va <code>docker rm</code> bilan yo‘qoladi. Volume esa konteynerdan mustaqil saqlanadi.</p></details>
+    <details class="qa"><summary>Dockerfile’da qatlamlar keshi qanday ishlaydi?</summary><p>Har bir ko‘rsatma natijasi keshlanadi. Ko‘rsatma matni (COPY/ADD uchun — fayllar mazmuni ham) o‘zgarmasa, kesh ishlatiladi; bitta qadam o‘zgarsa, undan keyingi barcha qadamlar qayta quriladi.</p></details>
+    <details class="qa"><summary><code>docker stop</code> va <code>docker kill</code> farqi?</summary><p><code>stop</code> avval SIGTERM yuboradi va ilovaga tartibli yopilish uchun vaqt beradi (standart 10 soniya), keyin SIGKILL; <code>kill</code> esa darhol SIGKILL yuboradi.</p></details>
+    <details class="qa"><summary>Nega CMD’ni exec shaklida (<code>["python","bot.py"]</code>) yozish tavsiya etiladi?</summary><p>Shell shaklida jarayon <code>/bin/sh -c</code> ichida ishga tushadi va PID 1 — shell bo‘ladi; SIGTERM ilovaga yetib bormasligi mumkin. Exec shaklida ilovaning o‘zi PID 1 bo‘ladi.</p></details>
+    <details class="qa"><summary>Docker Compose nima uchun kerak?</summary><p>Ko‘p konteynerli ilovani (veb, baza, kesh) bitta YAML faylda tasvirlash, umumiy tarmoq va volume’lar yaratish hamda hammasini bitta buyruq bilan ko‘tarish/tushirish uchun.</p></details>
+    <details class="qa"><summary>Windows’da Linux konteynerlari qanday ishlaydi?</summary><p>Docker Desktop WSL 2 orqali yengil Linux VM ko‘taradi; konteynerlar shu VM’ning Linux yadrosida ishlaydi.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Virtualizatsiya asoslari»</b> (6 soat). Ushbu laboratoriya doirasida variantingizdagi ilovani konteynerlashtirasiz va VM bilan solishtirasiz.</p>
+  <ol class="num-list">
+    <li>Variantingizdagi ilova uchun Dockerfile (aniq teg, kesh tartibi, USER, exec shaklidagi CMD) va <code>.dockerignore</code> yozing.</li>
+    <li>Kerak bo‘lsa, ikkinchi xizmat (baza yoki kesh) bilan <code>compose.yaml</code> tuzing; ma’lumot volume’da saqlansin.</li>
+    <li>O‘lchang: obraz hajmi (<code>docker images</code>), ishga tushish vaqti, <code>docker stats</code> dagi xotira. Xuddi shu ilovani 4-laboratoriyadagi VM’da ishlatgandagi ko‘rsatkichlar bilan jadvalda solishtiring.</li>
+    <li>O‘z Dockerfile’ingizni Boss level’dagi linteringiz bilan tekshiring va natijasini ilova qiling.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Telegram bot (aiogram): dars jadvali; token -e orqali; --restart unless-stopped.",
+   "Flask sayt «Kafedra yangiliklari» + PostgreSQL (compose, volume).",
+   "Statik sayt (HTML/CSS) nginx’da: o‘z index.html’ingiz bind mount orqali.",
+   "FastAPI «Stipendiya kalkulyatori» API + Redis kesh (compose).",
+   "Python skript: har daqiqada valyuta kursini faylga yozuvchi; natija volume’da.",
+   "Node.js (Express) «Kutubxona katalogi» + MongoDB (compose).",
+   "Jupyter Notebook muhiti: numpy/pandas bilan; notebooklar volume’da.",
+   "WordPress + MySQL (compose): fakultet blogi; ma’lumotlar volume’da.",
+   "Django «Talabalar ro‘yxati» + PostgreSQL; migratsiyalar konteyner ichida.",
+   "Go yoki Python’da «Navbat raqami» xizmati; obraz hajmini multi-stage build bilan kamaytiring.",
+   "Mosquitto MQTT broker + Python sensor simulyatori (compose).",
+   "Gitea (o‘z Git serveringiz) + SQLite volume; 3000-portda."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Dockerfile to‘g‘ri: aniq teg, kesh tartibi, USER, exec CMD; obraz yig‘iladi va ishlaydi</td><td>2</td></tr>
+    <tr><td>compose.yaml / volume: ma’lumot qayta yaratishdan keyin saqlanishi isbotlangan</td><td>1</td></tr>
+    <tr><td>VM va konteyner o‘lchov jadvali hamda xulosasi</td><td>1</td></tr>
+    <tr><td>Linter natijasi, maxfiy ma’lumotlar obrazga tushmagani (.dockerignore, -e)</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Konteyner = jarayon</b>Xost yadrosi umumiy; izolyatsiya namespaces, limitlar cgroups orqali.</div>
+    <div><b>Obraz va konteyner</b>Obraz — faqat o‘qiladigan qatlamlar; konteyner — ustiga yoziladigan qatlam qo‘shilgan nusxa.</div>
+    <div><b>Asosiy buyruqlar</b>run, ps (-a), logs, exec, stop, start, rm (-f), images, rmi, build.</div>
+    <div><b>Port</b><code>-p XOST:KONTEYNER</code>; bitta xost portini bitta konteyner egallaydi.</div>
+    <div><b>Ma’lumot</b>Saqlanishi kerak bo‘lgan hamma narsa — volume’da; aks holda <code>rm</code> bilan yo‘qoladi.</div>
+    <div><b>Dockerfile</b>Aniq teg, kamroq o‘zgaruvchilar yuqorida, USER, exec CMD, sirlar obrazda emas.</div>
+    <div><b>Compose</b>Ko‘p xizmat bitta faylda; xizmatlar bir-birini nomi bilan topadi.</div>
+    <div><b>Keyingi qadam</b>20-laboratoriyada konteyner ostidagi «dvigatel» — OT yadrosining o‘zini (Xv6, RTOS, Android) ochib ko‘ramiz.</div>
+  </div>
+</section>

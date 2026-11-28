@@ -1,0 +1,595 @@
+<!--meta
+{
+  "lead": "Yangi disk ulasangiz-u, «Bu kompyuter» oynasida ko‘rinmasa yoki C: diskdan joy ajratib, alohida D: ochmoqchi bo‘lsangiz — <b>disklarni boshqarish</b> kerak bo‘ladi. Bugun Windows’ning ikki vositasi — grafik <b>Disk Management</b> (diskmgmt.msc) va buyruqli <b>diskpart</b> bilan ishlaysiz: diskni initsializatsiya qilish (MBR yoki GPT), tom yaratish, formatlash, harf berish, kichraytirish, kengaytirish va o‘chirish. Hammasi haqiqiy disklaringizga xavf tug‘dirmaydigan simulyatorda.",
+  "goals": [
+    "fizik disk, bo‘lim (partition), tom (volume) va ajratilmagan joy tushunchalarini farqlay olasiz",
+    "MBR va GPT bo‘limlash sxemalarini cheklovlari bilan solishtira olasiz",
+    "Disk Management’da diskni initsializatsiya qilib, oddiy tom yarata, formatlay va harf bera olasiz",
+    "tomlarni kichraytirish (Shrink) va kengaytirish (Extend) qoidalarini qo‘llay olasiz",
+    "diskpart buyruqlari bilan xuddi shu amallarni bajara olasiz va xavfli buyruqlardan ehtiyot bo‘lasiz",
+    "disk hajmi birliklarini (GB va GiB) to‘g‘ri hisoblay olasiz",
+    "disk xaritasini modellashtiruvchi Python dasturini yoza olasiz"
+  ],
+  "z": "Har bir baytga — o‘z joyi",
+  "pyto": "Diskdagi amallarning oltin qoidasi: <b>avval nusxa (backup), keyin bo‘lim</b>. Haqiqiy kompyuterda bu ishlarni faqat bo‘sh disk, virtual mashina yoki keraksiz fleshkada mashq qiling. diskpart’dagi <code>clean</code> buyrug‘i so‘ramasdan, bir lahzada butun diskni tozalaydi!"
+}
+-->
+<div class="hook"><b class="q">Yangi 1 TB disk oldingiz, ulasangiz — ko‘rinmaydi. Nega?</b><p>Do‘kondan olingan yangi disk «toza varaq»: unda na bo‘limlar jadvali, na fayl tizimi bor. Windows uni ko‘radi, lekin «Bu kompyuter» oynasiga chiqarmaydi — chunki unga harf berilgan tom yo‘q. Ustiga-ustak, qutida «1 TB» deb yozilgan bo‘lsa ham, Windows «931 GB» ko‘rsatadi. Firibgarlikmi? Yo‘q — shunchaki matematika. Bugun ikkala sirni ham ochamiz va diskni noldan ishga tayyorlaymiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="8 ta atama"><script type="application/json">
+  [
+   {"t":"Fizik disk","d":"Haqiqiy qurilma: HDD, SSD, fleshka yoki VM dagi virtual disk. Windows ularni Disk 0, Disk 1… deb raqamlaydi."},
+   {"t":"Bo‘lim (partition)","d":"Diskning mantiqiy ajratilgan qismi. Bo‘limlar jadvali (MBR yoki GPT) har bo‘limning boshi va hajmini saqlaydi."},
+   {"t":"Tom (volume)","d":"Fayl tizimi bilan formatlangan va odatda harf (E:) berilgan, foydalanishga tayyor saqlash maydoni."},
+   {"t":"MBR","d":"Master Boot Record — eski bo‘limlash sxemasi (1983): ko‘pi bilan 4 ta asosiy bo‘lim, 512 baytli sektorlarda 2 TiB gacha disk."},
+   {"t":"GPT","d":"GUID Partition Table — UEFI standartining qismi: Windows’da 128 tagacha bo‘lim, juda katta disklar, jadvalning zaxira nusxasi va nazorat yig‘indisi (CRC32)."},
+   {"t":"Ajratilmagan joy (unallocated)","d":"Hech qaysi bo‘limga tegishli bo‘lmagan disk maydoni. Disk Management’da qora sarlavha bilan ko‘rsatiladi."},
+   {"t":"Formatlash","d":"Bo‘limda fayl tizimini (NTFS, exFAT, FAT32) yaratish. Undagi eski ma’lumot o‘chadi."},
+   {"t":"diskpart","d":"Windows’ning disklarni boshqaruvchi buyruqli dasturi. Administrator huquqi bilan ishlaydi."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <p class="lead-p">Disk — kitob, bo‘limlar jadvali — mundarija, bo‘limlar — boblar, fayl tizimi — har bob ichidagi sahifalarni raqamlash tartibi. Mundarijasiz kitob ham bor (yangi disk), lekin undan foydalanib bo‘lmaydi.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 680 170" role="img" aria-label="Disk, bo‘lim va tom">
+      <g font-family="Nunito Sans, sans-serif" font-size="13">
+        <text x="20" y="22" fill="currentColor" font-weight="700">Disk 1 (60 GB, GPT)</text>
+        <rect x="20" y="34" width="22" height="70" fill="#7885A0" opacity=".5"/><text x="31" y="122" text-anchor="middle" fill="#7885A0" font-size="11">GPT</text>
+        <rect x="44" y="34" width="230" height="70" fill="#60A5FA" opacity=".3" stroke="#2563EB"/><rect x="44" y="34" width="230" height="10" fill="#2563EB"/>
+        <text x="159" y="68" text-anchor="middle" fill="currentColor" font-weight="700">Loyihalar (E:)</text><text x="159" y="88" text-anchor="middle" fill="currentColor">20 GB NTFS</text>
+        <rect x="276" y="34" width="170" height="70" fill="#60A5FA" opacity=".3" stroke="#2563EB"/><rect x="276" y="34" width="170" height="10" fill="#2563EB"/>
+        <text x="361" y="68" text-anchor="middle" fill="currentColor" font-weight="700">Media (F:)</text><text x="361" y="88" text-anchor="middle" fill="currentColor">15 GB exFAT</text>
+        <rect x="448" y="34" width="212" height="70" fill="none" stroke="#7885A0"/><rect x="448" y="34" width="212" height="10" fill="#111"/>
+        <text x="554" y="68" text-anchor="middle" fill="currentColor">25 GB</text><text x="554" y="88" text-anchor="middle" fill="currentColor">Unallocated</text>
+        <text x="159" y="140" text-anchor="middle" fill="#2563EB">bo‘lim + fayl tizimi + harf = tom</text>
+        <text x="554" y="140" text-anchor="middle" fill="#7885A0">ajratilmagan joy — hali ishlatilmaydi</text>
+        <text x="31" y="160" fill="#7885A0" font-size="11">bo‘limlar jadvali</text>
+      </g>
+    </svg>
+    <figcaption><b>7.1-rasm.</b> Disk Management uslubidagi ko‘rinish: ko‘k sarlavha — asosiy bo‘lim (tom), qora sarlavha — ajratilmagan joy</figcaption>
+  </figure>
+  <div class="table-wrap"><div class="cap">7.1-jadval. MBR va GPT</div>
+  <table><thead><tr><th>Xususiyat</th><th>MBR</th><th>GPT</th></tr></thead><tbody>
+    <tr><td>Paydo bo‘lishi</td><td>1983-yil, IBM PC (BIOS davri)</td><td>UEFI standartining qismi (2000-yillar)</td></tr>
+    <tr><td>Bo‘limlar soni</td><td>4 ta asosiy (yoki 3 ta asosiy + 1 ta kengaytirilgan, uning ichida mantiqiy bo‘limlar)</td><td>Windows’da 128 tagacha</td></tr>
+    <tr><td>Maksimal disk hajmi</td><td>512 baytli sektorlarda 2 TiB</td><td>amalda cheksiz (zettabaytlar)</td></tr>
+    <tr><td>Ishonchlilik</td><td>Jadval bitta nusxada — buzilsa, disk «yo‘qoladi»</td><td>Jadval diskning boshida va oxirida (zaxira), CRC32 bilan tekshiriladi</td></tr>
+    <tr><td>Windows’ni yuklash</td><td>BIOS (Legacy) rejimida</td><td>UEFI rejimida (Windows 11 talabi)</td></tr>
+  </tbody></table></div>
+  <div class="callout info"><span class="ct">Nega 1 TB disk 931 GB ko‘rinadi?</span><p>Ishlab chiqaruvchi o‘nlik tizimda hisoblaydi: 1 TB = 10<sup>12</sup> bayt. Windows esa ikkilik tizimda hisoblab, «GB» deb yozadi, aslida esa bu GiB: 1 GiB = 2<sup>30</sup> = 1 073 741 824 bayt. 10<sup>12</sup> / 2<sup>30</sup> ≈ <b>931,32</b>. Hech narsa yo‘qolmagan — birliklar farq qiladi. (Bundan tashqari, fayl tizimi o‘zi ham bir oz joy egallaydi.)</p></div>
+  <div class="table-wrap"><div class="cap">7.2-jadval. Windows tizim diskidagi odatiy bo‘limlar (GPT/UEFI)</div>
+  <table><thead><tr><th>Bo‘lim</th><th>Hajmi</th><th>Vazifasi</th></tr></thead><tbody>
+    <tr><td>EFI System Partition (ESP)</td><td>~100–260 MB, FAT32</td><td>UEFI yuklovchi fayllari (Windows Boot Manager)</td></tr>
+    <tr><td>MSR (Microsoft Reserved)</td><td>16 MB</td><td>Windows xizmat maqsadlari uchun; Disk Management’da ko‘rinmaydi</td></tr>
+    <tr><td>Windows (C:)</td><td>qolgan asosiy qism, NTFS</td><td>OT va dasturlar</td></tr>
+    <tr><td>Recovery</td><td>~500–1000 MB, NTFS</td><td>Windows tiklash muhiti (WinRE)</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Laboratoriya ishi" data-sub="Tartib">
+  <h2>Laboratoriya ishining tavsifi</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">:ik-maqsad: Ishning maqsadi</h4><p style="margin:0">Disklarni boshqarish vositalari (Disk Management, diskpart) yordamida diskni initsializatsiya qilish, bo‘limlarga ajratish, formatlash, harf berish, tomlarni kichraytirish, kengaytirish va o‘chirish ko‘nikmalarini egallash.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">Windows 10/11; <b>xavfsiz sinov diski</b>: VirtualBox VM ga qo‘shilgan ikkinchi virtual disk (Settings → Storage → Add Hard Disk, 10–60 GB) yoki keraksiz fleshka. Uyda — shu sahifadagi simulyator.</p></div>
+  </div>
+  <div class="callout bad"><span class="ct">Xavfsizlik qoidalari</span><p>(1) Hech qachon tizim diskida (Disk 0, C:) mashq qilmang. (2) <code>select disk</code> dan keyin har doim <code>detail disk</code> yoki <code>list disk</code> bilan to‘g‘ri disk tanlanganini tekshiring — tanlangan disk yulduzcha (*) bilan belgilanadi. (3) Bo‘limlarni o‘zgartirishdan oldin muhim ma’lumotlarning nusxasini oling.</p></div>
+  <h3>Bajarish tartibi</h3>
+  <ol class="num-list">
+    <li>Namunaviy topshiriqlarni o‘qing va har birini simulyatorda takrorlang.</li>
+    <li>Simulyatordagi 9 ta topshiriqni bajaring: 1–6 — Disk Management (grafik), 7–9 — diskpart (buyruqli).</li>
+    <li>Virtual mashinada ikkinchi virtual disk bilan xuddi shu amallarni haqiqiy Windows’da bajaring.</li>
+    <li>Mustaqil topshiriqlar va Python dasturlarini bajaring, hisobot tayyorlang.</li>
+  </ol>
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Titul varag‘i, maqsad, jihozlar</li>
+    <li data-pts="2">Disk Management’dagi har bir amal (initialize, new volume, shrink, extend, delete) ekran rasmlari</li>
+    <li data-pts="2">diskpart seansi (buyruqlar va javoblar) matni yoki ekran rasmi</li>
+    <li data-pts="1">MBR va GPT ni solishtiruvchi jadval va o‘z kompyuteringiz diskining sxemasi</li>
+    <li data-pts="2">Python topshiriqlari kodi va testlar natijasi</li>
+    <li data-pts="2">Xulosa va nazorat savollariga javoblar</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Disk Management va diskpart" data-sub="7-laboratoriya">
+  <h2>Disklarni boshqarish va bo‘limlarga ajratish</h2>
+  <p class="lead-p">To‘rtta namunaviy topshiriq: Disk Management bilan tanishuv, diskni initsializatsiya qilish va tom yaratish, tomlarni kichraytirish va kengaytirish, diskpart bilan ishlash.</p>
+
+  <h3>Namunaviy topshiriq 1. Disk Management’ni ochish</h3>
+  <ol class="steps">
+    <li><div class="st-title">Ochish</div><p><b>Win + X</b> → «Disk Management», yoki <b>Win + R</b> → <code>diskmgmt.msc</code>. (Kompyuterni boshqarish konsolida ham bor: <code>compmgmt.msc</code> → Storage.)</p></li>
+    <li><div class="st-title">Oyna tuzilishi</div><p>Yuqorida — tomlar ro‘yxati (harf, tur, fayl tizimi, sig‘im, bo‘sh joy). Pastda — har bir disk grafik ko‘rinishda: chapda disk ma’lumoti (Basic, hajm, Online), o‘ngda bo‘limlar.</p></li>
+    <li><div class="st-title">Ranglarni o‘qish</div><p><b>Ko‘k</b> sarlavha — asosiy bo‘lim (primary), <b>qora</b> — ajratilmagan joy, <b>yashil</b> chegarali — kengaytirilgan bo‘lim ichidagi bo‘sh joy (MBR), <b>to‘q ko‘k</b> — mantiqiy disk.</p></li>
+    <li><div class="st-title">Yangi disk</div><p>Initsializatsiya qilinmagan disk «Unknown / Not Initialized» deb ko‘rinadi. Disk Management ochilganda o‘zi «Initialize Disk» oynasini taklif qiladi.</p></li>
+  </ol>
+
+  <h3>Namunaviy topshiriq 2. Initsializatsiya va yangi tom</h3>
+  <ol class="steps">
+    <li><div class="st-title">Initialize Disk</div><p>Disk ustida o‘ng tugma → <b>Initialize Disk</b> → bo‘limlash uslubi: <b>GPT</b> (zamonaviy kompyuterlar uchun tavsiya) yoki MBR (juda eski tizimlar bilan moslik kerak bo‘lsa).</p></li>
+    <li><div class="st-title">New Simple Volume</div><p>Ajratilmagan joy ustida o‘ng tugma → <b>New Simple Volume…</b> → hajmni <b>MB</b> da kiriting (20 GB = 20 × 1024 = <b>20480 MB</b>).</p></li>
+    <li><div class="st-title">Harf va formatlash</div><p>Harf (masalan, E:), fayl tizimi: <b>NTFS</b> — Windows ichki disklari uchun; <b>exFAT</b> — Windows, macOS, televizorlar bilan almashinadigan katta fleshkalar uchun; <b>FAT32</b> — eng mos keluvchi, lekin bitta faylning hajmi 4 GB dan oshmaydi va Windows grafik vositasi uni 32 GB dan katta tomlarga taklif qilmaydi. Volume label — tushunarli nom, «Perform a quick format» — yoqilgan.</p></li>
+    <li><div class="st-title">Finish</div><p>Bir necha soniyada tom tayyor va Explorer’da ko‘rinadi.</p></li>
+  </ol>
+
+  <h3>Namunaviy topshiriq 3. Kichraytirish va kengaytirish</h3>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">Shrink Volume</h4><p style="margin:0">Tomning oxiridan joy «kesib», ajratilmagan joyga aylantiradi. Faqat NTFS. C: diskni kichraytirishda Windows ko‘chirib bo‘lmaydigan tizim fayllari (sahifalash fayli, hibernatsiya va h.k.) tufayli bo‘sh joyning faqat bir qismini taklif qilishi mumkin.</p></div>
+    <div class="card"><h4 style="margin-top:0">Extend Volume</h4><p style="margin:0">Tomni kattalashtiradi, lekin oddiy (basic) diskda faqat <b>bevosita o‘ng tomonida</b> joylashgan ajratilmagan joy hisobiga. Agar orada boshqa bo‘lim bo‘lsa (masalan, Recovery), «Extend» kulrang bo‘lib qoladi.</p></div>
+  </div>
+
+  <h3>Namunaviy topshiriq 4. diskpart</h3>
+  <p>diskpart — o‘z buyruq taklifi (<code>DISKPART&gt;</code>) bo‘lgan dastur. Uni administrator Cmd’dan <code>diskpart</code> deb ishga tushirasiz. Ishlash mantig‘i: <b>avval obyektni tanlaysiz</b> (disk, bo‘lim yoki tom), keyin <b>tanlanganga amal</b> qilasiz.</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Administrator: cmd.exe — diskpart</span></div><pre>DISKPART&gt; list disk
+
+  Disk ###  Status         Size     Free     Dyn  Gpt
+  --------  -------------  -------  -------  ---  ---
+  Disk 0    Online          238 GB      0 B        *
+  Disk 1    Online           60 GB    60 GB
+
+DISKPART&gt; select disk 1
+
+Disk 1 is now the selected disk.
+
+DISKPART&gt; convert gpt
+
+DiskPart successfully converted the selected disk to GPT format.
+
+DISKPART&gt; create partition primary size=20480
+
+DiskPart succeeded in creating the specified partition.
+
+DISKPART&gt; format fs=ntfs label="Loyihalar" quick
+
+  100 percent completed
+
+DiskPart successfully formatted the volume.
+
+DISKPART&gt; assign letter=E
+
+DiskPart successfully assigned the drive letter or mount point.</pre></div>
+  <div class="table-wrap"><div class="cap">7.3-jadval. diskpart buyruqlari</div>
+  <table><thead><tr><th>Buyruq</th><th>Vazifasi</th></tr></thead><tbody>
+    <tr><td><code>list disk</code> / <code>list partition</code> / <code>list volume</code></td><td>Disklar, tanlangan diskdagi bo‘limlar, barcha tomlar ro‘yxati</td></tr>
+    <tr><td><code>select disk 1</code>, <code>select partition 2</code>, <code>select volume E</code></td><td>Ishlanadigan obyektni tanlash (fokus)</td></tr>
+    <tr><td><code>detail disk</code></td><td>Tanlangan disk haqida batafsil</td></tr>
+    <tr><td><code>clean</code></td><td><b>Tanlangan diskdagi barcha bo‘limlarni so‘ramasdan o‘chiradi</b></td></tr>
+    <tr><td><code>convert gpt</code> / <code>convert mbr</code></td><td>Bo‘sh diskning bo‘limlash uslubini o‘zgartirish</td></tr>
+    <tr><td><code>create partition primary size=N</code></td><td>N MB lik asosiy bo‘lim (size bo‘lmasa — bo‘sh joyning hammasi)</td></tr>
+    <tr><td><code>format fs=ntfs label="Nom" quick</code></td><td>Tanlangan tomni formatlash</td></tr>
+    <tr><td><code>assign letter=E</code> / <code>remove letter=E</code></td><td>Harf berish / olib tashlash</td></tr>
+    <tr><td><code>shrink desired=N</code> / <code>extend size=N</code></td><td>Tanlangan tomni N MB ga kichraytirish / kengaytirish</td></tr>
+    <tr><td><code>delete partition</code> / <code>delete volume</code></td><td>Tanlangan bo‘lim yoki tomni o‘chirish</td></tr>
+    <tr><td><code>exit</code></td><td>diskpart’dan chiqish</td></tr>
+  </tbody></table></div>
+  <div class="callout info"><span class="ct">Linux’da-chi?</span><p>Linux’da disklar <code>lsblk</code> va <code>sudo fdisk -l</code> bilan ko‘riladi, bo‘limlar <code>fdisk</code>, <code>parted</code> yoki grafik GParted bilan yaratiladi, formatlash — <code>mkfs.ext4</code>. Disk bo‘limlari va fayl tizimlarini batafsil keyingi — 8-laboratoriya ishida o‘rganasiz.</p></div>
+
+  <h3>Laboratoriya: Disk Management va diskpart simulyatori</h3>
+  <p>Kompyuterda ikkita disk: <b>Disk 0</b> — Windows o‘rnatilgan tizim diski (unga tegmang!) va <b>Disk 1</b> — yangi ulangan 60 GB disk. Grafik oynada bo‘lim ustiga bosib tanlang va tugmalardan foydalaning; pastdagi diskpart konsoli <b>xuddi shu</b> disklar bilan ishlaydi — biridagi o‘zgarish ikkinchisida darhol ko‘rinadi.</p>
+  <div class="card" id="a07-disk">
+    <style>
+      #a07-disk .dm{border:1px solid var(--line-2);border-radius:12px;overflow:hidden;background:var(--surface)}
+      #a07-disk .dm-top{display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--surface-2);align-items:center}
+      #a07-disk .dm-top b{font:700 14px var(--f-display);margin-right:6px}
+      #a07-disk .vt{font:12.5px var(--f-mono);width:100%}
+      #a07-disk .vt td,#a07-disk .vt th{padding:3px 8px;text-align:left;white-space:nowrap}
+      #a07-disk .drow{display:grid;grid-template-columns:130px 1fr;border-top:1px solid var(--line);min-height:84px}
+      #a07-disk .dlab{padding:8px;font-size:.82rem;background:var(--surface-2);border-right:1px solid var(--line)}
+      #a07-disk .dlab b{display:block;font-size:.9rem}
+      #a07-disk .dbar{display:flex;padding:6px;gap:3px;min-width:0}
+      #a07-disk .seg{border:1px solid #2563EB;border-top:9px solid #2563EB;border-radius:3px;padding:4px 6px;font-size:.74rem;line-height:1.3;overflow:hidden;cursor:pointer;min-width:0;background:rgba(96,165,250,.08)}
+      #a07-disk .seg.un{border-color:#7885A0;border-top-color:#111;background:repeating-linear-gradient(45deg,transparent 0 6px,rgba(120,133,160,.10) 6px 12px)}
+      #a07-disk .seg.sys{border-top-color:#1E3A8A}
+      #a07-disk .seg.sel{outline:3px solid var(--accent);outline-offset:-2px}
+      #a07-disk .seg b{display:block;font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #a07-disk .seg span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-2)}
+      #a07-disk .acts{display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px;border-top:1px solid var(--line)}
+      #a07-disk .dlg{display:none;margin:0 10px 10px;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface-2)}
+      #a07-disk .dlg.on{display:block}
+      #a07-disk .dlg label{display:block;font-size:.85rem;margin:6px 0 2px}
+      #a07-disk .dlg input[type=text],#a07-disk .dlg input[type=number],#a07-disk .dlg select{font:13px var(--f-mono);padding:5px 7px;border-radius:7px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);width:220px;max-width:100%}
+      #a07-disk .dp{margin-top:12px;border-radius:10px;overflow:hidden;border:1px solid #2B2B2B}
+      #a07-disk .dp-bar{background:#1F1F1F;color:#E6E6E6;font:12.5px "Segoe UI",system-ui,sans-serif;padding:6px 12px}
+      #a07-disk .dp-scr{overflow-x:hidden;background:#0C0C0C;color:#CCCCCC;height:260px;overflow:auto;padding:8px 10px;font:13.5px/1.35 "Cascadia Mono",Consolas,"Ubuntu Mono",monospace;cursor:text}
+      #a07-disk .dp-scr pre{margin:0;padding:0;background:transparent;border:0;color:inherit;font:inherit;white-space:pre-wrap;box-shadow:none}
+      #a07-disk .dp-ln{display:flex}
+      #a07-disk .dp-ln span{white-space:pre}
+      #a07-disk .dp-in{flex:1;background:transparent;border:0;outline:0;color:#CCCCCC;font:inherit;padding:0}
+      #a07-disk .ms{margin-top:10px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+      #a07-disk .ms ol{margin:6px 0 0;padding-left:22px;font-size:.88rem}
+      #a07-disk .ms li{margin:3px 0;color:var(--muted)}
+      #a07-disk .ms li.ok{color:var(--ok);text-decoration:line-through}
+      #a07-disk .ms li.cur{color:var(--text);font-weight:600}
+      #a07-disk .msg{padding:0 10px 8px;font-size:.88rem;min-height:1.2em}
+    </style>
+    <h4 style="margin-top:0">:ik-baza: Disk Management (diskmgmt.msc) — simulyator</h4>
+    <div class="dm">
+      <div class="dm-top"><b>Disk Management</b><span style="font-size:.82rem;color:var(--muted)">Bo‘lim ustiga bosing → amalni tanlang</span></div>
+      <div class="table-wrap" style="margin:0"><table class="vt"><thead><tr><th>Volume</th><th>Layout</th><th>Type</th><th>File System</th><th>Status</th><th>Capacity</th></tr></thead><tbody class="d-vt"></tbody></table></div>
+      <div class="d-disks"></div>
+      <div class="acts">
+        <button class="btn sm d-init" type="button">Initialize Disk</button>
+        <button class="btn sm d-new" type="button">New Simple Volume…</button>
+        <button class="btn sm d-shr" type="button">Shrink Volume…</button>
+        <button class="btn sm d-ext" type="button">Extend Volume…</button>
+        <button class="btn sm d-let" type="button">Change Drive Letter…</button>
+        <button class="btn sm d-fmt" type="button">Format…</button>
+        <button class="btn sm d-del" type="button">Delete Volume…</button>
+      </div>
+      <div class="dlg d-dlg"></div>
+      <div class="msg d-msg"></div>
+    </div>
+    <div class="dp"><div class="dp-bar">Administrator: Command Prompt — diskpart</div><div class="dp-scr"><pre class="dp-out"></pre><div class="dp-ln"><span class="dp-pr">DISKPART&gt; </span><input class="dp-in" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="diskpart buyrug‘i"></div></div></div>
+    <div class="ms"><b>:ik-royxat: Topshiriqlar</b> <span class="d-prog"></span><ol class="d-ms"></ol></div>
+  </div>
+  <script>
+  (function(){
+    var W=document.getElementById('a07-disk'); if(!W) return;
+    var $=function(s){return W.querySelector(s);};
+    var D=[
+      {n:0,size:243712,style:'GPT',init:true,model:'NVMe SAMSUNG MZVL2256',parts:[
+        {off:0,size:100,type:'System',fs:'FAT32',letter:'',label:'',used:30,sys:true},
+        {off:100,size:16,type:'Reserved',fs:'',letter:'',label:'',used:0,sys:true,msr:true},
+        {off:116,size:242846,type:'Primary',fs:'NTFS',letter:'C',label:'Windows',used:143360,sys:true,boot:true},
+        {off:242962,size:750,type:'Recovery',fs:'NTFS',letter:'',label:'',used:520,sys:true}]},
+      {n:1,size:61440,style:null,init:false,model:'VBOX HARDDISK',parts:[]}
+    ];
+    var sel=null, dsk=null, dpart=null, dvol=null, src='gui', flags={}, done=0, dpOpen=true;
+    function gb(mb){ return mb>=1024?(mb/1024).toFixed(2)+' GB':mb+' MB'; }
+    function gbs(mb){ return mb>=1024?Math.round(mb/1024)+' GB':mb+' MB'; }
+    function sortP(d){ d.parts.sort(function(a,b){return a.off-b.off;}); }
+    function gaps(d){ sortP(d); var r=[], t=0; d.parts.forEach(function(p){ if(p.off>t) r.push({off:t,size:p.off-t,gap:true}); t=p.off+p.size; }); if(t<d.size) r.push({off:t,size:d.size-t,gap:true}); return r; }
+    function segs(d){ return d.parts.concat(gaps(d)).sort(function(a,b){return a.off-b.off;}); }
+    function vols(){ var r=[]; D.forEach(function(d){ sortP(d); d.parts.forEach(function(p){ if(!p.msr) r.push({d:d,p:p}); }); }); return r; }
+    function byLetter(L){ var v=vols().filter(function(x){return x.p.letter===L;}); return v[0]||null; }
+    function usedLetters(){ return vols().map(function(v){return v.p.letter;}).filter(Boolean).concat(['A','B','D']); }
+    function freeLetters(){ var u=usedLetters(), r=[]; for(var c=69;c<=90;c++){ var L=String.fromCharCode(c); if(u.indexOf(L)<0) r.push(L); } return r; }
+    function gapAfter(d,p){ var g=gaps(d).filter(function(x){return x.off===p.off+p.size;}); return g[0]||null; }
+    function typeName(p){ return p.type==='System'?'EFI System Partition':(p.type==='Recovery'?'Recovery Partition':(p.boot?'Boot, Page File, Crash Dump, Basic Data Partition':'Basic Data Partition')); }
+    function render(){
+      var vt=''; vols().forEach(function(v){ var p=v.p; vt+='<tr><td>'+(p.letter?(p.label?p.label+' ':'')+'('+p.letter+':)':'(Disk '+v.d.n+' partition '+(v.d.parts.indexOf(p)+1)+')')+'</td><td>Simple</td><td>Basic</td><td>'+(p.fs||'RAW')+'</td><td>Healthy ('+typeName(p)+')</td><td>'+gb(p.size)+'</td></tr>'; });
+      $('.d-vt').innerHTML=vt;
+      var h=''; D.forEach(function(d){
+        h+='<div class="drow"><div class="dlab"><b>Disk '+d.n+'</b>'+(d.init?'Basic<br>'+gb(d.size)+'<br>Online':'Unknown<br>'+gb(d.size)+'<br>Not Initialized')+'</div><div class="dbar">';
+        if(!d.init){ h+='<div class="seg un'+(sel&&sel.d===d&&sel.g?' sel':'')+'" data-d="'+d.n+'" data-off="0" style="flex:1"><b>'+gb(d.size)+'</b><span>Unallocated</span></div>'; }
+        else { var S=segs(d).filter(function(s){return !s.msr;}), tot=S.reduce(function(a,s){return a+Math.max(s.size/d.size,.07);},0);
+          S.forEach(function(s){ var w=Math.max(s.size/d.size,.07)/tot*100, on=sel&&sel.d===d&&((sel.p&&sel.p===s)||(sel.g&&sel.off===s.off));
+            if(s.gap) h+='<div class="seg un'+(on?' sel':'')+'" data-d="'+d.n+'" data-off="'+s.off+'" style="flex:0 0 '+w+'%"><b>'+gb(s.size)+'</b><span>Unallocated</span></div>';
+            else h+='<div class="seg'+(s.sys?' sys':'')+(on?' sel':'')+'" data-d="'+d.n+'" data-off="'+s.off+'" style="flex:0 0 '+w+'%"><b>'+(s.letter?(s.label?s.label+' ':'')+'('+s.letter+':)':'&nbsp;')+'</b><span>'+gb(s.size)+' '+(s.fs||'RAW')+'</span><span>Healthy ('+typeName(s).split(',')[0]+')</span></div>'; }); }
+        h+='</div></div>'; });
+      $('.d-disks').innerHTML=h;
+      W.querySelectorAll('.seg').forEach(function(e){ e.addEventListener('click',function(){ var d=D[+e.getAttribute('data-d')], off=+e.getAttribute('data-off'), p=d.parts.filter(function(x){return x.off===off;})[0]; sel=p?{d:d,p:p}:{d:d,g:true,off:off}; closeDlg(); render(); }); });
+      var p=sel&&sel.p, d=sel&&sel.d, g=sel&&sel.g;
+      $('.d-init').disabled=!(d&&!d.init); $('.d-new').disabled=!(g&&d.init);
+      $('.d-shr').disabled=!(p&&p.fs==='NTFS'&&!p.msr&&p.type==='Primary'); $('.d-ext').disabled=!(p&&p.fs==='NTFS'&&p.type==='Primary'&&gapAfter(d,p));
+      $('.d-let').disabled=!(p&&p.type==='Primary'&&!p.boot); $('.d-fmt').disabled=!(p&&!p.sys); $('.d-del').disabled=!(p&&!p.sys);
+    }
+    function msg(t){ $('.d-msg').innerHTML=t; }
+    function closeDlg(){ $('.d-dlg').className='dlg d-dlg'; $('.d-dlg').innerHTML=''; }
+    function dlg(html,ok){ var e=$('.d-dlg'); e.innerHTML=html+'<div class="row" style="gap:6px;margin-top:10px"><button class="btn sm primary x-ok" type="button">OK</button><button class="btn sm x-c" type="button">Cancel</button></div><div class="x-e" style="color:var(--bad);font-size:.85rem;margin-top:6px"></div>'; e.className='dlg d-dlg on';
+      e.querySelector('.x-c').addEventListener('click',closeDlg); e.querySelector('.x-ok').addEventListener('click',function(){ var r=ok(function(s){return e.querySelector(s);}); if(r) e.querySelector('.x-e').textContent=r; else { closeDlg(); render(); check(); } }); }
+    function opts(a,v){ return a.map(function(x){return '<option'+(x===v?' selected':'')+'>'+x+'</option>';}).join(''); }
+    function mkPart(d,off,size){ var p={off:off,size:size,type:'Primary',fs:'',letter:'',label:'',used:0}; d.parts.push(p); sortP(d); return p; }
+    function fmtOk(p,fs){ if(fs==='FAT32'&&p.size>32768) return false; return true; }
+    $('.d-init').addEventListener('click',function(){ var d=sel.d; dlg('<b>Initialize Disk</b><p style="margin:4px 0">Disk '+d.n+' — bo‘limlash uslubini tanlang:</p><label><input type="radio" name="a07st" value="MBR"> MBR (Master Boot Record)</label><label><input type="radio" name="a07st" value="GPT" checked> GPT (GUID Partition Table)</label>',function(q){ var v=$('.d-dlg').querySelector('input[name=a07st]:checked').value; d.init=true; d.style=v; src='gui'; sel={d:d,g:true,off:0}; msg('Disk '+d.n+' '+v+' sifatida initsializatsiya qilindi.'); }); });
+    $('.d-new').addEventListener('click',function(){ var d=sel.d, g=gaps(d).filter(function(x){return x.off===sel.off;})[0], fl=freeLetters();
+      if(d.style==='MBR'&&d.parts.length>=4){ msg(':ik-ogoh: MBR diskda 4 tadan ortiq asosiy bo‘lim bo‘lmaydi. GPT dan foydalaning.'); return; }
+      dlg('<b>New Simple Volume Wizard</b><label>Simple volume size in MB (max '+g.size+')</label><input type="number" class="n-s" min="8" max="'+g.size+'" value="'+g.size+'"><label>Assign the following drive letter</label><select class="n-l">'+opts(fl,fl[0])+'</select><label>File system</label><select class="n-f"><option>NTFS</option><option>exFAT</option><option>FAT32</option></select><label>Allocation unit size</label><select><option>Default</option></select><label>Volume label</label><input type="text" class="n-v" value="New Volume"><label><input type="checkbox" checked> Perform a quick format</label>',
+        function(q){ var s=parseInt(q('.n-s').value,10), fs=q('.n-f').value; if(!(s>=8&&s<=g.size)) return 'Hajm 8 dan '+g.size+' MB gacha bo‘lishi kerak.'; if(fs==='FAT32'&&s>32768) return 'Windows grafik vositasi FAT32 ni faqat 32 GB (32768 MB) gacha tomlarga taklif qiladi. NTFS yoki exFAT tanlang.';
+          var p=mkPart(d,g.off,s); p.fs=fs; p.letter=q('.n-l').value; p.label=q('.n-v').value.trim(); src='gui'; sel={d:d,p:p}; msg('Tom yaratildi: '+(p.label||'')+' ('+p.letter+':) '+gb(s)+' '+fs); }); });
+    $('.d-shr').addEventListener('click',function(){ var p=sel.p, mx=p.boot?Math.floor((p.size-p.used)*0.45):p.size-p.used-8;
+      dlg('<b>Shrink '+(p.letter||'')+':</b><p style="margin:4px 0;font-size:.85rem">Total size before shrink: '+p.size+' MB<br>Size of available shrink space: '+mx+' MB</p><label>Enter the amount of space to shrink in MB</label><input type="number" class="s-a" min="1" max="'+mx+'" value="'+Math.min(5120,mx)+'">',
+        function(q){ var a=parseInt(q('.s-a').value,10); if(!(a>=1&&a<=mx)) return 'Qiymat 1 dan '+mx+' MB gacha bo‘lsin.'; p.size-=a; src='gui'; flags.shrunk=true; msg(p.letter+': '+a+' MB ga kichraytirildi; o‘ng tomonda ajratilmagan joy paydo bo‘ldi.'); }); });
+    $('.d-ext').addEventListener('click',function(){ var p=sel.p, g=gapAfter(sel.d,p);
+      dlg('<b>Extend Volume Wizard</b><p style="margin:4px 0;font-size:.85rem">Maximum available space: '+g.size+' MB (faqat bevosita o‘ng tomondagi joy)</p><label>Select the amount of space in MB</label><input type="number" class="e-a" min="1" max="'+g.size+'" value="'+g.size+'">',
+        function(q){ var a=parseInt(q('.e-a').value,10); if(!(a>=1&&a<=g.size)) return 'Qiymat 1 dan '+g.size+' MB gacha bo‘lsin.'; p.size+=a; src='gui'; msg(p.letter+': '+a+' MB ga kengaytirildi.'); }); });
+    $('.d-let').addEventListener('click',function(){ var p=sel.p, fl=freeLetters();
+      dlg('<b>Change Drive Letter and Paths for '+(p.letter||'')+':</b><label>Assign the following drive letter</label><select class="l-l">'+opts(fl,fl[0])+'</select><p style="font-size:.82rem;color:var(--warn)">Ogohlantirish: harfga bog‘liq dasturlar ishlamay qolishi mumkin.</p>',
+        function(q){ var old=p.letter; p.letter=q('.l-l').value; src='gui'; msg('Harf o‘zgardi: '+(old||'—')+': → '+p.letter+':'); }); });
+    $('.d-fmt').addEventListener('click',function(){ var p=sel.p;
+      dlg('<b>Format '+(p.letter||'')+':</b><label>Volume label</label><input type="text" class="f-v" value="'+(p.label||'')+'"><label>File system</label><select class="f-f">'+opts(['NTFS','exFAT','FAT32'],p.fs||'NTFS')+'</select><p style="font-size:.82rem;color:var(--bad)">Formatlash ushbu tomdagi barcha ma’lumotni o‘chiradi.</p>',
+        function(q){ var fs=q('.f-f').value; if(!fmtOk(p,fs)) return 'FAT32 32 GB dan katta tomga Windows grafik vositasida taklif qilinmaydi.'; p.fs=fs; p.label=q('.f-v').value.trim(); p.used=0; src='gui'; msg('Tom formatlandi: '+fs+'.'); }); });
+    $('.d-del').addEventListener('click',function(){ var p=sel.p, d=sel.d;
+      dlg('<b>Delete simple volume</b><p style="margin:4px 0">Deleting this volume will erase all data on it. Back up any data you want to keep before deleting. Do you want to continue?</p>',
+        function(){ d.parts.splice(d.parts.indexOf(p),1); src='gui'; sel={d:d,g:true,off:p.off}; msg('Tom o‘chirildi — joy ajratilmagan bo‘ldi.'); }); });
+    /* ---------- diskpart ---------- */
+    var O=$('.dp-out'), I=$('.dp-in');
+    function out(s){ O.appendChild(document.createTextNode(s+'\n')); var sc=$('.dp-scr'); sc.scrollTop=sc.scrollHeight; }
+    function padR(s,n){ s=String(s); while(s.length<n) s+=' '; return s; } function padL(s,n){ s=String(s); while(s.length<n) s=' '+s; return s; }
+    var HELPDP='Microsoft DiskPart version 10.0.22621.1\n\nASSIGN      - Assign a drive letter or mount point to the selected volume.\nCLEAN       - Clear the configuration information, or all information, off the\n              disk.\nCONVERT     - Convert between different disk formats.\nCREATE      - Create a volume, partition or virtual disk.\nDELETE      - Delete an object.\nDETAIL      - Provide details about an object.\nEXIT        - Exit DiskPart.\nEXTEND      - Extend a volume.\nFORMAT      - Format the volume or partition.\nHELP        - Display a list of commands.\nLIST        - Display a list of objects.\nREMOVE      - Remove a drive letter or mount point assignment.\nRESCAN      - Rescan the computer looking for disks and volumes.\nSELECT      - Shift the focus to an object.\nSHRINK      - Reduce the size of the selected volume.';
+    function VDS(t){ return 'Virtual Disk Service error:\n'+t; }
+    function curVol(){ return dvol; }
+    function dp(line){
+      var t=line.trim().toLowerCase().replace(/\s+/g,' '), a=t.split(' ');
+      if(!t) return '';
+      if(t==='help'||t==='?') return HELPDP;
+      if(t==='exit'){ dpOpen=false; return 'Leaving DiskPart...'; }
+      if(t==='rescan') return 'Please wait while DiskPart scans your configuration...\n\nDiskPart has finished scanning your configuration.';
+      if(t==='list disk'){ var r='  Disk ###  Status         Size     Free     Dyn  Gpt\n  --------  -------------  -------  -------  ---  ---'; D.forEach(function(d){ var fr=d.init?gaps(d).reduce(function(x,g){return x+g.size;},0):d.size; r+='\n'+(dsk===d?'* ':'  ')+padR('Disk '+d.n,10)+padR('Online',15)+padL(gbs(d.size),7)+'  '+padL(fr?gbs(fr):'0 B',7)+'       '+(d.style==='GPT'?'*':''); }); return r; }
+      if(a[0]==='select'&&a[1]==='disk'){ var dd=D[+a[2]]; if(!dd||isNaN(+a[2])){ return 'The disk you specified is not valid.\n\nThere is no disk selected.'; } dsk=dd; dpart=null; return 'Disk '+dd.n+' is now the selected disk.'; }
+      if(t==='detail disk'){ if(!dsk) return 'There is no disk selected.\n\nPlease select a disk and try again.'; var r2=dsk.model+'\nType   : '+(dsk.n?'SATA':'NVMe')+'\nStatus : Online\nBoot Disk : '+(dsk.n===0?'Yes':'No')+'\n\n  Volume ###  Ltr  Label        Fs     Type        Size     Status     Info\n  ----------  ---  -----------  -----  ----------  -------  ---------  --------'; var vl=vols(); vl.forEach(function(v,i){ if(v.d===dsk) r2+='\n  '+volLine(v,i); }); if(!dsk.parts.length) r2='There are no volumes.\n'+dsk.model; return r2; }
+      if(t==='list partition'){ if(!dsk) return 'There is no disk selected to list partitions.\n\nPlease select a disk and try again.'; if(!dsk.parts.length) return 'There are no partitions on this disk to show.'; sortP(dsk); var r3='  Partition ###  Type              Size     Offset\n  -------------  ----------------  -------  -------'; dsk.parts.forEach(function(p,i){ r3+='\n'+(dpart===p?'* ':'  ')+padR('Partition '+(i+1),15)+padR(p.type,18)+padL(gbs(p.size),7)+'  '+padL(p.off<1024?(p.off||1)+' MB':gbs(p.off),7); }); return r3; }
+      if(a[0]==='select'&&a[1]==='partition'){ if(!dsk) return 'There is no disk selected to set the partition.\nPlease select a disk and try again.'; sortP(dsk); var pp=dsk.parts[(+a[2])-1]; if(!pp) return 'The partition you specified is not valid.\nPlease select a valid partition.\n\nThere is no partition selected.'; dpart=pp; dvol=pp.msr?null:{d:dsk,p:pp}; return 'Partition '+a[2]+' is now the selected partition.'; }
+      if(t==='list volume'){ flags.lv=true; var r4='  Volume ###  Ltr  Label        Fs     Type        Size     Status     Info\n  ----------  ---  -----------  -----  ----------  -------  ---------  --------'; vols().forEach(function(v,i){ r4+='\n'+(dvol&&dvol.p===v.p?'* ':'  ')+volLine(v,i); }); return r4; }
+      if(a[0]==='select'&&a[1]==='volume'){ var vl2=vols(), v=null, k=a[2]||''; if(/^\d+$/.test(k)) v=vl2[+k]; else if(/^[a-z]:?$/.test(k)) v=byLetter(k.charAt(0).toUpperCase()); if(!v) return 'The volume you selected is not valid or does not exist.'; dvol=v; dsk=v.d; dpart=v.p; var vi=0; vl2.forEach(function(x,j){ if(x.p===v.p) vi=j; }); return 'Volume '+vi+' is the selected volume.'; }
+      if(t==='clean'||t==='clean all'){ if(!dsk) return 'There is no disk selected.\n\nPlease select a disk and try again.'; if(dsk.n===0) return VDS('Clean is not allowed on the disk containing the current boot,\nsystem, pagefile, crashdump or hibernation volume.')+'\n\n(Simulyator: aynan shu himoya tizim diskini saqlab qoldi! Har doim avval list disk / detail disk bilan tekshiring.)'; dsk.parts=[]; dsk.init=false; dsk.style=null; dpart=null; dvol=null; return 'DiskPart succeeded in cleaning the disk.'; }
+      if(a[0]==='convert'){ if(!dsk) return 'There is no disk selected.\n\nPlease select a disk and try again.'; var st=(a[1]||'').toUpperCase(); if(st!=='GPT'&&st!=='MBR') return 'The arguments specified for this command are not valid.\nFor more information on the command type: HELP CONVERT'; if(dsk.parts.length) return VDS('The specified disk is not convertible. CDROMs and DVDs\nare examples of disks that are not convertible.'); if(dsk.style===st&&dsk.init) return VDS('The specified disk is already using the requested partition style.'); dsk.style=st; dsk.init=true; return 'DiskPart successfully converted the selected disk to '+st+' format.'; }
+      if(a[0]==='create'&&a[1]==='partition'&&a[2]==='primary'){ if(!dsk) return 'There is no disk selected.\n\nPlease select a disk and try again.'; var sz=null; a.slice(3).forEach(function(x){ var m=x.match(/^size=(\d+)$/); if(m) sz=+m[1]; });
+        if(!dsk.init){ dsk.init=true; dsk.style='MBR'; }
+        if(dsk.style==='MBR'&&dsk.parts.length>=4) return VDS('There is not enough usable space for this operation.')+'\n(Simulyator: MBR diskda 4 tadan ortiq asosiy bo‘lim bo‘lmaydi.)';
+        var gs=gaps(dsk), g=sz===null?gs.sort(function(x,y){return y.size-x.size;})[0]:gs.filter(function(x){return x.size>=sz;})[0];
+        if(!g||(sz!==null&&sz<1)) return VDS('There is not enough usable space for this operation.');
+        var np=mkPart(dsk,g.off,sz===null?g.size:sz); dpart=np; dvol={d:dsk,p:np}; return 'DiskPart succeeded in creating the specified partition.'; }
+      if(a[0]==='format'){ var v3=curVol(); if(!v3) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v3.p.sys) return VDS('The volume cannot be formatted because it is a system or boot volume.'); var fs=null, lab=null; var m1=line.match(/fs=(\w+)/i); if(m1) fs=m1[1].toUpperCase(); var m2=line.match(/label="([^"]*)"|label=(\S+)/i); if(m2) lab=m2[1]!==undefined?m2[1]:m2[2];
+        if(fs==='EXFAT') fs='exFAT'; if(!fs) fs='NTFS'; if(['NTFS','exFAT','FAT32'].indexOf(fs)<0) return 'The arguments specified for this command are not valid.\nFor more information on the command type: HELP FORMAT';
+        if(fs==='FAT32'&&v3.p.size>32768) return VDS('The volume size is too big.'); v3.p.fs=fs; v3.p.label=lab||''; v3.p.used=0; return '  100 percent completed\n\nDiskPart successfully formatted the volume.'; }
+      if(a[0]==='assign'){ var v4=curVol(); if(!v4) return 'There is no volume selected.\nPlease select a volume and try again.'; var m3=t.match(/letter=([a-z])/); var L=m3?m3[1].toUpperCase():freeLetters()[0]; if(usedLetters().indexOf(L)>=0&&v4.p.letter!==L) return VDS('The specified drive letter is not free to be assigned.'); v4.p.letter=L; return 'DiskPart successfully assigned the drive letter or mount point.'; }
+      if(a[0]==='remove'){ var v5=curVol(); if(!v5) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v5.p.boot) return VDS('The volume cannot be modified because it is a system or boot volume.'); v5.p.letter=''; return 'DiskPart successfully removed the drive letter or mount point.'; }
+      if(a[0]==='delete'&&(a[1]==='partition'||a[1]==='volume')){ var p6=a[1]==='partition'?dpart:(dvol&&dvol.p); if(!p6) return a[1]==='partition'?'There is no partition selected.\nPlease select a partition and try again.':'There is no volume selected.\nPlease select a volume and try again.'; if(p6.sys) return VDS('Cannot delete a protected partition without the force protected parameter set.'); var d6=dsk||dvol.d; d6.parts.splice(d6.parts.indexOf(p6),1); dpart=null; dvol=null; flags.dpDel=true; return a[1]==='partition'?'DiskPart successfully deleted the selected partition.':'DiskPart successfully deleted the volume.'; }
+      if(a[0]==='extend'){ var v7=curVol(); if(!v7) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v7.p.fs!=='NTFS') return VDS('The volume cannot be extended because the file system does not support it.'); var g7=gapAfter(v7.d,v7.p), m7=t.match(/size=(\d+)/), s7=m7?+m7[1]:(g7?g7.size:0); if(!g7||s7<1||s7>g7.size) return VDS('There is not enough usable space for this operation.'); v7.p.size+=s7; return 'DiskPart successfully extended the volume.'; }
+      if(a[0]==='shrink'){ var v8=curVol(); if(!v8) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v8.p.fs!=='NTFS') return VDS('The volume cannot be shrunk because the file system does not support it.'); var mx8=v8.p.boot?Math.floor((v8.p.size-v8.p.used)*0.45):v8.p.size-v8.p.used-8, m8=t.match(/desired=(\d+)/), s8=m8?Math.min(+m8[1],mx8):mx8; if(s8<1) return VDS('The specified shrink size is too big and will cause the volume to be\nsmaller than the minimum volume size.'); v8.p.size-=s8; flags.shrunk=true; return 'DiskPart successfully shrunk the volume by:  '+s8+' MB'; }
+      if(a[0]==='select') return 'The arguments specified for this command are not valid.\nFor more information on the command type: HELP SELECT';
+      return HELPDP.split('\n').slice(0,6).join('\n')+'\n...\n(Bunday buyruq yo‘q — to‘liq ro‘yxat: help)';
+    }
+    function volLine(v,i){ var p=v.p, info=p.boot?'Boot':(p.type==='System'?'System':(p.type==='Recovery'?'Hidden':'')); return padR('Volume '+i,10)+'  '+padR(p.letter||'',3)+'  '+padR((p.label||'').slice(0,11),11)+'  '+padR(p.fs||'RAW',5)+'  '+padR('Partition',10)+'  '+padL(gbs(p.size),7)+'  '+padR('Healthy',9)+'  '+info; }
+    I.addEventListener('keydown',function(e){ if(e.key!=='Enter') return; var v=I.value; I.value='';
+      if(!dpOpen){ out('C:\\Windows\\system32>'+v); if(v.trim().toLowerCase()==='diskpart'){ dpOpen=true; $('.dp-pr').textContent='DISKPART> '; out('\nMicrosoft DiskPart version 10.0.22621.1\n'); } else if(v.trim()) out('(Bu yerda faqat diskpart’ni qayta ochish mumkin: diskpart deb yozing)\n'); return; }
+      out('DISKPART> '+v); var r=dp(v); src='dp'; if(r) out('\n'+r); out('');
+      if(!dpOpen){ $('.dp-pr').textContent='C:\\Windows\\system32>'; out('(diskpart’ni qayta ochish uchun «diskpart» deb yozing)\n'); }
+      render(); check(); });
+    $('.dp-scr').addEventListener('click',function(){ if(!window.getSelection().toString()&&dpOpen) I.focus({preventScroll:true}); });
+    /* ---------- missions ---------- */
+    function P1(){ return D[1]; }
+    function pl(L){ var v=byLetter(L); return v&&v.d===D[1]?v.p:null; }
+    var MS=[
+      ['<b>Disk Management:</b> Disk 1 ni <b>GPT</b> sifatida initsializatsiya qiling.',function(){ return P1().init&&P1().style==='GPT'; }],
+      ['Disk 1 da <b>20480 MB</b> li NTFS tom yarating: harf <b>E:</b>, nomi «Loyihalar».',function(){ var p=pl('E'); return p&&p.size===20480&&p.fs==='NTFS'&&/^loyihalar$/i.test(p.label); }],
+      ['Qolgan joydan <b>15360 MB</b> li <b>exFAT</b> tom yarating: harf <b>F:</b>, nomi «Media».',function(){ var p=pl('F'); return p&&p.size===15360&&p.fs==='exFAT'&&/^media$/i.test(p.label); }],
+      ['E: tomini <b>5120 MB</b> ga kichraytiring (Shrink).',function(){ var p=pl('E'); return p&&p.size===15360; }],
+      ['E: tomini yana <b>5120 MB</b> ga kengaytiring (Extend). Nega bu ishladi?',function(){ var p=pl('E'); return p&&p.size===20480; }],
+      ['Media tomining harfini <b>F:</b> dan <b>M:</b> ga o‘zgartiring.',function(){ var p=pl('M'); return p&&/^media$/i.test(p.label)&&!pl('F'); }],
+      ['<b>diskpart:</b> barcha tomlar ro‘yxatini chiqaring.',function(){ return flags.lv; }],
+      ['diskpart’da <b>M:</b> tomini tanlab, uni o‘chiring.',function(){ return flags.dpDel&&!pl('M')&&!!pl('E'); }],
+      ['diskpart bilan Disk 1 da <b>10240 MB</b> li <b>FAT32</b> tom yarating: nomi «ZAXIRA», harf <b>Z:</b>.',function(){ var p=pl('Z'); return p&&p.size===10240&&p.fs==='FAT32'&&/^zaxira$/i.test(p.label); }]
+    ];
+    function drawM(){ $('.d-ms').innerHTML=MS.map(function(m,i){ return '<li class="'+(i<done?'ok':(i===done?'cur':''))+'">'+m[0]+'</li>'; }).join(''); $('.d-prog').textContent=done+' / '+MS.length; }
+    function check(){ var ch=false; while(done<MS.length&&MS[done][1]()){ done++; ch=true; } if(ch){ drawM(); if(window.KG&&KG.setScore) KG.setScore('a07-disk',done,MS.length,'Disk Management va diskpart'); if(window.KG&&KG.toast) KG.toast(done===MS.length?':ik-kubok: Barcha disk topshiriqlari bajarildi!':':ik-ok: '+done+'-topshiriq bajarildi'); } }
+    out('Microsoft DiskPart version 10.0.22621.1\n\nCopyright (C) Microsoft Corporation.\nOn computer: LAB-PC-07\n');
+    render(); drawM();
+  })();
+  </script>
+
+  <div class="w-trials" data-title="Bashorat qiling, keyin simulyatorda tekshiring"><script type="application/json">
+  [{"t":"Tizim diskini tozalash","task":"<p>diskpart’da: <code>select disk 0</code>, so‘ng <code>clean</code></p>","predict":{"q":"Nima bo‘ladi?","o":["Disk 0 tozalanadi, Windows o‘chadi","Virtual Disk Service xatosi: joriy yuklash diski tozalanmaydi","diskpart «Are you sure?» deb so‘raydi","Kompyuter qayta yuklanadi"],"a":1},"result":"<code>Virtual Disk Service error: Clean is not allowed on the disk containing the current boot, system, pagefile, crashdump or hibernation volume.</code>","why":"Windows ishlayotgan diskni o‘zi tozalashga yo‘l qo‘ymaydi. Lekin boshqa disklar uchun clean <b>hech narsa so‘ramaydi</b> — noto‘g‘ri disk tanlansa, ma’lumot bir zumda yo‘qoladi."},
+   {"t":"Extend va oradagi bo‘lim","task":"<p>Tasavvur qiling: Disk 1 da E: (20 GB), undan keyin F: (15 GB), undan keyin 25 GB ajratilmagan joy.</p>","predict":{"q":"E: ni o‘sha 25 GB hisobiga kengaytirsa bo‘ladimi?","o":["Ha, istalgan bo‘sh joy hisobiga","Yo‘q — joy E: ning bevosita o‘ng tomonida emas","Faqat FAT32 bo‘lsa","Faqat diskpart orqali"],"a":1},"result":"Yo‘q: «Extend Volume» kulrang bo‘ladi","why":"Oddiy (basic) diskda tom faqat o‘ziga qo‘shni (o‘ng tomondagi) ajratilmagan joy hisobiga kengayadi. Avval F: ni o‘chirish yoki ko‘chirish kerak."},
+   {"t":"FAT32 va katta tom","task":"<p>diskpart’da 40 GB lik bo‘limni tanlab: <code>format fs=fat32 quick</code></p>","predict":{"q":"Natija?","o":["Muvaffaqiyatli formatlanadi","Virtual Disk Service error: The volume size is too big.","exFAT ga avtomatik o‘zgaradi","Disk tozalanadi"],"a":1},"result":"<code>Virtual Disk Service error: The volume size is too big.</code>","why":"Windows’ning o‘rnatilgan formatlash vositalari FAT32 ni 32 GB dan katta tomlarda yaratmaydi. Katta fleshkalar uchun exFAT tanlanadi."},
+   {"t":"Bo‘sh bo‘lmagan diskni convert","task":"<p>Disk 1 da bo‘limlar bor. diskpart’da: <code>select disk 1</code>, <code>convert mbr</code></p>","predict":{"q":"Nima bo‘ladi?","o":["Disk MBR ga o‘tadi, ma’lumotlar saqlanadi","Xato: disk konvertatsiya qilinmaydi (avval bo‘sh bo‘lishi kerak)","Disk avtomatik tozalanadi","Faqat oxirgi bo‘lim o‘chadi"],"a":1},"result":"<code>Virtual Disk Service error: The specified disk is not convertible…</code>","why":"Disk Management va diskpart faqat bo‘sh diskning uslubini o‘zgartiradi. Tizim diskini ma’lumot yo‘qotmasdan MBR dan GPT ga o‘tkazish uchun Windows’da alohida <code>mbr2gpt</code> vositasi bor."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">Oson → qiyin tartibida 6 ta topshiriq va Boss level.</p>
+
+  <div class="w-order" data-title="1. diskpart seansi tartibi" data-desc="Yangi fleshkani bitta NTFS bo‘limli qilib tayyorlash ketma-ketligini tuzing."><script type="application/json">
+  ["diskpart (administrator Cmd’da)","list disk","select disk 2","detail disk (to‘g‘ri disk ekanini tekshirish)","clean","create partition primary","format fs=ntfs label=\"FLESHKA\" quick","assign letter=G","exit"]
+  </script></div>
+
+  <div class="w-match" data-title="2. Vazifa va vosita"><script type="application/json">
+  [["Yangi diskni birinchi marta ishga tayyorlash","Initialize Disk (MBR/GPT)"],["C: dan joy ajratib olish","Shrink Volume"],["Qo‘shni bo‘sh joy hisobiga tomni kattalashtirish","Extend Volume"],["Fleshkaga boshqa harf berish","Change Drive Letter and Paths"],["Bo‘sh diskdagi barcha bo‘limlarni o‘chirish","diskpart: clean"],["Tizim diskini ma’lumot yo‘qotmasdan GPT ga o‘tkazish","mbr2gpt"]]
+  </script></div>
+
+  <div class="w-quiz" data-title="3. Vaziyatli savollar"><script type="application/json">
+  [{"q":"6 TB li yangi disk. Qaysi uslubni tanlaysiz?","o":["GPT","MBR","Farqi yo‘q","FAT32"],"a":0,"e":"MBR (512 baytli sektorlarda) faqat 2 TiB gacha manzillay oladi; qolgan qismi ishlatilmay qoladi."},
+   {"q":"128 GB fleshka Windows, macOS va televizorda o‘qilishi kerak, ichida 10 GB lik video bor. Qaysi fayl tizimi?","o":["exFAT","FAT32","NTFS","ext4"],"a":0,"e":"FAT32 4 GB dan katta faylni saqlay olmaydi; NTFS ga macOS va ko‘p televizorlar faqat o‘qish uchun kiradi yoki umuman kirmaydi."},
+   {"q":"MBR diskda 4 ta asosiy bo‘lim bor, beshinchisi kerak. Yechim?","o":["Bo‘limlardan birini kengaytirilgan (extended) qilib, ichida mantiqiy bo‘limlar yaratish yoki GPT ga o‘tish","Beshinchi asosiy bo‘limni yaratish","Diskni FAT32 qilish","Harflarni o‘zgartirish"],"a":0,"e":"MBR cheklovi: 4 ta asosiy yoki 3 ta asosiy + 1 ta kengaytirilgan."},
+   {"q":"diskpart’da <code>select disk 1</code> dan keyin eng birinchi nima qilish kerak?","o":["list disk / detail disk bilan to‘g‘ri disk tanlanganini tekshirish","darhol clean","format","exit"],"a":0,"e":"Noto‘g‘ri tanlangan disk — ma’lumot yo‘qotishning eng ko‘p uchraydigan sababi."}]
+  </script></div>
+
+  <div class="w-py" data-title="4. diskpart uchun hajmlar" data-desc="Bir qatorda GB dagi hajmlar probel bilan (butun yoki kasr). Har biri uchun diskpart’dagi «size=N» qatorini chiqaring, N = GB × 1024 (butun qismi)." data-stdin="20 15 0.5">
+  <script type="text/plain" class="kod">
+hajmlar = input().split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"20 15 0.5","out":"size=20480\nsize=15360\nsize=512"},{"in":"1.5 100","out":"size=1536\nsize=102400"},{"in":"0.25","out":"size=256"}]</script>
+  <script type="text/plain" class="yechim">
+hajmlar = input().split()
+for h in hajmlar:
+    print(f"size={int(float(h) * 1024)}")
+  </script></div>
+
+  <div class="w-py" data-title="5. Qutidagi GB va Windows’dagi GB" data-desc="Ishlab chiqaruvchi yozgan hajm «500 GB» yoki «2 TB» ko‘rinishida kiritiladi (o‘nlik: 1 GB = 10^9, 1 TB = 10^12 bayt). Windows ko‘rsatadigan qiymatni (bayt / 2^30) «Windows: X GB» ko‘rinishida 2 xona aniqlikda, keyingi qatorda «Farq: Y%» (Y = (1 − X / e’lon qilingan GB) × 100, 1 xona aniqlikda) chiqaring." data-stdin="1 TB">
+  <script type="text/plain" class="kod">
+son, birlik = input().split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"1 TB","out":"Windows: 931.32 GB\nFarq: 6.9%"},{"in":"500 GB","out":"Windows: 465.66 GB\nFarq: 6.9%"},{"in":"256 GB","out":"Windows: 238.42 GB\nFarq: 6.9%"},{"in":"2 TB","out":"Windows: 1862.65 GB\nFarq: 6.9%"}]</script>
+  <script type="text/plain" class="yechim">
+son, birlik = input().split()
+gb = float(son) * (1000 if birlik.upper() == "TB" else 1)
+x = gb * 10**9 / 2**30
+print(f"Windows: {x:.2f} GB")
+print(f"Farq: {(1 - x / gb) * 100:.1f}%")
+  </script></div>
+
+  <div class="w-py" data-title="6. MBR rejasini tekshirish" data-desc="Birinchi qatorda disk hajmi (GB), ikkinchisida n, keyin n qator «tur hajm_GB» (tur: primary, extended, logical). Tekshiruvlar tartibi va xabarlar: disk 2048 GB dan katta → «Xato: MBR 2 TB dan katta diskni qo‘llamaydi — GPT tanlang»; primary + extended soni 4 dan ko‘p → «Xato: 4 tadan ortiq asosiy bo‘lim»; extended 1 tadan ko‘p → «Xato: faqat bitta kengaytirilgan bo‘lim bo‘ladi»; logical bor, extended yo‘q → «Xato: mantiqiy bo‘lim uchun kengaytirilgan bo‘lim kerak»; logical lar yig‘indisi extended dan katta → «Xato: mantiqiy bo‘limlar sig‘maydi»; primary + extended yig‘indisi diskdan katta → «Xato: bo‘limlar diskka sig‘maydi». Birinchi topilgan xatoni chiqaring, xato bo‘lmasa — «OK»." data-stdin="500\n4\nprimary 100\nextended 300\nlogical 150\nlogical 150">
+  <script type="text/plain" class="kod">
+disk = int(input())
+n = int(input())
+bolimlar = [input().split() for _ in range(n)]
+  </script>
+  <script type="application/json" class="testlar">[{"in":"500\n4\nprimary 100\nextended 300\nlogical 150\nlogical 150","out":"OK"},{"in":"3000\n1\nprimary 100","out":"Xato: MBR 2 TB dan katta diskni qo‘llamaydi — GPT tanlang"},{"in":"500\n5\nprimary 50\nprimary 50\nprimary 50\nprimary 50\nprimary 50","out":"Xato: 4 tadan ortiq asosiy bo‘lim"},{"in":"500\n3\nextended 100\nextended 100\nlogical 50","out":"Xato: faqat bitta kengaytirilgan bo‘lim bo‘ladi"},{"in":"500\n2\nprimary 100\nlogical 50","out":"Xato: mantiqiy bo‘lim uchun kengaytirilgan bo‘lim kerak"},{"in":"500\n3\nextended 100\nlogical 60\nlogical 60","out":"Xato: mantiqiy bo‘limlar sig‘maydi"},{"in":"500\n2\nprimary 300\nextended 250","out":"Xato: bo‘limlar diskka sig‘maydi"}]</script>
+  <script type="text/plain" class="yechim">
+disk = int(input())
+n = int(input())
+bolimlar = [input().split() for _ in range(n)]
+p = [int(h) for t, h in bolimlar if t == "primary"]
+e = [int(h) for t, h in bolimlar if t == "extended"]
+l = [int(h) for t, h in bolimlar if t == "logical"]
+if disk > 2048:
+    print("Xato: MBR 2 TB dan katta diskni qo‘llamaydi — GPT tanlang")
+elif len(p) + len(e) > 4:
+    print("Xato: 4 tadan ortiq asosiy bo‘lim")
+elif len(e) > 1:
+    print("Xato: faqat bitta kengaytirilgan bo‘lim bo‘ladi")
+elif l and not e:
+    print("Xato: mantiqiy bo‘lim uchun kengaytirilgan bo‘lim kerak")
+elif e and sum(l) > e[0]:
+    print("Xato: mantiqiy bo‘limlar sig‘maydi")
+elif sum(p) + sum(e) > disk:
+    print("Xato: bo‘limlar diskka sig‘maydi")
+else:
+    print("OK")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Xato</th><th>Oqibati</th><th>To‘g‘ri yo‘l</th></tr></thead><tbody>
+    <tr><td><code>select disk</code> da raqamni adashtirish</td><td><code>clean</code> boshqa diskni (masalan, zaxira diskni) tozalaydi</td><td><code>list disk</code> → hajmga qarab tanlang → <code>detail disk</code></td></tr>
+    <tr><td>Hajmni GB da yozish: <code>size=20</code></td><td>20 GB emas, <b>20 MB</b> lik bo‘lim yaratiladi</td><td>diskpart’da size — MB da: <code>size=20480</code></td></tr>
+    <tr><td>Extend kulrang, sabab tushunarsiz</td><td>Bo‘sh joy tomning o‘ng tomonida emas (orada Recovery yoki boshqa bo‘lim)</td><td>Joylashuvni o‘zgartirish yoki uchinchi tomon vositalari; ma’lumotni avval nusxalash</td></tr>
+    <tr><td>Katta fleshkaga FAT32</td><td>4 GB dan katta fayl ko‘chmaydi; 32 GB dan katta tomga Windows taklif qilmaydi</td><td>exFAT</td></tr>
+    <tr><td>Yangi diskka harf berishni unutish</td><td>Tom bor, lekin Explorer’da ko‘rinmaydi</td><td>Change Drive Letter yoki <code>assign</code></td></tr>
+    <tr><td>Tizim diskini Disk Management’da konvertatsiya qilishga urinish</td><td>«Convert to GPT» kulrang</td><td><code>mbr2gpt /validate</code>, keyin <code>mbr2gpt /convert</code> (nusxa olgandan so‘ng)</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: disk xaritasi simulyatori</h3>
+    <p>Birinchi qatorda disk hajmi (MB). Keyin buyruqlar, <code>end</code> gacha: <code>create HAJM HARF</code> — chapdan birinchi sig‘adigan bo‘sh joyning boshiga bo‘lim (harf band bo‘lsa — <code>create H: harf band</code>, joy yo‘q bo‘lsa — <code>create H: joy yetarli emas</code>); <code>delete HARF</code> (yo‘q bo‘lsa — <code>delete H: bunday bo‘lim yo‘q</code>); <code>extend HARF HAJM</code> — faqat bevosita o‘ngidagi bo‘sh joy hisobiga (bo‘lmasa — <code>extend H: o‘ngida yetarli bo‘sh joy yo‘q</code>); <code>shrink HARF HAJM</code> — oxiridan, 0 &lt; HAJM &lt; bo‘lim hajmi bo‘lsa (aks holda <code>shrink H: imkonsiz</code>). Oxirida disk xaritasini chapdan o‘ngga bitta qatorda chiqaring: bo‘lim — <code>[E 20480]</code>, bo‘sh joy — <code>[- 1024]</code>. <span class="xp">+70 XP</span></p>
+    <div class="w-py" data-title="Disk xaritasi" data-stdin="61440\ncreate 20480 E\ncreate 15360 F\nshrink E 5120\nextend E 5120\ndelete F\ncreate 10240 Z\nend" data-rows="22">
+    <script type="text/plain" class="kod">
+olcham = int(input())
+bolim = []   # [harf, boshi, hajm]
+while True:
+    satr = input().split()
+    if satr[0] == "end":
+        break
+    </script>
+    <script type="application/json" class="testlar">[{"in":"61440\ncreate 20480 E\ncreate 15360 F\nshrink E 5120\nextend E 5120\ndelete F\ncreate 10240 Z\nend","out":"[E 20480] [Z 10240] [- 30720]","nom":"simulyatordagi ssenariy"},{"in":"1000\ncreate 600 C\ncreate 600 D\ncreate 300 D\ncreate 300 E\nextend C 100\ndelete X\nshrink C 600\nend","out":"create D: joy yetarli emas\ncreate E: joy yetarli emas\nextend C: o‘ngida yetarli bo‘sh joy yo‘q\ndelete X: bunday bo‘lim yo‘q\nshrink C: imkonsiz\n[C 600] [D 300] [- 100]","nom":"xatolar"},{"in":"1000\ncreate 300 A\ncreate 300 B\ncreate 300 C\ndelete B\nextend A 200\ncreate 250 D\nextend C 100\nend","out":"create D: joy yetarli emas\n[A 500] [- 100] [C 400]","nom":"o‘rtadagi bo‘sh joy"},{"in":"500\ncreate 100 A\ncreate 100 A\nend","out":"create A: harf band\n[A 100] [- 400]","nom":"band harf"}]</script>
+    <script type="text/plain" class="yechim">
+olcham = int(input())
+bolim = []   # [harf, boshi, hajm]
+
+def boshliqlar():
+    r = []
+    t = 0
+    for h, b, s in sorted(bolim, key=lambda x: x[1]):
+        if b > t:
+            r.append((t, b - t))
+        t = b + s
+    if t < olcham:
+        r.append((t, olcham - t))
+    return r
+
+def top(h):
+    for x in bolim:
+        if x[0] == h:
+            return x
+    return None
+
+while True:
+    satr = input().split()
+    if satr[0] == "end":
+        break
+    b = satr[0]
+    if b == "create":
+        s, h = int(satr[1]), satr[2]
+        if top(h):
+            print(f"create {h}: harf band")
+            continue
+        for start, size in boshliqlar():
+            if size >= s:
+                bolim.append([h, start, s])
+                break
+        else:
+            print(f"create {h}: joy yetarli emas")
+    elif b == "delete":
+        h = satr[1]
+        x = top(h)
+        if x:
+            bolim.remove(x)
+        else:
+            print(f"delete {h}: bunday bo‘lim yo‘q")
+    elif b == "extend":
+        h, s = satr[1], int(satr[2])
+        x = top(h)
+        oz = [g for g in boshliqlar() if x and g[0] == x[1] + x[2]]
+        if x and oz and oz[0][1] >= s:
+            x[2] += s
+        else:
+            print(f"extend {h}: o‘ngida yetarli bo‘sh joy yo‘q")
+    elif b == "shrink":
+        h, s = satr[1], int(satr[2])
+        x = top(h)
+        if x and 0 < s < x[2]:
+            x[2] -= s
+        else:
+            print(f"shrink {h}: imkonsiz")
+qism = []
+for h, b, s in bolim:
+    qism.append((b, f"[{h} {s}]"))
+for b, s in boshliqlar():
+    qism.append((b, f"[- {s}]"))
+print(" ".join(q for _, q in sorted(qism)))
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"Disk Management’ni tez ochish buyrug‘i?","o":["diskmgmt.msc","diskpart.msc","devmgmt.msc","taskmgr"],"a":0,"e":"devmgmt.msc — Qurilmalar dispetcheri, diskpart — buyruqli vosita."},
+   {"q":"MBR diskda nechta asosiy bo‘lim bo‘lishi mumkin?","o":["4 ta","128 ta","2 ta","Cheksiz"],"a":0,"e":"Yoki 3 ta asosiy + 1 ta kengaytirilgan (ichida mantiqiy bo‘limlar)."},
+   {"q":"diskpart’da <code>create partition primary size=10240</code> qanday bo‘lim yaratadi?","o":["10 GB (10240 MB)","10240 GB","10 MB","10 TB"],"a":0,"e":"size MB da beriladi: 10240 / 1024 = 10 GB."},
+   {"q":"Qaysi buyruq tanlangan diskdagi barcha bo‘limlarni so‘ramasdan o‘chiradi?","o":["clean","delete volume","remove","format"],"a":0,"e":"Shuning uchun undan oldin disk tanlovini albatta tekshiring."},
+   {"q":"Tomni kengaytirish (Extend) uchun bo‘sh joy qayerda bo‘lishi kerak?","o":["Shu tomning bevosita o‘ng tomonida","Diskning istalgan joyida","Boshqa diskda","C: diskda"],"a":0,"e":"Oddiy (basic) diskda faqat qo‘shni ajratilmagan joy hisobiga."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Disk, bo‘lim va tomning farqi nima?</summary><p>Disk — fizik (yoki virtual) qurilma; bo‘lim — undagi ajratilgan maydon (bo‘limlar jadvalida yozilgan); tom — fayl tizimi bilan formatlangan va odatda harf berilgan bo‘lim.</p></details>
+    <details class="qa"><summary>MBR va GPT ni solishtiring.</summary><p>MBR: 4 ta asosiy bo‘lim, 2 TiB gacha, jadval bitta nusxada, BIOS. GPT: Windows’da 128 tagacha bo‘lim, juda katta disklar, jadval zaxirasi va CRC32, UEFI.</p></details>
+    <details class="qa"><summary>Nega 1 TB disk Windows’da 931 GB ko‘rinadi?</summary><p>Ishlab chiqaruvchi 1 TB = 10<sup>12</sup> bayt deb hisoblaydi, Windows esa 2<sup>30</sup> baytli birlikda (GiB) ko‘rsatadi: 10<sup>12</sup> / 2<sup>30</sup> ≈ 931,32.</p></details>
+    <details class="qa"><summary>Yangi diskni ishga tayyorlash bosqichlarini ayting.</summary><p>Initialize (MBR/GPT) → New Simple Volume (hajm) → harf → fayl tizimi va nom → tezkor formatlash.</p></details>
+    <details class="qa"><summary>Shrink va Extend qanday cheklovlarga ega?</summary><p>Ikkalasi ham NTFS tomlar uchun. Shrink — ko‘chirib bo‘lmaydigan fayllar tufayli cheklanishi mumkin; Extend — faqat bevosita o‘ng tomondagi ajratilmagan joy hisobiga.</p></details>
+    <details class="qa"><summary>diskpart’da ishlash mantig‘i qanday?</summary><p>Avval obyektni tanlash (select disk / partition / volume), keyin unga amal (create, format, assign, delete, extend, shrink). Tanlangan obyekt ro‘yxatlarda * bilan belgilanadi.</p></details>
+    <details class="qa"><summary>NTFS, exFAT va FAT32 qachon tanlanadi?</summary><p>NTFS — Windows ichki disklari (huquqlar, jurnal, katta fayllar); exFAT — turli qurilmalar o‘rtasidagi katta fleshkalar; FAT32 — eski qurilmalar bilan moslik (fayl ≤ 4 GB).</p></details>
+    <details class="qa"><summary>Nega diskpart’dagi clean xavfli?</summary><p>U tasdiq so‘ramasdan tanlangan diskdagi barcha bo‘limlar ma’lumotini o‘chiradi; noto‘g‘ri disk tanlansa, ma’lumot yo‘qoladi.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Disk boshqaruvi»</b> (6 soat). Variantingizdagi rejani avval qog‘ozda (disk xaritasi), keyin simulyatorda yoki virtual mashinadagi ikkinchi diskda bajaring. Grafik usul va diskpart buyruqlari ketma-ketligini (skript sifatida) hisobotga yozing.</p>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["60 GB disk, GPT: Tizim zaxirasi 30 GB NTFS (S:), Media 20 GB exFAT (M:), qolgani ajratilmagan","100 GB disk, MBR: 3 ta asosiy (20, 20, 20 GB NTFS) va 1 ta kengaytirilgan, ichida 2 ta mantiqiy bo‘lim","32 GB fleshka: FAT32, nomi FLESHKA, harf G: — keyin exFAT ga qayta formatlang va farqini yozing","40 GB disk: 25 GB NTFS (D:) yarating, keyin uni 10 GB ga kichraytirib, bo‘shagan joyda 10 GB exFAT (E:) oching","80 GB disk: 4 ta teng NTFS bo‘lim (diskpart size= hisobini ko‘rsating)","50 GB disk: Loyihalar (P:) 20 GB → Extend bilan 35 GB ga kattalashtiring; Extend ishlashi uchun tartibni tushuntiring","2 TB dan katta disk uchun reja: nega GPT kerakligini hisob-kitob bilan asoslang, 3 ta bo‘lim rejasini tuzing","Tizim diski tahlili: o‘z kompyuteringizdagi Disk 0 bo‘limlarini (EFI, MSR, C:, Recovery) jadvalga tushiring va vazifasini yozing","64 GB disk: o‘yinlar uchun 40 GB NTFS (O:) va hujjatlar uchun 20 GB NTFS (H:), harflarni keyin almashtiring","120 GB disk: MBR va GPT variantlarida bir xil 5 bo‘limli reja tuzing va farqini ko‘rsating","30 GB disk: clean, convert gpt, bitta bo‘lim — diskpart skriptini diskpart /s fayl.txt ko‘rinishida tayyorlang","Linux’da (VM) ikkinchi diskni lsblk bilan toping va GParted yoki fdisk bilan 2 ta bo‘limga ajratish rejasini yozing"]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Disk xaritasi (sxema) to‘g‘ri, MB/GB hisoblari aniq</td><td>2</td></tr>
+    <tr><td>Grafik usulda bajarilgan (ekran rasmlari)</td><td>1</td></tr>
+    <tr><td>diskpart buyruqlari ketma-ketligi to‘g‘ri va xavfsiz (tekshiruv buyruqlari bilan)</td><td>1</td></tr>
+    <tr><td>Fayl tizimi va bo‘limlash uslubi tanlovi asoslangan</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Disk → bo‘lim → tom</b>Bo‘limlar jadvali, bo‘lim, fayl tizimi va harf.</div>
+    <div><b>MBR va GPT</b>MBR: 4 bo‘lim, 2 TiB; GPT: 128 bo‘lim, katta disklar, zaxira jadval.</div>
+    <div><b>Disk Management</b>Initialize → New Simple Volume → harf, FS, nom → formatlash.</div>
+    <div><b>Shrink / Extend</b>NTFS; Extend faqat o‘ng tomondagi qo‘shni bo‘sh joy hisobiga.</div>
+    <div><b>diskpart</b>select → amal; size MB da; clean — so‘ramasdan o‘chiradi.</div>
+    <div><b>Fayl tizimi tanlovi</b>NTFS — ichki disk, exFAT — fleshka, FAT32 — moslik (≤ 4 GB fayl).</div>
+    <div><b>Birliklar</b>1 TB (10<sup>12</sup>) ≈ 931 GiB — Windows «GB» deb ko‘rsatadi.</div>
+  </div>
+</section>

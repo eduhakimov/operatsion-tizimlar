@@ -1,0 +1,884 @@
+<!--meta
+{
+  "lead": "Fleshkada 25 GB bo‘sh joy bor, lekin 6 GB’lik kino unga «sig‘maydi». Windows Ubuntu diskini «ko‘rmaydi», telefon esa elektr o‘chsa ham fotolaringizni yo‘qotmaydi. Bularning hammasi <b>fayl tizimi</b>ga bog‘liq. Bu ma’ruzada fayl tizimi disk bloklarini qanday taqsimlashini simulyatorda o‘z qo‘lingiz bilan ko‘rasiz, FAT32, exFAT, NTFS, ext4, APFS, Btrfs kabi turlarni solishtirasiz va har bir vaziyatga mos fayl tizimini tanlashni o‘rganasiz.",
+  "goals": [
+    "fayl tizimi, sektor, blok (klaster), metama’lumot, superblok va bo‘sh joy xaritasi tushunchalarini tushuntira olasiz",
+    "uzluksiz, bog‘langan (FAT) va indeksli (inode, extent) joy ajratish usullarini farqlab, ularning afzallik va kamchiliklarini ayta olasiz",
+    "inode ko‘rsatkichlari va klaster o‘lchami bo‘yicha fayl hajmi, isrof bo‘lgan joy va maksimal fayl hajmini hisoblay olasiz",
+    "FAT32, exFAT, NTFS, ext4, XFS, Btrfs, ZFS, APFS, ISO 9660/UDF, tarmoq va virtual fayl tizimlarini tavsiflay olasiz",
+    "jurnallash (journaling) va «yozganda nusxalash» (copy-on-write) ma’lumotlarni qanday himoyalashini izohlay olasiz",
+    "berilgan vaziyat uchun mos fayl tizimini asoslab tanlay olasiz"
+  ],
+  "z": "Disk shahrining kadastri",
+  "pyto": "Fayl tizimini shahar kadastri (yer hisobi idorasi) deb tasavvur qiling: disk — yer maydoni, bloklar — uchastkalar, fayllar — uylar. Kadastr qaysi uchastka kimga tegishli, qaysi biri bo‘sh ekanini yozib boradi. Daftar yo‘qolsa, uylar joyida turadi, lekin kimniki ekanini hech kim bilmaydi!"
+}
+-->
+<div class="hook"><b class="q">Nega 25 GB bo‘sh joyi bor fleshkaga 6 GB’lik kino sig‘maydi?</b><p>Do‘stingiz kinoni nusxalamoqchi edi: fleshka 32 GB, bo‘sh joy 25 GB, kino esa 6 GB. Windows esa qat’iy javob beradi: <i>«Fayl maqsad fayl tizimi uchun juda katta»</i>. Muammo joyda emas — fleshka <b>FAT32</b> fayl tizimida formatlangan, unda bitta fayl <b>4 GB</b> dan oshishi mumkin emas. Uni <b>exFAT</b> yoki <b>NTFS</b>ga formatlasangiz, kino bemalol sig‘adi. Bugun shu «ko‘rinmas qoidalar» qayerdan kelishini, disk ichida fayllar aslida qanday joylashishini va nega har xil qurilmalar har xil fayl tizimini tanlashini bilib olasiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <p class="lead-p">Avval atamaning ma’nosini o‘zingiz eslab ko‘ring, keyin kartani bosib tekshiring.</p>
+  <div class="w-flip" data-title="10 ta asosiy atama"><script type="application/json">
+  [
+   {"t":"Fayl tizimi (file system)","d":"Diskdagi ma’lumotlarni fayl va kataloglar ko‘rinishida tashkil etuvchi, saqlovchi va topib beruvchi qoidalar to‘plami hamda uni amalga oshiruvchi OT qismi."},
+   {"t":"Sektor (sector)","d":"Disk qurilmasi o‘qiydigan va yozadigan eng kichik jismoniy bo‘lak: an’anaviy 512 bayt, zamonaviy disklarda 4096 bayt (4 KiB)."},
+   {"t":"Blok / klaster (block / cluster)","d":"Fayl tizimi joy ajratadigan eng kichik birlik — bir nechta ketma-ket sektor. Ko‘pincha 4 KiB. 1 baytlik fayl ham butun blokni egallaydi."},
+   {"t":"Metama’lumot (metadata)","d":"«Ma’lumot haqidagi ma’lumot»: fayl hajmi, egasi, ruxsatlari, vaqt belgilari va bloklari qayerdaligi."},
+   {"t":"Superblok (superblock)","d":"Butun fayl tizimining «pasporti»: blok o‘lchami, bloklar va inode’lar soni, bo‘sh joy hisobi, holat bayrog‘i. Windows’da unga yuklash sektori (boot sector) mos keladi."},
+   {"t":"FAT (File Allocation Table)","d":"Fayl joylashuvi jadvali: har bir klaster uchun faylning keyingi klasteri raqami yoziladigan jadval. Shu nomdagi fayl tizimlari oilasi ham bor."},
+   {"t":"inode (indeks tuguni)","d":"Unix/Linux fayl tizimlarida bitta faylning metama’lumotlari va bloklarga ko‘rsatkichlari saqlanadigan yozuv. Fayl nomi inode’da emas, katalogda saqlanadi."},
+   {"t":"Extent (ekstent)","d":"Ketma-ket bloklar guruhi «boshlang‘ich blok + uzunlik» ko‘rinishida yoziladi. ext4, NTFS, XFS, APFS katta fayllarni shunday ixcham ifodalaydi."},
+   {"t":"Jurnallash (journaling)","d":"O‘zgarishlarni avval maxsus jurnalga yozib, keyin asosiy joyga qo‘llash. Elektr o‘chsa, fayl tizimi tez va to‘g‘ri tiklanadi."},
+   {"t":"Copy-on-write (CoW)","d":"«Yozganda nusxalash»: eski ma’lumot ustiga yozilmaydi, o‘zgargan blok yangi joyga yoziladi. Btrfs, ZFS, APFS shu tamoyil bilan snapshot oladi."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Fayl tizimi tushunchasi" data-sub="9.1-mavzu">
+  <h2>Fayl tizimi haqida tushuncha</h2>
+  <p class="lead-p">Disk o‘z-o‘zidan faqat raqamlangan bloklar qatorini biladi: «42-blokni o‘qi», «1000-blokka yoz». «Diplom.docx», «Rasmlar» papkasi, «faqat o‘qish uchun» degan tushunchalar diskda yo‘q — ularni <b>fayl tizimi</b> yaratadi.</p>
+
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Fayl tizimi</strong> (file system, FS) — tashqi xotiradagi ma’lumotlarni <b>nomlangan fayllar va kataloglar</b> ko‘rinishida tashkil etish, ularga joy ajratish, topish, himoyalash va ishonchli saqlash usuli hamda uni amalga oshiradigan operatsion tizim dasturiy qismi. Bir so‘z bilan: fayl tizimi «fayl nomi va undagi bayt» bilan «disk bloki raqami» o‘rtasidagi tarjimon.</p></div>
+
+  <p>Telegram’da rasm saqlaganingizda ilova OT’ga shunchaki «<code>photo_2026.jpg</code> faylini yarat va 2 MB yoz» deydi. Qolgan ishni fayl tizimi qiladi: bo‘sh bloklarni topadi, ularni band deb belgilaydi, baytlarni yozadi, fayl qaysi bloklarda turganini eslab qoladi va katalogga nom qo‘shadi. Ertaga fayl ochilganda esa shu yozuvlar bo‘yicha bloklarni teskari tartibda yig‘ib beradi.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 680 300" role="img" aria-label="Fayl tizimi qatlamlari">
+      <g font-family="Ubuntu Mono, monospace" font-size="14" text-anchor="middle">
+        <rect x="40" y="10" width="600" height="38" rx="10" fill="#FB923C" fill-opacity=".18" stroke="#FB923C"/><text x="340" y="34" fill="currentColor">Ilova: Telegram, Word, brauzer  —  open(), read(), write()</text>
+        <rect x="40" y="60" width="600" height="38" rx="10" fill="#60A5FA" fill-opacity=".15" stroke="#60A5FA"/><text x="340" y="84" fill="currentColor">Tizim chaqiruvlari (system calls) — yadro eshigi</text>
+        <rect x="40" y="110" width="600" height="38" rx="10" fill="#A78BFA" fill-opacity=".15" stroke="#A78BFA"/><text x="340" y="134" fill="currentColor">VFS — virtual fayl tizimi (hamma FS uchun umumiy interfeys)</text>
+        <rect x="40" y="160" width="140" height="38" rx="10" fill="#4ADE80" fill-opacity=".15" stroke="#4ADE80"/><text x="110" y="184" fill="currentColor">ext4</text>
+        <rect x="193" y="160" width="140" height="38" rx="10" fill="#4ADE80" fill-opacity=".15" stroke="#4ADE80"/><text x="263" y="184" fill="currentColor">NTFS</text>
+        <rect x="347" y="160" width="140" height="38" rx="10" fill="#4ADE80" fill-opacity=".15" stroke="#4ADE80"/><text x="417" y="184" fill="currentColor">exFAT / FAT32</text>
+        <rect x="500" y="160" width="140" height="38" rx="10" fill="#4ADE80" fill-opacity=".15" stroke="#4ADE80"/><text x="570" y="184" fill="currentColor">tmpfs, NFS…</text>
+        <rect x="40" y="210" width="600" height="38" rx="10" fill="#FBBF24" fill-opacity=".15" stroke="#FBBF24"/><text x="340" y="234" fill="currentColor">Blok qatlami + bufer kesh + qurilma drayveri</text>
+        <rect x="40" y="258" width="600" height="38" rx="10" fill="#94A3B8" fill-opacity=".2" stroke="#94A3B8"/><text x="340" y="282" fill="currentColor">Disk: SSD / HDD / fleshka — faqat raqamlangan sektorlar</text>
+      </g>
+    </svg>
+    <figcaption><b>9.1-rasm.</b> Fayl tizimi ilova va disk orasidagi qatlam. Ilova qaysi fayl tizimi ishlayotganini bilmaydi ham — VFS hammasini bir xil ko‘rsatadi.</figcaption>
+  </figure>
+
+  <h3>Sektor, blok va klaster</h3>
+  <p>Disk qurilmasi ma’lumotni <b>sektorlar</b> bilan o‘qiydi. Har bir baytni alohida hisobga olish juda qimmat bo‘lgani uchun fayl tizimi bir nechta sektorni birlashtirib <b>blok</b> (Windows/FAT atamasida — <b>klaster</b>) hosil qiladi va joyni faqat butun bloklar bilan ajratadi. Bu shaharda yerni kvadrat metrlab emas, «sotix» bilan berishga o‘xshaydi.</p>
+  <div class="table-wrap"><div class="cap">9.1-jadval. Xotira birliklari zanjiri</div>
+  <table><thead><tr><th>Birlik</th><th>Kim belgilaydi</th><th>Odatiy o‘lcham</th><th>Izoh</th></tr></thead><tbody>
+    <tr><td>Sektor</td><td>Disk qurilmasi</td><td>512 B yoki 4 KiB</td><td>«Advanced Format» disklarda jismoniy sektor 4 KiB</td></tr>
+    <tr><td>Blok / klaster</td><td>Fayl tizimi (formatlashda)</td><td>4 KiB (1–64 KiB va undan katta ham bo‘ladi)</td><td>Joy ajratishning eng kichik birligi</td></tr>
+    <tr><td>Sahifa (page)</td><td>OT xotira boshqaruvi</td><td>4 KiB</td><td>Blok = sahifa bo‘lsa, kesh bilan ishlash qulay (7-ma’ruza)</td></tr>
+    <tr><td>Fayl</td><td>Foydalanuvchi / ilova</td><td>0 bayt — terabaytlar</td><td>Bir yoki ko‘p bloklarda joylashadi</td></tr>
+  </tbody></table></div>
+
+  <div class="callout warn"><span class="ct">Ichki fragmentatsiya</span><p>Klaster 4 KiB (4096 bayt) bo‘lsa, 100 baytlik <code>.txt</code> fayl ham diskda <b>4096 bayt</b> egallaydi — 3996 bayt isrof bo‘ladi. Windows’da fayl xossalarida «Hajmi» va «Diskdagi hajmi» ikki xil chiqishining sababi shu. Klaster qancha katta bo‘lsa, katta fayllar tezroq, lekin mayda fayllar ko‘p bo‘lsa, isrof shuncha ko‘payadi.</p></div>
+
+  <h3>Disk ichida fayl tizimi qanday joylashadi?</h3>
+  <p>Formatlash (format) — bu diskka bo‘sh fayl tizimining «karkasini» yozish. Fayl tizimlari har xil bo‘lsa ham, deyarli hammasida quyidagi to‘rt qism bor:</p>
+  <figure class="fig">
+    <svg viewBox="0 0 680 150" role="img" aria-label="Fayl tizimining disk ustidagi tuzilishi">
+      <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
+        <rect x="10" y="30" width="110" height="60" fill="#FB923C" fill-opacity=".3" stroke="#FB923C"/><text x="65" y="56" fill="currentColor">Superblok /</text><text x="65" y="74" fill="currentColor">yuklash sektori</text>
+        <rect x="120" y="30" width="110" height="60" fill="#FBBF24" fill-opacity=".3" stroke="#FBBF24"/><text x="175" y="56" fill="currentColor">Bo‘sh joy</text><text x="175" y="74" fill="currentColor">xaritasi</text>
+        <rect x="230" y="30" width="140" height="60" fill="#A78BFA" fill-opacity=".3" stroke="#A78BFA"/><text x="300" y="56" fill="currentColor">Metama’lumot:</text><text x="300" y="74" fill="currentColor">FAT / MFT / inode’lar</text>
+        <rect x="370" y="30" width="300" height="60" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="520" y="64" fill="currentColor">Ma’lumotlar sohasi: fayl va katalog bloklari</text>
+        <text x="65" y="118" fill="currentColor" font-size="12">«FS pasporti»</text>
+        <text x="175" y="118" fill="currentColor" font-size="12">qaysi blok bo‘sh?</text>
+        <text x="300" y="118" fill="currentColor" font-size="12">fayl qayerda?</text>
+        <text x="520" y="118" fill="currentColor" font-size="12">baytlarning o‘zi</text>
+      </g>
+    </svg>
+    <figcaption><b>9.2-rasm.</b> Soddalashtirilgan sxema. Haqiqiy ext4 diskni «blok guruhlari»ga bo‘ladi va superblok nusxalarini bir necha joyda saqlaydi; NTFS’da esa hatto bo‘sh joy xaritasi ham MFT’dagi oddiy fayl (<code>$Bitmap</code>).</figcaption>
+  </figure>
+
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">:ik-hujjat: Metama’lumot nimalardan iborat?</h4><ul>
+      <li>fayl turi (oddiy fayl, katalog, havola, qurilma)</li>
+      <li>hajmi baytlarda</li>
+      <li>egasi va guruhi, ruxsatlari (rwx yoki ACL)</li>
+      <li>vaqt belgilari: yaratilgan, o‘zgartirilgan, oxirgi ochilgan</li>
+      <li>bog‘lanishlar soni (hard link)</li>
+      <li>eng muhimi — <b>ma’lumot bloklari qayerdaligi</b></li>
+    </ul></div>
+    <div class="card"><h4 style="margin-top:0">:ik-xarita: Bo‘sh joyni hisobga olish</h4>
+      <p><b>Bitli xarita (bitmap)</b>: har bir blokka 1 bit, <code>0</code> — bo‘sh, <code>1</code> — band. 1 TB diskda 4 KiB bloklar bilan xarita atigi ~32 MB. ext4 va NTFS shunday ishlaydi.</p>
+      <p style="margin:0"><b>Bo‘sh bloklar ro‘yxati</b>: bo‘sh bloklar zanjir qilib bog‘lanadi. FAT’da esa bo‘sh klaster jadvalda shunchaki <code>0</code> qiymat bilan belgilanadi.</p></div>
+  </div>
+
+  <h3>Joy ajratish usullari: fayl bloklari qayerda yoziladi?</h3>
+  <p>Fayl tizimining eng muhim qarori — faylga qaysi bloklarni berish va buni qanday eslab qolish. Uch klassik usul bor, zamonaviy tizimlar esa ularni aralashtiradi.</p>
+  <div class="table-wrap"><div class="cap">9.2-jadval. Joy ajratish usullari</div>
+  <table><thead><tr><th>Usul</th><th>Qanday eslab qolinadi</th><th>Afzalligi</th><th>Kamchiligi</th><th>Qayerda</th></tr></thead><tbody>
+    <tr><td><b>Uzluksiz</b> (contiguous)</td><td>Katalogda: boshlang‘ich blok + uzunlik</td><td>Juda tez ketma-ket va tasodifiy o‘qish</td><td>Tashqi fragmentatsiya; faylni kattalashtirish qiyin</td><td>CD/DVD (ISO 9660)</td></tr>
+    <tr><td><b>Bog‘langan</b> (linked, FAT)</td><td>Har blok (yoki FAT jadvali) keyingi blokni ko‘rsatadi</td><td>Fragmentatsiya to‘sqinlik qilmaydi, o‘sish oson</td><td>Faylning o‘rtasiga borish uchun zanjirni boshidan yurish kerak; bitta buzuq ko‘rsatkich zanjirni uzadi</td><td>FAT12/16/32, exFAT</td></tr>
+    <tr><td><b>Indeksli</b> (indexed, inode)</td><td>Alohida indeks bloki / inode’da barcha blok raqamlari</td><td>Istalgan blokka to‘g‘ridan-to‘g‘ri borish</td><td>Indeks uchun qo‘shimcha joy; juda katta fayllar uchun ko‘p bosqichli indeks</td><td>ext2/ext3, Unix FS</td></tr>
+    <tr><td><b>Extent</b>lar</td><td>«Boshi + uzunligi» juftliklari ro‘yxati (daraxt)</td><td>Katta fayllar ixcham yoziladi, tez</td><td>Murakkabroq algoritmlar</td><td>ext4, NTFS, XFS, Btrfs, APFS</td></tr>
+  </tbody></table></div>
+
+  <p>Quyidagi simulyatorda 40 blokli disk bor. Usulni tanlang, fayllar yarating, kattalashtiring va o‘chiring. Diqqat qiling: <b>uzluksiz</b> usulda bo‘sh joy yetarli bo‘lsa ham fayl yaratib bo‘lmay qoladi (tashqi fragmentatsiya), <b>FAT</b>da fayl disk bo‘ylab «sochilib» ketadi, <b>indeksli</b> usulda esa har bir faylga qo‘shimcha indeks bloki sarflanadi.</p>
+
+  <div class="card" id="m09-alloc">
+    <style>
+      #m09-alloc .m09-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+      #m09-alloc select,#m09-alloc input{font:600 .9rem var(--f-body);padding:7px 10px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);color:var(--text)}
+      #m09-alloc input{width:70px}
+      #m09-alloc .m09-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:12px 0}
+      #m09-alloc .m09-c{position:relative;min-height:52px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);font:12px var(--f-mono);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text);cursor:default;transition:transform .15s}
+      #m09-alloc .m09-c.f{cursor:pointer;color:#111827;border-color:rgba(0,0,0,.25)}
+      #m09-alloc .m09-c.sel{outline:3px solid var(--accent);outline-offset:1px;transform:translateY(-2px)}
+      #m09-alloc .m09-c .n{position:absolute;top:2px;left:5px;font-size:10px;opacity:.6}
+      #m09-alloc .m09-c b{font-size:15px}
+      #m09-alloc .m09-c small{font-size:11px}
+      #m09-alloc .m09-c.ix{background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.18) 0 4px,transparent 4px 9px)}
+      #m09-alloc .m09-files{display:flex;flex-wrap:wrap;gap:6px}
+      #m09-alloc .m09-chip{padding:5px 10px;border-radius:999px;border:2px solid transparent;font:700 .85rem var(--f-mono);color:#111827;cursor:pointer}
+      #m09-alloc .m09-chip.sel{border-color:var(--text)}
+      #m09-alloc .m09-info{margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);font:14px/1.55 var(--f-mono);white-space:pre-wrap}
+      #m09-alloc .m09-msg{margin-top:8px;padding:8px 12px;border-radius:10px;font-weight:600;font-size:.92rem}
+      #m09-alloc .m09-msg.ok{background:rgba(52,211,153,.15);border:1px solid var(--ok)}
+      #m09-alloc .m09-msg.bad{background:rgba(251,113,133,.15);border:1px solid var(--bad)}
+      #m09-alloc .m09-st{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+      #m09-alloc .m09-st span{padding:4px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);font:13px var(--f-mono)}
+      @media (max-width:640px){#m09-alloc .m09-grid{grid-template-columns:repeat(5,1fr)}}
+    </style>
+    <h4 style="margin-top:0">:ik-kubik: Disk bloklari simulyatori</h4>
+    <div class="m09-bar">
+      <label>Usul: <select class="m09-met" aria-label="Joy ajratish usuli">
+        <option value="c">Uzluksiz (contiguous)</option>
+        <option value="f">Bog‘langan — FAT jadvali</option>
+        <option value="i">Indeksli — inode / indeks bloki</option>
+      </select></label>
+      <label>Hajmi (blok): <input class="m09-n" type="number" min="1" max="12" value="4" aria-label="Fayl hajmi bloklarda"></label>
+      <button class="btn sm primary m09-new" type="button">:ik-plus: Fayl yaratish</button>
+    </div>
+    <div class="m09-bar">
+      <button class="btn sm m09-grow" type="button">:ik-osish: Tanlangan faylga +2 blok</button>
+      <button class="btn sm m09-del" type="button">:ik-axlat: Tanlangan faylni o‘chirish</button>
+      <button class="btn sm m09-reset" type="button">:ik-takror: Qayta boshlash</button>
+    </div>
+    <div class="m09-files"></div>
+    <div class="m09-grid"></div>
+    <div class="m09-st"></div>
+    <div class="m09-msg ok">Fayl tanlash uchun uning blokini yoki nomini bosing.</div>
+    <div class="m09-info"></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m09-alloc'); if(!w) return;
+    var N=40, disk=[], nxt=[], files={}, order=[], met='c', sel=null, cnt=0;
+    var COL=['#FDBA74','#86EFAC','#93C5FD','#F9A8D4','#C4B5FD','#FDE047','#5EEAD4','#FCA5A5','#A5B4FC','#BEF264'];
+    var NAMES='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    var $=function(s){return w.querySelector(s);};
+    function msg(t,ok){var m=$('.m09-msg'); m.className='m09-msg '+(ok?'ok':'bad'); m.textContent=t;}
+    function freeList(){var r=[];for(var i=0;i<N;i++) if(disk[i]===null) r.push(i);return r;}
+    function runs(){var r=[],s=-1;for(var i=0;i<=N;i++){if(i<N&&disk[i]===null){if(s<0)s=i;}else if(s>=0){r.push([s,i-s]);s=-1;}}return r;}
+    function maxRun(){var m=0;runs().forEach(function(r){if(r[1]>m)m=r[1];});return m;}
+    function firstFit(n,from){var rr=runs();for(var k=0;k<rr.length;k++){if(rr[k][1]>=n) return rr[k][0];}return -1;}
+    function take(id,b){disk[b]=id;nxt[b]=null;}
+    function linkChain(f){for(var k=0;k<f.blocks.length;k++){nxt[f.blocks[k]]=(k+1<f.blocks.length)?f.blocks[k+1]:'EOF';}}
+    function create(n,silent){
+      var fr=freeList(), need=(met==='i')?n+1:n;
+      if(fr.length<need){ if(!silent) msg('Diskda joy yetmaydi: kerak '+need+' blok, bo‘sh '+fr.length+' blok.',false); return null; }
+      var id=NAMES.charAt(cnt%26)+(cnt>=26?Math.floor(cnt/26):''), f={id:id,col:COL[cnt%COL.length],blocks:[],ix:null};
+      if(met==='c'){
+        var s=firstFit(n);
+        if(s<0){ if(!silent) msg('Tashqi fragmentatsiya! Jami bo‘sh '+fr.length+' blok bor, lekin ketma-ket '+n+' ta bo‘sh blok yo‘q (eng uzun bo‘sh oraliq: '+maxRun()+'). Uzluksiz usulning asosiy kamchiligi shu.',false); return null; }
+        for(var i=0;i<n;i++){f.blocks.push(s+i);take(id,s+i);}
+      } else if(met==='f'){
+        for(var j=0;j<n;j++){f.blocks.push(fr[j]);take(id,fr[j]);}
+        linkChain(f);
+      } else {
+        f.ix=fr[0]; take(id,fr[0]);
+        for(var k=1;k<=n;k++){f.blocks.push(fr[k]);take(id,fr[k]);}
+      }
+      cnt++; files[id]=f; order.push(id);
+      if(!silent){sel=id; msg('«'+id+'» fayli yaratildi ('+n+' blok'+(met==='i'?' + 1 indeks bloki':'')+').',true);}
+      return id;
+    }
+    function del(id,silent){
+      var f=files[id]; if(!f) return;
+      f.blocks.forEach(function(b){disk[b]=null;nxt[b]=null;}); if(f.ix!==null){disk[f.ix]=null;}
+      delete files[id]; order.splice(order.indexOf(id),1); if(sel===id) sel=null;
+      if(!silent) msg('«'+id+'» o‘chirildi. E’tibor bering: baytlar diskda qoladi, fayl tizimi faqat bloklarni «bo‘sh» deb belgiladi.',true);
+    }
+    function grow(id,k){
+      var f=files[id]; if(!f){msg('Avval faylni tanlang.',false);return;}
+      if(met==='c'){
+        var end=f.blocks[f.blocks.length-1], ok=true;
+        for(var i=1;i<=k;i++){ if(end+i>=N||disk[end+i]!==null){ok=false;break;} }
+        if(ok){ for(var j=1;j<=k;j++){f.blocks.push(end+j);take(id,end+j);} msg('Fayl oxiridan keyingi bloklar bo‘sh ekan — omadingiz keldi, joyida kattalashdi.',true); return; }
+        var n=f.blocks.length+k; f.blocks.forEach(function(b){disk[b]=null;});
+        var s=firstFit(n);
+        if(s<0){ f.blocks.forEach(function(b){disk[b]=id;}); msg('Kattalashtirib bo‘lmadi: keyingi blok band, '+n+' ta ketma-ket bo‘sh blok ham topilmadi. Uzluksiz usulda o‘sish — katta muammo.',false); return; }
+        var old=f.blocks[0]; f.blocks=[]; for(var q=0;q<n;q++){f.blocks.push(s+q);take(id,s+q);}
+        msg('Keyingi blok band edi, shuning uchun BUTUN fayl '+old+'-blokdan '+s+'-blokka ko‘chirildi ('+n+' blok qayta yozildi). Bu sekin!',true); return;
+      }
+      var fr=freeList(); if(fr.length<k){msg('Diskda joy yetmaydi.',false);return;}
+      for(var t=0;t<k;t++){f.blocks.push(fr[t]);take(id,fr[t]);}
+      if(met==='f'){linkChain(f); msg('FAT’da yangi bloklar zanjir oxiriga ulandi: oldingi EOF o‘rniga yangi blok raqami yozildi.',true);}
+      else msg('Indeks blokiga yangi ko‘rsatkichlar qo‘shildi. Fayl joyidan qo‘zg‘almadi.',true);
+    }
+    function reset(){
+      disk=[];nxt=[];for(var i=0;i<N;i++){disk.push(null);nxt.push(null);} files={};order=[];cnt=0;sel=null;
+      var sz=[5,3,6,4,5,3,6,5,3], ids=[], dd=(met==='i')?1:0;
+      for(var s=0;s<sz.length;s++) ids.push(create(sz[s]-dd,true));
+      del(ids[1],true); del(ids[3],true); del(ids[5],true); del(ids[8],true);
+      msg('Disk tayyor: 9 ta fayl yaratilib, 4 tasi o‘chirildi. Jami bo‘sh '+freeList().length+' blok, lekin eng uzun bo‘sh oraliq '+maxRun()+' blok. Endi 7 blokli fayl yaratib ko‘ring.',true);
+    }
+    function contig(f){for(var i=1;i<f.blocks.length;i++) if(f.blocks[i]!==f.blocks[i-1]+1) return false; return true;}
+    function render(){
+      var g=$('.m09-grid'), h='';
+      for(var i=0;i<N;i++){
+        var id=disk[i], f=id?files[id]:null, cls='m09-c', inner='<span class="n">'+i+'</span>', st='';
+        if(f){ cls+=' f'; st=' style="background:'+f.col+'"'; if(sel===id) cls+=' sel';
+          if(f.ix===i){cls+=' ix'; inner+='<b>'+id+'</b><small>indeks</small>';}
+          else { inner+='<b>'+id+'</b>'; if(met==='f') inner+='<small>→ '+nxt[i]+'</small>'; else if(met==='i') inner+='<small>#'+(f.blocks.indexOf(i)+1)+'</small>'; }
+        } else inner+='<small style="opacity:.45">bo‘sh</small>';
+        h+='<div class="'+cls+'" data-id="'+(id||'')+'"'+st+'>'+inner+'</div>';
+      }
+      g.innerHTML=h;
+      var fl=$('.m09-files'), fh='';
+      order.forEach(function(id){var f=files[id]; fh+='<span class="m09-chip'+(sel===id?' sel':'')+'" data-id="'+id+'" style="background:'+f.col+'">'+id+' · '+f.blocks.length+' blok</span>';});
+      fl.innerHTML=fh||'<i>Diskda fayl yo‘q</i>';
+      var fr=freeList().length, frag=0; order.forEach(function(id){ if(!contig(files[id])) frag++; });
+      var ixc=0; order.forEach(function(id){ if(files[id].ix!==null) ixc++; });
+      $('.m09-st').innerHTML='<span>Band: '+(N-fr)+' / '+N+'</span><span>Bo‘sh: '+fr+'</span><span>Eng uzun bo‘sh oraliq: '+maxRun()+'</span><span>Bo‘laklangan fayllar: '+frag+'</span>'+(met==='i'?'<span>Indeks bloklari: '+ixc+'</span>':'');
+      var inf=$('.m09-info'), t='';
+      if(met==='c') t='USUL: uzluksiz. Katalog yozuvi: (nom, boshlang‘ich blok, uzunlik).\n';
+      else if(met==='f') t='USUL: FAT. Katalogda faqat boshlang‘ich klaster; qolgani FAT jadvalida: FAT[blok] = keyingi blok yoki EOF.\n';
+      else t='USUL: indeksli. Katalog → inode/indeks bloki → ma’lumot bloklari ro‘yxati.\n';
+      if(sel&&files[sel]){
+        var f=files[sel];
+        if(met==='c') t+='\nKatalogda: «'+f.id+'»  start='+f.blocks[0]+'  uzunlik='+f.blocks.length;
+        else if(met==='f'){ t+='\nKatalogda: «'+f.id+'»  boshlang‘ich klaster='+f.blocks[0]+'\nZanjir: '+f.blocks.join(' → ')+' → EOF\nFAT jadvali qismi:'; f.blocks.forEach(function(b){t+='\n  FAT['+b+'] = '+nxt[b];}); t+='\n'+f.blocks.length+'-blokni o‘qish uchun zanjir bo‘ylab '+(f.blocks.length-1)+' qadam yurish kerak.'; }
+        else t+='\nKatalogda: «'+f.id+'» → indeks bloki #'+f.ix+'\nIndeks bloki ichida: ['+f.blocks.join(', ')+']\nIstalgan blok bitta murojaatda topiladi: k-blok = indeks['+'k'+'].';
+      } else t+='\nFayl tanlanmagan.';
+      inf.textContent=t;
+    }
+    w.addEventListener('click',function(e){
+      var c=e.target.closest('[data-id]'); if(c&&c.getAttribute('data-id')){ sel=c.getAttribute('data-id'); render(); return; }
+      if(e.target.closest('.m09-new')){ var n=parseInt($('.m09-n').value,10); if(!(n>=1&&n<=12)){msg('Hajm 1 dan 12 gacha bo‘lsin.',false);return;} create(n,false); render(); }
+      else if(e.target.closest('.m09-grow')){ grow(sel,2); render(); }
+      else if(e.target.closest('.m09-del')){ if(!sel){msg('Avval faylni tanlang.',false);return;} del(sel,false); render(); }
+      else if(e.target.closest('.m09-reset')){ reset(); render(); }
+    });
+    $('.m09-met').addEventListener('change',function(){ met=this.value; reset(); render(); });
+    reset(); render();
+  })();
+  </script>
+
+  <div class="callout tip"><span class="ct">Sinab ko‘ring</span><p>1) «Uzluksiz» usulda 7 blokli fayl yarating — bo‘sh bloklar soni yetarli bo‘lsa ham, xato chiqadimi? 2) Usulni «FAT»ga almashtirib, xuddi shuni qiling va yangi faylning zanjirini ko‘ring. 3) «Indeksli» usulda nechta blok indeks uchun ketayotganini sanang.</p></div>
+
+  <h3>inode: Unix fayl tizimlarining «shaxsiy kartochkasi»</h3>
+  <p>ext2/ext3 kabi klassik Unix fayl tizimlarida har bir faylga bitta <b>inode</b> beriladi. Unda 15 ta blok ko‘rsatkichi bor: <b>12 ta to‘g‘ridan-to‘g‘ri</b> (direct), <b>1 ta bir bosqichli bilvosita</b> (single indirect — ko‘rsatkichlar bilan to‘la blokni ko‘rsatadi), <b>1 ta ikki bosqichli</b> va <b>1 ta uch bosqichli</b>. Mayda fayllar (ko‘pchilik fayllar mayda!) faqat to‘g‘ridan-to‘g‘ri ko‘rsatkichlar bilan tez ochiladi, ulkan fayllar esa bilvosita bloklar orqali.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 680 230" role="img" aria-label="inode ko‘rsatkichlari sxemasi">
+      <g font-family="Ubuntu Mono, monospace" font-size="13">
+        <rect x="20" y="15" width="170" height="205" rx="10" fill="#A78BFA" fill-opacity=".15" stroke="#A78BFA"/>
+        <text x="105" y="36" text-anchor="middle" fill="currentColor" font-weight="700">inode #1234</text>
+        <text x="32" y="58" fill="currentColor">rejim: -rw-r--r--</text>
+        <text x="32" y="76" fill="currentColor">egasi: aziz</text>
+        <text x="32" y="94" fill="currentColor">hajm, vaqtlar…</text>
+        <rect x="32" y="104" width="146" height="44" fill="#4ADE80" fill-opacity=".2" stroke="#4ADE80"/><text x="105" y="131" text-anchor="middle" fill="currentColor">12 direct</text>
+        <rect x="32" y="152" width="146" height="20" fill="#60A5FA" fill-opacity=".2" stroke="#60A5FA"/><text x="105" y="167" text-anchor="middle" fill="currentColor">single indirect</text>
+        <rect x="32" y="174" width="146" height="20" fill="#FBBF24" fill-opacity=".2" stroke="#FBBF24"/><text x="105" y="189" text-anchor="middle" fill="currentColor">double indirect</text>
+        <rect x="32" y="196" width="146" height="20" fill="#FB7185" fill-opacity=".2" stroke="#FB7185"/><text x="105" y="211" text-anchor="middle" fill="currentColor">triple indirect</text>
+        <line x1="178" y1="126" x2="250" y2="40" stroke="#4ADE80" stroke-width="2"/>
+        <rect x="250" y="22" width="120" height="34" rx="6" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="310" y="44" text-anchor="middle" fill="currentColor">ma’lumot bloklari</text>
+        <line x1="178" y1="162" x2="250" y2="100" stroke="#60A5FA" stroke-width="2"/>
+        <rect x="250" y="82" width="120" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="310" y="104" text-anchor="middle" fill="currentColor">1024 ko‘rsatkich</text>
+        <line x1="370" y1="99" x2="430" y2="99" stroke="#60A5FA" stroke-width="2"/><rect x="430" y="82" width="110" height="34" rx="6" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="485" y="104" text-anchor="middle" fill="currentColor">ma’lumot</text>
+        <line x1="178" y1="184" x2="250" y2="160" stroke="#FBBF24" stroke-width="2"/>
+        <rect x="250" y="143" width="120" height="34" rx="6" fill="#FBBF24" fill-opacity=".25" stroke="#FBBF24"/><text x="310" y="165" text-anchor="middle" fill="currentColor">1024 ko‘rsatkich</text>
+        <line x1="370" y1="160" x2="430" y2="160" stroke="#FBBF24" stroke-width="2"/><rect x="430" y="143" width="110" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="485" y="165" text-anchor="middle" fill="currentColor">1024 × 1024</text>
+        <line x1="540" y1="160" x2="580" y2="160" stroke="#FBBF24" stroke-width="2"/><rect x="580" y="143" width="80" height="34" rx="6" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="620" y="165" text-anchor="middle" fill="currentColor">ma’lumot</text>
+        <text x="250" y="212" fill="currentColor" font-size="12">4 KiB blok, 4 baytli ko‘rsatkich → blokda 4096 / 4 = 1024 ko‘rsatkich</text>
+      </g>
+    </svg>
+    <figcaption><b>9.3-rasm.</b> inode ko‘rsatkichlari: to‘g‘ridan-to‘g‘ri, bir, ikki va uch bosqichli bilvosita bloklar.</figcaption>
+  </figure>
+  <p>Hisoblab ko‘ramiz (4 KiB blok, 4 baytli ko‘rsatkich, bitta blokda 1024 ko‘rsatkich):</p>
+  <div class="table-wrap"><div class="cap">9.3-jadval. inode orqali murojaat qilinadigan hajm</div>
+  <table><thead><tr><th>Ko‘rsatkich turi</th><th>Bloklar soni</th><th>Hajm</th></tr></thead><tbody>
+    <tr><td>12 ta direct</td><td>12</td><td>48 KiB</td></tr>
+    <tr><td>single indirect</td><td>1024</td><td>4 MiB</td></tr>
+    <tr><td>double indirect</td><td>1024² = 1 048 576</td><td>4 GiB</td></tr>
+    <tr><td>triple indirect</td><td>1024³ ≈ 1,07 mlrd</td><td>4 TiB</td></tr>
+  </tbody></table></div>
+  <p>Ya’ni nazariy jihatdan ~4 TiB. Haqiqiy ext2/ext3’da boshqa maydonlar (masalan, 32 bitli hisoblagichlar) cheklovni kamaytiradi — 4 KiB blokda fayl 2 TiB gacha. <b>ext4</b> esa blok ro‘yxati o‘rniga <b>extent</b>lardan foydalanadi: bitta extent 32 768 tagacha ketma-ket blokni (4 KiB blokda 128 MiB) bitta yozuv bilan ifodalaydi, inode ichiga 4 ta extent sig‘adi, ko‘prog‘i uchun extent daraxti quriladi.</p>
+
+  <div class="w-py" data-title="Mantiqiy blok qaysi ko‘rsatkich orqali topiladi?" data-stdin="5000" data-desc="Faylning nechanchi bloki (0 dan boshlab) kerakligini kiriting: 5, 500, 5000, 2000000. Dastur inode’ning qaysi qismidan o‘tish kerakligini va diskka necha marta qo‘shimcha murojaat bo‘lishini aytadi.">
+  <script type="text/plain" class="kod">
+BLOK = 4096          # blok hajmi, bayt
+P = BLOK // 4        # bitta blokdagi ko‘rsatkichlar soni (1024)
+k = int(input("Mantiqiy blok raqami: "))
+
+if k < 12:
+    print(f"direct[{k}] -> qo‘shimcha murojaat yo‘q")
+elif k < 12 + P:
+    print(f"single indirect, ichidagi {k - 12}-ko‘rsatkich -> 1 ta qo‘shimcha o‘qish")
+elif k < 12 + P + P * P:
+    j = k - 12 - P
+    print(f"double indirect: {j // P}-blok, {j % P}-ko‘rsatkich -> 2 ta qo‘shimcha o‘qish")
+else:
+    j = k - 12 - P - P * P
+    print(f"triple indirect: {j // (P*P)} / {(j // P) % P} / {j % P} -> 3 ta qo‘shimcha o‘qish")
+print("Fayl ofseti:", k * BLOK, "bayt")
+  </script></div>
+
+  <div class="w-tf" data-title="Tez tekshiruv: 9.1-mavzu"><script type="application/json">
+  [{"s":"Klaster 4 KiB bo‘lsa, 1 baytlik fayl diskda 4 KiB joy egallaydi.","a":true,"e":"Joy faqat butun klasterlar bilan ajratiladi — qolgani ichki fragmentatsiya (slack)."},
+   {"s":"inode’da fayl nomi saqlanadi.","a":false,"e":"Nom katalog yozuvida, inode’da esa metama’lumot va blok ko‘rsatkichlari. Shu sababli bitta inode’ga bir nechta nom (hard link) bo‘lishi mumkin."},
+   {"s":"Uzluksiz joy ajratishda bo‘sh joy umumiy hisobda yetarli bo‘lsa ham, fayl sig‘may qolishi mumkin.","a":true,"e":"Bu tashqi fragmentatsiya: bo‘sh bloklar mayda teshiklarga bo‘linib ketgan."},
+   {"s":"FAT usulida faylning 1000-blokiga borish uchun bitta murojaat kifoya.","a":false,"e":"Zanjirni boshidan 999 qadam yurish kerak (FAT jadvali xotirada bo‘lsa ham baribir ketma-ket yuriladi)."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Fayl tizimi turlari" data-sub="9.2-mavzu">
+  <h2>Fayl tizimlarining asosiy turlari</h2>
+  <p class="lead-p">Fayl tizimlari xuddi shahar turlariga o‘xshaydi: qishloq (FAT) sodda va hamma joyda tushunarli, megapolis (NTFS, ext4) murakkab, lekin xavfsiz va tartibli, «aqlli shahar» (Btrfs, ZFS, APFS) esa har bir o‘zgarishni nazorat qiladi va orqaga qaytara oladi. Keling, asosiy «oilalar» bilan tanishamiz.</p>
+
+  <h3>1. FAT oilasi: FAT12, FAT16, FAT32 va exFAT</h3>
+  <p><b>FAT</b> (File Allocation Table) — 1970-yillar oxirida paydo bo‘lgan, MS-DOS va dastlabki Windows’ning fayl tizimi. Nomidagi raqam — FAT jadvalidagi har bir yozuvning bitlari soni: <b>FAT12</b> (disketalar), <b>FAT16</b> (qattiq disklar, odatda 2 GB gacha bo‘lim), <b>FAT32</b> (1996-yil, Windows 95 OSR2; klaster raqami uchun amalda 28 bit ishlatiladi). FAT juda sodda: unda ruxsatlar ham, jurnal ham yo‘q. Shu soddaligi tufayli uni deyarli har qanday qurilma — televizor, avtomagnitola, fotoapparat, o‘yin konsoli — tushunadi.</p>
+  <div class="callout warn"><span class="ct">FAT32 ning mashhur cheklovi</span><p>FAT32’da fayl hajmi katalog yozuvidagi <b>32 bitli</b> maydonda saqlanadi, shuning uchun bitta fayl ko‘pi bilan <b>4 GiB − 1 bayt</b> (4 294 967 295 bayt) bo‘ladi. Bo‘lim hajmi nazariy jihatdan 2 TB atrofida (512 baytli sektorda) bo‘lsa-da, Windows’ning o‘zi 32 GB dan katta bo‘limni FAT32’ga formatlashni taklif qilmaydi.</p></div>
+  <p><b>exFAT</b> (Extended FAT, Microsoft, 2006) — fleshka va xotira kartalari uchun ishlab chiqilgan: 4 GB cheklovi yo‘q (nazariy fayl hajmi 16 EiB), katta klasterlar, bo‘sh joy uchun bitli xarita. SDXC xotira kartalari standarti exFAT’ni talab qiladi. Windows, macOS va zamonaviy Linux (yadro 5.4 dan boshlab) uni o‘qiydi va yozadi. Lekin exFAT’da ham jurnal va ruxsatlar yo‘q — fleshkani «xavfsiz chiqarish»siz sug‘urib olish uni buzishi mumkin.</p>
+
+  <h3>2. NTFS — Windows’ning asosiy fayl tizimi</h3>
+  <p><b>NTFS</b> (New Technology File System) 1993-yilda Windows NT 3.1 bilan chiqqan va bugun ham Windows tizim diskining standart fayl tizimi. Uning yuragi — <b>MFT</b> (Master File Table, asosiy fayllar jadvali): har bir fayl va katalog uchun odatda 1 KiB lik yozuv. NTFS’da «hamma narsa — fayl»: hatto MFT’ning o‘zi (<code>$MFT</code>), bo‘sh joy xaritasi (<code>$Bitmap</code>) va jurnal (<code>$LogFile</code>) ham maxsus fayllar.</p>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">:ik-qalqon: NTFS imkoniyatlari</h4><ul style="margin:0">
+      <li>metama’lumotlarni <b>jurnallash</b> — elektr o‘chganda tez tiklanish</li>
+      <li><b>ACL</b> (Access Control List) — har bir foydalanuvchi/guruh uchun batafsil ruxsatlar</li>
+      <li>fayl siqish (compression) va <b>EFS</b> shifrlash; butun diskni esa BitLocker shifrlaydi</li>
+      <li>disk kvotalari, qattiq va ramziy havolalar (hard/symbolic link)</li>
+      <li>juda kichik fayllar MFT yozuvining o‘zida saqlanishi mumkin</li>
+    </ul></div>
+    <div class="card"><h4 style="margin-top:0">:ik-ogoh: Cheklovlari</h4><ul style="margin:0">
+      <li>macOS NTFS’ni odatda faqat o‘qiydi (yozish uchun qo‘shimcha dastur kerak)</li>
+      <li>televizor, avtomagnitola kabi qurilmalar ko‘pincha NTFS’ni tushunmaydi</li>
+      <li>fleshkalar uchun «og‘ir»: jurnal flesh xotiraga qo‘shimcha yozuv beradi</li>
+      <li>Linux NTFS’ni o‘qiy va yoza oladi (yadro 5.15 dan <code>ntfs3</code> drayveri), lekin uni tizim diski sifatida ishlatmaydi</li>
+    </ul></div>
+  </div>
+
+  <h3>3. ext oilasi: ext2, ext3, ext4 — Linux’ning «ona tili»</h3>
+  <p><b>ext2</b> (1993) klassik inode va blok guruhlari tuzilmasiga ega edi, lekin jurnali yo‘q edi: kutilmagan o‘chishdan keyin <code>fsck</code> butun diskni uzoq tekshirardi. <b>ext3</b> (2001) unga <b>jurnal</b> qo‘shdi. <b>ext4</b> (2008) esa <b>extent</b>lar, kechiktirilgan joy ajratish (delayed allocation), katta hajmlar va tezroq tekshiruvni olib keldi. Ubuntu, Debian va Android qurilmalarining katta qismi ext4’dan foydalanadi.</p>
+  <div class="table-wrap"><div class="cap">9.4-jadval. ext4 ning asosiy ko‘rsatkichlari (4 KiB blokda)</div>
+  <table><thead><tr><th>Ko‘rsatkich</th><th>Qiymat</th></tr></thead><tbody>
+    <tr><td>Maksimal fayl hajmi</td><td>16 TiB</td></tr>
+    <tr><td>Maksimal fayl tizimi hajmi</td><td>1 EiB (nazariy; amaldagi vositalar kichikroq cheklov qo‘yadi)</td></tr>
+    <tr><td>Fayl nomi uzunligi</td><td>255 bayt</td></tr>
+    <tr><td>inode o‘lchami</td><td>odatda 256 bayt</td></tr>
+    <tr><td>Ruxsatlar</td><td>POSIX (rwx: egasi / guruh / boshqalar) + ACL</td></tr>
+    <tr><td>Jurnal rejimlari</td><td>journal, ordered (standart), writeback</td></tr>
+  </tbody></table></div>
+
+  <h3>4. Katta serverlar uchun: XFS, Btrfs, ZFS</h3>
+  <div class="grid c3">
+    <div class="feature"><div class="ic">X</div><h4>XFS</h4><p>1993-yil, SGI kompaniyasi. Juda katta fayl va disklar bilan parallel ishlashda kuchli. Red Hat Enterprise Linux 7 dan beri standart fayl tizimi.</p></div>
+    <div class="feature"><div class="ic">B</div><h4>Btrfs</h4><p>«B-tree FS». Copy-on-write, <b>snapshot</b>lar, ma’lumot va metama’lumot uchun nazorat yig‘indilari (checksum), bir nechta diskni birlashtirish. Fedora 33 dan beri standart, openSUSE’da ham asosiy.</p></div>
+    <div class="feature"><div class="ic">Z</div><h4>ZFS</h4><p>2005-yil, Sun Microsystems. Fayl tizimi va disk boshqaruvchisi birda: RAID-Z, snapshot, checksum, siqish. Ma’lumot saqlash serverlari (NAS), FreeBSD va TrueNAS’da mashhur.</p></div>
+  </div>
+
+  <h3>5. Apple va mobil qurilmalar: APFS, HFS+, F2FS</h3>
+  <p><b>APFS</b> (Apple File System) 2017-yildan beri iPhone (iOS 10.3) va Mac (macOS High Sierra) da standart. U SSD uchun mo‘ljallangan: copy-on-write, snapshot (macOS yangilanishlari va Time Machine bundan foydalanadi), o‘rnatilgan shifrlash, fayllarni bir zumda nusxalash (clone). Undan oldin Mac’larda <b>HFS+</b> ishlatilgan. Android’da odatda <b>ext4</b>, ayrim ishlab chiqaruvchilarda esa flesh xotiraga moslangan <b>F2FS</b> (Flash-Friendly File System, Samsung, 2012) qo‘llanadi.</p>
+
+  <h3>6. Optik disklar, tarmoq va virtual fayl tizimlari</h3>
+  <div class="table-wrap"><div class="cap">9.5-jadval. «Maxsus» fayl tizimlari</div>
+  <table><thead><tr><th>Tur</th><th>Misollar</th><th>Nimasi bilan alohida</th></tr></thead><tbody>
+    <tr><td>Optik disk</td><td>ISO 9660 (CD), UDF (DVD, Blu-ray)</td><td>Asosan bir marta yoziladi; fayllar uzluksiz joylashadi. <code>.iso</code> fayl — shunday diskning aynan nusxasi</td></tr>
+    <tr><td>Tarmoq (network)</td><td>NFS (Unix/Linux), SMB/CIFS (Windows «umumiy papka»)</td><td>Fayllar boshqa kompyuterda, OT ularni tarmoq orqali «mahalliy disk»dek ko‘rsatadi</td></tr>
+    <tr><td>Virtual (psevdo)</td><td><code>/proc</code> (procfs), <code>/sys</code> (sysfs)</td><td>Diskda yo‘q! Yadro ma’lumotlarini fayl ko‘rinishida ko‘rsatadi: <code>cat /proc/cpuinfo</code></td></tr>
+    <tr><td>Xotiradagi</td><td>tmpfs (<code>/dev/shm</code>, ko‘p tizimlarda <code>/tmp</code>)</td><td>Fayllar RAM’da — juda tez, lekin kompyuter o‘chirib yoqilganda yo‘qoladi</td></tr>
+    <tr><td>Foydalanuvchi rejimidagi (FUSE)</td><td>sshfs, rclone mount</td><td>Oddiy dastur fayl tizimi vazifasini bajaradi: masalan, bulutdagi papka disk bo‘lib ko‘rinadi</td></tr>
+  </tbody></table></div>
+
+  <div class="callout info"><span class="ct">VFS — hammasini birlashtiruvchi qatlam</span><p>Linux yadrosidagi <b>VFS</b> (Virtual File System) barcha fayl tizimlariga umumiy interfeys beradi: <code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>. VFS «superblok», «inode», «dentry» (katalog yozuvi) va «file» obyektlari bilan ishlaydi, har bir aniq fayl tizimi esa shu obyektlar uchun o‘z funksiyalarini taqdim etadi. Shu sabab <code>cp</code> buyrug‘i fleshkadagi exFAT’dan ext4’ga ham, <code>/proc</code>dan tmpfs’ga ham bir xil ishlaydi. Windows’da shunga o‘xshash vazifani I/O menejer va fayl tizimi drayverlari bajaradi.</p></div>
+
+  <h3>Jurnallash va copy-on-write: elektr o‘chsa nima bo‘ladi?</h3>
+  <p>Faylga yangi blok qo‘shish bitta amal emas, balki bir nechta alohida yozuv: bo‘sh joy xaritasida blokni band qilish, ma’lumotning o‘zini yozish va inode’ga blok raqami hamda yangi hajmni yozish. Agar elektr shu yozuvlar o‘rtasida o‘chsa, fayl tizimi <b>nomuvofiq</b> (inconsistent) holatda qoladi. Uchta yechim bor:</p>
+  <ul>
+    <li><b>Tekshiruv vositasi</b> (<code>fsck</code>, <code>chkdsk</code>) — qayta yuklanganda butun diskni ko‘zdan kechirib, ziddiyatlarni tuzatadi. Ishonchli, lekin katta diskda juda sekin.</li>
+    <li><b>Jurnallash</b> — avval «nima qilmoqchiman» jurnalga yoziladi, keyin «tasdiq» (commit) yozuvi, so‘ng o‘zgarishlar asosiy joyga qo‘llanadi. Qayta yuklanganda faqat jurnal o‘qiladi: tasdiqlangan tranzaksiyalar takrorlanadi, tugallanmaganlari tashlab yuboriladi. ext3/ext4, NTFS, XFS.</li>
+    <li><b>Copy-on-write</b> — eski bloklar ustiga yozilmaydi; yangi versiya yangi joyga yoziladi va oxirida bitta «ildiz» ko‘rsatkich atomar almashtiriladi. Btrfs, ZFS, APFS. Bonus: eski versiyalarni saqlab qolsa — bu tayyor <b>snapshot</b>.</li>
+  </ul>
+
+  <div class="card" id="m09-jur">
+    <style>
+      #m09-jur .m09-jb{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+      #m09-jur .m09-steps{list-style:none;padding:0;margin:10px 0;display:grid;gap:6px}
+      #m09-jur .m09-steps li{padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font:14px var(--f-mono);transition:.2s}
+      #m09-jur .m09-steps li.done{border-color:var(--ok);background:rgba(52,211,153,.14)}
+      #m09-jur .m09-steps li.cut{border-color:var(--bad);background:rgba(251,113,133,.14);text-decoration:line-through;opacity:.75}
+      #m09-jur .m09-out{padding:10px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);white-space:pre-wrap;font-size:.95rem}
+      #m09-jur .m09-out.bad{border-color:var(--bad)}
+      #m09-jur .m09-out.ok{border-color:var(--ok)}
+      #m09-jur .m09-tog{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line-2);border-radius:12px;overflow:hidden}
+      #m09-jur .m09-tog button{border:0;padding:8px 14px;background:transparent;color:var(--text);font:600 .9rem var(--f-body);cursor:pointer}
+      #m09-jur .m09-tog button.on{background:var(--accent);color:#fff}
+    </style>
+    <h4 style="margin-top:0">:ik-ogoh: «Tok o‘chdi!» tajribasi</h4>
+    <p style="margin-top:0">Rejimni tanlang, «Keyingi qadam» bilan fayl yozilishini boshlang va istalgan paytda «Tok o‘chdi!» tugmasini bosing. Keyin «Qayta yuklash» — fayl tizimi qanday holatda uyg‘onadi?</p>
+    <div class="m09-tog"><button type="button" class="on" data-m="0">Jurnalsiz (ext2, FAT)</button><button type="button" data-m="1">Jurnalli (ext4, NTFS)</button></div>
+    <ol class="m09-steps"></ol>
+    <div class="m09-jb">
+      <button class="btn sm primary m09-step" type="button">:ik-oldinga: Keyingi qadam</button>
+      <button class="btn sm m09-cut" type="button">:ik-toxta: Tok o‘chdi!</button>
+      <button class="btn sm m09-boot" type="button">:ik-takror: Qayta yuklash</button>
+    </div>
+    <div class="m09-out">Hali hech narsa yozilmadi.</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m09-jur'); if(!w) return;
+    var S=[
+      ['Bo‘sh joy xaritasida 517-blokni «band» deb belgilash','Ma’lumotni 517-blokka yozish','inode’ga «517-blok, hajm 12 KiB» deb yozish'],
+      ['Ma’lumotni 517-blokka yozish (ext4 «ordered» rejimi: avval ma’lumot)','JURNAL: tranzaksiya boshlandi (bitmap va inode o‘zgarishlari jurnalga yozildi)','JURNAL: COMMIT — tranzaksiya tasdiqlandi','Bo‘sh joy xaritasida 517-blokni «band» deb belgilash (asosiy joyga)','inode’ga «517-blok, hajm 12 KiB» deb yozish (asosiy joyga)','JURNAL: tranzaksiya yakunlandi, yozuv bo‘shatildi']
+    ];
+    var m=0,k=0,cut=false;
+    var ol=w.querySelector('.m09-steps'), out=w.querySelector('.m09-out');
+    function draw(){ var h=''; S[m].forEach(function(t,i){ h+='<li class="'+(i<k?'done':(cut?'cut':''))+'">'+(i+1)+'. '+t+'</li>'; }); ol.innerHTML=h; }
+    function say(t,c){ out.className='m09-out'+(c?' '+c:''); out.textContent=t; }
+    function reset(){ k=0; cut=false; draw(); say('Hali hech narsa yozilmadi.',''); }
+    function verdict(){
+      if(m===0){
+        if(k===0) return ['Hech narsa yozilmagan edi — fayl tizimi eski, to‘g‘ri holatda. Faqat yangi ma’lumot yozilmay qoldi.','ok'];
+        if(k===S[0].length) return ['Hamma qadam tugagan edi — holat to‘g‘ri.','ok'];
+        if(k===1) return ['NOMUVOFIQLIK: 517-blok «band», lekin hech bir fayl unga ishora qilmaydi — joy «yo‘qoldi». Yuklanishda fsck BUTUN diskni tekshirib, buni topishi kerak. Katta diskda bu daqiqalab, hatto soatlab davom etadi.','bad'];
+        return ['NOMUVOFIQLIK: blok band va ma’lumot yozilgan, lekin inode bu haqda bilmaydi — fayl eski hajmida qolgan, yangi ma’lumot ko‘rinmaydi, blok esa behuda band. Yana fsck bilan uzoq tekshiruv kerak.','bad'];
+      }
+      if(k<3) return ['Jurnalda COMMIT yo‘q — tranzaksiya tugallanmagan deb hisoblanadi va tashlab yuboriladi. Fayl tizimi eski, to‘g‘ri holatda; tiklanish bir zumda (faqat jurnal o‘qildi). 517-blokka yozilgan bo‘lishi mumkin bo‘lgan ma’lumot hech bir faylga tegishli emas va blok bo‘sh hisoblanadi — yangi ma’lumot yo‘qoldi, lekin hech narsa buzilmadi.','ok'];
+      if(k<S[1].length) return ['COMMIT jurnalda bor! Yuklanishda jurnal qayta ijro etiladi (replay): bitmap va inode o‘zgarishlari qayta qo‘llanadi. Natija — yangi, to‘g‘ri holat, tiklanish bir necha soniya. Butun diskni tekshirish shart emas.','ok'];
+      return ['Tranzaksiya to‘liq yakunlangan — holat to‘g‘ri.','ok'];
+    }
+    w.addEventListener('click',function(e){
+      var b=e.target.closest('button'); if(!b) return;
+      if(b.hasAttribute('data-m')){ m=+b.getAttribute('data-m'); [].forEach.call(w.querySelectorAll('.m09-tog button'),function(x){x.className=(x===b?'on':'');}); reset(); return; }
+      if(b.classList.contains('m09-step')){
+        if(cut){say('Tok o‘chgan! Avval «Qayta yuklash»ni bosing.','bad');return;}
+        if(k<S[m].length){ k++; draw(); say(k===S[m].length?'Fayl muvaffaqiyatli yozildi. Endi rejimni almashtirib yoki jarayon o‘rtasida tokni o‘chirib ko‘ring.':'Bajarilmoqda: '+k+' / '+S[m].length+' qadam.',''); }
+      }
+      else if(b.classList.contains('m09-cut')){ if(cut) return; cut=true; draw(); say('Tok o‘chdi! '+k+' ta qadam bajarilgan edi. Endi «Qayta yuklash»ni bosing.','bad'); }
+      else if(b.classList.contains('m09-boot')){
+        if(!cut){ say('Avval «Tok o‘chdi!» tugmasini bosing.',''); return; }
+        var v=verdict(); k=0; cut=false; draw(); say(v[0],v[1]);
+      }
+    });
+    reset();
+  })();
+  </script>
+
+  <div class="callout note"><span class="ct">Jurnal nimani himoyalaydi?</span><p>Ko‘pchilik tizimlar standart rejimda faqat <b>metama’lumotni</b> jurnallaydi (ext4’ning <code>ordered</code> rejimi esa ma’lumot bloklari metama’lumotdan oldin yozilishini kafolatlaydi). Ya’ni jurnal fayl tizimi <b>tuzilmasini</b> butun saqlaydi, lekin oxirgi soniyalarda yozilayotgan matn baribir yo‘qolishi mumkin. Shuning uchun muhim ma’lumotni dasturlar <code>fsync()</code> chaqiruvi bilan diskka majburan yozadi.</p></div>
+
+  <div class="w-match" data-title="Fayl tizimi va uning xususiyati"><script type="application/json">
+  [["FAT32","Sodda, jurnalsiz, fayl ≤ 4 GiB"],["exFAT","Fleshka va SDXC kartalar, 4 GB cheklovisiz"],["NTFS","MFT, ACL, jurnal — Windows tizim diski"],["ext4","inode, extent, jurnal — Linux standarti"],["APFS","Copy-on-write, snapshot — iPhone va Mac"],["ZFS","Fayl tizimi va disk boshqaruvchisi birda, RAID-Z"],["procfs","Diskda yo‘q, yadro ma’lumotlari fayl ko‘rinishida"]]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Vazifalar va farqlar" data-sub="9.3-mavzu">
+  <h2>Fayl tizimlarining vazifalari va farqlari</h2>
+  <p class="lead-p">Barcha fayl tizimlari bir xil asosiy vazifalarni bajaradi, lekin ularni turlicha — ba’zilari sodda, ba’zilari ishonchli, ba’zilari tez — hal qiladi. Farqlarni bilish sizga fleshka formatlashda ham, server sozlashda ham to‘g‘ri tanlov qilishga yordam beradi.</p>
+
+  <h3>Fayl tizimining asosiy vazifalari</h3>
+  <div class="grid c3">
+    <div class="feature"><div class="ic">1</div><h4>Nomlash va topish</h4><p>Fayl nomi va yo‘lini blok raqamlariga aylantirish: <code>C:\Diplom\ish.docx</code> → 1024, 1025, 7310-bloklar.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Joy ajratish</h4><p>Bo‘sh bloklarni topish, faylga berish, o‘chirilganda qaytarib olish, fragmentatsiyani kamaytirish.</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Metama’lumot</h4><p>Hajm, vaqtlar, egasi, turi kabi ma’lumotlarni saqlash va yangilab borish.</p></div>
+    <div class="feature"><div class="ic">4</div><h4>Himoya</h4><p>Kim o‘qiy, yoza, ishga tushira olishini nazorat qilish: rwx, ACL, shifrlash.</p></div>
+    <div class="feature"><div class="ic">5</div><h4>Ishonchlilik</h4><p>Nosozlikdan keyin tiklanish: jurnal, copy-on-write, checksum, zaxira superbloklar.</p></div>
+    <div class="feature"><div class="ic">6</div><h4>Unumdorlik</h4><p>Keshlash, oldindan o‘qish (read-ahead), extent’lar, mayda fayllarni ixcham saqlash.</p></div>
+  </div>
+  <p>Bulardan tashqari zamonaviy fayl tizimlari <b>kvotalar</b> (foydalanuvchiga ajratilgan joy chegarasi), <b>snapshot</b>lar, <b>siqish</b>, <b>deduplikatsiya</b> (bir xil bloklarni bir marta saqlash) va bir nechta jarayon bir vaqtda bitta faylga yozganda <b>qulflash</b> (locking) kabi vazifalarni ham bajaradi.</p>
+
+  <h3>Solishtirma jadval</h3>
+  <div class="table-wrap"><div class="cap">9.6-jadval. Eng ko‘p uchraydigan fayl tizimlari</div>
+  <table><thead><tr><th>Xususiyat</th><th>FAT32</th><th>exFAT</th><th>NTFS</th><th>ext4</th><th>APFS</th><th>Btrfs / ZFS</th></tr></thead><tbody>
+    <tr><td>Maks. fayl hajmi</td><td>4 GiB − 1 B</td><td>16 EiB (nazariy)</td><td>16 TiB dan PB gacha (klaster va Windows versiyasiga bog‘liq)</td><td>16 TiB</td><td>8 EiB</td><td>16 EiB</td></tr>
+    <tr><td>Jurnal / CoW</td><td>yo‘q</td><td>yo‘q</td><td>jurnal</td><td>jurnal</td><td>CoW</td><td>CoW</td></tr>
+    <tr><td>Ruxsatlar</td><td>yo‘q</td><td>yo‘q</td><td>ACL</td><td>POSIX + ACL</td><td>POSIX + ACL</td><td>POSIX + ACL</td></tr>
+    <tr><td>Snapshot</td><td>yo‘q</td><td>yo‘q</td><td>soya nusxalar (VSS) orqali</td><td>yo‘q (LVM orqali)</td><td>bor</td><td>bor</td></tr>
+    <tr><td>Checksum (ma’lumot uchun)</td><td>yo‘q</td><td>yo‘q</td><td>yo‘q</td><td>faqat metama’lumot</td><td>faqat metama’lumot</td><td>bor</td></tr>
+    <tr><td>Windows</td><td>o‘qish/yozish</td><td>o‘qish/yozish</td><td>asosiy</td><td>yo‘q (WSL orqali)</td><td>yo‘q</td><td>yo‘q</td></tr>
+    <tr><td>macOS</td><td>o‘qish/yozish</td><td>o‘qish/yozish</td><td>faqat o‘qish</td><td>yo‘q</td><td>asosiy</td><td>yo‘q (ZFS — qo‘shimcha)</td></tr>
+    <tr><td>Linux</td><td>o‘qish/yozish</td><td>o‘qish/yozish</td><td>o‘qish/yozish</td><td>asosiy</td><td>cheklangan</td><td>bor</td></tr>
+    <tr><td>Odatiy joyi</td><td>eski fleshka, avtomagnitola</td><td>fleshka, SD karta</td><td>Windows diski</td><td>Linux, Android</td><td>iPhone, Mac</td><td>server, NAS</td></tr>
+  </tbody></table></div>
+  <div class="callout tip"><span class="ct">Universal fleshka qoidasi</span><p>Fleshkani Windows, macOS va Linux’da birdek ishlatmoqchi bo‘lsangiz — <b>exFAT</b>. Juda eski qurilma (avtomagnitola, eski televizor) uchun — <b>FAT32</b> (lekin fayllar 4 GB dan kichik bo‘lsin). Fleshka faqat Windows uchun bo‘lsa va jurnal kerak bo‘lsa — <b>NTFS</b>.</p></div>
+
+  <h3>Ulash (mount): fayl tizimi qanday «ulanadi»?</h3>
+  <p>Fayl tizimidan foydalanish uchun uni OT’ga <b>ulash</b> (mount, «montirovka») kerak. Windows har bir bo‘limga <b>harf</b> beradi: <code>C:</code>, <code>D:</code>, fleshka — <code>E:</code>. Linux’da esa yagona daraxt bor: hamma narsa <code>/</code> (ildiz)dan boshlanadi, boshqa disklar shu daraxtning biror katalogiga ulanadi: fleshka — <code>/media/aziz/FLESHKA</code>, ikkinchi disk — <code>/data</code>. Quyida ikkala tizimda fayl tizimlarini ko‘rish buyruqlari:</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>aziz@ubuntu: ~</span></div><pre>$ lsblk -f
+NAME   FSTYPE   LABEL     UUID                                 MOUNTPOINTS
+sda
+├─sda1 vfat               4C1A-2F0B                            /boot/efi
+└─sda2 ext4               7d1e4b9a-58a3-4f0e-9c1b-2b6f0a3c9e11 /
+sdb
+└─sdb1 exfat    FLESHKA   6A3E-91D2                            /media/aziz/FLESHKA
+
+$ df -hT
+Filesystem     Type   Size  Used Avail Use% Mounted on
+/dev/sda2      ext4   234G   61G  161G  28% /
+/dev/sda1      vfat   511M  6.1M  505M   2% /boot/efi
+tmpfs          tmpfs  3.9G     0  3.9G   0% /dev/shm
+/dev/sdb1      exfat   29G  4.2G   25G  15% /media/aziz/FLESHKA</pre></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Administrator: Command Prompt</span></div><pre>C:\&gt; fsutil fsinfo volumeinfo C:
+Volume Name : Windows
+Volume Serial Number : 0x9c2e4a1b
+Max Component Length : 255
+File System Name : NTFS
+Supports Case-sensitive filenames
+Supports Unicode in filenames
+Supports Disk Quotas
+Supports Encryption
+Supports Named Streams
+...
+C:\&gt; chkdsk E:
+The type of the file system is FAT32.
+...</pre></div>
+  <p>E’tibor bering: <code>lsblk</code> chiqishida EFI bo‘limi <code>vfat</code> deb ko‘rsatilgan — bu Linux’da FAT oilasining nomi. UEFI standarti yuklash bo‘limi (EFI System Partition) uchun aynan FAT fayl tizimini talab qiladi, shuning uchun hatto Linux kompyuterida ham kichik bir FAT32 bo‘lim bo‘ladi. Disklarni bo‘limlarga ajratish va formatlashni 7- va 8-laboratoriya ishlarida amalda bajarasiz.</p>
+
+  <div class="table-wrap"><div class="cap">9.7-jadval. Fayl tizimlari bilan ishlovchi asosiy vositalar</div>
+  <table><thead><tr><th>Vazifa</th><th>Windows</th><th>Linux</th></tr></thead><tbody>
+    <tr><td>Formatlash (FS yaratish)</td><td><code>format E: /FS:exFAT</code>, «Disk boshqaruvi»</td><td><code>mkfs.ext4 /dev/sdb1</code>, <code>mkfs.exfat</code></td></tr>
+    <tr><td>Tekshirish va tuzatish</td><td><code>chkdsk C: /f</code></td><td><code>fsck /dev/sdb1</code> (ulanmagan holda!)</td></tr>
+    <tr><td>Ulash / uzish</td><td>avtomatik harf berish, <code>mountvol</code></td><td><code>mount</code>, <code>umount</code>, <code>/etc/fstab</code></td></tr>
+    <tr><td>Ma’lumot ko‘rish</td><td><code>fsutil fsinfo</code>, xossalar oynasi</td><td><code>df -T</code>, <code>lsblk -f</code>, <code>tune2fs -l</code></td></tr>
+    <tr><td>Qo‘llab-quvvatlanadigan FS ro‘yxati</td><td>—</td><td><code>cat /proc/filesystems</code></td></tr>
+  </tbody></table></div>
+
+  <h3>Mashq: vaziyatga mos fayl tizimini tanlang</h3>
+  <p>Endi bilimingizni amalda sinang. Har bir vaziyat uchun eng mos fayl tizimini tanlang — tushuntirish darhol chiqadi.</p>
+  <div class="card" id="m09-tanla">
+    <style>
+      #m09-tanla .m09-sc{font-size:1.05rem;font-weight:600;margin:6px 0 12px;min-height:3em}
+      #m09-tanla .m09-op{display:flex;flex-wrap:wrap;gap:8px}
+      #m09-tanla .m09-op button{padding:8px 14px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font:700 .9rem var(--f-mono);cursor:pointer}
+      #m09-tanla .m09-op button:hover{border-color:var(--accent)}
+      #m09-tanla .m09-op button.ok{background:rgba(52,211,153,.2);border-color:var(--ok)}
+      #m09-tanla .m09-op button.bad{background:rgba(251,113,133,.2);border-color:var(--bad)}
+      #m09-tanla .m09-ex{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);display:none}
+      #m09-tanla .m09-top{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font:600 .9rem var(--f-mono);color:var(--text-2)}
+      #m09-tanla .m09-prog{height:6px;border-radius:6px;background:var(--surface-2);overflow:hidden;margin:6px 0}
+      #m09-tanla .m09-prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+    </style>
+    <h4 style="margin-top:0">:ik-maqsad: Qaysi fayl tizimi?</h4>
+    <div class="m09-top"><span class="m09-num"></span><span class="m09-score"></span></div>
+    <div class="m09-prog"><i></i></div>
+    <div class="m09-sc"></div>
+    <div class="m09-op"></div>
+    <div class="m09-ex"></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm primary m09-next" type="button">Keyingi vaziyat →</button></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m09-tanla'); if(!w) return;
+    var OP=['FAT32','exFAT','NTFS','ext4','APFS','Btrfs / ZFS','UDF','SMB / NFS','tmpfs'];
+    var Q=[
+      {s:'32 GB fleshka: 6 GB’lik kinoni Windows noutbukda, do‘stingizning MacBook’ida va zamonaviy televizorda ko‘rish kerak.',a:[1],e:'exFAT: 4 GB cheklovi yo‘q va Windows, macOS hamda ko‘pchilik zamonaviy televizorlar uni tushunadi. FAT32 ga 6 GB fayl sig‘maydi, NTFS ga esa Mac odatda yoza olmaydi, ayrim televizorlar o‘qimaydi.'},
+      {s:'Yangi noutbukka Windows 11 o‘rnatiladigan SSD bo‘limi.',a:[2],e:'NTFS: Windows faqat NTFS bo‘limga o‘rnatiladi. ACL ruxsatlar, jurnal, BitLocker shifrlash — tizim diski uchun zarur.'},
+      {s:'Universitet saytini yurituvchi Ubuntu Server diski.',a:[3,5],e:'ext4 — Ubuntu’ning standart, sinalgan va ishonchli tanlovi. Snapshot va checksum kerak bo‘lsa, Btrfs yoki ZFS ham to‘g‘ri javob (XFS ham server uchun yaxshi).'},
+      {s:'2010-yilgi avtomagnitola uchun 8 GB fleshkaga MP3 qo‘shiqlar.',a:[0],e:'FAT32: eski qurilmalar ko‘pincha faqat FAT32’ni tushunadi. MP3 fayllar 4 GB dan ancha kichik, cheklov xalaqit bermaydi.'},
+      {s:'Har kecha snapshot olinadigan, disk xatolarini checksum bilan aniqlaydigan oilaviy fayl serveri (NAS).',a:[5],e:'Btrfs yoki ZFS: copy-on-write snapshotlar arzon, checksum esa «jimgina buzilgan» bloklarni topadi va (RAID bo‘lsa) tuzatadi.'},
+      {s:'Yangi iPhone’ning ichki xotirasi.',a:[4],e:'APFS: 2017-yildan beri iOS va macOS’ning standart fayl tizimi — SSD uchun moslangan, shifrlash va snapshot ichiga qurilgan.'},
+      {s:'Bitiruv kechasi videolarini Blu-ray diskka yozish.',a:[6],e:'UDF: DVD va Blu-ray disklar uchun standart fayl tizimi (CD’larda ISO 9660 ishlatilgan).'},
+      {s:'Dekanat kompyuterlari bitta serverdagi «Buyruqlar» papkasidan tarmoq orqali birgalikda foydalanadi.',a:[7],e:'SMB (Windows umumiy papkalari) yoki NFS (Linux): bu tarmoq fayl tizimlari — fayllar serverda, kompyuterlar ularni tarmoq orqali disk kabi ko‘radi.'},
+      {s:'Dastur oraliq fayllarni juda tez yozib-o‘qishi kerak; kompyuter o‘chganda ular yo‘qolsa ham mayli.',a:[8],e:'tmpfs: fayllar operativ xotirada saqlanadi — diskdan bir necha baravar tez, lekin qayta yuklanganda o‘chib ketadi.'}
+    ];
+    var i=0, score=0, answered=false;
+    var $=function(s){return w.querySelector(s);};
+    function show(){
+      var q=Q[i]; answered=false;
+      $('.m09-num').textContent='Vaziyat '+(i+1)+' / '+Q.length;
+      $('.m09-score').textContent='To‘g‘ri: '+score;
+      $('.m09-prog i').style.width=(i/Q.length*100)+'%';
+      $('.m09-sc').textContent=q.s;
+      var h=''; OP.forEach(function(o,k){ h+='<button type="button" data-k="'+k+'">'+o+'</button>'; });
+      $('.m09-op').innerHTML=h; $('.m09-ex').style.display='none';
+      $('.m09-next').textContent=(i===Q.length-1)?'Natija →':'Keyingi vaziyat →';
+    }
+    $('.m09-op').addEventListener('click',function(e){
+      var b=e.target.closest('button'); if(!b||answered) return; answered=true;
+      var k=+b.getAttribute('data-k'), q=Q[i], ok=q.a.indexOf(k)>=0;
+      if(ok) score++;
+      [].forEach.call(w.querySelectorAll('.m09-op button'),function(x){ var kk=+x.getAttribute('data-k'); if(q.a.indexOf(kk)>=0) x.className='ok'; else if(x===b) x.className='bad'; });
+      var ex=$('.m09-ex'); ex.style.display='block'; ex.innerHTML=(ok?':ik-ok: <b>To‘g‘ri!</b> ':':ik-yoq: <b>Unchalik emas.</b> ')+q.e;
+      $('.m09-score').textContent='To‘g‘ri: '+score;
+    });
+    var done=false;
+    $('.m09-next').addEventListener('click',function(){
+      if(done){ done=false; i=0; score=0; show(); return; }
+      if(!answered){ var ex=$('.m09-ex'); ex.style.display='block'; ex.textContent='Avval javob tanlang.'; return; }
+      if(i<Q.length-1){ i++; show(); return; }
+      done=true;
+      $('.m09-prog i').style.width='100%';
+      $('.m09-num').textContent='Yakun';
+      $('.m09-sc').textContent=Q.length+' ta vaziyatdan '+score+' tasiga to‘g‘ri javob berdingiz. '+(score>=8?'Siz fayl tizimlarini yaxshi farqlaysiz!':(score>=5?'Yaxshi natija, 9.6-jadvalni yana bir ko‘rib chiqing.':'9.6-jadvalni qayta o‘qib, yana urinib ko‘ring.'));
+      $('.m09-op').innerHTML=''; $('.m09-ex').style.display='none';
+      $('.m09-next').textContent='Qaytadan boshlash';
+    });
+    show();
+  })();
+  </script>
+
+  <div class="w-quiz" data-title="Tez tekshiruv: 9.3-mavzu"><script type="application/json">
+  [{"q":"Linux’da EFI yuklash bo‘limi <code>lsblk -f</code> chiqishida qaysi fayl tizimi bilan ko‘rinadi?","o":["vfat (FAT32)","ext4","NTFS","tmpfs"],"a":0,"e":"UEFI standarti yuklash bo‘limi uchun FAT fayl tizimini talab qiladi; Linux uni vfat deb ataydi."},
+   {"q":"Fleshka Windows, macOS va Linux’da birdek o‘qilib-yozilishi va 4 GB dan katta fayllarni saqlashi kerak. Qaysi FS?","o":["exFAT","FAT32","NTFS","ext4"],"a":0,"e":"FAT32 — 4 GB cheklovi; NTFS — macOS yozmaydi; ext4 — Windows o‘qimaydi."},
+   {"q":"Qaysi fayl tizimlari ma’lumot bloklari uchun ham checksum hisoblaydi?","o":["Btrfs va ZFS","FAT32 va exFAT","NTFS va FAT32","ext2 va ext3"],"a":0,"e":"Btrfs va ZFS har bir blok uchun nazorat yig‘indisini saqlab, «jimgina buzilish»ni aniqlaydi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Noto‘g‘ri tasavvur yoki harakat</th><th>Aslida</th><th>To‘g‘ri yo‘l</th></tr></thead><tbody>
+    <tr><td>«Fleshkada joy bor, demak har qanday fayl sig‘adi»</td><td>FAT32’da bitta fayl 4 GiB dan oshmaydi</td><td>Katta fayllar uchun exFAT yoki NTFS ga formatlang (oldin ma’lumotlarni ko‘chirib oling!)</td></tr>
+    <tr><td>«O‘chirilgan fayl diskdan yo‘q bo‘ldi»</td><td>Faqat metama’lumot o‘zgaradi, bloklar «bo‘sh» deb belgilanadi, baytlar qoladi</td><td>Maxfiy ma’lumotni maxsus vositalar bilan o‘chiring yoki diskni shifrlang</td></tr>
+    <tr><td>«Tezkor formatlash diskni tozalaydi»</td><td>Quick format faqat yangi bo‘sh fayl tizimi tuzilmasini yozadi</td><td>To‘liq tozalash uchun to‘liq formatlash yoki ustidan yozish vositasi</td></tr>
+    <tr><td>Fleshkani «xavfsiz chiqarish»siz sug‘urib olish</td><td>Keshdagi yozuvlar diskka tushmay qoladi; FAT/exFAT’da jurnal yo‘q — tuzilma buziladi</td><td>«Xavfsiz chiqarish» yoki <code>umount</code>/<code>eject</code></td></tr>
+    <tr><td>Ulangan bo‘limda <code>fsck</code> ishga tushirish</td><td>Ishlayotgan fayl tizimini «tuzatish» uni buzishi mumkin</td><td>Avval <code>umount</code>, keyin <code>fsck</code> (yoki tiklash rejimidan)</td></tr>
+    <tr><td>«Jurnalli FS bo‘lsa, zaxira nusxa kerak emas»</td><td>Jurnal tuzilmani himoyalaydi, disk sinishidan yoki tasodifiy o‘chirishdan emas</td><td>3-2-1 qoidasi: 3 nusxa, 2 xil tashuvchi, 1 tasi boshqa joyda</td></tr>
+    <tr><td>Katta klaster = har doim yaxshi</td><td>Mayda fayllar ko‘p bo‘lsa, ichki fragmentatsiya joyni yeb qo‘yadi</td><td>Klasterni fayllar turiga qarab tanlang (odatda standart 4 KiB maqbul)</td></tr>
+  </tbody></table></div>
+  <div class="w-py" data-bug data-title="Xatoni toping: bo‘sh joy hisoblagichi" data-desc="Dastur bitli xaritani (0 — bo‘sh, 1 — band) o‘qib, bo‘sh bloklar soni va foizini «Bo‘sh: 7 blok (70.0%)» ko‘rinishida chiqarishi kerak. Kodda 3 ta xato bor — toping va tuzating." data-stdin="0011010000">
+  <script type="text/plain" class="kod">
+b = input().strip()
+bosh = b.count(1)
+foiz = bosh / len(b) * 10
+print(f"Bo‘sh: {bosh} blok ({foiz:.1f})%")
+  </script>
+  <script type="application/json" class="testlar">[{"in":"0011010000","out":"Bo‘sh: 7 blok (70.0%)"},{"in":"111","out":"Bo‘sh: 0 blok (0.0%)","nom":"to‘la disk"},{"in":"000","out":"Bo‘sh: 3 blok (100.0%)","nom":"bo‘sh disk"},{"in":"10","out":"Bo‘sh: 1 blok (50.0%)"}]</script>
+  <script type="text/plain" class="yechim">
+b = input().strip()
+bosh = b.count("0")
+foiz = bosh / len(b) * 100
+print(f"Bo‘sh: {bosh} blok ({foiz:.1f}%)")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="minut"><h4>// 1 DAQIQADA ESLAB QOLING</h4><ol>
+    <li>Fayl tizimi — «fayl nomi va bayt» ↔ «disk bloki» tarjimoni. Joy faqat butun <b>bloklar (klasterlar)</b> bilan ajratiladi.</li>
+    <li>Diskda: superblok/yuklash sektori → bo‘sh joy xaritasi → metama’lumot (FAT, MFT, inode’lar) → ma’lumotlar.</li>
+    <li>Joy ajratish: <b>uzluksiz</b> (tez, lekin fragmentatsiya), <b>FAT-zanjir</b> (moslashuvchan, sekin tasodifiy murojaat), <b>indeksli/inode</b>, <b>extent</b>lar.</li>
+    <li>FAT32 — fayl ≤ 4 GiB − 1 B; exFAT — fleshka uchun; NTFS — Windows; ext4 — Linux; APFS — Apple; Btrfs/ZFS — CoW va checksum.</li>
+    <li>Jurnal yoki CoW elektr o‘chganda fayl tizimi tuzilmasini butun saqlaydi, lekin zaxira nusxaning o‘rnini bosmaydi.</li>
+  </ol></div>
+  <div class="hayot">
+    <div><span class="e">:ik-telefon:</span><b>Telefoningiz</b>Android — ext4 yoki F2FS, iPhone — APFS. Ilovalar buni bilmaydi: hamma ishni VFS va drayverlar bajaradi.</div>
+    <div><span class="e">:ik-saqlash:</span><b>Fleshka va kamera</b>SD karta va fleshkalar FAT32/exFAT’da — shuning uchun ularni istalgan kompyuterga ulash mumkin.</div>
+    <div><span class="e">:ik-server:</span><b>Universitet serveri</b>HEMIS yoki sayt serverlarida ext4/XFS, zaxira serverlarida esa snapshotli ZFS/Btrfs uchraydi.</div>
+  </div>
+  <div class="w-tf" data-title="To‘g‘rimi yoki noto‘g‘rimi?"><script type="application/json">
+  [{"s":"exFAT da 4 GB dan katta faylni saqlash mumkin.","a":true,"e":"exFAT aynan shu cheklovni olib tashlash uchun yaratilgan."},
+   {"s":"NTFS’da bo‘sh joy xaritasi ham MFT’da qayd etilgan maxsus fayl ($Bitmap).","a":true,"e":"NTFS’da barcha xizmat tuzilmalari ($MFT, $Bitmap, $LogFile…) fayl ko‘rinishida saqlanadi."},
+   {"s":"/proc katalogidagi fayllar diskda joy egallaydi.","a":false,"e":"procfs — virtual fayl tizimi: «fayllar» o‘qilganda yadro ularni shu zahoti hosil qiladi."},
+   {"s":"Jurnallash elektr o‘chganda barcha yozilayotgan ma’lumotni saqlab qolishni kafolatlaydi.","a":false,"e":"Standart rejimda jurnal tuzilmaning butunligini kafolatlaydi; oxirgi soniyalardagi ma’lumot yo‘qolishi mumkin."},
+   {"s":"Copy-on-write fayl tizimida snapshot olish arzon, chunki eski bloklar ustiga yozilmaydi.","a":true,"e":"Snapshot — shunchaki eski «ildiz» ko‘rsatkichni saqlab qo‘yish, bloklar nusxalanmaydi."},
+   {"s":"Windows ext4 bo‘limni qo‘shimcha vositasiz Explorer’da ochadi.","a":false,"e":"Windows ext4’ni o‘zi o‘qimaydi; WSL yoki uchinchi tomon dasturi kerak."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Kod topshiriqlari" data-sub="Amaliyot">
+  <h2>Kod topshiriqlari</h2>
+  <p class="lead-p">Fayl tizimining «ichki hisob-kitoblari»ni Python’da modellashtiramiz. <code>input()</code> ni taklif matnisiz yozing, chiqish namunadagidek bo‘lsin, so‘ng <b>:ik-tekshir: Tekshirish</b> tugmasini bosing.</p>
+
+  <div class="w-py" data-title="1. Klasterlar va isrof" data-desc="Fayl hajmi (bayt) va klaster hajmi (bayt) kiritiladi. Fayl nechta klaster egallashini va oxirgi klasterda necha bayt isrof bo‘lishini chiqaring. 0 baytli fayl klaster egallamaydi." data-stdin="10000\n4096">
+  <script type="text/plain" class="kod">
+hajm = int(input())
+klaster = int(input())
+# Klasterlar: ...
+# Isrof: ... bayt
+  </script>
+  <script type="application/json" class="testlar">[{"in":"10000\n4096","out":"Klasterlar: 3\nIsrof: 2288 bayt"},{"in":"4096\n4096","out":"Klasterlar: 1\nIsrof: 0 bayt","nom":"aynan 1 klaster"},{"in":"0\n4096","out":"Klasterlar: 0\nIsrof: 0 bayt","nom":"bo‘sh fayl"},{"in":"1\n32768","out":"Klasterlar: 1\nIsrof: 32767 bayt","nom":"1 bayt, katta klaster"},{"in":"5000000\n65536","out":"Klasterlar: 77\nIsrof: 46272 bayt"}]</script>
+  <script type="text/plain" class="yechim">
+hajm = int(input())
+klaster = int(input())
+n = (hajm + klaster - 1) // klaster
+print(f"Klasterlar: {n}")
+print(f"Isrof: {n * klaster - hajm} bayt")
+  </script></div>
+
+  <div class="w-py" data-title="2. FAT zanjiri bo‘ylab" data-desc="1-qatorda FAT jadvali (0-klasterdan boshlab, probel bilan): -1 — fayl oxiri (EOF), 0 — bo‘sh klaster. 2-qatorda faylning boshlang‘ich klasteri. Zanjirni «2 -> 5 -> 3 -> EOF» ko‘rinishida chiqaring. Zanjir bo‘sh klasterga borsa oxiriga «XATO», halqaga tushsa «HALQA» yozing." data-stdin="0 0 5 -1 0 3\n2">
+  <script type="text/plain" class="kod">
+fat = list(map(int, input().split()))
+start = int(input())
+# zanjir bo‘ylab yuring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"0 0 5 -1 0 3\n2","out":"2 -> 5 -> 3 -> EOF"},{"in":"0 0 3 4 2\n2","out":"2 -> 3 -> 4 -> HALQA","nom":"halqa"},{"in":"0 0 4 -1 0\n2","out":"2 -> 4 -> XATO","nom":"bo‘sh klasterga ishora"},{"in":"-1\n0","out":"0 -> EOF","nom":"bitta klaster"},{"in":"0 0 7 -1 3 0 0 9 0 4\n2","out":"2 -> 7 -> 9 -> 4 -> 3 -> EOF"}]</script>
+  <script type="text/plain" class="yechim">
+fat = list(map(int, input().split()))
+start = int(input())
+qism = []
+korilgan = set()
+joriy = start
+while True:
+    if joriy in korilgan:
+        qism.append("HALQA")
+        break
+    korilgan.add(joriy)
+    qism.append(str(joriy))
+    keyingi = fat[joriy]
+    if keyingi == -1:
+        qism.append("EOF")
+        break
+    if keyingi == 0:
+        qism.append("XATO")
+        break
+    joriy = keyingi
+print(" -> ".join(qism))
+  </script></div>
+
+  <div class="w-py" data-title="3. FAT32 fleshkaga sig‘adimi?" data-desc="Avval fayllar soni n, keyin n ta qatorda «nom hajm_baytda». Har bir fayl uchun «nom: sig‘adi» yoki «nom: sig‘maydi» (FAT32 cheklovi: 4294967295 bayt), oxirida «Sig‘maydigan: k» chiqaring." data-stdin="3\nkino.mkv 6442450944\nrasm.jpg 2048000\nubuntu.iso 4294967295">
+  <script type="text/plain" class="kod">
+n = int(input())
+CHEGARA = 4 * 1024**3 - 1
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\nkino.mkv 6442450944\nrasm.jpg 2048000\nubuntu.iso 4294967295","out":"kino.mkv: sig‘maydi\nrasm.jpg: sig‘adi\nubuntu.iso: sig‘adi\nSig‘maydigan: 1"},{"in":"2\na.bin 4294967296\nb.txt 0","out":"a.bin: sig‘maydi\nb.txt: sig‘adi\nSig‘maydigan: 1","nom":"chegaradan 1 bayt ortiq"},{"in":"1\nqoshiq.mp3 7340032","out":"qoshiq.mp3: sig‘adi\nSig‘maydigan: 0"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+CHEGARA = 4 * 1024**3 - 1
+k = 0
+for _ in range(n):
+    nom, hajm = input().split()
+    if int(hajm) > CHEGARA:
+        print(f"{nom}: sig‘maydi")
+        k += 1
+    else:
+        print(f"{nom}: sig‘adi")
+print(f"Sig‘maydigan: {k}")
+  </script></div>
+
+  <div class="w-py" data-title="4. inode orqali maksimal fayl hajmi" data-desc="Blok hajmi (bayt), ko‘rsatkich hajmi (bayt) va to‘g‘ridan-to‘g‘ri ko‘rsatkichlar soni kiritiladi. inode’da yana 1 ta single, 1 ta double va 1 ta triple indirect bor. Maksimal bloklar sonini va hajmni baytlarda chiqaring." data-stdin="1024\n4\n12">
+  <script type="text/plain" class="kod">
+blok = int(input())
+p = int(input())
+d = int(input())
+# k = blokdagi ko‘rsatkichlar soni
+  </script>
+  <script type="application/json" class="testlar">[{"in":"1024\n4\n12","out":"Bloklar: 16843020\nHajm: 17247252480 bayt"},{"in":"4096\n4\n12","out":"Bloklar: 1074791436\nHajm: 4402345721856 bayt"},{"in":"512\n4\n10","out":"Bloklar: 2113674\nHajm: 1082201088 bayt"},{"in":"4096\n8\n12","out":"Bloklar: 134480396\nHajm: 550831702016 bayt","nom":"64 bitli ko‘rsatkich"}]</script>
+  <script type="text/plain" class="yechim">
+blok = int(input())
+p = int(input())
+d = int(input())
+k = blok // p
+bloklar = d + k + k**2 + k**3
+print(f"Bloklar: {bloklar}")
+print(f"Hajm: {bloklar * blok} bayt")
+  </script></div>
+
+  <div class="boss">
+    <h3>Boss level: First-fit va Best-fit</h3>
+    <p>Uzluksiz joy ajratishda fayl tizimi bo‘sh oraliqni turli strategiya bilan tanlaydi. <b>First-fit</b> — yetarli uzunlikdagi <b>birinchi</b> bo‘sh oraliq; <b>Best-fit</b> — yetarli bo‘lganlar ichida <b>eng qisqasi</b> (teng bo‘lsa — oldingisi). Bitli xarita (0 — bo‘sh, 1 — band) va kerakli bloklar soni k kiritiladi. Ikkala strategiya bo‘yicha boshlang‘ich blok raqamini chiqaring; joy topilmasa <code>-1</code>. <span class="xp">+50 XP</span></p>
+    <div class="w-py" data-title="First-fit va Best-fit" data-stdin="0001000000100\n2" data-rows="14">
+    <script type="text/plain" class="kod">
+b = input().strip()
+k = int(input())
+# 1) bo‘sh oraliqlarni (boshi, uzunligi) ro‘yxatiga yig‘ing
+# 2) First-fit va Best-fit ni toping
+    </script>
+    <script type="application/json" class="testlar">[{"in":"0001000000100\n2","out":"First-fit: 0\nBest-fit: 11","nom":"strategiyalar farq qiladi"},{"in":"0001000000100\n4","out":"First-fit: 4\nBest-fit: 4"},{"in":"0001000000100\n7","out":"First-fit: -1\nBest-fit: -1","nom":"joy yo‘q"},{"in":"1100011100000110001\n3","out":"First-fit: 2\nBest-fit: 2","nom":"teng uzunlik — oldingisi"},{"in":"1111\n1","out":"First-fit: -1\nBest-fit: -1","nom":"to‘la disk"},{"in":"0000\n4","out":"First-fit: 0\nBest-fit: 0"}]</script>
+    <script type="text/plain" class="yechim">
+b = input().strip()
+k = int(input())
+oraliqlar = []
+i = 0
+while i < len(b):
+    if b[i] == "0":
+        j = i
+        while j < len(b) and b[j] == "0":
+            j += 1
+        oraliqlar.append((i, j - i))
+        i = j
+    else:
+        i += 1
+first = -1
+for bosh, uz in oraliqlar:
+    if uz >= k:
+        first = bosh
+        break
+best = -1
+eng = None
+for bosh, uz in oraliqlar:
+    if uz >= k and (eng is None or uz < eng):
+        eng = uz
+        best = bosh
+print(f"First-fit: {first}")
+print(f"Best-fit: {best}")
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Yakuniy test" data-sub="Nazorat">
+  <h2>Yakuniy test</h2>
+  <div class="w-quiz" data-title="9-ma’ruza bo‘yicha yakuniy test"><script type="application/json">
+  [{"q":"Fayl tizimi joy ajratadigan eng kichik birlik qanday ataladi?","o":["Blok (klaster)","Bayt","Sektor","Bo‘lim (partition)"],"a":0,"e":"Sektor — qurilma birligi, blok/klaster — fayl tizimi birligi."},
+   {"q":"Klaster 4 KiB. 9 KiB lik fayl diskda qancha joy egallaydi?","o":["12 KiB","9 KiB","8 KiB","16 KiB"],"a":0,"e":"9/4 = 2,25 → 3 klaster = 12 KiB; 3 KiB — ichki fragmentatsiya."},
+   {"q":"FAT32 da bitta faylning maksimal hajmi qancha?","o":["4 GiB − 1 bayt","2 GiB","32 GiB","Cheklov yo‘q"],"a":0,"e":"Fayl hajmi 32 bitli maydonda saqlanadi: 2³² − 1 = 4 294 967 295 bayt."},
+   {"q":"Unix fayl tizimlarida inode’da nima saqlanMAYDI?","o":["Fayl nomi","Fayl hajmi","Ruxsatlar","Blok ko‘rsatkichlari"],"a":0,"e":"Nom katalog yozuvida saqlanadi va inode raqamiga ishora qiladi."},
+   {"q":"Uzluksiz joy ajratishning asosiy kamchiligi nima?","o":["Tashqi fragmentatsiya va faylni kattalashtirish qiyinligi","Tasodifiy o‘qish sekinligi","Har faylga indeks bloki kerakligi","Zanjir uzilib qolishi"],"a":0,"e":"Bo‘sh joy mayda teshiklarga bo‘linadi, fayl esa ketma-ket joy talab qiladi."},
+   {"q":"NTFS da har bir fayl haqidagi yozuvlar saqlanadigan asosiy jadval?","o":["MFT (Master File Table)","FAT","Superblok","inode bitmap"],"a":0,"e":"MFT — NTFS’ning yuragi; har bir fayl uchun odatda 1 KiB lik yozuv."},
+   {"q":"Elektr o‘chgandan keyin fayl tizimini butun diskni tekshirmasdan tez tiklashga nima imkon beradi?","o":["Jurnallash (journaling)","Defragmentatsiya","Katta klaster","Tezkor formatlash"],"a":0,"e":"Qayta yuklanganda faqat jurnal o‘qiladi: tasdiqlangan tranzaksiyalar takrorlanadi."},
+   {"q":"Copy-on-write va ma’lumotlar uchun checksum’ni qo‘llovchi fayl tizimlari juftligi?","o":["Btrfs va ZFS","FAT32 va exFAT","ext3 va NTFS","ISO 9660 va UDF"],"a":0,"e":"Btrfs va ZFS — CoW, snapshot va checksum bilan mashhur."},
+   {"q":"Linux’da turli fayl tizimlariga yagona open/read/write interfeysini beruvchi qatlam?","o":["VFS (Virtual File System)","MFT","FUSE","BIOS"],"a":0,"e":"VFS superblok, inode, dentry va file obyektlari orqali barcha FS’larni birlashtiradi."},
+   {"q":"<code>/proc</code> qanday fayl tizimi?","o":["Virtual (psevdo) — yadro ma’lumotlarini fayl ko‘rinishida ko‘rsatadi","Tarmoq fayl tizimi","Diskdagi jurnalli FS","Optik disk FS"],"a":0,"e":"procfs diskda joy egallamaydi; masalan, /proc/cpuinfo protsessor haqida ma’lumot beradi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Fayl tizimi nima va u qanday vazifalarni bajaradi?</summary><p>Diskdagi ma’lumotlarni nomlangan fayl va kataloglar ko‘rinishida tashkil etuvchi qoidalar va OT qismi. Vazifalari: nomlash va topish, joy ajratish, bo‘sh joyni hisobga olish, metama’lumotni saqlash, himoya (ruxsatlar), ishonchlilik va unumdorlik.</p></details>
+    <details class="qa"><summary>Sektor, blok va klaster o‘rtasida qanday farq bor?</summary><p>Sektor — disk qurilmasining eng kichik o‘qish/yozish birligi (512 B yoki 4 KiB). Blok (FAT/NTFS’da klaster) — fayl tizimi joy ajratadigan birlik, bir nechta sektordan iborat (odatda 4 KiB).</p></details>
+    <details class="qa"><summary>Ichki va tashqi fragmentatsiya nima?</summary><p>Ichki — faylning oxirgi blokida ishlatilmay qolgan joy (slack). Tashqi — bo‘sh joy ko‘p mayda oraliqlarga bo‘linib, katta ketma-ket joy topilmasligi (uzluksiz joy ajratishda).</p></details>
+    <details class="qa"><summary>Uzluksiz, bog‘langan va indeksli joy ajratishni solishtiring.</summary><p>Uzluksiz — tez, lekin fragmentatsiya va o‘sish muammosi. Bog‘langan (FAT) — istalgan bo‘sh blokdan foydalanadi, lekin tasodifiy murojaat sekin va zanjir uzilishi xavfli. Indeksli (inode) — istalgan blokka to‘g‘ridan-to‘g‘ri murojaat, lekin indeks uchun qo‘shimcha joy kerak.</p></details>
+    <details class="qa"><summary>inode’da qanday ma’lumotlar saqlanadi va nega unda fayl nomi yo‘q?</summary><p>Turi, ruxsatlar, egasi, hajmi, vaqt belgilari, havolalar soni va blok ko‘rsatkichlari (yoki extent’lar). Nom katalog yozuvida saqlanadi — shuning uchun bitta faylga bir nechta nom (hard link) berish mumkin.</p></details>
+    <details class="qa"><summary>FAT32 va exFAT ning farqi nimada? Qachon qaysi biri tanlanadi?</summary><p>FAT32 — fayl ≤ 4 GiB, juda keng moslik (eski qurilmalar). exFAT — 4 GB cheklovisiz, fleshka va SDXC kartalar uchun, zamonaviy OT’lar qo‘llaydi. Ikkalasida ham jurnal va ruxsatlar yo‘q.</p></details>
+    <details class="qa"><summary>NTFS ning asosiy imkoniyatlarini sanang.</summary><p>MFT, metama’lumotni jurnallash, ACL ruxsatlari, siqish va EFS shifrlash, kvotalar, hard/symbolic link’lar, katta hajmlar.</p></details>
+    <details class="qa"><summary>Jurnallash qanday ishlaydi va nimani himoyalaydi?</summary><p>O‘zgarishlar avval jurnalga yoziladi, so‘ng COMMIT, keyin asosiy joyga qo‘llanadi. Nosozlikdan keyin tasdiqlangan tranzaksiyalar takrorlanadi, tugallanmaganlari tashlanadi. Fayl tizimi tuzilmasining butunligini himoyalaydi, zaxira nusxa o‘rnini bosmaydi.</p></details>
+    <details class="qa"><summary>Copy-on-write fayl tizimlarining afzalliklari nimada?</summary><p>Eski ma’lumot ustiga yozilmaydi, shuning uchun nosozlikda tuzilma butun qoladi; snapshot va klonlar deyarli bepul; checksum bilan birga «jimgina buzilish»ni aniqlash mumkin (Btrfs, ZFS, APFS).</p></details>
+    <details class="qa"><summary>VFS nima va u nima uchun kerak?</summary><p>Linux yadrosidagi abstraksiya qatlami: barcha fayl tizimlari (ext4, exFAT, NFS, procfs…) uchun yagona tizim chaqiruvlari interfeysini beradi. Ilovalar qaysi FS ishlatilayotganini bilmasdan ishlaydi.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Fayl tizimlari»</b> (6 soat). Quyidagilarni bajaring va hisobot tayyorlang:</p>
+  <ol class="num-list">
+    <li>O‘z kompyuteringiz va telefoningizdagi barcha bo‘limlarning fayl tizimini aniqlang (Windows: «Disk boshqaruvi» yoki <code>fsutil fsinfo volumeinfo C:</code>; Linux: <code>lsblk -f</code>, <code>df -T</code>; telefon: sozlamalar yoki ilova ma’lumoti). Natijani jadvalga yozing.</li>
+    <li>Fleshkadagi biror kichik matn faylining «Hajmi» va «Diskdagi hajmi»ni solishtiring va farqni klaster o‘lchami bilan tushuntiring.</li>
+    <li>Variantingiz bo‘yicha topshiriqni bajaring (tahlil + kerak bo‘lsa Python dasturi).</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["FAT32 va exFAT: tuzilishi, cheklovlari va qo‘llanish sohalarini solishtiring; 5 GB faylni fleshkaga yozish bo‘yicha amaliy tavsiya yozing.",
+   "NTFS ning MFT tuzilmasi va $MFT, $Bitmap, $LogFile xizmat fayllari vazifasini tavsiflang; ACL bilan papka ruxsatlarini sozlash namunasini keltiring.",
+   "ext4 dagi inode va extent’lar: 4 KiB blokda 1 GB faylni ext2 (blok ro‘yxati) va ext4 (extent) qanday ifodalashini hisoblab solishtiring.",
+   "Python’da FAT jadvali simulyatorini yozing: fayl yaratish, kattalashtirish, o‘chirish va zanjirni chiqarish funksiyalari bilan.",
+   "Python’da bitli xarita asosida First-fit, Best-fit va Worst-fit strategiyalarini taqqoslovchi dastur yozing; 20 ta tasodifiy so‘rovda fragmentatsiyani o‘lchang.",
+   "Jurnallash rejimlari (journal, ordered, writeback): ext4 misolida farqlari, ishonchlilik va tezlikka ta’sirini tahlil qiling.",
+   "Btrfs yoki ZFS: copy-on-write, snapshot va checksum qanday ishlashini sxema bilan tushuntiring; snapshot’dan faylni tiklash bosqichlarini yozing.",
+   "APFS va F2FS: SSD va flesh xotira uchun fayl tizimlarining o‘ziga xosliklari; nega flesh xotiraga «joyida ustidan yozish» zararli?",
+   "Tarmoq fayl tizimlari NFS va SMB: ishlash prinsipi, xavfsizlik masalalari va universitet kompyuter sinfida qo‘llash rejasi.",
+   "Virtual fayl tizimlari: /proc va /sys dan 10 ta foydali faylni o‘rganib, har biri nimani ko‘rsatishini jadvalga yozing.",
+   "Python’da klaster o‘lchami tanlash tadqiqoti: berilgan fayllar ro‘yxati (100 ta turli hajm) uchun 512 B, 4 KiB, 32 KiB va 64 KiB klasterlarda isrof bo‘lgan joyni hisoblang.",
+   "Fayl tizimini tiklash vositalari: chkdsk va fsck qanday tekshiruvlar qiladi, qachon ishlatiladi; virtual mashinada fsck ni sinab, natijani tahlil qiling."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Mavzu to‘liq va faktik jihatdan to‘g‘ri yoritilgan (raqamlar manbaga tayangan)</td><td>2</td></tr>
+    <tr><td>Sxema/jadval yoki ishlaydigan Python dasturi mavjud</td><td>1</td></tr>
+    <tr><td>O‘z kompyuteri/telefonidagi amaliy kuzatuv natijalari keltirilgan</td><td>1</td></tr>
+    <tr><td>Xulosa va foydalanilgan adabiyotlar ro‘yxati</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Fayl tizimi</b>Nomlar va baytlarni disk bloklariga bog‘lovchi tarjimon va kadastr.</div>
+    <div><b>Blok / klaster</b>Joy ajratish birligi; kichik fayllarda ichki fragmentatsiya bo‘ladi.</div>
+    <div><b>Tuzilma</b>Superblok → bo‘sh joy xaritasi → metama’lumot (FAT, MFT, inode) → ma’lumotlar.</div>
+    <div><b>Joy ajratish</b>Uzluksiz, FAT-zanjir, indeksli (inode), extent — har biri o‘z murosasi bilan.</div>
+    <div><b>FAT / exFAT</b>Sodda va universal; FAT32’da fayl ≤ 4 GiB − 1 B, exFAT — fleshkalar uchun.</div>
+    <div><b>NTFS / ext4</b>Jurnalli, ruxsatli «og‘ir» tizimlar: Windows va Linux standarti.</div>
+    <div><b>CoW tizimlar</b>Btrfs, ZFS, APFS: snapshot, checksum, nosozlikka chidamlilik.</div>
+    <div><b>To‘g‘ri tanlov</b>Qurilma, OT mosligi, fayl hajmi va ishonchlilik talabiga qarab FS tanlanadi.</div>
+  </div>
+</section>

@@ -1,0 +1,635 @@
+<!--meta
+{
+  "lead": "Bitta noutbukda bir vaqtning o‘zida Windows, Ubuntu va Kali Linux ishlashi, Uzum Market serverlari «Black Friday» kuni bir necha soniyada o‘n barobar ko‘payishi, Telegram botingiz «mening kompyuterimda ishlayapti» bahonasisiz istalgan serverda ishga tushishi — bularning barchasi <b>virtualizatsiya</b> tufayli. Bu ma’ruzada gipervizor qanday qilib bitta «temir»ni ko‘p kompyuterga aylantirishini, virtual mashina ichida nima bo‘layotganini va konteynerlar nega bugungi bulutning asosiy «g‘ishti» bo‘lib qolganini o‘rganasiz.",
+  "goals": [
+    "virtualizatsiya tushunchasini, uning turlarini va Popek–Goldberg talablarini tushuntira olasiz",
+    "1-tur (bare-metal) va 2-tur (hosted) gipervizorlarni farqlab, har biriga real misollar keltira olasiz",
+    "trap-and-emulate, binar tarjima, paravirtualizatsiya va apparat yordamidagi virtualizatsiya (VT-x, AMD-V) farqini izohlay olasiz",
+    "virtual mashinada protsessor, xotira (EPT/NPT) va kiritish-chiqarish qanday virtuallashtirilishini tushuntira olasiz",
+    "konteynerning namespaces, cgroups va qatlamli obrazlar asosida qurilishini bilasiz",
+    "VM va konteynerlarni izolyatsiya, tezlik, zichlik va xavfsizlik bo‘yicha taqqoslab, vaziyatga mos texnologiyani tanlay olasiz"
+  ],
+  "z": "Bitta temir — ko‘p dunyo",
+  "pyto": "Shahar tilida aytsak: <b>server</b> — katta bino, <b>gipervizor</b> — bino boshqaruvchisi, <b>virtual mashina</b> — o‘z oshxonasi, hammomi va eshigi bo‘lgan alohida kvartira, <b>konteyner</b> esa umumiy oshxonadan foydalanadigan, lekin qulfli alohida xona. Ma’ruza davomida shu tasavvurni yodda tuting."
+}
+-->
+<div class="hook"><b class="q">Bitta server qanday qilib 100 ta «kompyuter»ga aylanadi?</b><p>Toshkentdagi biror ma’lumotlar markazida turgan bitta jismoniy server bugun ertalab bankning to‘lov xizmatini, tushdan keyin universitetning masofaviy imtihon tizimini, kechqurun esa o‘yin serverini ishlatayotgan bo‘lishi mumkin. Har bir mijoz o‘zini «alohida kompyuter egasi» deb biladi: o‘z operatsion tizimi, o‘z IP-manzili, o‘z diski. Aslida esa ularning hammasi bitta «temir» ustida yashaydi. Bu sehr emas — bu <b>virtualizatsiya</b>. Bugun uning qanday ishlashini qatlamma-qatlam ochib chiqamiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <p class="lead-p">Atamaning ma’nosini avval o‘zingiz eslang, keyin kartani bosib tekshiring.</p>
+  <div class="w-flip" data-title="10 ta asosiy atama"><script type="application/json">
+  [
+   {"t":"Virtualizatsiya (virtualization)","d":"Jismoniy resursni (protsessor, xotira, disk, tarmoq) dasturiy yo‘l bilan bir nechta mantiqiy, bir-biridan ajratilgan nusxaga bo‘lish yoki bir nechta resursni bitta mantiqiy resurs sifatida ko‘rsatish."},
+   {"t":"Gipervizor (hypervisor, VMM)","d":"Virtual mashinalarni yaratuvchi, ishga tushiruvchi va ularga apparat resurslarini taqsimlovchi dastur qatlami. Boshqa nomi — virtual mashina monitori (Virtual Machine Monitor)."},
+   {"t":"Xost (host) va mehmon (guest)","d":"Xost — virtual mashinalar ishlayotgan jismoniy kompyuter (yoki uning OT si). Mehmon OT — virtual mashina ichida ishlayotgan operatsion tizim."},
+   {"t":"1-tur gipervizor (bare-metal)","d":"To‘g‘ridan-to‘g‘ri apparat ustida ishlaydi, ostida alohida OT yo‘q: VMware ESXi, Microsoft Hyper-V, Xen, KVM."},
+   {"t":"2-tur gipervizor (hosted)","d":"Oddiy OT (Windows, macOS, Linux) ichida ilova sifatida ishlaydi: VirtualBox, VMware Workstation, Parallels Desktop."},
+   {"t":"Virtual mashina (VM)","d":"Gipervizor yaratgan «dasturiy kompyuter»: virtual CPU, virtual xotira, virtual disk va tarmoq kartasiga ega bo‘lib, ichida to‘liq mehmon OT ishlaydi."},
+   {"t":"Snapshot (holat surati)","d":"VM ning ma’lum paytdagi holati (disk, xotira, sozlamalar) nusxasi. Xato bo‘lsa, bir bosishda shu holatga qaytish mumkin."},
+   {"t":"Konteyner (container)","d":"OT darajasidagi virtualizatsiya: ilova va uning kutubxonalari alohida muhitda ishlaydi, lekin <b>xostning yadrosidan</b> umumiy foydalanadi."},
+   {"t":"Namespaces va cgroups","d":"Linux yadrosi mexanizmlari. Namespaces — jarayon nimani <b>ko‘rishini</b> cheklaydi (PID, tarmoq, fayl tizimi…), cgroups — qancha resurs <b>ishlatishini</b> cheklaydi (CPU, xotira, I/O)."},
+   {"t":"Obraz (image)","d":"Konteyner yoki VM uchun tayyor, o‘zgarmas shablon: fayl tizimi qatlamlari va ishga tushirish sozlamalari. Obrazdan ko‘plab konteyner yaratiladi."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Virtualizatsiya tushunchasi" data-sub="13.1-mavzu">
+  <h2>Virtualizatsiya haqida tushuncha</h2>
+  <p class="lead-p">Avvalgi ma’ruzalarda OT ning o‘zi ham «virtualizator» ekanini ko‘rgansiz: har bir jarayonga u o‘zining <b>virtual protsessorini</b> (rejalashtirish orqali) va <b>virtual xotirasini</b> (paging orqali) beradi. Virtualizatsiya shu g‘oyani bir pog‘ona yuqoriga ko‘taradi: endi butun <b>operatsion tizimga</b> «o‘zining kompyuteri» beriladi.</p>
+
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Virtualizatsiya</strong> — hisoblash resurslarini ularning jismoniy amalga oshirilishidan ajratib, foydalanuvchiga (yoki dasturga) mantiqiy, izolyatsiyalangan resurs sifatida taqdim etish texnologiyasi. Natijada bitta jismoniy kompyuterda bir nechta mustaqil <b>virtual mashina</b> ishlaydi va ularning har biri o‘zini yagona egadek his qiladi.</p></div>
+
+  <h3>Nega bu kerak? Beshta asosiy sabab</h3>
+  <div class="grid c3">
+    <div class="feature"><div class="ic">1</div><h4>Konsolidatsiya</h4><p>Ko‘p serverlar o‘z quvvatining kichik qismidan foydalanadi. 10 ta yarim bo‘sh serverni 2 ta to‘liq yuklangan serverga yig‘ish — elektr, joy va sovutishda katta tejash.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Izolyatsiya</h4><p>Bitta VM dagi xato, virus yoki «qotib qolish» qo‘shni VM ga ta’sir qilmaydi — xuddi bir kvartiradagi yong‘in devor bilan to‘silgani kabi.</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Snapshot va zaxira</h4><p>Tajriba oldidan holatni saqlab qo‘yasiz; nimadir buzilsa, bir necha soniyada qaytasiz. Laboratoriyada Ubuntu o‘rnatganingizda buni sinab ko‘rgansiz.</p></div>
+    <div class="feature"><div class="ic">4</div><h4>Ko‘chuvchanlik</h4><p>VM — bu bir nechta fayl. Uni boshqa serverga ko‘chirish, hatto <b>ishlab turgan holda</b> ko‘chirish (live migration) mumkin.</p></div>
+    <div class="feature"><div class="ic">5</div><h4>Sinov va o‘qitish</h4><p>Eski dastur faqat Windows XP da ishlaydimi? Zararli faylni xavfsiz tekshirish kerakmi? Bir nechta OT ni bitta noutbukda o‘rganmoqchimisiz? — VM.</p></div>
+    <div class="feature"><div class="ic">6</div><h4>Bulut</h4><p>AWS, Azure, Google Cloud va mahalliy bulut provayderlari aynan virtualizatsiya ustiga qurilgan: siz «server ijaraga olasiz», aslida — VM yoki konteyner.</p></div>
+  </div>
+
+  <h3>Qisqa tarix: 1960-yillardan bulutgacha</h3>
+  <div class="table-wrap"><div class="cap">13.1-jadval. Virtualizatsiya rivojlanishining asosiy bosqichlari</div>
+  <table><thead><tr><th>Davr</th><th>Voqea</th><th>Ahamiyati</th></tr></thead><tbody>
+    <tr><td>1960-yillar o‘rtasi</td><td>IBM CP-40 / CP-67 tizimlari</td><td>Meynfreymni bir nechta foydalanuvchiga «alohida mashina» qilib bo‘lish g‘oyasi tug‘ildi</td></tr>
+    <tr><td>1972</td><td>IBM VM/370</td><td>Tijoriy virtual mashina tizimi; meynfreymlarda virtualizatsiya odatiy holga aylandi</td></tr>
+    <tr><td>1974</td><td>Popek va Goldberg maqolasi</td><td>Arxitektura qachon virtuallashtirilishi mumkinligining rasmiy shartlari</td></tr>
+    <tr><td>1979</td><td>Unix’da <code>chroot</code></td><td>Konteynerlarning «bobosi»: jarayon uchun fayl tizimi ildizini almashtirish</td></tr>
+    <tr><td>1998–1999</td><td>VMware, VMware Workstation</td><td>x86 ni <b>binar tarjima</b> yordamida virtuallashtirish — shaxsiy kompyuterlarda VM davri boshlandi</td></tr>
+    <tr><td>2003</td><td>Xen</td><td>Ochiq kodli gipervizor, <b>paravirtualizatsiya</b> g‘oyasi; dastlabki bulutlarning asosi</td></tr>
+    <tr><td>2005–2006</td><td>Intel VT-x, AMD-V</td><td>Protsessorga virtualizatsiya uchun apparat yordami qo‘shildi</td></tr>
+    <tr><td>2007</td><td>KVM Linux yadrosiga qo‘shildi</td><td>Linux yadrosining o‘zi gipervizorga aylana oladigan bo‘ldi</td></tr>
+    <tr><td>2008</td><td>cgroups yadroda, LXC</td><td>Linux konteynerlari uchun asos tayyor</td></tr>
+    <tr><td>2013–2015</td><td>Docker, Kubernetes, OCI standarti</td><td>Konteynerlar ommaviy bo‘ldi; ularni boshqarish (orkestratsiya) va standartlash</td></tr>
+  </tbody></table></div>
+
+  <h3>Popek–Goldberg talablari: «yaxshi» VMM qanday bo‘ladi?</h3>
+  <p>1974-yilda Jerald Popek va Robert Goldberg virtual mashina monitori uchta xususiyatga ega bo‘lishi kerakligini ko‘rsatishdi:</p>
+  <div class="table-wrap"><div class="cap">13.2-jadval. VMM ning uchta talabi</div>
+  <table><thead><tr><th>Talab</th><th>Ma’nosi</th><th>Shahar tilida</th></tr></thead><tbody>
+    <tr><td><b>Ekvivalentlik</b> (equivalence)</td><td>VM ichidagi dastur haqiqiy mashinadagidek ishlaydi (vaqtdan tashqari)</td><td>Kvartira ichida hamma narsa xuddi alohida uydagidek</td></tr>
+    <tr><td><b>Resurs nazorati</b> (resource control)</td><td>Barcha resurslar ustidan to‘liq nazorat VMM qo‘lida; mehmon unga ajratilmagan resursga tega olmaydi</td><td>Kvartira egasi qo‘shnining elektr hisoblagichiga ulana olmaydi</td></tr>
+    <tr><td><b>Samaradorlik</b> (efficiency)</td><td>Ko‘rsatmalarning aksariyati VMM aralashuvisiz, to‘g‘ridan-to‘g‘ri protsessorda bajariladi</td><td>Boshqaruvchi har bir chiroq yoqilishini nazorat qilib o‘tirmaydi</td></tr>
+  </tbody></table></div>
+  <p>Bu talablar <b>trap-and-emulate</b> («tuzoqqa tushir va taqlid qil») usuliga olib keladi: mehmon OT yadrosi past imtiyoz darajasida ishga tushiriladi. Oddiy ko‘rsatmalar (qo‘shish, ko‘chirish) to‘g‘ridan-to‘g‘ri bajariladi. <b>Imtiyozli</b> ko‘rsatma (uzilishlarni o‘chirish, sahifa jadvalini almashtirish, port bilan ishlash) esa past darajada bajarilmay, protsessor «tuzoq» (trap) hosil qiladi — boshqaruv VMM ga o‘tadi, VMM esa bu amalni <b>mehmonning virtual holati</b> ustida taqlid qiladi.</p>
+  <div class="callout warn"><span class="ct">Muammo: eski x86</span><p>Teorema shartiga ko‘ra, barcha <b>sezgir</b> (sensitive — tizim holatiga ta’sir qiladigan yoki unga bog‘liq) ko‘rsatmalar <b>imtiyozli</b> bo‘lishi, ya’ni trap berishi kerak. Klassik x86 da esa bunday bo‘lmagan: tadqiqotchilar (Robin va Irvine, 2000) Pentium’da imtiyozsiz, lekin sezgir 17 ta ko‘rsatmani sanab chiqqan. Masalan, <code>POPF</code> past imtiyozda bajarilganda uzilish bayrog‘ini indamay e’tiborsiz qoldiradi — trap ham, xato ham yo‘q. Shuning uchun x86 uchun aylanma yo‘llar o‘ylab topildi.</p></div>
+
+  <div class="table-wrap"><div class="cap">13.3-jadval. x86 ni virtuallashtirishning uch yo‘li</div>
+  <table><thead><tr><th>Usul</th><th>G‘oyasi</th><th>Misol</th><th>Kamchiligi</th></tr></thead><tbody>
+    <tr><td><b>Binar tarjima</b> (binary translation)</td><td>VMM mehmon yadrosi kodini ishga tushirishdan oldin «ko‘zdan kechiradi» va xavfli ko‘rsatmalarni xavfsiz ketma-ketlik bilan almashtiradi</td><td>Dastlabki VMware Workstation/ESX</td><td>Murakkab, tarjimaga vaqt ketadi</td></tr>
+    <tr><td><b>Paravirtualizatsiya</b></td><td>Mehmon OT yadrosi o‘zgartiriladi: imtiyozli amallar o‘rniga gipervizorni to‘g‘ridan-to‘g‘ri chaqiradi (<i>hypercall</i>)</td><td>Xen (dastlabki versiyalari); virtio drayverlari</td><td>Mehmon OT ni o‘zgartirish kerak (yopiq kodli OT bilan qiyin)</td></tr>
+    <tr><td><b>Apparat yordami</b> (hardware-assisted)</td><td>Protsessorda yangi rejim: mehmon yadrosi o‘z «0-halqasida» ishlaydi, kerakli holatlarda protsessorning o‘zi <b>VM exit</b> qiladi</td><td>Intel VT-x, AMD-V (KVM, Hyper-V, zamonaviy VMware, VirtualBox)</td><td>VM exit qimmat — ularni kamaytirish kerak</td></tr>
+  </tbody></table></div>
+
+  <h3>Laboratoriya: trap-and-emulate simulyatori</h3>
+  <p>Quyida mehmon OT yadrosidan 8 ta ko‘rsatma bor. Rejimni tanlang va «Qadam» tugmasini bosib, har bir ko‘rsatma qayerda bajarilishini kuzating. Avval <b>«Sof trap-and-emulate»</b> rejimida <code>POPF</code> ga e’tibor bering — keyin xuddi shu kodni VT-x rejimida ishga tushiring.</p>
+  <div class="card" id="m13-tr">
+    <style>
+      #m13-tr .m13-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+      #m13-tr .m13-bar button.on{background:var(--accent);color:#fff;border-color:transparent}
+      #m13-tr table{width:100%;border-collapse:collapse;font-size:.92rem}
+      #m13-tr td,#m13-tr th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+      #m13-tr td.kod{font-family:var(--f-mono);white-space:nowrap}
+      #m13-tr tr.cur td{background:rgba(var(--accent-rgb),.12)}
+      #m13-tr .t-ok{color:var(--ok);font-weight:700}
+      #m13-tr .t-ex{color:var(--warn);font-weight:700}
+      #m13-tr .t-bad{color:var(--bad);font-weight:700}
+      #m13-tr .t-bt{color:var(--info);font-weight:700}
+      #m13-tr .m13-sum{margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--surface-2);font-family:var(--f-mono);font-size:.9rem;white-space:pre-wrap}
+    </style>
+    <h4 style="margin-top:0">:ik-sozlama: Mehmon yadrosi ko‘rsatmalari qayerda bajariladi?</h4>
+    <div class="m13-bar">
+      <button class="btn sm on" type="button" data-m="te">Sof trap-and-emulate (eski x86)</button>
+      <button class="btn sm" type="button" data-m="bt">Binar tarjima</button>
+      <button class="btn sm" type="button" data-m="hw">VT-x + EPT</button>
+    </div>
+    <div class="table-wrap" style="margin:0"><table><thead><tr><th>#</th><th>Ko‘rsatma</th><th>Turi</th><th>Nima bo‘ldi</th></tr></thead><tbody class="m13-tb"></tbody></table></div>
+    <div class="m13-bar" style="margin-top:10px">
+      <button class="btn sm primary m13-q" type="button">▶ Qadam</button>
+      <button class="btn sm m13-all" type="button">Hammasini bajarish</button>
+      <button class="btn sm m13-rs" type="button">↺ Qaytadan</button>
+    </div>
+    <div class="m13-sum">Rejimni tanlang va «Qadam» tugmasini bosing.</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m13-tr'); if(!w) return;
+    var K=[
+      {c:'MOV EAX, 5',t:'oddiy',d:'registrga qiymat yozish'},
+      {c:'ADD EAX, EBX',t:'oddiy',d:'arifmetika'},
+      {c:'CLI',t:'imtiyozli',d:'uzilishlarni o‘chirish'},
+      {c:'POPF',t:'sezgir, imtiyozsiz',d:'bayroqlarni (IF ham) stekdan tiklash'},
+      {c:'MOV CR3, EAX',t:'imtiyozli',d:'sahifa jadvalini almashtirish'},
+      {c:'IN AL, 0x60',t:'imtiyozli (I/O)',d:'klaviatura portidan o‘qish'},
+      {c:'INC ECX',t:'oddiy',d:'hisoblagichni oshirish'},
+      {c:'HLT',t:'imtiyozli',d:'protsessorni to‘xtatish'}
+    ];
+    var R={
+      te:function(k){ if(k.t==='oddiy') return ['t-ok','CPU da to‘g‘ridan-to‘g‘ri',0,0];
+        if(k.c==='POPF') return ['t-bad','XATO: trap bo‘lmadi! IF bayrog‘i indamay e’tiborsiz qoldirildi — mehmon OT uzilishlar yoqildi deb o‘ylaydi, aslida yo‘q',0,1];
+        return ['t-ex','TRAP → VMM virtual holatda taqlid qildi',1,0]; },
+      bt:function(k){ if(k.t==='oddiy') return ['t-ok','CPU da to‘g‘ridan-to‘g‘ri (tarjima kerak emas)',0,0];
+        return ['t-bt','Oldindan tarjima qilingan: xavfsiz ketma-ketlik / VMM funksiyasi chaqirildi',0,0]; },
+      hw:function(k){ if(k.t==='oddiy') return ['t-ok','CPU da to‘g‘ridan-to‘g‘ri',0,0];
+        if(k.c==='CLI'||k.c==='POPF') return ['t-ok','Non-root rejimda mehmonning o‘z bayroqlari ustida to‘g‘ri bajarildi, chiqishsiz',0,0];
+        if(k.c.indexOf('CR3')>=0) return ['t-ok','EPT yoqilgan: mehmon o‘z CR3 ini o‘zi boshqaradi, chiqishsiz',0,0];
+        return ['t-ex','VM EXIT → gipervizor (KVM) qurilmani/HLT ni qayta ishladi → VM ENTRY',1,0]; }
+    };
+    var NOM={te:'Sof trap-and-emulate',bt:'Binar tarjima',hw:'VT-x + EPT'};
+    var mode='te', i=0, ex=0, er=0, tb=w.querySelector('.m13-tb'), sm=w.querySelector('.m13-sum');
+    function draw(){
+      var h=''; for(var j=0;j<K.length;j++){ h+='<tr'+(j===i-1?' class="cur"':'')+'><td>'+(j+1)+'</td><td class="kod">'+K[j].c+'</td><td>'+K[j].t+'<br><small style="color:var(--muted)">'+K[j].d+'</small></td><td class="r'+j+'">'+(j<i?K[j]._h:'<span style="color:var(--muted)">…</span>')+'</td></tr>'; }
+      tb.innerHTML=h;
+    }
+    function step(){
+      if(i>=K.length) return;
+      var r=R[mode](K[i]); K[i]._h='<span class="'+r[0]+'">'+r[1]+'</span>'; ex+=r[2]; er+=r[3]; i++; draw();
+      sm.textContent='Rejim: '+NOM[mode]+'\nBajarildi: '+i+'/'+K.length+'   VMM ga o‘tishlar (trap/VM exit): '+ex+'   Noto‘g‘ri bajarilgan: '+er+
+        (i===K.length?(er?'\nXulosa: eski x86 Popek–Goldberg shartiga javob bermaydi — POPF trap bermaydi. Shuning uchun binar tarjima yoki apparat yordami kerak.':(mode==='hw'?'\nXulosa: apparat yordami bilan mehmon yadrosi deyarli «o‘z uyida»: faqat haqiqiy qurilma bilan ishlash va HLT gipervizorga chiqdi.':'\nXulosa: tarjima tufayli xato yo‘q, lekin VMM yadro kodini oldindan ko‘zdan kechirishi kerak — bu murakkab va vaqt oladi.')):'');
+    }
+    function reset(){ i=0; ex=0; er=0; draw(); sm.textContent='Rejim: '+NOM[mode]+'. «Qadam» tugmasini bosing.'; }
+    w.querySelectorAll('[data-m]').forEach(function(b){ b.addEventListener('click',function(){ w.querySelectorAll('[data-m]').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); mode=b.getAttribute('data-m'); reset(); }); });
+    w.querySelector('.m13-q').addEventListener('click',step);
+    w.querySelector('.m13-all').addEventListener('click',function(){ while(i<K.length) step(); });
+    w.querySelector('.m13-rs').addEventListener('click',reset);
+    reset();
+  })();
+  </script>
+
+  <p>Xuddi shu g‘oyani Python’da kichik «o‘yinchoq VMM» sifatida yozib ko‘ramiz. Mehmon kodi — ko‘rsatmalar ro‘yxati; imtiyozlilari «tuzoqqa tushadi» va VMM ularni mehmonning <b>virtual</b> holati ustida bajaradi.</p>
+  <div class="w-py" data-title="O‘yinchoq VMM: trap-and-emulate" data-desc="Ishga tushiring. Keyin ro‘yxatga yana bitta CLI va bitta OUT qo‘shing — VM exit soni qanday o‘zgaradi?">
+  <script type="text/plain" class="kod">
+mehmon_kodi = [("MOV", "ax=5"), ("ADD", "ax+=3"), ("CLI", None),
+               ("OUT", "0x3F8 'A'"), ("MOV_CR3", "0x9000"),
+               ("ADD", "bx+=1"), ("HLT", None)]
+IMTIYOZLI = {"CLI", "OUT", "MOV_CR3", "HLT"}
+
+# mehmon OT ning «virtual» holati: u buni haqiqiy deb o‘ylaydi
+virtual = {"IF": 1, "CR3": "0x1000", "ekran": ""}
+chiqish = 0
+for buyruq, arg in mehmon_kodi:
+    if buyruq in IMTIYOZLI:
+        chiqish += 1
+        print(f"[VM EXIT] {buyruq:8} -> VMM taqlid qiladi")
+        if buyruq == "CLI":
+            virtual["IF"] = 0            # haqiqiy uzilishlar o‘chmaydi!
+        elif buyruq == "OUT":
+            virtual["ekran"] += "A"      # virtual COM-port
+        elif buyruq == "MOV_CR3":
+            virtual["CR3"] = arg         # soya sahifa jadvali yangilanadi
+        elif buyruq == "HLT":
+            print("          mehmon dam oldi, CPU boshqa VM ga berildi")
+    else:
+        print(f"[CPU]     {buyruq:8} -> to‘g‘ridan-to‘g‘ri bajarildi")
+
+print("VM exit:", chiqish, "/", len(mehmon_kodi))
+print("Mehmonning virtual holati:", virtual)
+  </script></div>
+
+  <h3>Virtualizatsiya turlari</h3>
+  <p>«Virtualizatsiya» so‘zi faqat VM larga tegishli emas. Ma’lumotlar markazida deyarli har bir resurs virtuallashtiriladi:</p>
+  <div class="w-match" data-title="Tur va uning misoli"><script type="application/json">
+  [["Server virtualizatsiyasi","Bitta jismoniy serverda o‘nlab VM (VMware ESXi, Hyper-V, KVM)"],["Ish stoli virtualizatsiyasi (VDI)","Xodimning Windows ish stoli serverda ishlaydi, u brauzer yoki yupqa mijoz orqali ulanadi"],["Tarmoq virtualizatsiyasi","Bitta jismoniy kommutatorda bir nechta VLAN, dasturiy kommutator va virtual tarmoq kartalari"],["Xotira qurilmalari virtualizatsiyasi","Ko‘p disklar bitta mantiqiy hajm (LVM, SAN) yoki bitta disk ko‘p virtual disk sifatida"],["OT darajasidagi virtualizatsiya","Bitta Linux yadrosi ustida yuzlab izolyatsiyalangan konteyner (Docker, LXC)"],["Ilova virtualizatsiyasi","Ilova OT ga o‘rnatilmasdan, o‘z izolyatsiyalangan muhitida ishlaydi (masalan, Java virtual mashinasi, sandbox paketlar)"]]
+  </script></div>
+
+  <div class="w-tf" data-title="Tez tekshiruv: 13.1-mavzu"><script type="application/json">
+  [{"s":"Virtualizatsiya g‘oyasi birinchi marta 2000-yillarda bulut provayderlari tomonidan o‘ylab topilgan.","a":false,"e":"G‘oya 1960-yillarda IBM meynfreymlarida (CP-40, CP-67, VM/370) paydo bo‘lgan. Bulut uni ommaviylashtirdi."},
+   {"s":"Trap-and-emulate usulida imtiyozli ko‘rsatma VMM ga boshqaruvni o‘tkazadi.","a":true,"e":"Mehmon yadrosi past imtiyozda ishlagani uchun imtiyozli ko‘rsatma trap hosil qiladi, VMM uni virtual holat ustida taqlid qiladi."},
+   {"s":"Klassik x86 arxitekturasi Popek–Goldberg shartlarini to‘liq qanoatlantirgan.","a":false,"e":"Unda imtiyozsiz, lekin sezgir ko‘rsatmalar (masalan, POPF) bor edi — shuning uchun binar tarjima va keyinroq VT-x/AMD-V kerak bo‘ldi."},
+   {"s":"Paravirtualizatsiyada mehmon OT gipervizorni maxsus chaqiriqlar (hypercall) orqali chaqiradi.","a":true,"e":"Mehmon yadrosi «men VM ichidaman» deb biladi va imtiyozli amallarni to‘g‘ridan-to‘g‘ri gipervizordan so‘raydi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Virtual mashinalar" data-sub="13.2-mavzu">
+  <h2>Virtual mashinalar va ularning ishlash prinsipi</h2>
+  <p class="lead-p">Laboratoriya ishida VirtualBox’ga Ubuntu o‘rnatganingizda Windows ichida «yana bir kompyuter» paydo bo‘ldi. Endi parda ortiga qaraymiz: gipervizor qayerda turadi, mehmon OT protsessor, xotira va disk bilan qanday ishlaydi?</p>
+
+  <h3>Gipervizorning ikki turi</h3>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">1-tur: bare-metal («yalang‘och temir» ustida)</h4><p>Gipervizor apparatning ustida <b>birinchi</b> yuklanadi va o‘zi resurslarni boshqaradi. Uning ostida «oddiy» OT yo‘q.</p><ul><li>VMware ESXi, Microsoft Hyper-V, Xen, KVM (Linux yadrosi gipervizorga aylanadi)</li><li>Ma’lumotlar markazlari, bulut, korporativ serverlar</li><li>Tezroq, ishonchliroq, xavfsizroq: qatlamlar kam</li></ul></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent-2)">2-tur: hosted (xost OT ichida)</h4><p>Gipervizor — oddiy OT (Windows, macOS, Linux) ichidagi ilova. Apparatga xost OT orqali murojaat qiladi.</p><ul><li>Oracle VirtualBox, VMware Workstation, Parallels Desktop</li><li>Talaba noutbuki, dasturchi kompyuteri, sinov va o‘qitish</li><li>O‘rnatish oson, lekin xost OT ning yuklamasi qo‘shiladi</li></ul></div>
+  </div>
+  <div class="callout info"><span class="ct">Bilasizmi?</span><p>Hyper-V yoqilgan Windows 10/11 da Windows’ning o‘zi ham aslida gipervizor <b>ustida</b>, maxsus «ota» bo‘limda (root partition) ishlaydi. Shu sababli Hyper-V 1-tur gipervizor hisoblanadi. WSL2 (Windows ichidagi Linux) ham haqiqiy Linux yadrosini xuddi shu gipervizor ustidagi yengil VM da ishlatadi.</p></div>
+
+  <h3>Laboratoriya: qatlamlar quruvchisi</h3>
+  <p>Uch xil arxitekturani almashtirib ko‘ring. Har bir qatlamni bosing — u nima qilishi pastda yoziladi. Pastdagi ko‘rsatkichlarga ham e’tibor bering.</p>
+  <div class="card" id="m13-st">
+    <style>
+      #m13-st .m13-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+      #m13-st .m13-tabs button.on{background:var(--accent);color:#fff;border-color:transparent}
+      #m13-st .m13-stk{display:flex;flex-direction:column-reverse;gap:6px}
+      #m13-st .m13-row{display:flex;gap:6px}
+      #m13-st .m13-l{flex:1;padding:9px 8px;border-radius:10px;text-align:center;font-weight:700;font-size:.88rem;cursor:pointer;border:2px solid transparent;color:#fff;transition:transform .15s}
+      #m13-st .m13-l:hover{transform:translateY(-2px)}
+      #m13-st .m13-l.sel{border-color:var(--text);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.25)}
+      #m13-st .m13-vm{flex:1;display:flex;flex-direction:column-reverse;gap:4px;padding:6px;border:2px dashed var(--line-2);border-radius:12px;position:relative}
+      #m13-st .m13-vm small{display:block;text-align:center;color:var(--muted);font-size:.72rem}
+      #m13-st .k-hw{background:#64748B}#m13-st .k-hv{background:#EA580C}#m13-st .k-os{background:#2563EB}#m13-st .k-lib{background:#0D9488}#m13-st .k-app{background:#16A34A}#m13-st .k-eng{background:#7C3AED}
+      #m13-st .m13-info{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--surface-2);min-height:3em}
+      #m13-st .m13-met{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+      @media(max-width:640px){#m13-st .m13-met{grid-template-columns:1fr 1fr}#m13-st .m13-l{font-size:.75rem;padding:7px 4px}}
+      #m13-st .m13-m{padding:8px 10px;border-radius:10px;border:1px solid var(--line)}
+      #m13-st .m13-m b{display:block;font-size:.8rem;color:var(--text-2)}
+      #m13-st .m13-m span{font-family:var(--f-mono);font-size:.9rem}
+      #m13-st .m13-b{height:8px;border-radius:4px;background:var(--surface-2);margin-top:5px;overflow:hidden}
+      #m13-st .m13-b i{display:block;height:100%;background:var(--accent);transition:width .4s}
+    </style>
+    <div class="m13-tabs">
+      <button class="btn sm on" type="button" data-a="t1">1-tur gipervizor</button>
+      <button class="btn sm" type="button" data-a="t2">2-tur gipervizor</button>
+      <button class="btn sm" type="button" data-a="ct">Konteynerlar</button>
+    </div>
+    <div class="m13-stk"></div>
+    <div class="m13-info">Qatlamni bosing.</div>
+    <div class="m13-met"></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m13-st'); if(!w) return;
+    var D={
+      hw:['k-hw','Apparat','Jismoniy server: protsessor (VT-x/AMD-V bilan), operativ xotira, disklar, tarmoq kartasi. Barcha qatlamlar oxir-oqibat shu «temir»da ishlaydi.'],
+      hv1:['k-hv','Gipervizor (ESXi / Hyper-V / KVM)','1-tur gipervizor apparat ustida birinchi yuklanadi, VM larga vCPU, xotira va qurilmalarni taqsimlaydi va ularni bir-biridan ajratadi.'],
+      host:['k-os','Xost OT (Windows / macOS / Linux)','Oddiy operatsion tizim. 2-tur gipervizor uning ichida ilova sifatida ishlaydi; konteynerlarda esa xost OT yadrosi barcha konteynerlar uchun umumiy.'],
+      hv2:['k-hv','Gipervizor ilovasi (VirtualBox)','2-tur gipervizor: xost OT ning bir jarayoni (va yadro moduli). Qurilmalarga xost OT drayverlari orqali murojaat qiladi — shuning uchun biroz sekinroq.'],
+      eng:['k-eng','Konteyner dvigateli (Docker / containerd)','Obrazlardan konteyner yaratadi va yadroning namespaces hamda cgroups mexanizmlarini sozlaydi. Alohida yadro yoki mehmon OT yo‘q!'],
+      gos:['k-os','Mehmon OT','Har bir VM ichida to‘liq operatsion tizim: o‘z yadrosi, drayverlari, xizmatlari. Bu — VM ning «og‘irligi» manbai (yuzlab MB – bir necha GB).'],
+      lib:['k-lib','Kutubxonalar','Ilovaga kerakli kutubxona va utilitalar (masalan, Python 3.12, libssl). Konteyner obrazida faqat shular bo‘ladi.'],
+      app:['k-app','Ilova','Siz ishlatmoqchi bo‘lgan dastur: veb-server, Telegram bot, ma’lumotlar bazasi.']
+    };
+    var A={
+      t1:{rows:['hw','hv1',['VM 1','VM 2','VM 3']],vm:['gos','lib','app'],m:[['Ishga tushish','10–60 s',2],['Obraz hajmi','GB lar',1],['Izolyatsiya','juda kuchli',5],['Zichlik (1 serverda)','o‘nlab',2]]},
+      t2:{rows:['hw','host','hv2',['VM 1','VM 2']],vm:['gos','lib','app'],m:[['Ishga tushish','20–90 s',1],['Obraz hajmi','GB lar',1],['Izolyatsiya','kuchli',4],['Zichlik (1 kompyuterda)','bir nechta',1]]},
+      ct:{rows:['hw','host','eng',['Konteyner 1','Konteyner 2','Konteyner 3','Konteyner 4']],vm:['lib','app'],m:[['Ishga tushish','< 1 s',5],['Obraz hajmi','MB lar',5],['Izolyatsiya','o‘rtacha (yadro umumiy)',3],['Zichlik (1 serverda)','yuzlab',5]]}
+    };
+    var stk=w.querySelector('.m13-stk'), inf=w.querySelector('.m13-info'), met=w.querySelector('.m13-met');
+    function L(k){ var d=D[k]; return '<div class="m13-l '+d[0]+'" data-k="'+k+'">'+d[1]+'</div>'; }
+    function show(a){
+      var s=A[a], h='';
+      s.rows.forEach(function(r){
+        if(typeof r==='string'){ h+='<div class="m13-row">'+L(r)+'</div>'; }
+        else { h+='<div class="m13-row">'; r.forEach(function(n){ h+='<div class="m13-vm">'+s.vm.map(L).join('')+'<small>'+n+'</small></div>'; }); h+='</div>'; }
+      });
+      stk.innerHTML=h;
+      met.innerHTML=s.m.map(function(x){ return '<div class="m13-m"><b>'+x[0]+'</b><span>'+x[1]+'</span><div class="m13-b"><i style="width:'+(x[2]*20)+'%"></i></div></div>'; }).join('');
+      inf.innerHTML=a==='ct'?'<b>Konteynerlar:</b> har bir «quti» ichida mehmon OT yo‘q — faqat kutubxonalar va ilova. Hammasi bitta xost yadrosidan foydalanadi.':(a==='t1'?'<b>1-tur:</b> gipervizor to‘g‘ridan-to‘g‘ri apparat ustida. Har bir VM da to‘liq mehmon OT.':'<b>2-tur:</b> gipervizor xost OT ichidagi ilova. Talaba noutbukidagi VirtualBox aynan shunday.');
+    }
+    stk.addEventListener('click',function(e){ var t=e.target.closest('.m13-l'); if(!t) return;
+      stk.querySelectorAll('.m13-l').forEach(function(x){ x.classList.toggle('sel',x.getAttribute('data-k')===t.getAttribute('data-k')); });
+      var d=D[t.getAttribute('data-k')]; inf.innerHTML='<b>'+d[1]+':</b> '+d[2]; });
+    w.querySelectorAll('[data-a]').forEach(function(b){ b.addEventListener('click',function(){ w.querySelectorAll('[data-a]').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); show(b.getAttribute('data-a')); }); });
+    show('t1');
+  })();
+  </script>
+
+  <h3>Protsessor virtualizatsiyasi: root va non-root rejimlar</h3>
+  <p>x86 protsessorida imtiyoz darajalari <b>halqalar</b> (rings) deb ataladi: 0-halqa — yadro, 3-halqa — foydalanuvchi ilovalari. Intel VT-x (AMD’da AMD-V/SVM) bunga yana bir «o‘lcham» qo‘shadi:</p>
+  <ul>
+    <li><b>VMX root</b> rejimi — gipervizor ishlaydigan rejim (to‘liq nazorat).</li>
+    <li><b>VMX non-root</b> rejimi — mehmon ishlaydigan rejim. Mehmon yadrosi bu yerda o‘zining 0-halqasida bemalol ishlaydi, lekin ba’zi hodisalar (I/O port, HLT, ayrim maxsus registrlar…) yuz berganda protsessor avtomatik <b>VM exit</b> qiladi.</li>
+    <li>Gipervizor hodisani qayta ishlaydi va <b>VM entry</b> bilan boshqaruvni mehmonga qaytaradi. Har bir VM ning holati maxsus tuzilmada (Intel’da VMCS) saqlanadi.</li>
+  </ul>
+  <p>Har bir virtual protsessor (vCPU) xost tomonidan <b>oddiy oqim</b> sifatida ko‘riladi va oddiy rejalashtiruvchi (5-ma’ruza) uni fizik yadrolarga taqsimlaydi. Shuning uchun 8 yadroli serverda jami 20 ta vCPU li VM larni ishlatish mumkin (overcommit), lekin hammasi bir vaqtda to‘liq yuklansa, ular navbat kutib qoladi.</p>
+
+  <h3>Xotira virtualizatsiyasi: ikki bosqichli tarjima</h3>
+  <p>7-ma’ruzada jarayonning virtual manzili sahifa jadvali orqali fizik manzilga aylanishini ko‘rgansiz. VM ichida esa «fizik» xotira ham aslida virtual! Shuning uchun manzil <b>ikki marta</b> tarjima qilinadi:</p>
+  <figure class="fig">
+    <svg viewBox="0 0 680 190" role="img" aria-label="Ikki bosqichli manzil tarjimasi">
+      <defs><marker id="m13ar" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#EA580C"/></marker></defs>
+      <g font-family="Ubuntu Mono, monospace" font-size="14" text-anchor="middle">
+        <rect x="10" y="40" width="170" height="70" rx="12" fill="#2563EB" fill-opacity=".15" stroke="#2563EB" stroke-width="2"/>
+        <text x="95" y="70" style="fill:var(--text)">Mehmon virtual</text><text x="95" y="92" style="fill:var(--text)">manzili (GVA)</text>
+        <rect x="255" y="40" width="170" height="70" rx="12" fill="#0D9488" fill-opacity=".15" stroke="#0D9488" stroke-width="2"/>
+        <text x="340" y="70" style="fill:var(--text)">Mehmon «fizik»</text><text x="340" y="92" style="fill:var(--text)">manzili (GPA)</text>
+        <rect x="500" y="40" width="170" height="70" rx="12" fill="#16A34A" fill-opacity=".15" stroke="#16A34A" stroke-width="2"/>
+        <text x="585" y="70" style="fill:var(--text)">Xost fizik</text><text x="585" y="92" style="fill:var(--text)">manzili (HPA)</text>
+        <line x1="182" y1="75" x2="250" y2="75" stroke="#EA580C" stroke-width="2.5" marker-end="url(#m13ar)"/>
+        <line x1="427" y1="75" x2="495" y2="75" stroke="#EA580C" stroke-width="2.5" marker-end="url(#m13ar)"/>
+        <text x="216" y="140" font-size="12" style="fill:var(--text-2)">mehmon OT ning</text><text x="216" y="156" font-size="12" style="fill:var(--text-2)">sahifa jadvali</text>
+        <text x="461" y="140" font-size="12" style="fill:var(--text-2)">gipervizorning</text><text x="461" y="156" font-size="12" style="fill:var(--text-2)">EPT / NPT jadvali</text>
+      </g>
+    </svg>
+    <figcaption><b>13.1-rasm.</b> VM dagi xotira murojaati: GVA → GPA (mehmon jadvali) → HPA (gipervizor jadvali). Ikkala bosqichni ham protsessorning MMU si bajaradi.</figcaption>
+  </figure>
+  <div class="table-wrap"><div class="cap">13.4-jadval. Ikkinchi bosqichni amalga oshirish usullari</div>
+  <table><thead><tr><th>Usul</th><th>Qanday ishlaydi</th><th>Narxi</th></tr></thead><tbody>
+    <tr><td><b>Soya sahifa jadvallari</b> (shadow page tables)</td><td>Gipervizor GVA → HPA ni bevosita ko‘rsatuvchi «soya» jadval yuritadi va mehmon o‘z jadvalini har o‘zgartirganda uni yangilaydi</td><td>Ko‘p VM exit, murakkab dasturiy ta’minot</td></tr>
+    <tr><td><b>Apparat ikki bosqichli tarjima</b>: Intel EPT, AMD NPT</td><td>MMU ikkala jadvalni o‘zi aylanib chiqadi; mehmon o‘z jadvalini erkin o‘zgartiradi</td><td>TLB xatosi qimmatroq (ko‘proq xotira murojaati), lekin VM exit lar keskin kamayadi</td></tr>
+  </tbody></table></div>
+  <p>Gipervizorlar xotirani tejash uchun ham hiylalar qiladi: bir xil sahifalarni birlashtirish (Linux’da KSM — bir xil mazmunli sahifalar bitta nusxada saqlanadi), «balon» drayveri (mehmon ichida xotirani «puflab» egallab, gipervizorga bo‘shatib beradi) va overcommit (VM larga jami fizik xotiradan ko‘proq va’da qilish).</p>
+
+  <h3>Kiritish-chiqarish virtualizatsiyasi</h3>
+  <div class="table-wrap"><div class="cap">13.5-jadval. VM qurilmalarni qanday ko‘radi?</div>
+  <table><thead><tr><th>Usul</th><th>Mehmon nimani ko‘radi</th><th>Tezlik</th><th>Misol</th></tr></thead><tbody>
+    <tr><td>To‘liq emulyatsiya</td><td>Haqiqiy eski qurilmaning aniq nusxasi; gipervizor har bir port murojaatini dasturiy taqlid qiladi</td><td>Sekin</td><td>Emulyatsiya qilingan Intel e1000 tarmoq kartasi, IDE disk</td></tr>
+    <tr><td>Paravirtual drayverlar</td><td>«Men virtual qurilmaman» deb biladigan maxsus qurilma; ma’lumot umumiy navbatlar (ring buffer) orqali</td><td>Tez</td><td>virtio-net, virtio-blk (KVM), VMware Tools, Hyper-V integratsiya xizmatlari</td></tr>
+    <tr><td>To‘g‘ridan-to‘g‘ri uzatish (passthrough)</td><td>Haqiqiy fizik qurilma VM ga to‘liq beriladi (IOMMU himoyasi bilan)</td><td>Deyarli «yalang‘och temir»dek</td><td>GPU ni VM ga berish, SR-IOV tarmoq kartalari</td></tr>
+  </tbody></table></div>
+
+  <h3>VM — bu fayllar to‘plami</h3>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">:ik-papka: VM nimalardan iborat</h4><ul><li><b>Konfiguratsiya</b> — vCPU soni, RAM, qurilmalar (<code>.vbox</code>, <code>.vmx</code>, XML)</li><li><b>Virtual disk</b> — <code>.vdi</code> (VirtualBox), <code>.vmdk</code> (VMware), <code>.vhdx</code> (Hyper-V), <code>.qcow2</code> (QEMU/KVM)</li><li><b>Snapshot</b> fayllari — farq disklari va xotira holati</li><li>Jurnallar (log)</li></ul></div>
+    <div class="card"><h4 style="margin-top:0">:ik-takror: VM ning hayot sikli</h4><ul><li>Yaratish → OT o‘rnatish → ishga tushirish</li><li>To‘xtatib turish (suspend) va davom ettirish</li><li>Snapshot olish / unga qaytish</li><li>Klonlash va shablondan yaratish</li><li><b>Live migration</b>: xotira sahifalari tarmoq orqali boshqa serverga ko‘chiriladi, oxirida qisqa (odatda millisekundlar) pauza bilan VM yangi joyda davom etadi</li></ul></div>
+  </div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — VirtualBox buyruqlar satri (VBoxManage)</span></div><pre>$ VBoxManage list vms
+"Ubuntu-24.04" {3f1c9a2e-7b41-4c0e-9d5a-2a6f1e0b8c11}
+"Win11-test"   {8a2d44b0-1c7e-4f3a-b2e9-5d0c7a9e3f42}
+$ VBoxManage snapshot "Ubuntu-24.04" take "toza-ornatish"
+0%...10%...20%...30%...40%...50%...60%...70%...80%...90%...100%
+Snapshot taken. UUID: 6b9e2f10-4d3a-4e8b-a1c7-0f2e9d8b7a65
+$ VBoxManage startvm "Ubuntu-24.04" --type headless
+Waiting for VM "Ubuntu-24.04" to power on...
+VM "Ubuntu-24.04" has been successfully started.</pre></div>
+
+  <div class="w-quiz" data-title="Gipervizor turini aniqlang"><script type="application/json">
+  [{"q":"Talaba Windows 11 noutbukiga VirtualBox o‘rnatib, unda Kali Linux ishlatmoqda. Bu qaysi tur?","o":["2-tur (hosted) gipervizor","1-tur (bare-metal) gipervizor","Konteyner","Paravirtualizatsiya qilingan meynfreym"],"a":0,"e":"VirtualBox — xost OT (Windows) ichidagi ilova."},
+   {"q":"Bank ma’lumotlar markazida serverlarga to‘g‘ridan-to‘g‘ri VMware ESXi o‘rnatilgan. Bu qaysi tur?","o":["1-tur gipervizor","2-tur gipervizor","Ilova virtualizatsiyasi","Emulyator"],"a":0,"e":"ESXi apparat ustida birinchi yuklanadi — bare-metal."},
+   {"q":"EPT/NPT texnologiyasi nimani tezlashtiradi?","o":["Mehmon fizik manzilini xost fizik manziliga tarjima qilishni (apparat darajasida)","Disk yozuvlarini","Tarmoq paketlarini shifrlashni","Konteyner obrazlarini yuklab olishni"],"a":0,"e":"Ikkinchi bosqich tarjimani MMU ning o‘zi bajaradi — soya jadvallar va ko‘plab VM exit lar kerak bo‘lmaydi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Konteynerlar" data-sub="13.3-mavzu">
+  <h2>Konteynerlar va ularning afzalliklari</h2>
+  <p class="lead-p">Tasavvur qiling, Telegram botingizni serverga joylashtirmoqchisiz. Buning uchun butun Ubuntu ni (bir necha GB) VM ga o‘rnatish — bitta stul uchun butun uy qurishdek gap. Konteyner esa «menga faqat Python 3.12 va ikkita kutubxona kerak» deydi va bir soniyada ishga tushadi.</p>
+
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Konteyner</strong> — xost OT yadrosi ustida ishlaydigan, boshqa jarayonlardan <b>izolyatsiyalangan</b> va resurslari <b>cheklangan</b> jarayon (yoki jarayonlar guruhi) hamda unga kerakli fayl tizimi. Konteyner ichida alohida yadro yo‘q: u <b>oddiy Linux jarayoni</b>, faqat «ko‘zoynak» taqib olgan — o‘zini alohida kompyuterda deb ko‘radi.</p></div>
+
+  <h3>Konteyner uchta g‘ishtdan quriladi</h3>
+  <div class="grid c3">
+    <div class="feature"><div class="ic">1</div><h4>Namespaces — nimani ko‘radi</h4><p>Har bir konteyner o‘zining PID ro‘yxatini, tarmoq interfeyslarini, fayl tizimi ildizini, kompyuter nomini (hostname), foydalanuvchilarini ko‘radi.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>cgroups — qancha ishlatadi</h4><p>Konteynerga CPU ulushi, xotira chegarasi, disk I/O tezligi va jarayonlar soni chegarasi qo‘yiladi. Xotira chegaradan oshsa, yadro konteyner jarayonini to‘xtatadi (OOM).</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Qatlamli obraz — nima bilan ishlaydi</h4><p>Obraz faqat o‘qiladigan qatlamlardan iborat (bazaviy OT fayllari, Python, kodingiz); konteyner ustiga yupqa yoziladigan qatlam qo‘shiladi (overlayfs).</p></div>
+  </div>
+
+  <div class="table-wrap"><div class="cap">13.6-jadval. Linux namespaces turlari</div>
+  <table><thead><tr><th>Namespace</th><th>Nimani ajratadi</th><th>Konteyner ichida natija</th></tr></thead><tbody>
+    <tr><td><code>pid</code></td><td>Jarayon raqamlari</td><td>Ilovangiz o‘zini PID 1 deb ko‘radi; xostdagi boshqa jarayonlar ko‘rinmaydi</td></tr>
+    <tr><td><code>net</code></td><td>Tarmoq interfeyslari, IP, portlar, marshrutlar</td><td>O‘z <code>eth0</code> va IP-manzili; 80-portni boshqa konteyner bilan to‘qnashmasdan band qiladi</td></tr>
+    <tr><td><code>mnt</code></td><td>Montaj nuqtalari (fayl tizimi ko‘rinishi)</td><td>O‘z <code>/</code> ildizi; xost fayllari ko‘rinmaydi</td></tr>
+    <tr><td><code>uts</code></td><td>Kompyuter nomi (hostname)</td><td><code>hostname</code> → <code>a3f9c2e1b7d4</code></td></tr>
+    <tr><td><code>ipc</code></td><td>Jarayonlararo aloqa obyektlari</td><td>Umumiy xotira va semaforlar boshqa konteynerlardan ajratilgan</td></tr>
+    <tr><td><code>user</code></td><td>Foydalanuvchi va guruh ID lari</td><td>Ichkarida root (UID 0), tashqarida — oddiy imtiyozsiz foydalanuvchi bo‘lishi mumkin</td></tr>
+    <tr><td><code>cgroup</code>, <code>time</code></td><td>cgroup ierarxiyasi ko‘rinishi, ayrim soatlar</td><td>Konteyner o‘zining cheklovlar daraxtini ildiz deb ko‘radi</td></tr>
+  </tbody></table></div>
+
+  <p>PID namespace’ni Python’da modellashtiramiz: xostda ko‘plab jarayon bor, har bir konteyner esa faqat o‘zinikini va o‘zining raqamlashini ko‘radi.</p>
+  <div class="w-py" data-title="PID nomlar fazosi modeli" data-desc="Ishga tushiring. So‘ng konteyner B ga yana bitta jarayon (masalan, 3151: «celery») qo‘shing: B ichida u qaysi PID ni oladi?">
+  <script type="text/plain" class="kod">
+xost = {1: "systemd", 845: "sshd", 2210: "dockerd",
+        3101: "nginx", 3102: "nginx: worker", 3150: "python bot.py"}
+
+# konteyner nomlar fazosi: xost PID -> ichki PID
+konteyner_a = {3101: 1, 3102: 2}
+konteyner_b = {3150: 1}
+
+def ps(sarlavha, ko_rinish):
+    print(f"--- {sarlavha} ---")
+    print("  PID  BUYRUQ")
+    for xost_pid, ichki_pid in sorted(ko_rinish.items(), key=lambda p: p[1]):
+        print(f"{ichki_pid:5}  {xost[xost_pid]}")
+
+ps("xost (hamma narsani ko‘radi)", {p: p for p in xost})
+ps("konteyner A ichida", konteyner_a)
+ps("konteyner B ichida", konteyner_b)
+print("\nB ichidagi PID 1 aslida xostda:", [p for p, i in konteyner_b.items() if i == 1][0])
+  </script></div>
+
+  <h3>Obraz, konteyner va Dockerfile</h3>
+  <p>Obraz — retsept bo‘yicha pishirilgan va muzlatilgan taom, konteyner — undan isitib berilgan porsiya. Bitta obrazdan istalgancha bir xil konteyner yaratiladi. Obraz retsepti <b>Dockerfile</b> da yoziladi (amaliyot 19-laboratoriya ishida):</p>
+  <pre class="code"><span class="code-cap">Dockerfile — Telegram bot uchun</span><span class="tk">FROM</span> python:3.12-slim                <span class="tc"># bazaviy qatlam: minimal Debian + Python</span>
+<span class="tk">WORKDIR</span> /app
+<span class="tk">COPY</span> requirements.txt .
+<span class="tk">RUN</span> pip install --no-cache-dir -r requirements.txt   <span class="tc"># yangi qatlam: kutubxonalar</span>
+<span class="tk">COPY</span> bot.py .                          <span class="tc"># yangi qatlam: sizning kodingiz</span>
+<span class="tk">USER</span> 1000                             <span class="tc"># root emas — xavfsizlik uchun</span>
+<span class="tk">CMD</span> [<span class="ts">"python"</span>, <span class="ts">"bot.py"</span>]</pre>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — konteyner ishga tushirish va cheklash</span></div><pre>$ docker build -t talaba/bot:1.0 .
+ => [1/4] FROM python:3.12-slim
+ => [2/4] COPY requirements.txt .
+ => [3/4] RUN pip install --no-cache-dir -r requirements.txt
+ => [4/4] COPY bot.py .
+ => naming to docker.io/talaba/bot:1.0
+$ docker run -d --name bot --memory 256m --cpus 0.5 talaba/bot:1.0
+9c4e1a7b2f3d8e6a5c0b1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a
+$ docker exec bot ps
+  PID TTY          TIME CMD
+    1 ?        00:00:01 python
+   12 ?        00:00:00 ps
+$ docker stats --no-stream bot
+NAME   CPU %   MEM USAGE / LIMIT   MEM %
+bot    0.42%   41.3MiB / 256MiB    16.13%</pre></div>
+  <p>E’tibor bering: konteyner ichida <code>ps</code> faqat ikkita jarayonni ko‘rsatdi va bot <b>PID 1</b> — bu PID namespace. <code>--memory 256m</code> va <code>--cpus 0.5</code> esa cgroups cheklovlari.</p>
+
+  <h3>VM va konteyner: to‘g‘ridan-to‘g‘ri taqqoslash</h3>
+  <div class="table-wrap"><div class="cap">13.7-jadval. Virtual mashina va konteyner</div>
+  <table><thead><tr><th>Mezon</th><th>Virtual mashina</th><th>Konteyner</th></tr></thead><tbody>
+    <tr><td>Nima virtuallashtiriladi</td><td>Apparat (CPU, RAM, qurilmalar)</td><td>OT (yadro interfeysi, fayl tizimi ko‘rinishi)</td></tr>
+    <tr><td>Yadro</td><td>Har bir VM da o‘z yadrosi</td><td>Barcha konteynerlar uchun bitta xost yadrosi</td></tr>
+    <tr><td>Ishga tushish</td><td>O‘nlab soniyalar (OT yuklanadi)</td><td>Odatda bir soniyadan kam (jarayon ishga tushadi)</td></tr>
+    <tr><td>Hajm</td><td>Gigabaytlar</td><td>Megabaytlar (o‘nlab – yuzlab)</td></tr>
+    <tr><td>Bir serverdagi soni</td><td>O‘nlab</td><td>Yuzlab – minglab</td></tr>
+    <tr><td>Turli OT</td><td>Ha: Linux xostda Windows VM ishlaydi</td><td>Yo‘q: Linux konteyner Linux yadrosini talab qiladi</td></tr>
+    <tr><td>Izolyatsiya</td><td>Kuchli (apparat chegarasi)</td><td>Yengilroq: yadrodagi zaiflik barcha konteynerlarga xavf</td></tr>
+    <tr><td>Asosiy qo‘llanilishi</td><td>Turli OT lar, kuchli ajratish, eski tizimlar, VDI</td><td>Mikroservislar, CI/CD, veb-ilovalar, tez masshtablash</td></tr>
+  </tbody></table></div>
+
+  <h3>Laboratoriya: bitta serverga nechta «kvartira» sig‘adi?</h3>
+  <p>Server xotirasini va bitta ilovaga kerakli xotirani o‘zgartiring. Hisob soddalashtirilgan model asosida: xost uchun 2 GB zaxira, har bir VM ga ilova + 1 GB mehmon OT, har bir konteynerga ilova + 30 MB qo‘shimcha.</p>
+  <div class="card" id="m13-dn">
+    <style>
+      #m13-dn .m13-g{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+      @media(max-width:640px){#m13-dn .m13-g{grid-template-columns:1fr}}
+      #m13-dn input[type=range]{width:100%;accent-color:var(--accent)}
+      #m13-dn .m13-v{font:700 1.15rem var(--f-mono);color:var(--accent)}
+      #m13-dn .m13-box{padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2)}
+      #m13-dn .m13-sq{display:flex;flex-wrap:wrap;gap:3px;margin-top:8px;max-height:150px;overflow:hidden}
+      #m13-dn .m13-sq i{width:11px;height:11px;border-radius:2px;display:block}
+      #m13-dn .m13-n{font:700 1.5rem var(--f-mono)}
+    </style>
+    <div class="m13-g">
+      <div><label>Server xotirasi: <span class="m13-v m13-ram">64</span> GB</label><input type="range" class="m13-r1" min="16" max="256" step="16" value="64" aria-label="Server xotirasi"></div>
+      <div><label>Bitta ilova: <span class="m13-v m13-app">512</span> MB</label><input type="range" class="m13-r2" min="64" max="2048" step="64" value="512" aria-label="Ilova xotirasi"></div>
+    </div>
+    <div class="m13-g" style="margin-top:12px">
+      <div class="m13-box"><b>:ik-bino: Virtual mashinalar</b><div class="m13-n m13-vm" style="color:#2563EB">0</div><div class="m13-sq m13-svm"></div></div>
+      <div class="m13-box"><b>:ik-quti: Konteynerlar</b><div class="m13-n m13-ct" style="color:#16A34A">0</div><div class="m13-sq m13-sct"></div></div>
+    </div>
+    <p class="m13-x" style="margin:10px 0 0"></p>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m13-dn'); if(!w) return;
+    var r1=w.querySelector('.m13-r1'), r2=w.querySelector('.m13-r2');
+    function sq(n,c){ var h='', m=Math.min(n,300); for(var i=0;i<m;i++) h+='<i style="background:'+c+'"></i>'; return h+(n>300?' <small>+'+(n-300)+'</small>':''); }
+    function upd(){
+      var ram=+r1.value, app=+r2.value, tot=ram*1024-2048, vm=Math.floor(tot/(app+1024)), ct=Math.floor(tot/(app+30));
+      w.querySelector('.m13-ram').textContent=ram; w.querySelector('.m13-app').textContent=app;
+      w.querySelector('.m13-vm').textContent=vm; w.querySelector('.m13-ct').textContent=ct;
+      w.querySelector('.m13-svm').innerHTML=sq(vm,'#2563EB'); w.querySelector('.m13-sct').innerHTML=sq(ct,'#16A34A');
+      w.querySelector('.m13-x').innerHTML=vm>0?('Konteynerlar <b>'+(ct/vm).toFixed(1)+' marta</b> ko‘p sig‘di. Ilova qanchalik kichik bo‘lsa, mehmon OT «og‘irligi» shunchalik sezilarli bo‘ladi. Ilovani 2048 MB ga oshirib, farq qanday kamayishini kuzating.'):'Xotira hatto bitta VM ga ham yetmaydi!';
+    }
+    r1.addEventListener('input',upd); r2.addEventListener('input',upd); upd();
+  })();
+  </script>
+
+  <div class="boss">
+    <h3>Mini-topshiriq: server zichligi kalkulyatori</h3>
+    <p>Yuqoridagi modelni Python’da yozing. Kiritish: server xotirasi (GB, butun) va bitta ilova xotirasi (MB, butun). Xostga 2048 MB zaxira qoladi; VM ga <code>ilova + 1024</code> MB, konteynerga <code>ilova + 30</code> MB kerak. Uch qator chiqaring: <code>VM: X ta</code>, <code>Konteyner: Y ta</code>, <code>Farq: Z marta</code> (Z = Y/X, bitta kasr xonasi bilan). Agar X = 0 bo‘lsa, oxirgi qator <code>Farq: -</code>. <span class="xp">+30 XP</span></p>
+    <div class="w-py" data-title="Zichlik kalkulyatori" data-stdin="64\n512">
+    <script type="text/plain" class="kod">
+ram_gb = int(input())
+ilova_mb = int(input())
+# davom ettiring
+    </script>
+    <script type="application/json" class="testlar">[{"in":"64\n512","out":"VM: 41 ta\nKonteyner: 117 ta\nFarq: 2.9 marta","nom":"64 GB, 512 MB"},{"in":"128\n256","out":"VM: 100 ta\nKonteyner: 451 ta\nFarq: 4.5 marta","nom":"128 GB, 256 MB"},{"in":"4\n2048","out":"VM: 0 ta\nKonteyner: 0 ta\nFarq: -","nom":"juda kichik server"},{"in":"16\n64","out":"VM: 13 ta\nKonteyner: 152 ta\nFarq: 11.7 marta","nom":"kichik ilovalar"}]</script>
+    <script type="text/plain" class="yechim">
+ram_gb = int(input())
+ilova_mb = int(input())
+jami = ram_gb * 1024 - 2048
+vm = jami // (ilova_mb + 1024)
+kont = jami // (ilova_mb + 30)
+print(f"VM: {vm} ta")
+print(f"Konteyner: {kont} ta")
+if vm == 0:
+    print("Farq: -")
+else:
+    print(f"Farq: {kont / vm:.1f} marta")
+    </script></div>
+  </div>
+
+  <h3>Konteynerlarning afzalliklari va cheklovlari</h3>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--ok)">:ik-ok: Afzalliklari</h4><ul>
+      <li><b>Yengillik va tezlik</b> — soniyaning bir qismida ishga tushadi, mehmon OT yo‘q.</li>
+      <li><b>Ko‘chuvchanlik</b> — «mening kompyuterimda ishlayapti» muammosi yo‘qoladi: obraz dasturchi noutbukida ham, serverda ham bir xil.</li>
+      <li><b>Zichlik</b> — bir serverda ko‘p ilova, resurs tejamkorligi.</li>
+      <li><b>CI/CD va mikroservislar</b> — har bir xizmat (to‘lov, savatcha, bildirishnoma) alohida konteyner; alohida yangilanadi va masshtablanadi.</li>
+      <li><b>Takrorlanuvchanlik</b> — Dockerfile — muhitning «kod» ko‘rinishidagi tavsifi.</li>
+      <li><b>Orkestratsiya</b> — Kubernetes minglab konteynerni avtomatik joylaydi, qayta ishga tushiradi, yuklama oshsa ko‘paytiradi.</li>
+    </ul></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--bad)">:ik-ogoh: Cheklovlari</h4><ul>
+      <li><b>Umumiy yadro</b> — yadrodagi zaiflik barcha konteynerlar uchun xavf; izolyatsiya VM nikidan zaifroq.</li>
+      <li><b>Bir xil OT oilasi</b> — Linux konteyner Linux yadrosini talab qiladi (Windows’da Docker Desktop buning uchun yengil Linux VM ishlatadi).</li>
+      <li><b>Ichkaridagi root</b> — konteynerda root sifatida ishlash xavfli odat; <code>USER</code> va user namespace bilan cheklash kerak.</li>
+      <li><b>Holat saqlanmaydi</b> — konteyner o‘chirilsa, yozuv qatlami yo‘qoladi; ma’lumotlar uchun tashqi hajm (volume) kerak.</li>
+    </ul></div>
+  </div>
+  <div class="callout info"><span class="ct">Bilasizmi?</span><p>VM va konteyner o‘rtasidagi chegara yo‘qolib bormoqda. <b>MicroVM</b> lar (masalan, AWS ishlab chiqqan Firecracker) yuz millisekundlar ichida yuklanadigan juda yengil VM lar bo‘lib, serverless funksiyalarni bir-biridan kuchli ajratish uchun ishlatiladi. <b>gVisor</b> va <b>Kata Containers</b> esa konteynerni «Docker kabi» ishlatib, ostida qo‘shimcha himoya qatlami (foydalanuvchi rejimidagi yadro yoki yengil VM) qo‘yadi.</p></div>
+
+  <div class="w-tf" data-title="Tez tekshiruv: 13.3-mavzu"><script type="application/json">
+  [{"s":"Har bir Docker konteynerining ichida alohida Linux yadrosi ishlaydi.","a":false,"e":"Konteynerlar xost yadrosidan umumiy foydalanadi — ular izolyatsiyalangan oddiy jarayonlar."},
+   {"s":"cgroups konteyner ishlatadigan xotira va CPU miqdorini cheklaydi.","a":true,"e":"Masalan, --memory 256m va --cpus 0.5 aynan cgroups orqali amalga oshadi."},
+   {"s":"Linux xostda Windows VM ishga tushirish mumkin, lekin Linux yadrosida Windows konteynerini to‘g‘ridan-to‘g‘ri ishga tushirib bo‘lmaydi.","a":true,"e":"VM o‘z yadrosini olib keladi; konteyner xost yadrosiga bog‘liq."},
+   {"s":"Bitta obrazdan faqat bitta konteyner yaratish mumkin.","a":false,"e":"Obraz — shablon: undan istalgancha bir xil konteyner yaratiladi, ularning har biri o‘z yozuv qatlamini oladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Noto‘g‘ri tasavvur</th><th>Aslida</th></tr></thead><tbody>
+    <tr><td>«Konteyner — bu yengil virtual mashina»</td><td>Konteyner — izolyatsiyalangan <b>jarayon</b>; unda virtual apparat ham, alohida yadro ham yo‘q.</td></tr>
+    <tr><td>«VirtualBox ishlamayapti — demak kompyuter eski»</td><td>Ko‘pincha BIOS/UEFI da <b>Intel VT-x / AMD-V (SVM)</b> o‘chirilgan bo‘ladi yoki Hyper-V bilan to‘qnashuv bor. Avval sozlamalarni tekshiring.</td></tr>
+    <tr><td>«VM ga qancha vCPU bersam, shuncha tez ishlaydi»</td><td>vCPU lar fizik yadrolarni bo‘lishadi. Ortiqcha vCPU rejalashtirishni qiyinlashtiradi va boshqa VM larni sekinlashtiradi.</td></tr>
+    <tr><td>«Snapshot — bu zaxira nusxa (backup)»</td><td>Snapshot asl disk bilan bog‘liq farq fayli. Disk buzilsa, snapshot ham ishlamaydi. Zaxira — alohida joyda saqlangan mustaqil nusxa.</td></tr>
+    <tr><td>«Konteyner ichida root bo‘lish xavfsiz, axir u izolyatsiyalangan»</td><td>Yadro umumiy; noto‘g‘ri sozlangan konteynerdagi root xostga chiqish (container escape) uchun imkoniyat. Imtiyozsiz foydalanuvchi ishlating.</td></tr>
+    <tr><td>«Konteynerga ma’lumot yozdim, qayta yaratganimda yo‘qoldi — Docker buzuq»</td><td>Yozuv qatlami konteyner bilan birga o‘chadi. Doimiy ma’lumot uchun <b>volume</b> ishlating.</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="minut"><h4>// 1 DAQIQADA ESLAB QOLING</h4><ol>
+    <li>Virtualizatsiya — jismoniy resursni mantiqiy, izolyatsiyalangan nusxalarga bo‘lish. Gipervizor (VMM) — VM larni boshqaruvchi qatlam.</li>
+    <li>Popek–Goldberg: ekvivalentlik, resurs nazorati, samaradorlik → trap-and-emulate.</li>
+    <li>x86 uchun: binar tarjima, paravirtualizatsiya (hypercall), apparat yordami (VT-x, AMD-V: root/non-root, VM exit).</li>
+    <li>1-tur — apparat ustida (ESXi, Hyper-V, KVM, Xen); 2-tur — xost OT ichida (VirtualBox, Workstation).</li>
+    <li>Xotira: GVA → GPA → HPA; soya jadvallar yoki EPT/NPT. I/O: emulyatsiya, virtio, passthrough.</li>
+    <li>Konteyner = namespaces (ko‘rish) + cgroups (cheklash) + qatlamli obraz; yadro umumiy.</li>
+  </ol></div>
+  <div class="hayot">
+    <div><span class="e">:ik-bulut:</span><b>Bulut serveri</b>Mahalliy provayderdan «2 vCPU, 4 GB» server ijaraga olsangiz, aslida KVM yoki VMware ustidagi VM olasiz.</div>
+    <div><span class="e">:ik-savat:</span><b>Internet-do‘kon aksiyasi</b>Yuklama oshganda Kubernetes savatcha xizmatining konteynerlarini soniyalarda 5 tadan 50 taga ko‘paytiradi.</div>
+    <div><span class="e">:ik-talaba:</span><b>Talaba noutbuki</b>VirtualBox’dagi Ubuntu: laboratoriya ishidan oldin snapshot oling — xato qilsangiz, bir bosishda qaytasiz.</div>
+  </div>
+  <div class="w-match" data-title="Texnologiya va uning roli"><script type="application/json">
+  [["VT-x / AMD-V","Protsessorga virtualizatsiya uchun apparat yordami"],["EPT / NPT","Ikkinchi bosqich manzil tarjimasi apparatda"],["virtio","Paravirtual qurilma drayverlari"],["namespaces","Konteyner nimani ko‘rishini cheklaydi"],["cgroups","Konteyner qancha resurs ishlatishini cheklaydi"],["Kubernetes","Konteynerlarni orkestratsiya qiladi"]]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Yakuniy test" data-sub="Nazorat">
+  <h2>Yakuniy test</h2>
+  <div class="w-quiz" data-title="13-ma’ruza bo‘yicha yakuniy test"><script type="application/json">
+  [{"q":"Gipervizorning boshqa nomi qaysi?","o":["Virtual mashina monitori (VMM)","Konteyner dvigateli","Fayl tizimi drayveri","Yuklovchi (bootloader)"],"a":0,"e":"Hypervisor = Virtual Machine Monitor."},
+   {"q":"Quyidagilardan qaysi biri 1-tur (bare-metal) gipervizor?","o":["VMware ESXi","Oracle VirtualBox","VMware Workstation","Parallels Desktop"],"a":0,"e":"ESXi apparat ustiga to‘g‘ridan-to‘g‘ri o‘rnatiladi."},
+   {"q":"Popek–Goldberg talablariga kirmaydigan xususiyat qaysi?","o":["Grafik interfeys","Ekvivalentlik","Resurs nazorati","Samaradorlik"],"a":0,"e":"Uchta talab: ekvivalentlik, resurs nazorati, samaradorlik."},
+   {"q":"Nega klassik x86 ni sof trap-and-emulate usulida virtuallashtirib bo‘lmagan?","o":["Ba’zi sezgir ko‘rsatmalar imtiyozsiz bo‘lib, trap bermagan","x86 da imtiyoz halqalari yo‘q","x86 64-bitli emas edi","x86 virtual xotirani qo‘llamaydi"],"a":0,"e":"Masalan, POPF past imtiyozda IF bayrog‘ini indamay e’tiborsiz qoldiradi."},
+   {"q":"Paravirtualizatsiyaning asosiy g‘oyasi nima?","o":["Mehmon OT o‘zgartiriladi va gipervizorni hypercall orqali chaqiradi","Protsessorga yangi rejim qo‘shiladi","Barcha ko‘rsatmalar dasturiy emulyatsiya qilinadi","Konteynerlar ishlatiladi"],"a":0,"e":"Mehmon «VM da ekanini» biladi va hamkorlik qiladi."},
+   {"q":"VT-x da mehmon OT qaysi rejimda ishlaydi?","o":["VMX non-root","VMX root","Real rejim","SMM"],"a":0,"e":"Gipervizor — root, mehmon — non-root; ayrim hodisalarda VM exit."},
+   {"q":"EPT/NPT nima uchun kerak?","o":["Mehmon fizik manzilini xost fizik manziliga apparat darajasida tarjima qilish uchun","Disk shifrlash uchun","Konteyner tarmog‘i uchun","Gipervizorni yuklash uchun"],"a":0,"e":"Ikkinchi bosqich tarjimasi — soya jadvallarga ehtiyoj qolmaydi."},
+   {"q":"Konteynerdagi jarayon o‘zini PID 1 deb ko‘rishini qaysi mexanizm ta’minlaydi?","o":["PID namespace","cgroups","overlayfs","SELinux"],"a":0,"e":"PID namespace jarayon raqamlarini alohida raqamlaydi."},
+   {"q":"Konteynerning VM ga nisbatan asosiy kamchiligi qaysi?","o":["Barcha konteynerlar bitta xost yadrosini bo‘lishgani uchun izolyatsiya zaifroq","Sekin ishga tushadi","Juda ko‘p disk joy egallaydi","Linux’da ishlamaydi"],"a":0,"e":"Yadro zaifligi hamma konteynerga ta’sir qilishi mumkin."},
+   {"q":"Bitta obraz va undan yaratilgan konteyner o‘rtasidagi munosabat qanday?","o":["Obraz — o‘zgarmas shablon; konteyner — uning ustiga yozuv qatlami qo‘shilgan ishlayotgan nusxasi","Ular bir xil narsa","Konteynerdan faqat bitta obraz yaratish mumkin","Obraz — ishlayotgan jarayon, konteyner — fayl"],"a":0,"e":"Bitta obrazdan ko‘p konteyner; har biri o‘z yozuv qatlami bilan."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Virtualizatsiya nima va u qanday muammolarni hal qiladi?</summary><p>Jismoniy resurslarni mantiqiy, izolyatsiyalangan nusxalarga bo‘lish texnologiyasi. Serverlarni konsolidatsiya qilish, izolyatsiya, snapshot, ko‘chirish (live migration), sinov muhitlari va bulut xizmatlarini ta’minlaydi.</p></details>
+    <details class="qa"><summary>Popek–Goldberg talablarini sanang va trap-and-emulate bilan bog‘lang.</summary><p>Ekvivalentlik, resurs nazorati, samaradorlik. Oddiy ko‘rsatmalar to‘g‘ridan-to‘g‘ri bajariladi (samaradorlik), imtiyozli ko‘rsatmalar trap bilan VMM ga o‘tadi va virtual holatda taqlid qilinadi (nazorat va ekvivalentlik).</p></details>
+    <details class="qa"><summary>Nega x86 uchun binar tarjima va apparat yordami kerak bo‘ldi?</summary><p>Klassik x86 da imtiyozsiz, lekin sezgir ko‘rsatmalar (POPF va boshqalar) bor edi: ular trap bermay, noto‘g‘ri natija berardi. Binar tarjima ularni oldindan almashtiradi; VT-x/AMD-V esa mehmonga alohida non-root rejim beradi.</p></details>
+    <details class="qa"><summary>1-tur va 2-tur gipervizorlar farqini misollar bilan tushuntiring.</summary><p>1-tur apparat ustida ishlaydi (ESXi, Hyper-V, KVM, Xen) — serverlar va bulut uchun. 2-tur xost OT ichida ilova (VirtualBox, VMware Workstation, Parallels) — shaxsiy kompyuter va o‘qitish uchun.</p></details>
+    <details class="qa"><summary>VM exit nima va nega uni kamaytirishga harakat qilinadi?</summary><p>Mehmon non-root rejimda ishlayotganda ma’lum hodisa (I/O, HLT va h.k.) sababli boshqaruvning gipervizorga o‘tishi. Har bir chiqish-qaytish yuzlab–minglab takt oladi, shuning uchun EPT, virtio kabi texnologiyalar bilan ularning soni kamaytiriladi.</p></details>
+    <details class="qa"><summary>VM dagi xotira murojaati qanday tarjima qilinadi?</summary><p>GVA → GPA (mehmon sahifa jadvali) → HPA (gipervizor jadvali). Ikkinchi bosqich soya jadvallar bilan dasturiy yoki EPT/NPT bilan apparat darajasida bajariladi.</p></details>
+    <details class="qa"><summary>Kiritish-chiqarishni virtuallashtirishning uch usulini ayting.</summary><p>To‘liq emulyatsiya (sekin, mehmon o‘zgartirilmaydi), paravirtual drayverlar — virtio (tez), qurilmani to‘g‘ridan-to‘g‘ri uzatish — passthrough/SR-IOV (eng tez, IOMMU bilan).</p></details>
+    <details class="qa"><summary>Konteyner qaysi yadro mexanizmlari asosida quriladi?</summary><p>Namespaces (PID, net, mnt, uts, ipc, user, cgroup, time) — ko‘rinishni ajratadi; cgroups — resurslarni cheklaydi; qatlamli fayl tizimi (overlayfs) — obraz va yozuv qatlami.</p></details>
+    <details class="qa"><summary>VM va konteynerni 5 ta mezon bo‘yicha taqqoslang.</summary><p>Yadro (alohida / umumiy), ishga tushish (soniyalar / soniyadan kam), hajm (GB / MB), zichlik (o‘nlab / yuzlab), izolyatsiya (kuchli / yengilroq), turli OT (mumkin / mumkin emas).</p></details>
+    <details class="qa"><summary>Qachon VM, qachon konteyner tanlaysiz?</summary><p>Turli OT kerak bo‘lsa, kuchli izolyatsiya talab qilinsa (turli mijozlar, ishonchsiz kod), eski tizimni saqlash kerak bo‘lsa — VM. Bir xil OT dagi ko‘plab xizmatlar, tez joylashtirish, masshtablash, CI/CD uchun — konteyner. Amalda ko‘pincha konteynerlar VM lar ichida ishlaydi.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Virtualizatsiya asoslari»</b> (6 soat). Variantingiz bo‘yicha qisqa tadqiqot (3–5 bet) tayyorlang: arxitektura sxemasi, ishlash prinsipi, taqqoslash jadvali va amaliy qism (ekran rasmlari yoki buyruqlar natijasi).</p>
+  <ol class="num-list">
+    <li>Kompyuteringizda virtualizatsiya yoqilganini tekshiring (Windows: Task Manager → Performance → CPU → «Virtualization»; Linux: <code>grep -E -c "vmx|svm" /proc/cpuinfo</code>) va natijani hisobotga qo‘shing.</li>
+    <li>VirtualBox’da mavjud VM uchun snapshot oling, VM da biror o‘zgarish qiling va snapshotga qayting. Har bir qadamni rasmga oling.</li>
+    <li>Variant mavzusini ochib bering va oxirida «VM yoki konteyner?» degan savolga o‘z vaziyatingiz uchun asoslangan javob yozing.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["KVM va QEMU: Linux yadrosi qanday qilib 1-tur gipervizorga aylanadi; virt-manager bilan VM yaratish bosqichlari.",
+   "Microsoft Hyper-V va WSL2: Windows’dagi root partition, WSL2 ning yengil VM arxitekturasi.",
+   "VMware ESXi va vSphere: klaster, vMotion (live migration) va yuqori mavjudlik (HA) tamoyillari.",
+   "Oracle VirtualBox: tarmoq rejimlari (NAT, Bridged, Host-only, Internal) — har biri qachon kerak; amaliy sinov.",
+   "Xen va paravirtualizatsiya: dom0/domU tushunchalari, hypercall mexanizmi.",
+   "Intel VT-x va AMD-V: VMCS/VMCB, VM exit sabablari, EPT/NPT — sxemalar bilan.",
+   "Live migration: pre-copy algoritmi bosqichlari, «iflos sahifalar» muammosi va to‘xtash vaqti.",
+   "Linux namespaces: unshare buyrug‘i bilan PID va UTS nomlar fazosini qo‘lda yaratish (buyruqlar va natijalar).",
+   "cgroups v2: xotira va CPU cheklovlari, OOM killer; docker run --memory/--cpus misolida.",
+   "Docker obraz qatlamlari va overlayfs: docker history natijasini tahlil qilish, obraz hajmini kamaytirish usullari.",
+   "Kubernetes asoslari: pod, deployment, avtomatik masshtablash — internet-do‘kon misolida.",
+   "MicroVM va sandbox konteynerlar: Firecracker, gVisor, Kata Containers — VM va konteyner o‘rtasidagi ko‘prik."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Mavzu to‘liq va faktik jihatdan to‘g‘ri ochilgan, arxitektura sxemasi bor</td><td>2</td></tr>
+    <tr><td>Amaliy qism: virtualizatsiya tekshiruvi, snapshot tajribasi yoki buyruqlar natijasi (ekran rasmlari)</td><td>1</td></tr>
+    <tr><td>Taqqoslash jadvali (kamida 5 mezon) va asoslangan «VM yoki konteyner?» xulosasi</td><td>1</td></tr>
+    <tr><td>Manbalar ko‘rsatilgan, matn mustaqil yozilgan, atamalar to‘g‘ri ishlatilgan</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Virtualizatsiya</b>Bitta jismoniy resurs — ko‘p izolyatsiyalangan mantiqiy nusxa. 1960-yillardan buyon, bugun — bulutning asosi.</div>
+    <div><b>Popek–Goldberg</b>Ekvivalentlik, resurs nazorati, samaradorlik; amalda — trap-and-emulate.</div>
+    <div><b>x86 yechimlari</b>Binar tarjima, paravirtualizatsiya (hypercall), apparat yordami (VT-x/AMD-V, VM exit).</div>
+    <div><b>Gipervizor turlari</b>1-tur — apparat ustida (ESXi, Hyper-V, KVM, Xen); 2-tur — xost OT ichida (VirtualBox).</div>
+    <div><b>VM ichida</b>vCPU — xost oqimi; xotira GVA → GPA → HPA (EPT/NPT); I/O — emulyatsiya, virtio, passthrough.</div>
+    <div><b>Konteyner</b>Namespaces + cgroups + qatlamli obraz; yadro umumiy, ishga tushish soniyadan kam.</div>
+    <div><b>Tanlov</b>Kuchli izolyatsiya va turli OT — VM; tezlik, zichlik va mikroservislar — konteyner. Ko‘pincha — ikkalasi birga.</div>
+    <div><b>Keyingi qadam</b>14-ma’ruzada zamonaviy OT lar bu texnologiyalarni qanday o‘z ichiga olganini, 19-laboratoriya ishida esa Docker’ni amalda ko‘rasiz.</div>
+  </div>
+</section>

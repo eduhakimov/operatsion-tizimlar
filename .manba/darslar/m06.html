@@ -1,0 +1,665 @@
+<!--meta
+{
+  "lead": "Chorrahada to‘rtta mashina bir-birining yo‘lini to‘sib qoldi: hech biri oldinga yura olmaydi, orqaga ham qaytmaydi. Kompyuterda bu holat <b>deadlock</b> (o‘zaro bloklanish) deyiladi: jarayonlar bir-biri ushlab turgan resursni abadiy kutadi. Bu darsda deadlock nima uchun paydo bo‘lishini, uni qanday aniqlash, oldini olish va bartaraf etishni «faylasuflar tushligi» simulyatori va Bankir algoritmi orqali o‘rganasiz.",
+  "goals": [
+    "deadlock tushunchasini ta’riflab, uni ochlik (starvation) va livelock’dan farqlay olasiz",
+    "deadlock yuzaga kelishining to‘rtta zaruriy shartini (Koffman shartlari) sanab, misolda ko‘rsata olasiz",
+    "resurslar taqsimoti grafini (RAG) chizib, undagi siklni topa olasiz",
+    "deadlockning oldini olish (prevention) va chetlab o‘tish (avoidance) usullarini farqlay olasiz",
+    "Bankir algoritmi bilan xavfsiz holat va xavfsiz ketma-ketlikni hisoblay olasiz",
+    "deadlockni aniqlash va undan chiqish (jarayonni to‘xtatish, resursni tortib olish) usullarini qo‘llay olasiz",
+    "Bankir algoritmi va sikl qidirishni Python’da dasturlay olasiz"
+  ],
+  "z": "Chorrahadagi tiqilinch",
+  "pyto": "Deadlock uchun to‘rtta shart <b>bir vaqtda</b> bajarilishi kerak. Demak, ulardan bittasini buzsangiz — deadlock bo‘lmaydi! Darsdagi barcha usullar aslida shu oddiy g‘oyaga asoslanadi."
+}
+-->
+<div class="hook"><b class="q">Nega ikki do‘st bir-biriga pul o‘tkazganda ilova «qotib» qolishi mumkin?</b><p>Aziz Boburga, Bobur esa o‘sha soniyada Azizga pul o‘tkazmoqda. Bank tizimi birinchi tranzaksiya uchun avval Azizning hisobini «qulflaydi», keyin Boburnikini. Ikkinchisi esa — avval Boburnikini, keyin Azizninkini. Natijada har biri bitta hisobni qulflab, ikkinchisini <b>abadiy kutadi</b>. Hech kim xato qilmagan, lekin tizim to‘xtab qoldi. Bunday holat ma’lumotlar bazalarida haqiqatan yuz beradi va ular uni maxsus mexanizm bilan aniqlaydi. Bugun shu mexanizmlarni o‘rganamiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <p class="lead-p">Avval atamaning ma’nosini o‘zingiz eslab ko‘ring, keyin kartani bosib tekshiring.</p>
+  <div class="w-flip" data-title="10 ta asosiy atama"><script type="application/json">
+  [
+   {"t":"Deadlock (o‘zaro bloklanish)","d":"Jarayonlar to‘plamining har biri faqat shu to‘plamdagi boshqa jarayon bajara oladigan hodisani (resurs bo‘shashini) kutayotgan holati."},
+   {"t":"Resurs","d":"Jarayonga kerak bo‘ladigan narsa: printer, fayl, xotira bloki, mutex, ma’lumotlar bazasi qatori."},
+   {"t":"O‘zaro istisno (mutual exclusion)","d":"Resursdan bir vaqtda faqat bitta jarayon foydalana oladi."},
+   {"t":"Ushlab turib kutish (hold and wait)","d":"Jarayon bitta resursni ushlab turgan holda boshqasini kutadi."},
+   {"t":"Tortib olinmaslik (no preemption)","d":"Resursni jarayondan majburan olib bo‘lmaydi — faqat o‘zi bo‘shatadi."},
+   {"t":"Aylanma kutish (circular wait)","d":"P1 → P2 → … → Pn → P1: har biri keyingisi ushlagan resursni kutadi."},
+   {"t":"RAG","d":"Resource Allocation Graph — resurslar taqsimoti grafi: jarayonlar (doira), resurslar (to‘rtburchak), so‘rov va ajratish yoylari."},
+   {"t":"Xavfsiz holat (safe state)","d":"Barcha jarayonlarni qandaydir tartibda oxirigacha bajarish mumkin bo‘lgan holat. Xavfsiz holatda deadlock bo‘lmaydi."},
+   {"t":"Bankir algoritmi","d":"Deykstra taklif qilgan chetlab o‘tish algoritmi: resurs faqat tizim xavfsiz holatda qolsa beriladi."},
+   {"t":"Ochlik (starvation)","d":"Jarayon cheksiz kutib qoladi, lekin boshqalar ishlayapti. Deadlockda esa guruhdagi hech kim ishlamaydi."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Deadlock va sabablari" data-sub="6.1-mavzu">
+  <h2>Deadlock tushunchasi va uning yuzaga kelish sabablari</h2>
+  <p class="lead-p">Kompyuter shahrida jarayonlar — mashinalar, resurslar — chorrahadagi yo‘l bo‘laklari. Har bir mashina bitta bo‘lakni egallab, keyingisini kutsa va kutish zanjiri yopilib qolsa — shahar to‘xtaydi.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 680 260" role="img" aria-label="Chorrahadagi deadlock">
+      <defs><marker id="m06ar1" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#FB7185"/></marker></defs>
+      <g font-family="Nunito Sans, sans-serif" font-size="13">
+        <rect x="180" y="0" width="140" height="260" fill="#7885A0" opacity=".18"/><rect x="0" y="60" width="500" height="140" fill="#7885A0" opacity=".18"/>
+        <rect x="180" y="60" width="140" height="140" fill="#7885A0" opacity=".12" stroke="#7885A0" stroke-dasharray="6 5"/>
+        <text x="250" y="135" text-anchor="middle" fill="#7885A0">chorraha</text>
+        <rect x="190" y="70" width="58" height="36" rx="8" fill="#FB923C"/><text x="219" y="93" text-anchor="middle" fill="#0F172A" font-weight="700">A</text>
+        <rect x="262" y="70" width="36" height="58" rx="8" fill="#4ADE80"/><text x="280" y="104" text-anchor="middle" fill="#0F172A" font-weight="700">B</text>
+        <rect x="252" y="154" width="58" height="36" rx="8" fill="#60A5FA"/><text x="281" y="177" text-anchor="middle" fill="#0F172A" font-weight="700">C</text>
+        <rect x="200" y="122" width="36" height="58" rx="8" fill="#F472B6"/><text x="218" y="156" text-anchor="middle" fill="#0F172A" font-weight="700">D</text>
+        <path d="M250 88 L258 88" stroke="#FB7185" stroke-width="3" marker-end="url(#m06ar1)"/>
+        <path d="M280 130 L280 148" stroke="#FB7185" stroke-width="3" marker-end="url(#m06ar1)"/>
+        <path d="M250 172 L240 172" stroke="#FB7185" stroke-width="3" marker-end="url(#m06ar1)"/>
+        <path d="M218 120 L218 110" stroke="#FB7185" stroke-width="3" marker-end="url(#m06ar1)"/>
+        <text x="520" y="80" fill="currentColor">A → B ni kutadi</text>
+        <text x="520" y="105" fill="currentColor">B → C ni kutadi</text>
+        <text x="520" y="130" fill="currentColor">C → D ni kutadi</text>
+        <text x="520" y="155" fill="currentColor">D → A ni kutadi</text>
+        <text x="520" y="190" fill="#FB7185" font-weight="700">Sikl yopildi = deadlock</text>
+      </g>
+    </svg>
+    <figcaption><b>6.1-rasm.</b> «Gridlock» — chorrahadagi deadlock: har bir mashina keyingisi egallagan joyni kutadi</figcaption>
+  </figure>
+
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Deadlock</strong> (o‘zaro bloklanish, «tupik») — jarayonlar to‘plamining shunday holatiki, unda har bir jarayon faqat shu to‘plamdagi <b>boshqa</b> jarayon yuzaga keltira oladigan hodisani (odatda resursning bo‘shashini) kutadi. Tashqi aralashuvsiz bu holatdan chiqib bo‘lmaydi.</p></div>
+
+  <h3>Resurslardan foydalanish tartibi</h3>
+  <p>Jarayon har qanday resursdan uch bosqichda foydalanadi: <b>so‘rov</b> (request) → <b>foydalanish</b> (use) → <b>bo‘shatish</b> (release). Resurs band bo‘lsa, jarayon so‘rov bosqichida kutib qoladi. Resurslar ikki xil: <b>qayta ishlatiladigan</b> (printer, mutex, fayl — ishlatilgach qaytadi) va <b>iste’mol qilinadigan</b> (xabarlar, signallar — ishlatilgach yo‘qoladi). Deadlock ikkalasida ham bo‘lishi mumkin.</p>
+
+  <h3>To‘rtta zaruriy shart (Koffman shartlari)</h3>
+  <p>1971-yilda E. Koffman va hammualliflari deadlock faqat quyidagi to‘rt shart <b>bir vaqtda</b> bajarilganda yuz berishini ko‘rsatgan:</p>
+  <div class="grid c2">
+    <div class="feature"><div class="ic">1</div><h4>O‘zaro istisno</h4><p>Resurs bo‘linmaydi: bir vaqtda faqat bitta jarayon. Chorrahadagi bitta joyga bitta mashina sig‘adi.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Ushlab turib kutish</h4><p>Jarayon qo‘lidagini qo‘ymasdan yangisini kutadi. Mashina egallagan joyidan chiqmasdan oldinga intiladi.</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Tortib olinmaslik</h4><p>Resursni majburan olib bo‘lmaydi. Mashinani evakuator bilan olib ketib bo‘lmaydi.</p></div>
+    <div class="feature"><div class="ic">4</div><h4>Aylanma kutish</h4><p>Kutish zanjiri yopiq halqa hosil qiladi: A → B → C → D → A.</p></div>
+  </div>
+
+  <h3>Kodda deadlock qanday paydo bo‘ladi</h3>
+  <p>Eng ko‘p uchraydigan holat — ikki oqim (thread) ikki qulfni <b>teskari tartibda</b> olishi. Quyidagi Python kodi ko‘pincha muammosiz ishlaydi, lekin oqimlar «yomon» paytda almashsa — abadiy qotadi:</p>
+  <pre class="code"><span class="code-cap">Python (threading) — xavfli kod</span><span class="tk">import</span> threading
+aziz_hisobi = threading.Lock()
+bobur_hisobi = threading.Lock()
+
+<span class="tk">def</span> <span class="tb">aziz_dan_bobur_ga</span>():
+    <span class="tk">with</span> aziz_hisobi:              <span class="tc"># 1-qulf</span>
+        <span class="tk">with</span> bobur_hisobi:         <span class="tc"># 2-qulf  ← Bobur oqimi shu qulfni ushlab turgan bo‘lsa…</span>
+            <span class="tb">print</span>(<span class="ts">"o‘tkazma 1 bajarildi"</span>)
+
+<span class="tk">def</span> <span class="tb">bobur_dan_aziz_ga</span>():
+    <span class="tk">with</span> bobur_hisobi:             <span class="tc"># teskari tartib!</span>
+        <span class="tk">with</span> aziz_hisobi:          <span class="tc"># ← …u esa Aziz qulfini kutadi: DEADLOCK</span>
+            <span class="tb">print</span>(<span class="ts">"o‘tkazma 2 bajarildi"</span>)
+
+threading.Thread(target=aziz_dan_bobur_ga).start()
+threading.Thread(target=bobur_dan_aziz_ga).start()</pre>
+  <p>Bu kod to‘rtala shartni bajaradi: qulf bo‘linmaydi (1), har oqim bitta qulfni ushlab, ikkinchisini kutadi (2), qulfni tortib olib bo‘lmaydi (3), kutish halqasi yopiq (4). Eng oddiy davo — <b>qulflarni hamma joyda bir xil tartibda olish</b> (masalan, hisob raqami kichigidan boshlab). Bu 4-shartni buzadi.</p>
+
+  <h3>Resurslar taqsimoti grafi (RAG)</h3>
+  <p>Deadlockni ko‘rish uchun graf chiziladi: <b>jarayonlar</b> — doiralar, <b>resurslar</b> — to‘rtburchaklar (ichidagi nuqtalar — nusxalar soni). <b>So‘rov yoyi</b> P → R («P resurs R ni kutyapti»), <b>ajratish yoyi</b> R → P («R ning bir nusxasi P da»).</p>
+  <figure class="fig">
+    <svg viewBox="0 0 680 220" role="img" aria-label="Resurslar taqsimoti grafi">
+      <defs><marker id="m06ar2" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#60A5FA"/></marker><marker id="m06ar3" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#FB7185"/></marker></defs>
+      <g font-family="Ubuntu Mono, monospace" font-size="14">
+        <text x="170" y="18" text-anchor="middle" fill="currentColor" font-weight="700">a) Deadlock bor</text>
+        <rect x="40" y="40" width="60" height="44" rx="6" fill="none" stroke="#FB923C" stroke-width="2"/><circle cx="70" cy="62" r="5" fill="#FB923C"/><text x="70" y="104" text-anchor="middle" fill="currentColor">R1</text>
+        <rect x="240" y="40" width="60" height="44" rx="6" fill="none" stroke="#FB923C" stroke-width="2"/><circle cx="270" cy="62" r="5" fill="#FB923C"/><text x="270" y="104" text-anchor="middle" fill="currentColor">R2</text>
+        <circle cx="70" cy="170" r="26" fill="none" stroke="#4ADE80" stroke-width="2"/><text x="70" y="175" text-anchor="middle" fill="currentColor">P1</text>
+        <circle cx="270" cy="170" r="26" fill="none" stroke="#4ADE80" stroke-width="2"/><text x="270" y="175" text-anchor="middle" fill="currentColor">P2</text>
+        <path d="M70 84 L70 142" stroke="#60A5FA" stroke-width="2" marker-end="url(#m06ar2)"/>
+        <path d="M90 152 L246 78" stroke="#FB7185" stroke-width="2" marker-end="url(#m06ar3)"/>
+        <path d="M270 84 L270 142" stroke="#60A5FA" stroke-width="2" marker-end="url(#m06ar2)"/>
+        <path d="M250 152 L94 78" stroke="#FB7185" stroke-width="2" marker-end="url(#m06ar3)"/>
+        <text x="510" y="18" text-anchor="middle" fill="currentColor" font-weight="700">b) Sikl bor, lekin deadlock yo‘q</text>
+        <rect x="380" y="40" width="70" height="44" rx="6" fill="none" stroke="#FB923C" stroke-width="2"/><circle cx="403" cy="62" r="5" fill="#FB923C"/><circle cx="427" cy="62" r="5" fill="#FB923C"/><text x="415" y="104" text-anchor="middle" fill="currentColor">R1 (2 ta)</text>
+        <rect x="570" y="40" width="70" height="44" rx="6" fill="none" stroke="#FB923C" stroke-width="2"/><circle cx="593" cy="62" r="5" fill="#FB923C"/><circle cx="617" cy="62" r="5" fill="#FB923C"/><text x="605" y="104" text-anchor="middle" fill="currentColor">R2 (2 ta)</text>
+        <circle cx="415" cy="170" r="24" fill="none" stroke="#4ADE80" stroke-width="2"/><text x="415" y="175" text-anchor="middle" fill="currentColor">P1</text>
+        <circle cx="605" cy="170" r="24" fill="none" stroke="#4ADE80" stroke-width="2"/><text x="605" y="175" text-anchor="middle" fill="currentColor">P2</text>
+        <circle cx="510" cy="200" r="16" fill="none" stroke="#4ADE80" stroke-width="2"/><text x="510" y="205" text-anchor="middle" fill="currentColor" font-size="12">P3</text>
+        <path d="M410 84 L410 144" stroke="#60A5FA" stroke-width="2" marker-end="url(#m06ar2)"/>
+        <path d="M434 152 L582 78" stroke="#FB7185" stroke-width="2" marker-end="url(#m06ar3)"/>
+        <path d="M600 84 L600 144" stroke="#60A5FA" stroke-width="2" marker-end="url(#m06ar2)"/>
+        <path d="M586 152 L440 78" stroke="#FB7185" stroke-width="2" marker-end="url(#m06ar3)"/>
+        <path d="M430 84 L500 186" stroke="#60A5FA" stroke-width="2" marker-end="url(#m06ar2)"/>
+      </g>
+    </svg>
+    <figcaption><b>6.2-rasm.</b> a) Har resursda bitta nusxa va sikl bor — deadlock. b) R1 ning ikkinchi nusxasi P3 da; P3 tugab, uni bo‘shatgach P1 davom etadi — sikl bor, lekin deadlock yo‘q</figcaption>
+  </figure>
+  <div class="callout tip"><span class="ct">Qoida</span><p>Grafda sikl bo‘lmasa — deadlock <b>yo‘q</b>. Sikl bo‘lsa: har bir resurs bitta nusxali bo‘lsa — deadlock <b>bor</b>; resurslar ko‘p nusxali bo‘lsa — deadlock <b>bo‘lishi mumkin</b> (tekshirish kerak).</p></div>
+
+  <h3>Laboratoriya: faylasuflar tushligi</h3>
+  <p>Deykstra taklif qilgan klassik masala: davra stol atrofida 5 nafar talaba (masalada — faylasuf) o‘tiribdi, ular orasida 5 ta vilka. Ovqatlanish uchun <b>ikkala</b> yonidagi vilka kerak. Har kim avval chap, keyin o‘ng vilkani olsa, hamma bir vaqtda chap vilkani olib, o‘ngini abadiy kutishi mumkin. Strategiyani tanlab, <b>Ijro</b> yoki <b>Deadlockni majburlash</b> ni bosing va grafdagi kutish yoylarini kuzating.</p>
+  <div class="card" id="m06-phil">
+    <style>
+      #m06-phil .p-wrap{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:14px;align-items:start}
+      @media (max-width:700px){#m06-phil .p-wrap{grid-template-columns:1fr}}
+      #m06-phil svg{width:100%;height:auto;max-width:360px}
+      #m06-phil select{font:13.5px var(--f-mono);padding:5px 7px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text)}
+      #m06-phil .p-ban{margin-top:8px;padding:10px 12px;border-radius:12px;font-weight:700;display:none}
+      #m06-phil .p-ban.on{display:block;background:rgba(251,113,133,.16);border:1px solid #FB7185;color:var(--bad)}
+      #m06-phil .p-ban.ok{display:block;background:rgba(52,211,153,.12);border:1px solid #34D399;color:var(--ok)}
+      #m06-phil .p-tab{font:12.5px var(--f-mono);width:100%}
+      #m06-phil .p-tab td{padding:3px 6px}
+      #m06-phil .p-st{display:flex;gap:14px;flex-wrap:wrap;font:13px var(--f-mono);margin-top:8px}
+      #m06-phil .p-st b{color:var(--accent)}
+    </style>
+    <h4 style="margin-top:0">:ik-odamlar: Faylasuflar tushligi — deadlock simulyatori</h4>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
+      <label>Strategiya: <select class="p-str">
+        <option value="naive">1) Sodda: avval chap, keyin o‘ng</option>
+        <option value="order">2) Tartiblangan: avval kichik raqamli vilka</option>
+        <option value="waiter">3) Ofitsiant: stolda bir vaqtda ko‘pi bilan 4 kishi</option>
+      </select></label>
+    </div>
+    <div class="row" style="gap:6px;flex-wrap:wrap">
+      <button class="btn sm primary p-play" type="button">:ik-ijro: Ijro</button>
+      <button class="btn sm p-step" type="button">Qadam +1</button>
+      <button class="btn sm p-force" type="button">:ik-ogoh: Deadlockni majburlash</button>
+      <button class="btn sm p-reset" type="button">Qaytadan</button>
+    </div>
+    <div class="p-wrap" style="margin-top:10px">
+      <svg class="p-svg" viewBox="0 0 360 360" role="img" aria-label="Davra stol"></svg>
+      <div>
+        <table class="p-tab"><thead><tr><th>Talaba</th><th>Holat</th><th>Qo‘lida</th><th>Ovqatlandi</th></tr></thead><tbody class="p-tb"></tbody></table>
+        <div class="p-st"><span>Qadam: <b class="p-t">0</b></span><span>Jami ovqatlanish: <b class="p-m">0</b></span><span>Deadlocklar: <b class="p-d">0</b></span></div>
+        <div class="p-ban"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var W=document.getElementById('m06-phil'); if(!W) return;
+    var $=function(s){return W.querySelector(s);};
+    var NM=['Aziz','Bobur','Dilnoza','Malika','Sardor'], N=5, NSV='http://www.w3.org/2000/svg';
+    var P, F, t, meals, dl, timer, stuck, seen={};
+    var CX=180, CY=180, R=125;
+    function reset(){ stop(); P=[]; for(var i=0;i<N;i++) P.push({st:'think',tm:1+Math.floor(Math.random()*4),has:[],ate:0,want:-1,seat:false}); F=[-1,-1,-1,-1,-1]; t=0; meals=0; stuck=false; draw(); $('.p-ban').className='p-ban'; }
+    function L(i){return i;} function Rt(i){return (i+1)%N;}
+    function order(i){ var a=L(i), b=Rt(i); if($('.p-str').value==='order') return a<b?[a,b]:[b,a]; return [a,b]; }
+    function seated(){ return P.filter(function(p){return p.seat;}).length; }
+    function act(i){
+      var p=P[i], s=$('.p-str').value;
+      if(p.st==='think'){ if(--p.tm<=0){ p.st='hungry'; } return; }
+      if(p.st==='eat'){ if(--p.tm<=0){ p.has.forEach(function(f){F[f]=-1;}); p.has=[]; p.st='think'; p.tm=2+Math.floor(Math.random()*4); p.seat=false; p.want=-1; } return; }
+      if(p.st==='hungry'){
+        if(s==='waiter'&&!p.seat){ if(seated()>=N-1){ p.want=-2; return; } p.seat=true; }
+        var o=order(i), need=o[p.has.length]; p.want=need;
+        if(F[need]===-1){ F[need]=i; p.has.push(need); p.want=-1; if(p.has.length===2){ p.st='eat'; p.tm=2+Math.floor(Math.random()*2); p.ate++; meals++; } }
+      }
+    }
+    function cycle(){
+      var nx={}; P.forEach(function(p,i){ if(p.want>=0&&F[p.want]>=0&&F[p.want]!==i) nx[i]=F[p.want]; });
+      for(var s=0;s<N;s++){ var v=s, path=[]; while(nx[v]!==undefined&&path.indexOf(v)<0){ path.push(v); v=nx[v]; } if(path.indexOf(v)>=0) return path.slice(path.indexOf(v)); }
+      return null;
+    }
+    function step(){
+      if(stuck) return; t++;
+      var ord=[0,1,2,3,4].sort(function(){return Math.random()-.5;}); ord.forEach(act);
+      check(); draw();
+    }
+    function check(){
+      var c=cycle(), b=$('.p-ban');
+      if(c&&c.length===N){ stuck=true; stop(); dl++; $('.p-d').textContent=dl; b.className='p-ban on';
+        b.innerHTML=':ik-xato: DEADLOCK! Kutish sikli: '+c.map(function(i){return NM[i];}).concat([NM[c[0]]]).join(' → ')+'. Har kim chap vilkani ushlab, o‘ngini kutmoqda. 4 ta shartning hammasi bajarildi.';
+        seen[$('.p-str').value+'d']=1; score(); }
+      else if(t>40&&meals>=8){ b.className='p-ban ok'; b.innerHTML=':ik-ok: '+t+' qadamda '+meals+' marta ovqatlanildi, deadlock yo‘q.'; seen[$('.p-str').value+'ok']=1; score(); }
+    }
+    function score(){ var n=Object.keys(seen).length; if(seen.naived&&(seen.orderok||seen.waiterok)&&window.KG&&KG.setScore) KG.setScore('m06-phil',1,1,'Faylasuflar tushligi'); }
+    function force(){
+      reset(); var s=$('.p-str').value;
+      P.forEach(function(p){ p.st='hungry'; });
+      for(var k=0;k<2;k++) for(var i=0;i<N;i++) act(i);
+      t=2; check(); draw();
+      if(!stuck){ $('.p-ban').className='p-ban ok'; $('.p-ban').innerHTML=':ik-ok: Hamma bir vaqtda och bo‘ldi, lekin sikl yopilmadi: '+(s==='order'?'Sardor avval 0-vilkani olishga urindi — u band, shuning uchun hech narsa ushlamay kutmoqda. Aylanma kutish sharti buzildi.':'ofitsiant 5-kishini stolga qo‘ymadi — kamida bitta talaba ikkala vilkani oladi. Ushlab turib kutish halqasi yopilmaydi.')+' «Ijro» bilan davom ettiring.'; seen[s+'ok']=1; score(); }
+    }
+    function el(n,a){ var e=document.createElementNS(NSV,n); for(var k in a) e.setAttribute(k,a[k]); return e; }
+    function draw(){
+      var svg=$('.p-svg'); while(svg.firstChild) svg.removeChild(svg.firstChild);
+      svg.appendChild(el('circle',{cx:CX,cy:CY,r:78,fill:'rgba(251,146,60,.12)',stroke:'#FB923C','stroke-width':2}));
+      var tx=el('text',{x:CX,y:CY+5,'text-anchor':'middle','font-size':13,fill:'#7885A0'}); tx.textContent='osh'; svg.appendChild(tx);
+      var pos=[], fpos=[];
+      for(var i=0;i<N;i++){ var a=-Math.PI/2+i*2*Math.PI/N; pos.push([CX+R*Math.cos(a),CY+R*Math.sin(a)]); var b=a+Math.PI/N; fpos.push([CX+64*Math.cos(b),CY+64*Math.sin(b)]); }
+      var c=cycle(), inC=function(i){return c&&c.indexOf(i)>=0;};
+      P.forEach(function(p,i){ if(p.want>=0&&F[p.want]>=0&&F[p.want]!==i){ var j=F[p.want]; svg.appendChild(el('line',{x1:pos[i][0],y1:pos[i][1],x2:pos[j][0],y2:pos[j][1],stroke:'#FB7185','stroke-width':inC(i)?4:2,'stroke-dasharray':'7 5',opacity:.85})); } });
+      for(var f=0;f<N;f++){ var fp=fpos[f]; if(F[f]>=0){ var h=pos[F[f]]; fp=[fp[0]*.45+h[0]*.55,fp[1]*.45+h[1]*.55]; }
+        svg.appendChild(el('rect',{x:fp[0]-4,y:fp[1]-14,width:8,height:28,rx:3,fill:F[f]>=0?'#FACC15':'#94A3B8',transform:'rotate('+(f*72+36)+' '+fp[0]+' '+fp[1]+')'}));
+        var ft=el('text',{x:fpos[f][0],y:fpos[f][1]+4,'text-anchor':'middle','font-size':10,fill:'#7885A0'}); ft.textContent=f; if(F[f]<0) svg.appendChild(ft); }
+      var CL={think:'#60A5FA',hungry:'#FB923C',eat:'#4ADE80'};
+      P.forEach(function(p,i){ svg.appendChild(el('circle',{cx:pos[i][0],cy:pos[i][1],r:27,fill:CL[p.st],stroke:inC(i)?'#FB7185':'#0F172A','stroke-width':inC(i)?4:2}));
+        var tt=el('text',{x:pos[i][0],y:pos[i][1]+5,'text-anchor':'middle','font-size':12,'font-weight':700,fill:'#0F172A'}); tt.textContent=NM[i]; svg.appendChild(tt); });
+      var SN={think:'o‘ylayapti',hungry:'och — kutmoqda',eat:'ovqatlanmoqda'};
+      $('.p-tb').innerHTML=P.map(function(p,i){ return '<tr><td>'+NM[i]+'</td><td>'+(p.want===-2?'ofitsiantni kutmoqda':SN[p.st])+'</td><td>'+(p.has.length?p.has.map(function(x){return 'vilka '+x;}).join(', '):'—')+'</td><td>'+p.ate+'</td></tr>'; }).join('');
+      $('.p-t').textContent=t; $('.p-m').textContent=meals;
+    }
+    function stop(){ if(timer){clearInterval(timer);timer=null;} }
+    dl=0;
+    $('.p-play').addEventListener('click',function(){ if(timer){stop();return;} if(stuck) reset(); timer=setInterval(step,450); });
+    $('.p-step').addEventListener('click',function(){ stop(); step(); });
+    $('.p-force').addEventListener('click',force);
+    $('.p-reset').addEventListener('click',reset);
+    $('.p-str').addEventListener('change',reset);
+    reset();
+  })();
+  </script>
+
+  <div class="table-wrap"><div class="cap">6.1-jadval. Deadlock, ochlik va livelock</div>
+  <table><thead><tr><th>Holat</th><th>Nima bo‘ladi</th><th>Hayotiy misol</th></tr></thead><tbody>
+    <tr><td><b>Deadlock</b></td><td>Guruhdagi hech bir jarayon oldinga siljimaydi, hammasi kutadi</td><td>Chorrahadagi gridlock</td></tr>
+    <tr><td><b>Ochlik</b></td><td>Boshqalar ishlaydi, bitta jarayon esa cheksiz navbat kutadi</td><td>Navbatsiz o‘tib ketaveradiganlar tufayli kutayotgan odam</td></tr>
+    <tr><td><b>Livelock</b></td><td>Jarayonlar faol (holatini o‘zgartiradi), lekin foydali ish bajarilmaydi</td><td>Tor yo‘lakda ikki kishi bir-biriga yo‘l berib, bir xil tomonga qayta-qayta qadam tashlaydi</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Aniqlash va oldini olish" data-sub="6.2-mavzu">
+  <h2>Deadlockni aniqlash va oldini olish usullari</h2>
+  <p class="lead-p">Deadlock bilan kurashishning to‘rtta strategiyasi bor: <b>oldini olish</b> (shartlardan birini imkonsiz qilish), <b>chetlab o‘tish</b> (har so‘rovni tekshirib, xavfli holatga yo‘l qo‘ymaslik), <b>aniqlash va tiklash</b> (bo‘lishiga ruxsat berib, keyin topish) va <b>e’tiborsiz qoldirish</b>.</p>
+
+  <h3>Oldini olish (prevention): shartlardan birini buzish</h3>
+  <div class="table-wrap"><div class="cap">6.2-jadval. Koffman shartlarini buzish usullari</div>
+  <table><thead><tr><th>Shart</th><th>Qanday buziladi</th><th>Narxi</th></tr></thead><tbody>
+    <tr><td>O‘zaro istisno</td><td>Resursni bo‘linadigan qilish: faqat o‘qiladigan fayllar; printer uchun <b>spooling</b> (hujjatlar navbatga yoziladi, printerni faqat spooler boshqaradi)</td><td>Ko‘p resurslar tabiatan bo‘linmaydi (mutex, yozish qulfi)</td></tr>
+    <tr><td>Ushlab turib kutish</td><td>Barcha resurslarni <b>boshida bir yo‘la</b> so‘rash yoki yangisini so‘rashdan oldin borini bo‘shatish</td><td>Resurslardan samarasiz foydalanish, ochlik xavfi</td></tr>
+    <tr><td>Tortib olinmaslik</td><td>Jarayon olinmaydigan resursni so‘rasa, qo‘lidagilarini majburan bo‘shatish (keyin qayta so‘raydi)</td><td>Faqat holatini saqlash mumkin bo‘lgan resurslar uchun (CPU registrlari, xotira)</td></tr>
+    <tr><td>Aylanma kutish</td><td>Barcha resurslarni <b>raqamlab</b>, faqat o‘sish tartibida so‘rash</td><td>Eng amaliy usul; tartibni barcha dasturchilar bilishi kerak</td></tr>
+  </tbody></table></div>
+  <p>Faylasuflar simulyatoridagi 2-strategiya aynan aylanma kutishni buzadi: hamma avval kichik raqamli vilkani oladi, shuning uchun Sardor (4 va 0 vilkalar o‘rtasida) avval 0-vilkaga intiladi va halqa yopilmaydi. 3-strategiya (ofitsiant) esa bir vaqtda stolga ko‘pi bilan 4 kishini qo‘yib, halqa uchun «yetishmaydigan» bo‘g‘inni olib tashlaydi.</p>
+
+  <h3>Chetlab o‘tish (avoidance): xavfsiz holat va Bankir algoritmi</h3>
+  <p>Chetlab o‘tishda har bir jarayon oldindan har turdagi resursdan <b>maksimal</b> qanchasi kerakligini e’lon qiladi. OT har so‘rovdan oldin: «agar shu resursni bersam, tizim <b>xavfsiz holatda</b> qoladimi?» deb tekshiradi. Xavfsiz holat — shunday holatki, barcha jarayonlarni qandaydir tartibda (<b>xavfsiz ketma-ketlik</b>) oxirigacha bajarish mumkin. Bu g‘oyani Deykstra <b>Bankir algoritmi</b> deb atagan: bank kredit berishdan oldin barcha mijozlarga oxirigacha xizmat qila olishiga ishonch hosil qiladi.</p>
+  <div class="table-wrap"><div class="cap">6.3-jadval. Bankir algoritmi ma’lumotlari (n — jarayonlar, m — resurs turlari)</div>
+  <table><thead><tr><th>Tuzilma</th><th>Ma’nosi</th></tr></thead><tbody>
+    <tr><td><code>Available[m]</code></td><td>Har turdan hozir bo‘sh nusxalar soni</td></tr>
+    <tr><td><code>Max[n][m]</code></td><td>Har jarayonga maksimal kerak bo‘ladigan miqdor</td></tr>
+    <tr><td><code>Allocation[n][m]</code></td><td>Hozir har jarayonga berilgan miqdor</td></tr>
+    <tr><td><code>Need[n][m] = Max − Allocation</code></td><td>Har jarayonga yana qancha kerak</td></tr>
+  </tbody></table></div>
+  <ol class="steps">
+    <li><div class="st-title">Boshlash</div><p><code>Work = Available</code>, barcha jarayonlar uchun <code>Finish = False</code>.</p></li>
+    <li><div class="st-title">Bajarila oladiganini topish</div><p><code>Finish[i] = False</code> va <code>Need[i] ≤ Work</code> (har bir tur bo‘yicha) bo‘lgan jarayon <code>i</code> ni qidiring. Topilmasa — 4-qadamga.</p></li>
+    <li><div class="st-title">U tugadi deb hisoblash</div><p><code>Work = Work + Allocation[i]</code> (jarayon tugab, resurslarini qaytaradi), <code>Finish[i] = True</code>, <code>i</code> ni ketma-ketlikka qo‘shing va 2-qadamga qayting.</p></li>
+    <li><div class="st-title">Xulosa</div><p>Barcha <code>Finish = True</code> bo‘lsa — holat <b>xavfsiz</b>, aks holda — <b>xavfli</b> (unsafe).</p></li>
+  </ol>
+  <div class="callout warn"><span class="ct">Xavfli ≠ deadlock</span><p>Xavfli holat hali deadlock emas — u faqat deadlock <b>bo‘lishi mumkin</b>ligini bildiradi (jarayonlar maksimumni haqiqatan so‘rasa). Bankir algoritmi ehtiyotkor: u tizimni hech qachon xavfli holatga kiritmaydi.</p></div>
+
+  <p>Quyidagi vidjetda klassik misol (Silberschatz darsligi): 5 ta jarayon, 3 ta resurs turi — A (jami 10), B (5), C (7). <b>Qadam</b> tugmasi xavfsizlik algoritmini bittadan qadam bilan bajaradi. Kelishuv: har qadamda ro‘yxat <b>boshidan</b> ko‘rib chiqiladi. Keyin pastdagi so‘rov maydonida resurs so‘rab ko‘ring.</p>
+  <div class="card" id="m06-bank">
+    <style>
+      #m06-bank table{font:13px var(--f-mono)}
+      #m06-bank td,#m06-bank th{text-align:center;padding:4px 6px}
+      #m06-bank tr.chk{background:rgba(251,146,60,.18)}
+      #m06-bank tr.fin{background:rgba(52,211,153,.14)}
+      #m06-bank tr.no td{color:var(--muted)}
+      #m06-bank .bw{font:700 15px var(--f-mono)}
+      #m06-bank .bw b{color:var(--accent)}
+      #m06-bank .blog{margin-top:8px;font:13px/1.55 var(--f-mono);background:#05080F;color:#CFFFE3;border-radius:12px;padding:10px 14px;min-height:60px;white-space:pre-wrap;max-height:200px;overflow:auto}
+      #m06-bank select,#m06-bank input{font:13.5px var(--f-mono);padding:5px 7px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text)}
+      #m06-bank input{width:52px}
+      #m06-bank .seq{font:700 14px var(--f-mono);margin-top:6px}
+    </style>
+    <h4 style="margin-top:0">:ik-pul: Bankir algoritmi — qadamma-qadam</h4>
+    <div class="table-wrap"><table><thead><tr><th>Jarayon</th><th>Allocation<br>A B C</th><th>Max<br>A B C</th><th>Need<br>A B C</th><th>Finish</th></tr></thead><tbody class="b-tb"></tbody></table></div>
+    <div class="bw">Available = <b class="b-av"></b> &nbsp; Work = <b class="b-wk"></b></div>
+    <div class="seq">Ketma-ketlik: <span class="b-seq">—</span></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
+      <button class="btn sm primary b-step" type="button">Qadam</button>
+      <button class="btn sm b-run" type="button">Oxirigacha</button>
+      <button class="btn sm b-reset" type="button">Boshlang‘ich holat</button>
+    </div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center">
+      <span>So‘rov:</span><select class="b-p"></select>
+      <span>A</span><input class="b-r0" type="number" min="0" value="1"><span>B</span><input class="b-r1" type="number" min="0" value="0"><span>C</span><input class="b-r2" type="number" min="0" value="2">
+      <button class="btn sm b-req" type="button">So‘rovni tekshirish</button>
+    </div>
+    <div class="blog">«Qadam» ni bosing: algoritm Need ≤ Work bo‘lgan birinchi jarayonni qidiradi.</div>
+  </div>
+  <script>
+  (function(){
+    var W=document.getElementById('m06-bank'); if(!W) return;
+    var $=function(s){return W.querySelector(s);};
+    var A0=[[0,1,0],[2,0,0],[3,0,2],[2,1,1],[0,0,2]], M=[[7,5,3],[3,2,2],[9,0,2],[2,2,2],[4,3,3]], AV0=[3,3,2];
+    var Al, Av, wk, fin, seq, chk, done, tested={};
+    function need(i){ return M[i].map(function(x,j){return x-Al[i][j];}); }
+    function v(a){ return '('+a.join(', ')+')'; }
+    function le(a,b){ return a.every(function(x,j){return x<=b[j];}); }
+    function init(keep){ if(!keep){ Al=A0.map(function(r){return r.slice();}); Av=AV0.slice(); } wk=Av.slice(); fin=[0,0,0,0,0]; seq=[]; chk=-1; done=false; draw(); }
+    function draw(){
+      $('.b-tb').innerHTML=Al.map(function(r,i){ return '<tr class="'+(fin[i]?'fin':(i===chk?'chk':''))+'"><td>P'+i+'</td><td>'+r.join(' ')+'</td><td>'+M[i].join(' ')+'</td><td>'+need(i).join(' ')+'</td><td>'+(fin[i]?'✓':'—')+'</td></tr>'; }).join('');
+      $('.b-av').textContent=v(Av); $('.b-wk').textContent=v(wk); $('.b-seq').textContent=seq.length?seq.map(function(i){return 'P'+i;}).join(' → '):'—';
+    }
+    function log(s,add){ var L=$('.blog'); L.textContent=add?L.textContent+'\n'+s:s; L.scrollTop=L.scrollHeight; }
+    function step(){
+      if(done) return false;
+      for(var i=0;i<5;i++){ if(fin[i]) continue; var nd=need(i);
+        if(le(nd,wk)){ chk=i; var old=wk.slice(); wk=wk.map(function(x,j){return x+Al[i][j];}); fin[i]=1; seq.push(i);
+          log('P'+i+': Need '+v(nd)+' ≤ Work '+v(old)+' ✓  → P'+i+' tugaydi, Work = '+v(old)+' + '+v(Al[i])+' = '+v(wk),true); draw();
+          if(seq.length===5){ done=true; log('XAVFSIZ holat. Ketma-ketlik: '+seq.map(function(x){return 'P'+x;}).join(', '),true); tested.safe=1; sc(); }
+          return true; } }
+      done=true; chk=-1; draw(); log('Hech bir qolgan jarayon uchun Need ≤ Work bajarilmaydi → holat XAVFLI (unsafe).',true); tested.unsafe=1; sc(); return false;
+    }
+    function sc(){ if(tested.safe&&tested.req&&window.KG&&KG.setScore) KG.setScore('m06-bank',1,1,'Bankir algoritmi'); }
+    $('.b-step').addEventListener('click',function(){ if(!seq.length&&!done) log('Xavfsizlik algoritmi: Work = Available = '+v(Av)); step(); });
+    $('.b-run').addEventListener('click',function(){ if(!seq.length&&!done) log('Xavfsizlik algoritmi: Work = Available = '+v(Av)); while(step()){} });
+    $('.b-reset').addEventListener('click',function(){ init(false); log('Boshlang‘ich holat tiklandi.'); });
+    var sel=$('.b-p'); for(var i=0;i<5;i++){ var o=document.createElement('option'); o.value=i; o.textContent='P'+i; sel.appendChild(o); } sel.value='1';
+    $('.b-req').addEventListener('click',function(){
+      var i=+sel.value, r=[0,1,2].map(function(j){ var x=parseInt($('.b-r'+j).value,10); return isNaN(x)||x<0?0:x; }), nd=need(i);
+      init(true); log('So‘rov: P'+i+' '+v(r)+' so‘ramoqda.');
+      if(!le(r,nd)){ log('✕ XATO: so‘rov Need '+v(nd)+' dan katta — jarayon e’lon qilgan maksimumdan oshib ketdi.',true); return; }
+      if(!le(r,Av)){ log('Kutadi: so‘rov Available '+v(Av)+' dan katta — resurslar hozircha yetarli emas.',true); return; }
+      var sAl=Al.map(function(x){return x.slice();}), sAv=Av.slice();
+      Al[i]=Al[i].map(function(x,j){return x+r[j];}); Av=Av.map(function(x,j){return x-r[j];}); wk=Av.slice();
+      log('Vaqtincha beramiz: Available = '+v(Av)+'. Xavfsizlikni tekshiramiz…',true);
+      while(step()){}
+      tested.req=1; sc();
+      if(seq.length===5) log('✓ So‘rov QONDIRILDI: yangi holat xavfsiz. (Boshlang‘ich holatga qaytish uchun tugmani bosing.)',true);
+      else { Al=sAl; Av=sAv; wk=Av.slice(); log('✕ So‘rov RAD ETILDI: berilsa, tizim xavfli holatga o‘tadi. P'+i+' kutadi, holat orqaga qaytarildi.',true); }
+      draw();
+    });
+    init(false);
+  })();
+  </script>
+  <div class="w-trials" data-title="Bankir: bashorat qiling, keyin vidjetda tekshiring"><script type="application/json">
+  [{"t":"Boshlang‘ich holat","task":"<p>Vidjetda «Oxirigacha» tugmasini bosing.</p>","predict":{"q":"Birinchi bo‘lib qaysi jarayon tugay oladi?","o":["P0","P1","P2","P4"],"a":1},"result":"P1: Need (1, 2, 2) ≤ Work (3, 3, 2). Ketma-ketlik: P1 → P3 → P0 → P2 → P4","why":"P0 ga (7, 4, 3) kerak — A va B yetmaydi. Ro‘yxat boshidan qaralganda Need ≤ Work shartini birinchi bo‘lib P1 qanoatlantiradi (P3 ham sig‘adi, lekin u ro‘yxatda keyinroq)."},
+   {"t":"P1 so‘rovi","task":"<p>So‘rov: P1, A = 1, B = 0, C = 2.</p>","predict":{"q":"Natija qanday bo‘ladi?","o":["Qondiriladi","Rad etiladi (xavfli)","Kutadi (resurs yetmaydi)","Xato (Need dan katta)"],"a":0},"result":"Qondiriladi: Available (2, 3, 0) bo‘ladi, holat xavfsiz qoladi","why":"So‘rov Need (1, 2, 2) va Available (3, 3, 2) dan kichik; vaqtincha bergandan keyin ham P1 → P3 → P0 → P2 → P4 ketma-ketligi mavjud."},
+   {"t":"P0 so‘rovi","task":"<p>Boshlang‘ich holatni tiklang. So‘rov: P0, A = 0, B = 3, C = 0.</p>","predict":{"q":"Natija qanday bo‘ladi?","o":["Qondiriladi","Rad etiladi (xavfli)","Kutadi (resurs yetmaydi)","Xato (Need dan katta)"],"a":1},"result":"Rad etiladi: bersak, Available (3, 0, 2) bo‘lib qoladi va hech bir jarayon tugay olmaydi","why":"Resurs aslida bor, lekin uni berish tizimni xavfli holatga olib keladi. Bankir algoritmi bunday so‘rovni kechiktiradi."},
+   {"t":"Ochko‘z so‘rov","task":"<p>So‘rov: P4, A = 5, B = 0, C = 0.</p>","predict":{"q":"Natija?","o":["Qondiriladi","Rad etiladi (xavfli)","Kutadi","Xato (Need dan katta)"],"a":3},"result":"Xato: P4 ning Need = (4, 3, 1), so‘rov A bo‘yicha undan katta","why":"Jarayon e’lon qilgan maksimumdan ko‘p so‘ray olmaydi — bu dastur xatosi hisoblanadi."}]
+  </script></div>
+
+  <h3>Aniqlash (detection)</h3>
+  <p>Agar tizim oldini olish yoki chetlab o‘tishni qo‘llamasa, u deadlock bo‘lishiga ruxsat beradi, lekin vaqti-vaqti bilan <b>aniqlash algoritmi</b>ni ishga tushiradi:</p>
+  <ul class="checklist">
+    <li><b>Har resurs bitta nusxali bo‘lsa</b> — RAG dan <b>kutish grafi</b> (wait-for graph) yasaladi: resurs tugunlari olib tashlanib, «P1 P2 ni kutadi» yoylari qoladi. Grafda sikl bor bo‘lsa — deadlock bor. Siklni chuqurlik bo‘yicha qidiruv (DFS) bilan topish mumkin.</li>
+    <li><b>Resurslar ko‘p nusxali bo‘lsa</b> — Bankir algoritmiga o‘xshash algoritm ishlatiladi, faqat <code>Need</code> o‘rniga hozirgi <code>Request</code> (jarayon hozir kutayotgan miqdor) olinadi. Oxirida <code>Finish = False</code> qolgan jarayonlar — deadlockdagilar.</li>
+    <li><b>Qachon ishga tushirish kerak?</b> Har so‘rovda — qimmat. Odatda ma’lum vaqt oralig‘ida yoki protsessor bandligi keskin tushib ketganda (bu deadlock belgisi bo‘lishi mumkin).</li>
+  </ul>
+  <div class="w-quiz" data-title="Strategiyani aniqlang"><script type="application/json">
+  [{"q":"Barcha resurslarni raqamlab, faqat o‘sish tartibida so‘rash qaysi shartni buzadi?","o":["Aylanma kutish","O‘zaro istisno","Tortib olinmaslik","Ushlab turib kutish"],"a":0,"e":"Tartib bo‘lsa, halqa hosil bo‘lmaydi."},
+   {"q":"Jarayon barcha resurslarini ishga tushishdan oldin bir yo‘la oladi. Qaysi shart buziladi?","o":["Ushlab turib kutish","Aylanma kutish","O‘zaro istisno","Tortib olinmaslik"],"a":0,"e":"Jarayon hech narsani ushlab turgan holda kutmaydi."},
+   {"q":"Bankir algoritmi qaysi strategiyaga kiradi?","o":["Chetlab o‘tish (avoidance)","Oldini olish (prevention)","Aniqlash (detection)","E’tiborsiz qoldirish"],"a":0,"e":"Har so‘rovda xavfsiz holatni tekshiradi."},
+   {"q":"Har resurs bitta nusxali tizimda deadlockni aniqlash uchun nima qilinadi?","o":["Kutish grafida sikl qidiriladi","Barcha jarayonlar to‘xtatiladi","Kvant kamaytiriladi","Spooling yoqiladi"],"a":0,"e":"Sikl = deadlock (bir nusxali holatda)."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Hal qilish usullari" data-sub="6.3-mavzu">
+  <h2>Deadlockni hal qilish usullari</h2>
+  <p class="lead-p">Deadlock aniqlandi — endi nima qilish kerak? Shahar misolida: tiqilinchni tarqatish uchun yo bir mashinani evakuator bilan olib ketish, yo kimnidir orqaga qaytarish kerak. OT da ham ikki asosiy yo‘l bor.</p>
+
+  <h3>1. Jarayonlarni to‘xtatish (process termination)</h3>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">Hammasini to‘xtatish</h4><p style="margin:0">Deadlockdagi barcha jarayonlar yakunlanadi. Oddiy va ishonchli, lekin qimmat: ular bajargan barcha hisob-kitoblar yo‘qoladi.</p></div>
+    <div class="card"><h4 style="margin-top:0">Bittalab to‘xtatish</h4><p style="margin:0">Sikl yo‘qolguncha bittadan «qurbon» to‘xtatiladi. Har safar aniqlash algoritmini qayta ishga tushirish kerak.</p></div>
+  </div>
+  <p><b>Qurbonni tanlash mezonlari:</b> jarayon ustuvorligi; qancha vaqt ishlagani va tugashiga qancha qolgani; qancha va qanday resurs ushlab turgani; tugashi uchun yana qancha resurs kerakligi; interaktivmi yoki paketli. Maqsad — eng «arzon» jarayonni tanlash.</p>
+  <div class="callout warn"><span class="ct">Xavfli joy</span><p>Jarayonni to‘satdan to‘xtatish ma’lumotlarni nomuvofiq holatda qoldirishi mumkin: masalan, fayl yarim yozilgan yoki printer sahifaning yarmini chop etgan. Shuning uchun tranzaksiyalarni qo‘llaydigan tizimlar (ma’lumotlar bazalari) bu usulni xavfsizroq bajaradi — ular o‘zgarishlarni to‘liq orqaga qaytara oladi.</p></div>
+
+  <h3>2. Resursni tortib olish (resource preemption)</h3>
+  <p>Resurslar ba’zi jarayonlardan olinib, boshqalarga beriladi. Uch masala hal qilinishi kerak:</p>
+  <ol class="num-list">
+    <li><b>Qurbonni tanlash</b> — qaysi jarayondan qaysi resursni olish arzonroq.</li>
+    <li><b>Orqaga qaytarish (rollback)</b> — resursi olingan jarayon davom eta olmaydi; uni xavfsiz holatga — oxirgi <b>nazorat nuqtasi</b>ga (checkpoint) yoki butunlay boshiga qaytarish kerak.</li>
+    <li><b>Ochlikning oldini olish</b> — har safar bitta jarayon qurbon bo‘lavermasligi uchun orqaga qaytarishlar soni ham narxga qo‘shiladi.</li>
+  </ol>
+
+  <h3>3. «Tuyaqush algoritmi» — e’tiborsiz qoldirish</h3>
+  <p>Qiziq fakt: Windows, Linux va macOS foydalanuvchi dasturlaridagi deadlockni <b>umuman oldini olmaydi</b>. Bu «tuyaqush algoritmi» (ostrich algorithm) deb ataladi — boshni qumga tiqish. Sabab: deadlock kamdan-kam bo‘ladi, oldini olish esa doim qimmat (tezlik va qulaylik yo‘qoladi). Mas’uliyat dasturchiga yuklanadi: agar dasturingiz qotib qolsa, foydalanuvchi uni Task Manager’da yoki <code>kill</code> bilan to‘xtatadi — bu aslida qo‘lda «jarayonni to‘xtatish».</p>
+
+  <h3>Real tizimlarda qanday</h3>
+  <div class="table-wrap"><div class="cap">6.4-jadval. Amaliy misollar</div>
+  <table><thead><tr><th>Tizim</th><th>Yondashuv</th></tr></thead><tbody>
+    <tr><td>Ma’lumotlar bazalari (MySQL InnoDB, PostgreSQL, SQL Server)</td><td><b>Aniqlash + tiklash</b>: kutish grafida sikl topilsa, bitta tranzaksiya «qurbon» qilinib orqaga qaytariladi. MySQL foydalanuvchiga «Deadlock found when trying to get lock; try restarting transaction» xatosini qaytaradi, ilova tranzaksiyani qayta bajaradi</td></tr>
+    <tr><td>Linux yadrosi</td><td>Yadro ichida qulflar qat’iy tartibda olinadi; ishlab chiquvchilar uchun <code>lockdep</code> vositasi qulf tartibi buzilishlarini oldindan ogohlantiradi (oldini olish)</td></tr>
+    <tr><td>Foydalanuvchi dasturlari (Windows, Linux, macOS)</td><td>Tuyaqush algoritmi: OT aralashmaydi, «javob bermayapti» oynasi orqali foydalanuvchi to‘xtatadi</td></tr>
+    <tr><td>Bank to‘lov tizimlari (odatiy yondashuv)</td><td>Hisoblarni doim bir xil tartibda (masalan, ID bo‘yicha) qulflash, kutish vaqtini cheklash (timeout) va tranzaksiyani qayta urinish</td></tr>
+  </tbody></table></div>
+
+  <div class="callout tip"><span class="ct">Dasturchi uchun 4 ta oltin qoida</span><p>(1) Qulflarni hamma joyda <b>bir xil tartibda</b> oling. (2) Qulfni <b>imkon qadar qisqa</b> ushlang. (3) Qulf ichida tashqi xizmatni chaqirmang (tarmoq, foydalanuvchi kiritishi). (4) Iloji bo‘lsa, <b>vaqt chegarali</b> urinishdan foydalaning: Python’da <code>lock.acquire(timeout=2)</code> — olinmasa, qo‘lingizdagilarni bo‘shatib, keyinroq qayta urinasiz.</p></div>
+
+  <div class="w-order" data-title="Deadlockni aniqlash va tiklash tartibi" data-desc="Ma’lumotlar bazasi deadlockni qanday hal qilishini to‘g‘ri tartibga keltiring."><script type="application/json">
+  ["Ikki tranzaksiya qatorlarni teskari tartibda qulflaydi va bir-birini kutadi","Aniqlash mexanizmi kutish grafini quradi","Grafda sikl topiladi","Eng «arzon» tranzaksiya qurbon sifatida tanlanadi","Qurbon tranzaksiya orqaga qaytariladi (rollback), qulflari bo‘shaydi","Ikkinchi tranzaksiya davom etadi, ilova qurbonni qayta bajaradi"]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Noto‘g‘ri fikr</th><th>To‘g‘risi</th></tr></thead><tbody>
+    <tr><td>«RAG da sikl bor — demak, albatta deadlock»</td><td>Faqat har resurs bitta nusxali bo‘lsa. Ko‘p nusxali resurslarda sikl — faqat ehtimol.</td></tr>
+    <tr><td>«Xavfli holat = deadlock»</td><td>Xavfli holat deadlockka olib kelishi mumkin, lekin hali deadlock emas.</td></tr>
+    <tr><td>«Deadlock uchun ikki shart yetarli»</td><td>To‘rtala Koffman sharti bir vaqtda bajarilishi shart.</td></tr>
+    <tr><td>Bankir algoritmida Max ni Need bilan adashtirish</td><td>Need = Max − Allocation; tekshiruv aynan Need ≤ Work bo‘yicha.</td></tr>
+    <tr><td>Jarayon tugaganda Work ga Need ni qo‘shish</td><td>Tugagan jarayon qo‘lidagi resurslarni qaytaradi: Work += <b>Allocation</b>.</td></tr>
+    <tr><td>«Deadlock va ochlik — bir narsa»</td><td>Ochlikda boshqalar ishlaydi, deadlockda guruhdagi hech kim oldinga siljimaydi.</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Kod topshiriqlari" data-sub="Amaliyot">
+  <h2>Kod topshiriqlari</h2>
+  <p class="lead-p">Bankir algoritmi va sikl qidirishni o‘zingiz yozasiz. <code>input()</code> ni taklif matnisiz yozing, <b>Tekshirish</b> ni bosing.</p>
+
+  <div class="w-py" data-title="1. Need matritsasi" data-desc="Birinchi qatorda n m. Keyin n qator Allocation, so‘ng n qator Max (har qatorda m ta son). Need = Max − Allocation matritsasini n qatorda, sonlarni probel bilan chiqaring." data-stdin="2 3\n0 1 0\n2 0 0\n7 5 3\n3 2 2">
+  <script type="text/plain" class="kod">
+n, m = map(int, input().split())
+alloc = [list(map(int, input().split())) for _ in range(n)]
+maks = [list(map(int, input().split())) for _ in range(n)]
+  </script>
+  <script type="application/json" class="testlar">[{"in":"2 3\n0 1 0\n2 0 0\n7 5 3\n3 2 2","out":"7 4 3\n1 2 2"},{"in":"3 2\n1 1\n0 2\n3 0\n4 2\n1 2\n3 3","out":"3 1\n1 0\n0 3"}]</script>
+  <script type="text/plain" class="yechim">
+n, m = map(int, input().split())
+alloc = [list(map(int, input().split())) for _ in range(n)]
+maks = [list(map(int, input().split())) for _ in range(n)]
+for i in range(n):
+    print(" ".join(str(maks[i][j] - alloc[i][j]) for j in range(m)))
+  </script></div>
+
+  <div class="w-py" data-title="2. Bankir: xavfsiz ketma-ketlik" data-desc="Birinchi qatorda n m, ikkinchi qatorda Available, keyin n qator Allocation va n qator Max. Xavfsizlik algoritmini bajaring: har safar ro‘yxatni BOSHIDAN ko‘rib, Need ≤ Work bo‘lgan birinchi tugamagan jarayonni tanlang. Xavfsiz bo‘lsa «SAFE: P1 P3 P0 P2 P4» (jarayonlar 0 dan raqamlanadi), aks holda «UNSAFE»." data-stdin="5 3\n3 3 2\n0 1 0\n2 0 0\n3 0 2\n2 1 1\n0 0 2\n7 5 3\n3 2 2\n9 0 2\n2 2 2\n4 3 3">
+  <script type="text/plain" class="kod">
+n, m = map(int, input().split())
+available = list(map(int, input().split()))
+alloc = [list(map(int, input().split())) for _ in range(n)]
+maks = [list(map(int, input().split())) for _ in range(n)]
+  </script>
+  <script type="application/json" class="testlar">[{"in":"5 3\n3 3 2\n0 1 0\n2 0 0\n3 0 2\n2 1 1\n0 0 2\n7 5 3\n3 2 2\n9 0 2\n2 2 2\n4 3 3","out":"SAFE: P1 P3 P0 P2 P4","nom":"klassik misol"},{"in":"5 3\n2 1 0\n0 3 0\n2 0 0\n3 0 2\n2 1 1\n0 0 2\n7 5 3\n3 2 2\n9 0 2\n2 2 2\n4 3 3","out":"UNSAFE","nom":"P0 ga (0,2,0) berilgandan keyin"},{"in":"3 1\n3\n2\n2\n3\n9\n4\n7","out":"SAFE: P1 P2 P0","nom":"bitta resurs turi"},{"in":"2 2\n0 0\n1 0\n0 1\n2 1\n1 2","out":"UNSAFE","nom":"klassik o‘zaro kutish"}]</script>
+  <script type="text/plain" class="yechim">
+n, m = map(int, input().split())
+available = list(map(int, input().split()))
+alloc = [list(map(int, input().split())) for _ in range(n)]
+maks = [list(map(int, input().split())) for _ in range(n)]
+need = [[maks[i][j] - alloc[i][j] for j in range(m)] for i in range(n)]
+work = available[:]
+finish = [False] * n
+seq = []
+topildi = True
+while topildi:
+    topildi = False
+    for i in range(n):
+        if not finish[i] and all(need[i][j] <= work[j] for j in range(m)):
+            for j in range(m):
+                work[j] += alloc[i][j]
+            finish[i] = True
+            seq.append(f"P{i}")
+            topildi = True
+            break
+if all(finish):
+    print("SAFE: " + " ".join(seq))
+else:
+    print("UNSAFE")
+  </script></div>
+
+  <div class="w-py" data-title="3. Kutish grafida deadlock qidirish" data-desc="Birinchi qatorda k — yoylar soni, keyin k qatorda «A B» (A jarayon B ni kutadi). Biror siklda qatnashgan barcha jarayonlarni alifbo tartibida «DEADLOCK: P1 P2 P3» ko‘rinishida chiqaring; sikl bo‘lmasa — «NO DEADLOCK». Maslahat: jarayon siklda yotadi ↔ undan chiqib, yana o‘ziga qaytish mumkin." data-stdin="4\nP1 P2\nP2 P3\nP3 P1\nP4 P1">
+  <script type="text/plain" class="kod">
+k = int(input())
+graf = {}
+for _ in range(k):
+    a, b = input().split()
+    graf.setdefault(a, []).append(b)
+  </script>
+  <script type="application/json" class="testlar">[{"in":"4\nP1 P2\nP2 P3\nP3 P1\nP4 P1","out":"DEADLOCK: P1 P2 P3","nom":"P4 kutadi, lekin siklda emas"},{"in":"3\nA B\nB C\nC D","out":"NO DEADLOCK","nom":"zanjir, sikl yo‘q"},{"in":"5\nP1 P2\nP2 P1\nP3 P4\nP4 P5\nP5 P3","out":"DEADLOCK: P1 P2 P3 P4 P5","nom":"ikkita alohida sikl"},{"in":"2\nX Y\nY Z","out":"NO DEADLOCK"}]</script>
+  <script type="text/plain" class="yechim">
+k = int(input())
+graf = {}
+for _ in range(k):
+    a, b = input().split()
+    graf.setdefault(a, []).append(b)
+
+def yetadi(boshi):
+    # boshi dan chiqib, yana boshi ga qaytish mumkinmi?
+    korildi = set()
+    stek = list(graf.get(boshi, []))
+    while stek:
+        v = stek.pop()
+        if v == boshi:
+            return True
+        if v not in korildi:
+            korildi.add(v)
+            stek.extend(graf.get(v, []))
+    return False
+
+siklda = sorted(v for v in graf if yetadi(v))
+if siklda:
+    print("DEADLOCK: " + " ".join(siklda))
+else:
+    print("NO DEADLOCK")
+  </script></div>
+
+  <div class="boss">
+    <h3>Boss level: so‘rovni qondirish algoritmi</h3>
+    <p>Kirish 2-topshiriqdagidek, oxirida yana bitta qator: <code>i r1 r2 … rm</code> — Pi jarayonning so‘rovi. Chiqaring: so‘rov Need dan katta bo‘lsa — <code>ERROR</code>; Available dan katta bo‘lsa — <code>WAIT</code>; vaqtincha bergandan keyin holat xavfsiz bo‘lsa — <code>GRANTED: P1 P3 P0 P2 P4</code> (yangi xavfsiz ketma-ketlik), xavfli bo‘lsa — <code>DENIED</code>. <span class="xp">+60 XP</span></p>
+    <div class="w-py" data-title="So‘rovni tekshirish" data-stdin="5 3\n3 3 2\n0 1 0\n2 0 0\n3 0 2\n2 1 1\n0 0 2\n7 5 3\n3 2 2\n9 0 2\n2 2 2\n4 3 3\n1 1 0 2" data-rows="18">
+    <script type="text/plain" class="kod">
+n, m = map(int, input().split())
+available = list(map(int, input().split()))
+alloc = [list(map(int, input().split())) for _ in range(n)]
+maks = [list(map(int, input().split())) for _ in range(n)]
+sorov = list(map(int, input().split()))
+i, req = sorov[0], sorov[1:]
+    </script>
+    <script type="application/json" class="testlar">[{"in":"5 3\n3 3 2\n0 1 0\n2 0 0\n3 0 2\n2 1 1\n0 0 2\n7 5 3\n3 2 2\n9 0 2\n2 2 2\n4 3 3\n1 1 0 2","out":"GRANTED: P1 P3 P0 P2 P4","nom":"P1 (1,0,2)"},{"in":"5 3\n3 3 2\n0 1 0\n2 0 0\n3 0 2\n2 1 1\n0 0 2\n7 5 3\n3 2 2\n9 0 2\n2 2 2\n4 3 3\n0 0 3 0","out":"DENIED","nom":"P0 (0,3,0) — xavfli"},{"in":"5 3\n3 3 2\n0 1 0\n2 0 0\n3 0 2\n2 1 1\n0 0 2\n7 5 3\n3 2 2\n9 0 2\n2 2 2\n4 3 3\n4 5 0 0","out":"ERROR","nom":"P4 (5,0,0) — Need dan katta"},{"in":"5 3\n3 3 2\n0 1 0\n2 0 0\n3 0 2\n2 1 1\n0 0 2\n7 5 3\n3 2 2\n9 0 2\n2 2 2\n4 3 3\n2 6 0 0","out":"WAIT","nom":"P2 (6,0,0) — resurs yetmaydi"}]</script>
+    <script type="text/plain" class="yechim">
+n, m = map(int, input().split())
+available = list(map(int, input().split()))
+alloc = [list(map(int, input().split())) for _ in range(n)]
+maks = [list(map(int, input().split())) for _ in range(n)]
+sorov = list(map(int, input().split()))
+i, req = sorov[0], sorov[1:]
+need = [[maks[p][j] - alloc[p][j] for j in range(m)] for p in range(n)]
+
+def xavfsiz(av, al, nd):
+    work = av[:]
+    finish = [False] * n
+    seq = []
+    topildi = True
+    while topildi:
+        topildi = False
+        for p in range(n):
+            if not finish[p] and all(nd[p][j] <= work[j] for j in range(m)):
+                for j in range(m):
+                    work[j] += al[p][j]
+                finish[p] = True
+                seq.append(f"P{p}")
+                topildi = True
+                break
+    return seq if all(finish) else None
+
+if any(req[j] > need[i][j] for j in range(m)):
+    print("ERROR")
+elif any(req[j] > available[j] for j in range(m)):
+    print("WAIT")
+else:
+    av = [available[j] - req[j] for j in range(m)]
+    al = [r[:] for r in alloc]
+    nd = [r[:] for r in need]
+    for j in range(m):
+        al[i][j] += req[j]
+        nd[i][j] -= req[j]
+    seq = xavfsiz(av, al, nd)
+    print("GRANTED: " + " ".join(seq) if seq else "DENIED")
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="minut"><h4>// 1 DAQIQADA ESLAB QOLING</h4><ol>
+    <li>Deadlock — guruhdagi har jarayon boshqasi ushlagan resursni abadiy kutadi.</li>
+    <li>4 shart birga: o‘zaro istisno, ushlab turib kutish, tortib olinmaslik, aylanma kutish.</li>
+    <li>RAG: sikl yo‘q — deadlock yo‘q; bir nusxali resurslarda sikl = deadlock.</li>
+    <li>Oldini olish — shartni buzish (eng amaliysi: resurslarni tartib bilan olish).</li>
+    <li>Chetlab o‘tish — Bankir algoritmi: Need ≤ Work → Work += Allocation.</li>
+    <li>Tiklash — jarayonni to‘xtatish yoki resursni tortib olish + rollback.</li>
+  </ol></div>
+  <div class="hayot">
+    <div><span class="e">:ik-mashina:</span><b>Chorraha</b>Gridlock — haqiqiy deadlock. Ko‘p shaharlarda «chorrahaga chiqish yo‘li bo‘sh bo‘lmasa, kirma» qoidasi «ushlab turib kutish»ni taqiqlaydi.</div>
+    <div><span class="e">:ik-pul:</span><b>Bank o‘tkazmalari</b>Hisoblarni ID tartibida qulflash — aylanma kutishning oldini oladi.</div>
+    <div><span class="e">:ik-baza:</span><b>Ma’lumotlar bazasi</b>Deadlock aniqlanadi, bitta tranzaksiya qurbon qilinib, qayta bajariladi.</div>
+  </div>
+  <div class="w-match" data-title="Usul va uning turi"><script type="application/json">
+  [["Resurslarni raqamlab, tartib bilan olish","Oldini olish"],["Bankir algoritmi","Chetlab o‘tish"],["Kutish grafida sikl qidirish","Aniqlash"],["Qurbon jarayonni to‘xtatish","Tiklash"],["Rollback va nazorat nuqtasi","Resursni tortib olish"],["OT umuman aralashmaydi","Tuyaqush algoritmi"]]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Yakuniy test" data-sub="Nazorat">
+  <h2>Yakuniy test</h2>
+  <div class="w-quiz" data-title="6-ma’ruza bo‘yicha yakuniy test"><script type="application/json">
+  [{"q":"Qaysi shart Koffmanning deadlock shartlariga kirmaydi?","o":["Preemptiv rejalashtirish","O‘zaro istisno","Ushlab turib kutish","Aylanma kutish"],"a":0,"e":"To‘rtinchi shart — tortib olinmaslik (no preemption); rejalashtirish turi emas."},
+   {"q":"Barcha resurslar bitta nusxali. RAG da sikl bor. Xulosa?","o":["Deadlock bor","Deadlock bo‘lishi mumkin","Deadlock yo‘q","Tizim xavfsiz holatda"],"a":0,"e":"Bir nusxali resurslarda sikl — deadlock uchun zarur va yetarli shart."},
+   {"q":"Bankir algoritmida Need qanday hisoblanadi?","o":["Max − Allocation","Max + Allocation","Available − Allocation","Allocation − Max"],"a":0,"e":"Jarayonga yana qancha kerakligi."},
+   {"q":"Xavfsizlik algoritmida jarayon tugadi deb hisoblanganda Work qanday o‘zgaradi?","o":["Work = Work + Allocation[i]","Work = Work − Need[i]","Work = Work + Max[i]","O‘zgarmaydi"],"a":0,"e":"Tugagan jarayon qo‘lidagi resurslarini qaytaradi."},
+   {"q":"Xavfli (unsafe) holat haqida qaysi gap to‘g‘ri?","o":["Deadlock bo‘lishi mumkin, lekin hali yo‘q","Albatta deadlock bor","Deadlock bo‘lishi mumkin emas","Bu ochlik holati"],"a":0,"e":"Xavfli holat — deadlock xavfi bor holat."},
+   {"q":"Printer uchun spooling qaysi shartni yumshatadi?","o":["O‘zaro istisno","Aylanma kutish","Tortib olinmaslik","Ushlab turib kutish"],"a":0,"e":"Jarayonlar printerga emas, navbat fayliga yozadi; printerni faqat spooler ishlatadi."},
+   {"q":"Faylasuflar masalasida «hamma avval kichik raqamli vilkani oladi» qoidasi nimaga erishadi?","o":["Aylanma kutishni yo‘q qiladi","O‘zaro istisnoni yo‘q qiladi","Ovqatlanishni tezlashtiradi","Ochlikni kafolatlaydi"],"a":0,"e":"Resurslar tartibi buzilmaydi — halqa yopilmaydi."},
+   {"q":"Windows va Linux foydalanuvchi dasturlaridagi deadlockka qanday munosabatda?","o":["Asosan e’tiborsiz qoldiradi (tuyaqush algoritmi)","Bankir algoritmini qo‘llaydi","Har soniyada aniqlash algoritmini ishga tushiradi","Barcha resurslarni raqamlashni majburlaydi"],"a":0,"e":"Oldini olish narxi yuqori, deadlock esa kamdan-kam — mas’uliyat dasturchida."},
+   {"q":"Deadlockdan chiqishda «rollback» nima?","o":["Qurbon jarayonni oldingi xavfsiz holatga (nazorat nuqtasiga) qaytarish","Barcha jarayonlarni qayta yuklash","Resursni nusxalash","Kvantni oshirish"],"a":0,"e":"Resursi tortib olingan jarayon davom eta olmaydi — orqaga qaytariladi."},
+   {"q":"Ochlik (starvation) deadlockdan nimasi bilan farq qiladi?","o":["Ochlikda boshqa jarayonlar ishlaydi, deadlockda guruh to‘liq to‘xtaydi","Ochlik faqat printerlarda bo‘ladi","Ochlik — deadlockning boshqa nomi","Deadlockda jarayonlar faol, lekin foydasiz ishlaydi"],"a":0,"e":"Faol, lekin foydasiz ishlash — bu livelock."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Deadlock nima? Hayotiy misol keltiring.</summary><p>Jarayonlar guruhining har biri boshqasi ushlab turgan resursni kutayotgan, tashqi aralashuvsiz chiqib bo‘lmaydigan holati. Misol: chorrahadagi gridlock, teskari tartibda qulflangan ikki bank hisobi.</p></details>
+    <details class="qa"><summary>Deadlockning to‘rtta zaruriy shartini tushuntiring.</summary><p>O‘zaro istisno (resurs bo‘linmaydi), ushlab turib kutish, tortib olinmaslik va aylanma kutish. Deadlock faqat to‘rttasi bir vaqtda bajarilganda yuz beradi.</p></details>
+    <details class="qa"><summary>RAG qanday chiziladi va undan qanday xulosa chiqariladi?</summary><p>Jarayonlar — doira, resurslar — to‘rtburchak (nuqtalar — nusxalar). P → R — so‘rov, R → P — ajratish. Sikl bo‘lmasa — deadlock yo‘q; bir nusxali resurslarda sikl — deadlock; ko‘p nusxalida — ehtimol.</p></details>
+    <details class="qa"><summary>Oldini olish va chetlab o‘tishning farqi nima?</summary><p>Oldini olish shartlardan birini tizim darajasida imkonsiz qiladi. Chetlab o‘tish shartlarni qoldiradi, lekin har so‘rovni tekshirib, tizimni xavfli holatga kiritmaydi (Bankir algoritmi).</p></details>
+    <details class="qa"><summary>Xavfsiz holat va xavfsiz ketma-ketlik nima?</summary><p>Xavfsiz holat — barcha jarayonlarni qandaydir tartibda oxirigacha bajarish mumkin bo‘lgan holat. Shu tartib xavfsiz ketma-ketlik deyiladi.</p></details>
+    <details class="qa"><summary>Bankir algoritmining xavfsizlik qismini bosqichma-bosqich ayting.</summary><p>Work = Available; Need[i] ≤ Work bo‘lgan tugamagan jarayonni topish; Work += Allocation[i], Finish[i] = True; topilmaguncha takrorlash; hammasi tugasa — xavfsiz.</p></details>
+    <details class="qa"><summary>Deadlock qanday aniqlanadi?</summary><p>Bir nusxali resurslarda — kutish grafida sikl qidiriladi. Ko‘p nusxalida — Bankirga o‘xshash algoritm Request matritsasi bilan; Finish = False qolganlar deadlockda.</p></details>
+    <details class="qa"><summary>Deadlockdan chiqishning qanday usullari bor?</summary><p>Jarayonlarni to‘xtatish (hammasini yoki bittalab) va resurslarni tortib olish (qurbon tanlash, rollback, ochlikning oldini olish).</p></details>
+    <details class="qa"><summary>«Tuyaqush algoritmi» nima va nega u ishlatiladi?</summary><p>Deadlockni e’tiborsiz qoldirish. Deadlock kam uchraydi, oldini olish esa doim tezlik va qulaylik hisobiga bo‘ladi; shuning uchun ommaviy OT’lar bu mas’uliyatni dasturchilarga qoldiradi.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Jarayonlararo muloqot (IPC)»</b> (6 soat). Jarayonlar umumiy resurslar (qulflar, xabar navbatlari, umumiy xotira) orqali muloqot qilganda deadlock aynan shu yerda paydo bo‘ladi, shuning uchun bu ishda IPC va deadlockni birga tahlil qilasiz.</p>
+  <ol class="num-list">
+    <li>Variantingizdagi holat uchun resurslar taqsimoti grafini chizing va unda sikl (deadlock) bor-yo‘qligini aniqlang.</li>
+    <li>Agar deadlock bo‘lsa, uni Koffmanning qaysi shartini buzib oldini olish mumkinligini yozing; qaysi IPC mexanizmi (qulf, semafor, xabar navbati) ishtirok etayotganini ko‘rsating.</li>
+    <li>Variantdagi holatni Bankir algoritmi bilan tekshiring (resurs nusxalarini o‘zingiz belgilang) va darsdagi Python dasturingiz bilan natijani tasdiqlang.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Ikki bank hisobi orasida bir vaqtdagi teskari o‘tkazmalar (Payme orqali): qulflar va tranzaksiyalar","Kutubxonada ikki talaba: biri darslikni, ikkinchisi masalalar to‘plamini olgan, har biri ikkinchi kitobni kutadi","Uch jarayon va uch printer/skaner: P1 printerda, skanerni kutadi; P2 skanerda, plotterni; P3 plotterda, printerni","Telegram bot: ikki oqim ma’lumotlar bazasi va log fayli qulflarini teskari tartibda oladi","Temir yo‘l: bitta yo‘lli ko‘prikka ikki tomondan bir vaqtda poyezd kirishi","Uzum Market ombori: ikki buyurtma ikki tovar zaxirasini teskari tartibda band qiladi","Operatsion xona: ikki jarroh ikki asbobni (A, B) turli tartibda so‘raydi","Pipe orqali ikki jarayon: har biri ikkinchisidan ma’lumot o‘qishni kutadi, hech biri yozmaydi","Besh faylasuf masalasi: ofitsiant strategiyasini tahlil qiling","Avtoturargoh: chiqish yo‘lagi va to‘lov terminali uchun mashinalar navbati","Ma’lumotlar bazasi: uch tranzaksiya T1→T2→T3→T1 kutish sikli","Bir nusxali va ikki nusxali resurslar aralash tizim: 4 jarayon, 3 resurs turi (Bankir algoritmi uchun ma’lumotlarni o‘zingiz tuzing)"]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>RAG to‘g‘ri chizilgan va deadlock haqida to‘g‘ri xulosa</td><td>2</td></tr>
+    <tr><td>Oldini olish usuli va IPC mexanizmi asoslangan</td><td>1</td></tr>
+    <tr><td>Bankir algoritmi hisoblari to‘g‘ri, Python bilan tasdiqlangan</td><td>1</td></tr>
+    <tr><td>Rasmiylashtirish va xulosa</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Deadlock</b>Har jarayon guruhdagi boshqasi ushlagan resursni abadiy kutadi.</div>
+    <div><b>4 shart</b>O‘zaro istisno, ushlab turib kutish, tortib olinmaslik, aylanma kutish — hammasi birga.</div>
+    <div><b>RAG</b>Sikl yo‘q — deadlock yo‘q; bir nusxali resurslarda sikl — deadlock.</div>
+    <div><b>Oldini olish</b>Bitta shartni buzish: eng amaliysi — resurslarni qat’iy tartibda olish.</div>
+    <div><b>Chetlab o‘tish</b>Bankir algoritmi: resurs faqat tizim xavfsiz holatda qolsa beriladi.</div>
+    <div><b>Aniqlash</b>Kutish grafida sikl yoki Request bilan Bankirga o‘xshash algoritm.</div>
+    <div><b>Tiklash</b>Jarayonni to‘xtatish yoki resursni tortib olish va rollback.</div>
+    <div><b>Amaliyot</b>Ma’lumotlar bazalari aniqlaydi va tiklaydi; ommaviy OT’lar asosan e’tiborsiz qoldiradi.</div>
+  </div>
+</section>

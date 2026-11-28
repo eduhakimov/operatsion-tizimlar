@@ -1,0 +1,583 @@
+<!--meta
+{
+  "lead": "Kompyuteringizdagi Windows’ga tegmasdan, xavfsiz «qum qutisi»da Linux o‘rnatib ko‘rish mumkin — buning uchun <b>virtual mashina</b> kerak. Bugun bepul VirtualBox dasturida Ubuntu 24.04 LTS uchun virtual mashina yaratasiz, uni to‘g‘ri sozlaysiz, o‘rnatuvchining har bir oynasidan o‘tasiz va birinchi buyruqlarni terminalda bajarasiz. Sahifadagi simulyator VirtualBox va Ubuntu o‘rnatuvchisini bosqichma-bosqich takrorlaydi va har bir sozlamangizni baholaydi.",
+  "goals": [
+    "virtual mashina, gipervizor, xost va mehmon OT tushunchalarini tushuntira olasiz",
+    "Ubuntu ISO obrazini yuklab olib, SHA256 nazorat yig‘indisi bilan tekshira olasiz",
+    "VirtualBox’da xost resurslariga mos virtual mashina (RAM, CPU, disk) yarata olasiz",
+    "Ubuntu o‘rnatuvchisining barcha bosqichlarini to‘g‘ri tanlovlar bilan bajara olasiz",
+    "o‘rnatishdan keyingi ishlar: yangilash, Guest Additions, snapshot’ni bajara olasiz",
+    "tipik xatolarni (VT-x o‘chiq, «No bootable medium») aniqlab tuzata olasiz",
+    "VM resurslarini rejalashtiruvchi Python dasturlarini yoza olasiz"
+  ],
+  "z": "Kompyuter ichida kompyuter",
+  "pyto": "Virtual mashina ichidagi «Erase disk and install Ubuntu» tugmasidan qo‘rqmang: u faqat <b>virtual diskni</b> — xostdagi bitta <code>.vdi</code> faylni tozalaydi. Haqiqiy diskingizdagi Windows va fayllaringizga hech narsa bo‘lmaydi."
+}
+-->
+<div class="hook"><b class="q">Windows’ni o‘chirmasdan Linux o‘rnatish mumkinmi?</b><p>Ha — va hatto bitta noutbukda bir vaqtning o‘zida uch-to‘rtta OT ishlatish mumkin. <b>Virtual mashina</b> (VM) — dastur yordamida «yasalgan» kompyuter: uning protsessori, xotirasi, diski va tarmoq kartasi aslida xostning resurslaridan ajratib beriladi. VM ichida nima qilsangiz ham (hatto diskni formatlasangiz ham), asosiy tizimingiz butun qoladi. Dasturchilar, tarmoq muhandislari va kiberxavfsizlik mutaxassislari har kuni shunday ishlaydi. Bugun siz ham o‘z birinchi VM ingizni yaratasiz.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <div class="w-flip" data-title="8 ta atama"><script type="application/json">
+  [
+   {"t":"Virtual mashina (VM)","d":"Dasturiy ta’minot yordamida yaratilgan, o‘z OT siga ega «kompyuter». Xostning resurslaridan foydalanadi."},
+   {"t":"Gipervizor (hypervisor)","d":"VM larni yaratuvchi va boshqaruvchi dastur. 1-tur apparat ustida ishlaydi (Hyper-V, VMware ESXi), 2-tur oddiy OT ustida (VirtualBox, VMware Workstation)."},
+   {"t":"Xost va mehmon OT","d":"Xost (host) — VirtualBox o‘rnatilgan asosiy tizim (Windows). Mehmon (guest) — VM ichidagi tizim (Ubuntu)."},
+   {"t":"ISO obraz","d":"O‘rnatish diskining bitta fayldagi nusxasi (<code>.iso</code>). VM uni xuddi DVD kabi «qo‘yadi»."},
+   {"t":"VDI","d":"VirtualBox Disk Image — VM ning qattiq diski bo‘lgan fayl. Dinamik VDI ma’lumot yozilgan sari o‘sib boradi."},
+   {"t":"VT-x / AMD-V","d":"Protsessorning apparat virtualizatsiyasi. U BIOS/UEFI da o‘chiq bo‘lsa, 64-bitli VM ishlamaydi."},
+   {"t":"Snapshot (lahzali nusxa)","d":"VM ning ayni paytdagi holati. Biror narsa buzilsa, bir bosishda shu holatga qaytasiz."},
+   {"t":"LTS","d":"Long Term Support — uzoq muddat qo‘llab-quvvatlanadigan versiya. Ubuntu LTS har ikki yilda (aprel oyida) chiqadi, standart yordam 5 yil."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazariy eslatma" data-sub="Takrorlash">
+  <h2>Nazariy eslatma</h2>
+  <p class="lead-p">Linux’ni sinab ko‘rishning uch yo‘li bor. Laboratoriya uchun eng xavfsizi — virtual mashina.</p>
+  <div class="table-wrap"><div class="cap">4.1-jadval. Linux’ni o‘rnatish usullari</div>
+  <table><thead><tr><th>Usul</th><th>Afzalligi</th><th>Kamchiligi</th></tr></thead><tbody>
+    <tr><td><b>Virtual mashina</b> (VirtualBox)</td><td>Xavfsiz, snapshot, bir vaqtda Windows ham ishlaydi</td><td>Resurslar bo‘linadi, grafika sekinroq</td></tr>
+    <tr><td><b>Dual boot</b> (ikkinchi OT diskka)</td><td>To‘liq tezlik, barcha apparat</td><td>Disk bo‘limlari bilan xato — ma’lumot yo‘qotish xavfi</td></tr>
+    <tr><td><b>WSL</b> (Windows Subsystem for Linux)</td><td>Windows ichida Linux buyruqlari, tez</td><td>To‘liq grafik muhit emas, OT o‘rnatishni o‘rgatmaydi</td></tr>
+  </tbody></table></div>
+  <figure class="fig">
+    <svg viewBox="0 0 680 210" role="img" aria-label="2-tur gipervizor qatlamlari">
+      <g font-family="Nunito Sans, sans-serif" font-size="14">
+        <rect x="40" y="160" width="600" height="38" rx="8" fill="#A78BFA" opacity=".25" stroke="#A78BFA"/><text x="340" y="184" text-anchor="middle" fill="currentColor">Apparat: Intel/AMD CPU (VT-x/AMD-V), 16 GB RAM, SSD</text>
+        <rect x="40" y="114" width="600" height="38" rx="8" fill="#60A5FA" opacity=".25" stroke="#60A5FA"/><text x="340" y="138" text-anchor="middle" fill="currentColor">Xost OT: Windows 11</text>
+        <rect x="40" y="68" width="600" height="38" rx="8" fill="#FB923C" opacity=".3" stroke="#FB923C"/><text x="340" y="92" text-anchor="middle" fill="currentColor" font-weight="700">Gipervizor (2-tur): Oracle VirtualBox</text>
+        <rect x="40" y="10" width="290" height="50" rx="8" fill="#4ADE80" opacity=".25" stroke="#4ADE80"/><text x="185" y="32" text-anchor="middle" fill="currentColor" font-weight="700">VM 1: Ubuntu 24.04</text><text x="185" y="50" text-anchor="middle" fill="#7885A0" font-size="12">4 GB RAM · 2 CPU · 25 GB VDI</text>
+        <rect x="350" y="10" width="290" height="50" rx="8" fill="#4ADE80" opacity=".15" stroke="#4ADE80" stroke-dasharray="6 4"/><text x="495" y="32" text-anchor="middle" fill="currentColor">VM 2: (keyingi darslarda)</text><text x="495" y="50" text-anchor="middle" fill="#7885A0" font-size="12">masalan, Windows Server</text>
+      </g>
+    </svg>
+    <figcaption><b>4.1-rasm.</b> 2-tur gipervizor: VirtualBox oddiy dastur sifatida Windows ustida ishlaydi va VM larga resurs ajratadi</figcaption>
+  </figure>
+  <div class="callout info"><span class="ct">Talablar</span><p>Ubuntu 24.04 LTS Desktop uchun rasmiy tavsiya: ikki yadroli 2 GHz protsessor, <b>4 GB RAM</b>, <b>25 GB</b> disk. Xost kompyuterda esa kamida 8 GB RAM bo‘lgani ma’qul — aks holda xost ham, VM ham sekinlashadi. Protsessorda virtualizatsiya (Intel VT-x yoki AMD-V) yoqilgan bo‘lishi shart: buni Task Manager → Performance → CPU → «Virtualization: Enabled» qatorida tekshiring.</p></div>
+</section>
+
+<section class="sec" data-toc="Laboratoriya ishi" data-sub="Tartib">
+  <h2>Laboratoriya ishining tavsifi</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">:ik-maqsad: Ishning maqsadi</h4><p style="margin:0">VirtualBox’da virtual mashina yaratish, unga Ubuntu Linux o‘rnatish va dastlabki sozlashlarni bajarish; virtualizatsiya asoslarini amalda o‘rganish.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-asbob: Jihozlar va dasturlar</h4><p style="margin:0">Kamida 8 GB RAM va 40 GB bo‘sh joyli kompyuter; Oracle VirtualBox 7.x (virtualbox.org, bepul); Ubuntu 24.04 LTS Desktop ISO (ubuntu.com/download/desktop); internet.</p></div>
+  </div>
+  <h3>Bajarish tartibi</h3>
+  <ol class="num-list">
+    <li>Quyidagi 1–5-bosqichlarni o‘qing va avval <b>simulyatorda</b> to‘liq bajaring (100% natijaga intiling).</li>
+    <li>Haqiqiy kompyuterda xuddi shu tartibda VM yarating va Ubuntu o‘rnating.</li>
+    <li>O‘rnatilgan Ubuntu terminalida 5-bosqichdagi buyruqlarni bajaring (yoki sahifadagi terminal simulyatorida).</li>
+    <li>Mustaqil topshiriqlar va Python dasturlarini bajaring, hisobot tayyorlang.</li>
+  </ol>
+  <h3>Hisobot shakli</h3>
+  <ul class="checklist">
+    <li data-pts="1">Titul varag‘i, maqsad, xost kompyuter xususiyatlari (CPU, RAM, disk)</li>
+    <li data-pts="1">ISO ning SHA256 yig‘indisi tekshirilgani (buyruq va natija)</li>
+    <li data-pts="2">VM sozlamalari (Summary oynasi) va har bir qiymatning asoslanishi</li>
+    <li data-pts="2">O‘rnatuvchining asosiy oynalari ekran rasmlari</li>
+    <li data-pts="2">Terminalda <code>lsb_release -a</code>, <code>free -h</code>, <code>df -h</code> natijalari, yangilash bajarilgani</li>
+    <li data-pts="2">Python topshiriqlari, xulosa va nazorat savollariga javoblar</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="Ubuntu’ni VM ga o‘rnatish" data-sub="4-laboratoriya">
+  <h2>Linux (Ubuntu) operatsion tizimini virtual mashinaga o‘rnatish</h2>
+  <p class="lead-p">Ish besh bosqichdan iborat: tayyorgarlik → VM yaratish → sozlash → o‘rnatish → birinchi ishga tushirish.</p>
+
+  <h3>1-bosqich. Tayyorgarlik: ISO va uning yaxlitligi</h3>
+  <ol class="steps">
+    <li><div class="st-title">VirtualBox’ni o‘rnating</div><p>virtualbox.org → Downloads → «Windows hosts». O‘rnatish vaqtida tarmoq vaqtincha uzilib qolishi haqida ogohlantirish chiqadi — bu normal (virtual tarmoq adapterlari qo‘shilmoqda).</p></li>
+    <li><div class="st-title">Ubuntu ISO ni yuklab oling</div><p>ubuntu.com/download/desktop → Ubuntu 24.04 LTS. Fayl hajmi taxminan 6 GB, nomi <code>ubuntu-24.04.x-desktop-amd64.iso</code> ko‘rinishida. Faqat rasmiy saytdan yuklang!</p></li>
+    <li><div class="st-title">SHA256 ni tekshiring</div><p>Yuklab olish sahifasida (va <code>SHA256SUMS</code> faylida) rasmiy nazorat yig‘indisi bor. Fayl buzilmaganini Cmd yoki PowerShell’da tekshiring va ikkala qiymatni solishtiring.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Windows: ISO nazorat yig‘indisi</span></div><pre>C:\Users\Talaba\Downloads&gt;certutil -hashfile ubuntu-24.04.1-desktop-amd64.iso SHA256
+SHA256 hash of ubuntu-24.04.1-desktop-amd64.iso:
+(64 ta o‘n oltilik belgidan iborat qator)
+CertUtil: -hashfile command completed successfully.
+
+PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso -Algorithm SHA256</pre></div>
+  <div class="callout tip"><span class="ct">Nega tekshirish kerak?</span><p>Bitta bayt buzilsa ham (internet uzilishi, zararlangan fleshka yoki soxta sayt), SHA256 butunlay boshqacha chiqadi. Buzilgan ISO o‘rnatish o‘rtasida tushunarsiz xatolar beradi; soxta ISO esa ichida zararli dastur bo‘lishi mumkin.</p></div>
+
+  <h3>2-bosqich. Virtual mashina yaratish</h3>
+  <ol class="steps">
+    <li><div class="st-title">Machine → New</div><p><b>Name</b>: <code>Ubuntu-OT</code>; <b>ISO Image</b>: yuklab olingan fayl; Type va Version avtomatik aniqlanadi (Linux, Ubuntu (64-bit)). <b>Skip Unattended Installation</b> belgisini qo‘ying — o‘rnatishni o‘zimiz, qo‘lda bajaramiz (aks holda VirtualBox hammasini avtomatik qiladi va siz hech narsa o‘rganmaysiz).</p></li>
+    <li><div class="st-title">Hardware</div><p><b>Base Memory</b>: 4096 MB (xostda 8 GB bo‘lsa — ko‘pi bilan 4096; slayderning yashil zonasidan chiqmang). <b>Processors</b>: 2 ta. <b>Enable EFI</b> — ixtiyoriy.</p></li>
+    <li><div class="st-title">Virtual Hard disk</div><p><b>Create a Virtual Hard Disk Now</b>, hajmi <b>25 GB</b> yoki ko‘proq, turi <b>VDI</b>. «Pre-allocate Full Size» belgisini qo‘ymang — dinamik disk faqat haqiqatan yozilgan ma’lumot hajmicha joy egallaydi.</p></li>
+    <li><div class="st-title">Summary → Finish</div><p>VM ro‘yxatda «Powered Off» holatida paydo bo‘ladi. Uning fayllari odatda <code>C:\Users\…\VirtualBox VMs\Ubuntu-OT\</code> papkasida saqlanadi.</p></li>
+  </ol>
+
+  <h3>3-bosqich. Qo‘shimcha sozlamalar (Settings)</h3>
+  <div class="table-wrap"><div class="cap">4.2-jadval. Tavsiya etilgan sozlamalar</div>
+  <table><thead><tr><th>Bo‘lim</th><th>Sozlama</th><th>Qiymat va sababi</th></tr></thead><tbody>
+    <tr><td>Display → Screen</td><td>Video Memory, Graphics Controller</td><td>128 MB, VMSVGA — Ubuntu grafik muhiti silliq ishlashi uchun</td></tr>
+    <tr><td>Network → Adapter 1</td><td>Attached to</td><td><b>NAT</b> — VM xost orqali internetga chiqadi, tashqaridan ko‘rinmaydi (eng xavfsiz). Bridged — VM tarmoqda alohida kompyuter bo‘lib ko‘rinadi</td></tr>
+    <tr><td>Storage → Controller: IDE/SATA</td><td>Optical Drive</td><td>Ubuntu ISO ulanganini tekshiring</td></tr>
+    <tr><td>General → Advanced</td><td>Shared Clipboard</td><td>Bidirectional — xost va VM orasida nusxalash (Guest Additions’dan keyin ishlaydi)</td></tr>
+  </tbody></table></div>
+
+  <h3>4-bosqich. Ubuntu o‘rnatuvchisi</h3>
+  <p>VM ni <b>Start</b> qilasiz → GRUB menyusida <b>Try or Install Ubuntu</b> → o‘rnatuvchi ochiladi. Ubuntu 24.04 o‘rnatuvchisining oynalari ketma-ketligi: til → maxsus imkoniyatlar → klaviatura → internetga ulanish → «Install Ubuntu» → interaktiv o‘rnatish → ilovalar to‘plami → qo‘shimcha dasturiy ta’minot → disk sozlamasi → hisob yaratish → vaqt mintaqasi → ko‘rib chiqish va o‘rnatish. Har birini quyidagi simulyatorda bosib o‘tasiz.</p>
+  <div class="callout warn"><span class="ct">«Erase disk and install Ubuntu»</span><p>VM ichida bu variant to‘g‘ri va xavfsiz: o‘rnatuvchi faqat 25 GB lik virtual diskni ko‘radi. Lekin <b>haqiqiy kompyuterga</b> (dual boot) o‘rnatayotganda bu tugma butun diskni, jumladan Windows’ni o‘chirib yuboradi!</p></div>
+
+  <h3>Laboratoriya: VirtualBox va Ubuntu o‘rnatuvchisi simulyatori</h3>
+  <p>Xost kompyuter: <b>16 GB RAM, 8 ta mantiqiy protsessor, 120 GB bo‘sh joy</b>. «New» tugmasidan boshlang, VM ni sozlang, ishga tushiring va Ubuntu’ni o‘rnating. Simulyator har bir qaroringizni baholaydi; oxirida ballaringiz natija paneliga yoziladi. Xato qilsangiz — «Yangidan» tugmasi bilan qayta urinishingiz mumkin.</p>
+  <div class="card" id="a04-vbox">
+    <style>
+      #a04-vbox .vb{border:1px solid var(--line-2);border-radius:12px;overflow:hidden;background:var(--surface)}
+      #a04-vbox .vb-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;background:linear-gradient(180deg,rgba(var(--accent-rgb),.10),transparent);border-bottom:1px solid var(--line)}
+      #a04-vbox .vb-top b{font:700 14px var(--f-display);margin-right:auto}
+      #a04-vbox .vb-main{display:grid;grid-template-columns:190px 1fr;min-height:360px}
+      @media (max-width:720px){#a04-vbox .vb-main{grid-template-columns:1fr}}
+      #a04-vbox .vb-list{border-right:1px solid var(--line);padding:8px;font-size:.9rem}
+      #a04-vbox .vb-vm{padding:8px;border-radius:8px;background:rgba(var(--accent-rgb),.12);border:1px solid rgba(var(--accent-rgb),.4)}
+      #a04-vbox .vb-vm small{display:block;color:var(--muted)}
+      #a04-vbox .vb-pane{padding:12px 14px}
+      #a04-vbox .vb-pane h5{margin:0 0 8px;font:700 15px var(--f-display)}
+      #a04-vbox label.f{display:block;margin:8px 0 3px;font-size:.86rem;color:var(--text-2)}
+      #a04-vbox input[type=text],#a04-vbox input[type=password],#a04-vbox select{font:13.5px var(--f-body);padding:6px 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);width:100%;max-width:360px;box-sizing:border-box}
+      #a04-vbox input[type=range]{width:100%;max-width:420px;accent-color:var(--accent)}
+      #a04-vbox .zone{height:6px;max-width:420px;border-radius:3px;background:linear-gradient(90deg,#34D399 0 50%,#FBBF24 50% 75%,#F87171 75%)}
+      #a04-vbox .val{font:700 14px var(--f-mono);color:var(--accent)}
+      #a04-vbox .nav{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+      #a04-vbox .hint{font-size:.85rem;color:var(--muted);margin-top:4px}
+      #a04-vbox .fb{margin-top:8px;font-size:.9rem;min-height:1.2em}
+      #a04-vbox .scr{background:#2C001E;color:#fff;border-radius:10px;min-height:330px;padding:16px;position:relative;font-family:Ubuntu,"Nunito Sans",sans-serif}
+      #a04-vbox .scr.grub{background:#000;font-family:"Ubuntu Mono",monospace;color:#ddd}
+      #a04-vbox .scr .opt{display:block;width:100%;max-width:420px;text-align:left;margin:6px 0;padding:9px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;cursor:pointer;font:inherit}
+      #a04-vbox .scr .opt:hover{background:rgba(233,84,32,.35)}
+      #a04-vbox .scr .opt.on{background:#E95420;border-color:#E95420}
+      #a04-vbox .scr h6{font:600 18px Ubuntu,"Nunito Sans",sans-serif;margin:0 0 10px;color:#fff}
+      #a04-vbox .scr p{color:#e8d9e2;margin:6px 0}
+      #a04-vbox .scr input,#a04-vbox .scr select{background:#fff;color:#111}
+      #a04-vbox .scr .go{margin-top:12px;background:#E95420;color:#fff;border:0;border-radius:8px;padding:8px 18px;font:600 14px Ubuntu,sans-serif;cursor:pointer}
+      #a04-vbox .scr .back{margin-top:12px;margin-right:8px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:8px 14px;cursor:pointer}
+      #a04-vbox .pbar{height:10px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden;max-width:460px}
+      #a04-vbox .pbar i{display:block;height:100%;width:0;background:#E95420;transition:width .2s}
+      #a04-vbox .score{display:flex;gap:14px;flex-wrap:wrap;font:13px var(--f-mono);margin-top:10px}
+      #a04-vbox .score b{color:var(--accent)}
+      #a04-vbox .log{margin-top:8px;font-size:.86rem}
+      #a04-vbox .log div{padding:2px 0}
+      #a04-vbox .log .p{color:var(--ok)} #a04-vbox .log .m{color:var(--bad)}
+    </style>
+    <h4 style="margin-top:0">:ik-kompyuter: Oracle VirtualBox Manager (simulyator)</h4>
+    <div class="vb">
+      <div class="vb-top"><b>VirtualBox</b><button class="btn sm primary v-new" type="button">+ New</button><button class="btn sm v-set" type="button" disabled>Settings</button><button class="btn sm v-start" type="button" disabled>:ik-ijro: Start</button><button class="btn sm v-reset" type="button">Yangidan</button></div>
+      <div class="vb-main">
+        <div class="vb-list"><div class="v-vms" style="color:var(--muted)">Virtual mashinalar yo‘q. «New» ni bosing.</div><div class="hint" style="margin-top:12px">Xost: 16 GB RAM · 8 CPU · 120 GB bo‘sh</div></div>
+        <div class="vb-pane"><div class="v-pane"><h5>Xush kelibsiz!</h5><p>Yangi virtual mashina yaratish uchun yuqoridagi <b>New</b> tugmasini bosing.</p></div></div>
+      </div>
+    </div>
+    <div class="score"><span>Ball: <b class="v-pts">0</b> / <b class="v-max">0</b></span><span class="v-stage">Bosqich: VM yaratish</span></div>
+    <div class="log v-log"></div>
+  </div>
+  <script>
+  (function(){
+    var W=document.getElementById('a04-vbox'); if(!W) return;
+    var $=function(s){return W.querySelector(s);}, P=$('.v-pane');
+    var vm=null, pts=0, mx=0, inst={}, step=0, timer=null;
+    function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+    function grade(ok,good,bad){ mx++; if(ok) pts++; var d=document.createElement('div'); d.className=ok?'p':'m'; d.textContent=(ok?'✓ ':'✕ ')+(ok?good:bad); $('.v-log').appendChild(d); $('.v-pts').textContent=pts; $('.v-max').textContent=mx; }
+    function stage(s){ $('.v-stage').textContent='Bosqich: '+s; }
+    var WZ={name:'',iso:'',ver:'Ubuntu (64-bit)',skip:false,ram:2048,cpu:1,efi:false,disk:20,fmt:'VDI',pre:false};
+    function wizard(n){
+      var h='';
+      if(n===1) h='<h5>1/4 · Virtual machine Name and Operating System</h5>'+
+        '<label class="f">Name</label><input type="text" class="w-name" value="'+esc(WZ.name)+'" placeholder="masalan: Ubuntu-OT">'+
+        '<label class="f">Folder</label><input type="text" value="C:\\Users\\Talaba\\VirtualBox VMs" disabled>'+
+        '<label class="f">ISO Image</label><select class="w-iso"><option value="">&lt;not selected&gt;</option><option'+(WZ.iso==='ubuntu'?' selected':'')+' value="ubuntu">ubuntu-24.04.1-desktop-amd64.iso</option><option'+(WZ.iso==='zip'?' selected':'')+' value="zip">ubuntu-24.04-source.zip</option></select>'+
+        '<label class="f">Type / Version</label><select class="w-ver"><option'+(WZ.ver==='Ubuntu (64-bit)'?' selected':'')+'>Ubuntu (64-bit)</option><option'+(WZ.ver==='Ubuntu (32-bit)'?' selected':'')+'>Ubuntu (32-bit)</option><option'+(WZ.ver==='Other Linux (64-bit)'?' selected':'')+'>Other Linux (64-bit)</option></select>'+
+        '<label class="f"><input type="checkbox" class="w-skip"'+(WZ.skip?' checked':'')+'> Skip Unattended Installation</label>';
+      if(n===2) h='<h5>2/4 · Hardware</h5>'+
+        '<label class="f">Base Memory: <span class="val w-ramv">'+WZ.ram+' MB</span></label><input type="range" class="w-ram" min="512" max="16384" step="256" value="'+WZ.ram+'"><div class="zone"></div><div class="hint">Yashil — xost xotirasining yarmigacha; sariq/qizil — xost uchun xavfli.</div>'+
+        '<label class="f">Processors: <span class="val w-cpuv">'+WZ.cpu+'</span></label><input type="range" class="w-cpu" min="1" max="8" step="1" value="'+WZ.cpu+'"><div class="zone"></div>'+
+        '<label class="f"><input type="checkbox" class="w-efi"'+(WZ.efi?' checked':'')+'> Enable EFI (special OSes only)</label>';
+      if(n===3) h='<h5>3/4 · Virtual Hard disk</h5>'+
+        '<label class="f"><input type="radio" checked> Create a Virtual Hard Disk Now</label>'+
+        '<label class="f">Disk Size: <span class="val w-dv">'+WZ.disk+' GB</span></label><input type="range" class="w-disk" min="4" max="100" step="1" value="'+WZ.disk+'">'+
+        '<label class="f">Hard Disk File Type and Format</label><select class="w-fmt"><option'+(WZ.fmt==='VDI'?' selected':'')+'>VDI</option><option'+(WZ.fmt==='VHD'?' selected':'')+'>VHD</option><option'+(WZ.fmt==='VMDK'?' selected':'')+'>VMDK</option></select>'+
+        '<label class="f"><input type="checkbox" class="w-pre"'+(WZ.pre?' checked':'')+'> Pre-allocate Full Size</label>';
+      if(n===4) h='<h5>4/4 · Summary</h5><div class="table-wrap"><table><tbody>'+
+        '<tr><td>Machine Name</td><td>'+esc(WZ.name||'—')+'</td></tr><tr><td>ISO Image</td><td>'+(WZ.iso==='ubuntu'?'ubuntu-24.04.1-desktop-amd64.iso':(WZ.iso?'ubuntu-24.04-source.zip':'—'))+'</td></tr>'+
+        '<tr><td>Guest OS Type</td><td>'+WZ.ver+'</td></tr><tr><td>Skip Unattended Install</td><td>'+(WZ.skip?'true':'false')+'</td></tr>'+
+        '<tr><td>Base Memory</td><td>'+WZ.ram+' MB</td></tr><tr><td>Processors</td><td>'+WZ.cpu+'</td></tr><tr><td>Disk Size</td><td>'+WZ.disk+' GB, '+WZ.fmt+(WZ.pre?', fixed':', dynamic')+'</td></tr></tbody></table></div>';
+      h+='<div class="nav">'+(n>1?'<button class="btn sm w-b" type="button">Back</button>':'')+'<button class="btn sm primary w-n" type="button">'+(n<4?'Next':'Finish')+'</button><button class="btn sm w-c" type="button">Cancel</button></div><div class="fb w-fb"></div>';
+      P.innerHTML=h;
+      function save(){ var q=function(c){return P.querySelector(c);};
+        if(q('.w-name')) WZ.name=q('.w-name').value.trim(); if(q('.w-iso')) WZ.iso=q('.w-iso').value; if(q('.w-ver')) WZ.ver=q('.w-ver').value; if(q('.w-skip')) WZ.skip=q('.w-skip').checked;
+        if(q('.w-ram')) WZ.ram=+q('.w-ram').value; if(q('.w-cpu')) WZ.cpu=+q('.w-cpu').value; if(q('.w-efi')) WZ.efi=q('.w-efi').checked;
+        if(q('.w-disk')) WZ.disk=+q('.w-disk').value; if(q('.w-fmt')) WZ.fmt=q('.w-fmt').value; if(q('.w-pre')) WZ.pre=q('.w-pre').checked; }
+      P.addEventListener('input',function(){ save(); var a=P.querySelector('.w-ramv'); if(a) a.textContent=WZ.ram+' MB'; var b=P.querySelector('.w-cpuv'); if(b) b.textContent=WZ.cpu; var c=P.querySelector('.w-dv'); if(c) c.textContent=WZ.disk+' GB'; });
+      P.querySelector('.w-n').addEventListener('click',function(){ save(); var fb=P.querySelector('.w-fb');
+        if(n===1&&!WZ.name){ fb.textContent='Nom kiriting.'; return; }
+        if(n===1&&WZ.iso==='zip'){ fb.textContent='Bu ISO obraz emas! VirtualBox .zip faylni optik disk sifatida ulay olmaydi.'; return; }
+        if(n<4) wizard(n+1); else finish(); });
+      var bb=P.querySelector('.w-b'); if(bb) bb.addEventListener('click',function(){ save(); wizard(n-1); });
+      P.querySelector('.w-c').addEventListener('click',function(){ P.innerHTML='<h5>Bekor qilindi</h5><p>«New» ni qayta bosing.</p>'; });
+    }
+    function finish(){
+      vm={name:WZ.name,iso:WZ.iso==='ubuntu',ver:WZ.ver,ram:WZ.ram,cpu:WZ.cpu,disk:WZ.disk,fmt:WZ.fmt,pre:WZ.pre,skip:WZ.skip,video:16,net:'NAT',state:'Powered Off'};
+      $('.v-vms').innerHTML='<div class="vb-vm"><b>'+esc(vm.name)+'</b><small>'+vm.ver+'</small><small class="v-st">Powered Off</small></div>';
+      $('.v-new').disabled=true; $('.v-set').disabled=false; $('.v-start').disabled=false;
+      $('.v-log').innerHTML=''; pts=0; mx=0;
+      grade(/^[A-Za-z0-9._-]+$/.test(vm.name),'VM nomi probelsiz va tushunarli','VM nomida probel yoki maxsus belgilar bor — keyinroq buyruqlarda noqulay');
+      grade(vm.iso,'Ubuntu ISO ulandi','ISO tanlanmadi — VM «No bootable medium found» deydi');
+      grade(vm.ver==='Ubuntu (64-bit)','Versiya: Ubuntu (64-bit)','Versiya noto‘g‘ri: Ubuntu 24.04 faqat 64-bitli');
+      grade(vm.skip,'Skip Unattended Installation — o‘rnatishni qo‘lda o‘rganasiz','Unattended o‘rnatish yoqilgan — VirtualBox hammasini o‘zi qiladi, siz o‘rganmaysiz');
+      grade(vm.ram>=4096&&vm.ram<=8192,'RAM '+vm.ram+' MB — tavsiyaga mos (4096–8192)',vm.ram<4096?'RAM '+vm.ram+' MB — Ubuntu uchun kam (kamida 4096)':'RAM '+vm.ram+' MB — xostning yarmidan ko‘p, Windows sekinlashadi');
+      grade(vm.cpu>=2&&vm.cpu<=4,vm.cpu+' ta protsessor — mos',vm.cpu<2?'1 ta protsessor — grafik muhit juda sekin ishlaydi':vm.cpu+' ta protsessor — xost uchun ko‘p (yashil zonadan chiqdi)');
+      grade(vm.disk>=25,'Disk '+vm.disk+' GB — yetarli','Disk '+vm.disk+' GB — o‘rnatuvchi kamida 25 GB talab qiladi');
+      grade(vm.fmt==='VDI'&&!vm.pre,'VDI, dinamik — joy tejaladi',vm.pre?'Pre-allocate — butun hajm darhol band qilindi':'Format VDI emas — VirtualBox uchun VDI eng mos');
+      stage('Sozlash (Settings) va ishga tushirish');
+      P.innerHTML='<h5>'+esc(vm.name)+' yaratildi</h5><p>Endi <b>Settings</b> da Display va Network ni tekshiring, so‘ng <b>Start</b>.</p>';
+    }
+    function settings(){
+      P.innerHTML='<h5>'+esc(vm.name)+' — Settings</h5><label class="f">Display → Video Memory: <span class="val s-vv">'+vm.video+' MB</span></label><input type="range" class="s-v" min="16" max="256" step="16" value="'+vm.video+'">'+
+        '<label class="f">Network → Adapter 1 → Attached to</label><select class="s-n"><option'+(vm.net==='NAT'?' selected':'')+'>NAT</option><option'+(vm.net==='Bridged Adapter'?' selected':'')+'>Bridged Adapter</option><option'+(vm.net==='Internal Network'?' selected':'')+'>Internal Network</option><option'+(vm.net==='Not attached'?' selected':'')+'>Not attached</option></select>'+
+        '<div class="nav"><button class="btn sm primary s-ok" type="button">OK</button></div>';
+      P.querySelector('.s-v').addEventListener('input',function(e){ vm.video=+e.target.value; P.querySelector('.s-vv').textContent=vm.video+' MB'; });
+      P.querySelector('.s-ok').addEventListener('click',function(){ vm.net=P.querySelector('.s-n').value; vm.setDone=true; P.innerHTML='<h5>Sozlamalar saqlandi</h5><p>Video: '+vm.video+' MB · Tarmoq: '+vm.net+'. Endi <b>Start</b>.</p>'; });
+    }
+    var STEPS;
+    function start(){
+      if(!vm) return;
+      if(!vm.sgraded){ vm.sgraded=true; grade(vm.video>=64,'Video xotira '+vm.video+' MB — grafika silliq','Video xotira '+vm.video+' MB — Ubuntu grafikasi sekin, 128 MB qo‘ying (Settings → Display)'); grade(vm.net==='NAT'||vm.net==='Bridged Adapter','Tarmoq: '+vm.net+' — internet bor','Tarmoq: '+vm.net+' — VM internetga chiqa olmaydi'); }
+      $('.v-set').disabled=true; $('.v-start').disabled=true; W.querySelector('.v-st').textContent='Running';
+      if(!vm.iso){ P.innerHTML='<div class="scr grub">FATAL: No bootable medium found! System halted.<br><br><span style="color:#aaa">ISO ulanmagan. «Yangidan» bosib, ISO ni tanlang.</span></div>'; return; }
+      stage('Ubuntu o‘rnatuvchisi'); step=0; show();
+    }
+    STEPS=[
+      {grub:true},
+      {t:'Welcome to Ubuntu — Choose your language',o:['English','Русский','Türkçe'],k:'lang'},
+      {t:'Accessibility in Ubuntu',p:'Kerak bo‘lsa, ko‘rish, eshitish va yozish uchun yordamchi sozlamalar. Hozircha shart emas.',k:'acc'},
+      {t:'Select your keyboard layout',o:['English (US)','Russian','Uzbek'],k:'kbd'},
+      {t:'Connect to the internet',o:['Use wired connection','I don’t want to connect to the internet for now'],k:'net',good:0,why:'NAT adapter VM ichida «simli ulanish» bo‘lib ko‘rinadi — internet o‘rnatish paytida yangilanishlarni yuklashga kerak.'},
+      {t:'What do you want to do with Ubuntu?',o:['Install Ubuntu','Try Ubuntu'],k:'what',good:0,why:'«Try» — faqat ISO dan sinab ko‘rish, diskka hech narsa yozilmaydi.'},
+      {t:'How would you like to install Ubuntu?',o:['Interactive installation','Automated installation'],k:'how',good:0,why:'Automated — tayyor autoinstall.yaml fayli bilan ishlaydigan administratorlar uchun.'},
+      {t:'What apps would you like to install to start with?',o:['Default selection','Extended selection'],k:'apps',good:0,why:'Default — brauzer va asosiy utilitalar; Extended — ofis va qo‘shimcha dasturlar ham (ko‘proq joy). Ikkalasi ham xato emas, lekin laboratoriya uchun Default yetarli.'},
+      {t:'Optimise your computer',chk:['Install third-party software for graphics and Wi-Fi hardware','Download and install support for additional media formats'],k:'opt'},
+      {t:'How do you want to install Ubuntu?',o:['Erase disk and install Ubuntu','Manual installation'],k:'disk',good:0,why:'VM da bitta bo‘sh virtual disk bor — uni to‘liq Ubuntu’ga berish eng to‘g‘ri yo‘l. Manual — bo‘limlarni qo‘lda yaratish (8-laboratoriya ishi mavzusi).',note:'Diqqat: bu VIRTUAL diskni (25 GB lik .vdi faylni) tozalaydi. Xostdagi Windows’ga ta’sir qilmaydi.'},
+      {t:'Create your account',form:true,k:'acct'},
+      {t:'Select your timezone',o:['Tashkent (UTC+05:00)','London (UTC+00:00)','Moscow (UTC+03:00)'],k:'tz',good:0,why:'Vaqt mintaqasi noto‘g‘ri bo‘lsa, soat 2–5 soat farq qiladi, ba’zi saytlar sertifikat xatosi berishi mumkin.'},
+      {t:'Review your choices',review:true},
+      {install:true},
+      {done:true}
+    ];
+    function show(){
+      var s=STEPS[step], h='';
+      if(s.grub){ P.innerHTML='<div class="scr grub"><div style="text-align:center;margin-bottom:14px">GNU GRUB  version 2.12</div><button class="opt on" type="button" data-g="1">*Try or Install Ubuntu</button><button class="opt" type="button" data-g="2">Ubuntu (safe graphics)</button><button class="opt" type="button" data-g="3">Test memory</button><p style="font-size:12px;color:#999;margin-top:14px">Use the ↑ and ↓ keys to select which entry is highlighted.</p></div>';
+        P.querySelectorAll('[data-g]').forEach(function(b){ b.addEventListener('click',function(){ if(b.getAttribute('data-g')==='1'){ step++; show(); } else if(b.getAttribute('data-g')==='2'){ P.querySelector('p').textContent='Safe graphics — videokarta muammosi bo‘lsa kerak. Hozir oddiy rejimni tanlang.'; } else P.querySelector('p').textContent='Xotira testi uzoq davom etadi va bizga kerak emas.'; }); }); return; }
+      if(s.install){ P.innerHTML='<div class="scr"><h6>Installing Ubuntu…</h6><p class="i-msg">Copying files…</p><div class="pbar"><i></i></div><p style="font-size:13px;margin-top:16px;color:#cdb">Ubuntu — tez, xavfsiz va bepul. Uning ichida minglab bepul ilovalar: LibreOffice, Firefox, VS Code…</p></div>';
+        var k=0, msgs=['Copying files…','Installing system…','Configuring hardware…','Installing third-party software…','Setting up user account…','Cleaning up…'];
+        timer=setInterval(function(){ k+=4; P.querySelector('.pbar i').style.width=Math.min(100,k)+'%'; P.querySelector('.i-msg').textContent=msgs[Math.min(msgs.length-1,Math.floor(k/17))]; if(k>=100){ clearInterval(timer); step++; show(); } },120); return; }
+      if(s.done){ P.innerHTML='<div class="scr"><h6>Ubuntu 24.04 LTS is installed and ready to use</h6><p>Restart to complete installation or continue testing.</p><button class="go r-now" type="button">Restart now</button></div>';
+        P.querySelector('.r-now').addEventListener('click',function(){ P.innerHTML='<div class="scr grub">Please remove the installation medium, then press ENTER:<br><br><button class="opt" type="button" style="max-width:200px">ENTER</button><p style="color:#aaa;font-size:12px">(VirtualBox ISO ni odatda o‘zi chiqaradi; chiqmasa — Devices → Optical Drives → Remove disk)</p></div>';
+          P.querySelector('.opt').addEventListener('click',login); }); return; }
+      h='<div class="scr"><h6>'+s.t+'</h6>';
+      if(s.p) h+='<p>'+s.p+'</p>';
+      if(s.note) h+='<p style="background:rgba(251,191,36,.18);border:1px solid #FBBF24;border-radius:8px;padding:8px">'+s.note+'</p>';
+      if(s.o) s.o.forEach(function(x,i){ h+='<button class="opt'+(inst[s.k]===i?' on':'')+'" type="button" data-i="'+i+'">'+x+'</button>'; });
+      if(s.chk) s.chk.forEach(function(x,i){ h+='<label style="display:block;margin:8px 0"><input type="checkbox" class="ck" data-i="'+i+'"> '+x+'</label>'; });
+      if(s.form) h+='<label class="f" style="color:#e8d9e2">Your name</label><input type="text" class="a-nm" value="Talaba">'+
+        '<label class="f" style="color:#e8d9e2">Your computer’s name</label><input type="text" class="a-pc" value="ubuntu-ot">'+
+        '<label class="f" style="color:#e8d9e2">Your username</label><input type="text" class="a-us" value="">'+
+        '<label class="f" style="color:#e8d9e2">Choose a password</label><input type="password" class="a-p1">'+
+        '<label class="f" style="color:#e8d9e2">Confirm password</label><input type="password" class="a-p2">'+
+        '<label style="display:block;margin:8px 0"><input type="checkbox" checked> Require my password to log in</label><p class="a-er" style="color:#FCA5A5"></p>';
+      if(s.review) h+='<p>Til: '+(STEPS[1].o[inst.lang]||'—')+' · Klaviatura: '+(STEPS[3].o[inst.kbd]||'—')+'<br>O‘rnatish: '+(STEPS[9].o[inst.disk]||'—')+' (VBOX HARDDISK, '+vm.disk+' GB)<br>Foydalanuvchi: '+esc(inst.user||'—')+' · Kompyuter: '+esc(inst.pc||'—')+'<br>Vaqt mintaqasi: '+(STEPS[11].o[inst.tz]||'—')+'</p>';
+      h+='<div><button class="back" type="button">Back</button><button class="go" type="button">'+(s.review?'Install':'Next')+'</button></div><p class="e" style="color:#FCA5A5"></p></div>';
+      P.innerHTML=h;
+      P.querySelectorAll('.opt').forEach(function(b){ b.addEventListener('click',function(){ inst[s.k]=+b.getAttribute('data-i'); P.querySelectorAll('.opt').forEach(function(x){x.classList.toggle('on',x===b);}); }); });
+      P.querySelector('.back').addEventListener('click',function(){ if(step>1){ step--; show(); } });
+      P.querySelector('.go').addEventListener('click',function(){
+        var e=P.querySelector('.e');
+        if(s.o&&inst[s.k]===undefined){ e.textContent='Variantni tanlang.'; return; }
+        if(s.form){ var us=P.querySelector('.a-us').value.trim(), p1=P.querySelector('.a-p1').value, p2=P.querySelector('.a-p2').value, pc=P.querySelector('.a-pc').value.trim();
+          if(!/^[a-z][a-z0-9_-]*$/.test(us)){ e.textContent='Username kichik lotin harfi bilan boshlanishi va faqat kichik harf, raqam, «-», «_» dan iborat bo‘lishi kerak (masalan: talaba).'; return; }
+          if(!p1||p1!==p2){ e.textContent='Parollar mos emas yoki bo‘sh.'; return; }
+          if(!/^[A-Za-z0-9-]+$/.test(pc)){ e.textContent='Kompyuter nomida faqat harf, raqam va «-» bo‘lsin.'; return; }
+          inst.user=us; inst.pc=pc; inst.pass=p1; }
+        if(s.chk) inst.opt=[].map.call(P.querySelectorAll('.ck'),function(c){return c.checked;});
+        if(s.review){ ['net','what','how','apps','disk','tz'].forEach(function(k){ var st=STEPS.filter(function(x){return x.k===k;})[0]; grade(inst[k]===st.good,st.t+': «'+st.o[st.good]+'»',st.t+': «'+st.o[inst[k]]+'» tanlandi. '+st.why); });
+          grade(inst.opt&&inst.opt[0],'Uchinchi tomon drayverlari yoqildi (grafika, Wi-Fi)','Uchinchi tomon drayverlari tanlanmadi — haqiqiy kompyuterda Wi-Fi yoki videokarta ishlamasligi mumkin'); }
+        if(s.k==='what'&&inst.what===1){ e.textContent='«Try Ubuntu» — tizim ISO dan ishga tushadi va hech narsa o‘rnatilmaydi. O‘rnatish uchun «Install Ubuntu» ni tanlang.'; return; }
+        step++; show(); });
+    }
+    function login(){
+      P.innerHTML='<div class="scr" style="text-align:center"><div style="width:64px;height:64px;border-radius:50%;background:#E95420;margin:20px auto 8px;display:flex;align-items:center;justify-content:center;font-size:26px">'+esc((inst.user||'?').charAt(0).toUpperCase())+'</div><h6>'+esc(inst.user||'')+'</h6><input type="password" class="l-p" placeholder="Password" style="max-width:240px"><br><button class="go l-go" type="button">Sign In</button><p class="l-e" style="color:#FCA5A5"></p></div>';
+      P.querySelector('.l-go').addEventListener('click',function(){ if(P.querySelector('.l-p').value!==inst.pass){ P.querySelector('.l-e').textContent='Sorry, that didn’t work. Please try again.'; return; }
+        stage('Tayyor!'); W.querySelector('.v-st').textContent='Running · logged in';
+        P.innerHTML='<div class="scr"><h6>Welcome to Ubuntu 24.04 LTS</h6><p>Tabriklaymiz! Tizim o‘rnatildi. Endi pastdagi terminal simulyatorida birinchi buyruqlarni bajaring.</p><p style="font-family:Ubuntu Mono,monospace;background:#300a24;border-radius:8px;padding:10px">'+esc(inst.user)+'@'+esc(inst.pc)+':~$ _</p></div>';
+        grade(true,'Ubuntu muvaffaqiyatli o‘rnatildi va tizimga kirildi','');
+        if(window.KG&&KG.setScore) KG.setScore('a04-vbox',pts,mx,'VirtualBox va Ubuntu o‘rnatish simulyatori');
+        if(window.KG&&KG.toast) KG.toast(':ik-tabrik: Ubuntu o‘rnatildi! Natija: '+pts+' / '+mx); });
+    }
+    $('.v-new').addEventListener('click',function(){ stage('VM yaratish (New)'); wizard(1); });
+    $('.v-set').addEventListener('click',settings);
+    $('.v-start').addEventListener('click',start);
+    $('.v-reset').addEventListener('click',function(){ if(timer) clearInterval(timer); vm=null; inst={}; pts=0; mx=0; WZ={name:'',iso:'',ver:'Ubuntu (64-bit)',skip:false,ram:2048,cpu:1,efi:false,disk:20,fmt:'VDI',pre:false};
+      $('.v-vms').innerHTML='Virtual mashinalar yo‘q. «New» ni bosing.'; $('.v-new').disabled=false; $('.v-set').disabled=true; $('.v-start').disabled=true; $('.v-log').innerHTML=''; $('.v-pts').textContent=0; $('.v-max').textContent=0; stage('VM yaratish'); P.innerHTML='<h5>Xush kelibsiz!</h5><p>«New» tugmasini bosing.</p>'; });
+  })();
+  </script>
+
+  <h3>5-bosqich. Birinchi ishga tushirishdan keyin</h3>
+  <ol class="steps">
+    <li><div class="st-title">Tizimni yangilang</div><p>Terminalni oching (<b>Ctrl + Alt + T</b>) va yozing: <code>sudo apt update &amp;&amp; sudo apt upgrade -y</code>. <code>sudo</code> parolingizni so‘raydi — yozayotganda belgilar ko‘rinmaydi, bu normal.</p></li>
+    <li><div class="st-title">Guest Additions o‘rnating</div><p>Avval kompilyatsiya vositalari: <code>sudo apt install -y build-essential dkms linux-headers-$(uname -r)</code>. Keyin VirtualBox menyusida <b>Devices → Insert Guest Additions CD image</b>, ochilgan disk papkasida <code>sudo ./VBoxLinuxAdditions.run</code>, so‘ng qayta yuklash. Natija: ekran o‘lchami oynaga moslashadi, umumiy bufer va papkalar ishlaydi.</p></li>
+    <li><div class="st-title">Snapshot oling</div><p><b>Machine → Take Snapshot</b> → nom: «Toza o‘rnatish». Keyingi laboratoriya ishlarida biror narsani buzsangiz, shu holatga bir bosishda qaytasiz.</p></li>
+  </ol>
+  <p>Quyidagi terminal — o‘rnatilgan Ubuntu’ning soddalashtirilgan nusxasi. Topshiriqlarni bajaring:</p>
+  <div class="card" id="a04-term">
+    <style>
+      #a04-term .t-g{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:12px}
+      @media (max-width:820px){#a04-term .t-g{grid-template-columns:1fr}}
+      #a04-term .t-win{border-radius:10px;overflow:hidden;border:1px solid #3c0f2e}
+      #a04-term .t-bar{background:#3D3D3D;color:#eee;font:12.5px Ubuntu,"Nunito Sans",sans-serif;padding:7px 12px;text-align:center}
+      #a04-term .t-scr{background:#300A24;color:#fff;height:320px;overflow:auto;padding:8px 10px;font:14px/1.4 "Ubuntu Mono",monospace;cursor:text}
+      #a04-term pre{margin:0;padding:0;background:transparent;border:0;color:inherit;font:inherit;white-space:pre-wrap;word-break:break-word;box-shadow:none}
+      #a04-term .t-ln{display:flex}
+      #a04-term .t-pr{white-space:pre;flex:none}
+      #a04-term .t-pr b{color:#8AE234;font-weight:700} #a04-term .t-pr i{color:#729FCF;font-style:normal;font-weight:700}
+      #a04-term .t-in{flex:1;background:transparent;border:0;outline:0;color:#fff;font:inherit;padding:0}
+      #a04-term .t-side{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.88rem}
+      #a04-term .t-side li{margin:5px 0;color:var(--muted)}
+      #a04-term .t-side li.ok{color:var(--ok);text-decoration:line-through}
+      #a04-term .t-side li.cur{color:var(--text);font-weight:600}
+    </style>
+    <h4 style="margin-top:0">:ik-terminal: Ubuntu terminali — birinchi buyruqlar</h4>
+    <div class="t-g">
+      <div class="t-win"><div class="t-bar">talaba@ubuntu-ot: ~</div><div class="t-scr"><pre class="t-out"></pre><div class="t-ln"><span class="t-pr"></span><input class="t-in" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Terminal buyrug‘i"></div></div></div>
+      <div class="t-side"><b>Topshiriqlar</b> <span class="t-prog"></span><ol class="t-ms" style="padding-left:20px;margin:6px 0"></ol><div class="hint" style="color:var(--muted)">sudo paroli: istalgan matn. Maslahat: <code>help</code></div></div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var W=document.getElementById('a04-term'); if(!W) return;
+    var O=W.querySelector('.t-out'), I=W.querySelector('.t-in'), PR=W.querySelector('.t-pr'), S=W.querySelector('.t-scr');
+    var cwd='~', hist=[], hp=0, pend=null, sudoOk=false, upd=false, upg=false, neo=false, done=0;
+    var M=[['Ubuntu versiyasini aniqlang','lsb_release -a',function(c){return /^lsb_release\s+-a/.test(c);}],['Yadro versiyasini ko‘ring','uname -r',function(c){return /^uname\s+-(r|a)/.test(c);}],['Operativ xotira hajmini ko‘ring','free -h',function(c){return /^free/.test(c);}],['Disk bo‘sh joyini ko‘ring','df -h',function(c){return /^df/.test(c);}],['Protsessorlar sonini aniqlang','nproc',function(c){return /^(nproc|lscpu)/.test(c);}],['IP manzilni toping (10.0.2.15)','ip a',function(c){return /^ip\s+(-br\s+)?a/.test(c);}],['Paketlar ro‘yxatini yangilang','sudo apt update',function(){return upd;}],['Tizimni yangilang','sudo apt upgrade -y',function(){return upg;}]];
+    function pr(){ PR.innerHTML=pend?pend.q:'<b>talaba@ubuntu-ot</b>:<i>'+cwd+'</i>$ '; }
+    function p(s){ O.appendChild(document.createTextNode(s+'\n')); S.scrollTop=S.scrollHeight; }
+    function drawM(){ W.querySelector('.t-ms').innerHTML=M.map(function(m,i){ return '<li class="'+(i<done?'ok':(i===done?'cur':''))+'">'+m[0]+(i===done?' — <code>'+m[1]+'</code>':'')+'</li>'; }).join(''); W.querySelector('.t-prog').textContent=done+' / '+M.length; }
+    function chk(c){ while(done<M.length&&M[done][2](c)){ done++; if(window.KG&&KG.setScore) KG.setScore('a04-term',done,M.length,'Ubuntu terminali'); } drawM(); }
+    function sudo(fn){ if(sudoOk){ fn(); return; } pend={q:'[sudo] password for talaba: ',fn:function(){ sudoOk=true; fn(); }}; }
+    var R={
+      'lsb_release -a':'No LSB modules are available.\nDistributor ID:\tUbuntu\nDescription:\tUbuntu 24.04.1 LTS\nRelease:\t24.04\nCodename:\tnoble',
+      'cat /etc/os-release':'PRETTY_NAME="Ubuntu 24.04.1 LTS"\nNAME="Ubuntu"\nVERSION_ID="24.04"\nVERSION="24.04.1 LTS (Noble Numbat)"\nVERSION_CODENAME=noble\nID=ubuntu\nID_LIKE=debian\nHOME_URL="https://www.ubuntu.com/"',
+      'uname -r':'6.8.0-45-generic','uname':'Linux','uname -a':'Linux ubuntu-ot 6.8.0-45-generic #45-Ubuntu SMP PREEMPT_DYNAMIC x86_64 x86_64 x86_64 GNU/Linux',
+      'hostname':'ubuntu-ot','whoami':'talaba','pwd':'/home/talaba','nproc':'2',
+      'free -h':'               total        used        free      shared  buff/cache   available\nMem:           3.8Gi       1.1Gi       1.6Gi        38Mi       1.3Gi       2.7Gi\nSwap:          3.8Gi          0B       3.8Gi',
+      'df -h':'Filesystem      Size  Used Avail Use% Mounted on\ntmpfs           392M  1.7M  390M   1% /run\n/dev/sda2        24G  9.6G   13G  43% /\ntmpfs           2.0G     0  2.0G   0% /dev/shm\n/dev/sda1       1.1G  6.2M  1.1G   1% /boot/efi',
+      'lscpu':'Architecture:             x86_64\n  CPU op-mode(s):         32-bit, 64-bit\nCPU(s):                   2\nVendor ID:                GenuineIntel\n  Model name:             Intel(R) Core(TM) i5-1235U\nHypervisor vendor:        KVM\nVirtualization type:      full',
+      'ip a':'1: lo: &lt;LOOPBACK,UP,LOWER_UP&gt; mtu 65536\n    inet 127.0.0.1/8 scope host lo\n2: enp0s3: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu 1500\n    link/ether 08:00:27:5a:3c:1e brd ff:ff:ff:ff:ff:ff\n    inet 10.0.2.15/24 brd 10.0.2.255 scope global dynamic enp0s3',
+      'ip -br a':'lo               UNKNOWN        127.0.0.1/8 ::1/128\nenp0s3           UP             10.0.2.15/24',
+      'ls':'Desktop  Documents  Downloads  Music  Pictures  Public  snap  Templates  Videos',
+      'help':'Simulyatordagi buyruqlar: lsb_release -a, cat /etc/os-release, uname -r/-a, hostname, whoami, pwd, ls, nproc, lscpu, free -h, df -h, ip a, ip -br a, sudo apt update, sudo apt upgrade -y, sudo apt install ..., neofetch, history, clear'
+    };
+    R['ip addr']=R['ip a']; R['df -h /']=R['df -h'];
+    function run(c){
+      var k=c.trim().replace(/\s+/g,' ');
+      if(!k) return;
+      if(k==='clear'){ O.textContent=''; return; }
+      if(k==='history'){ p(hist.map(function(h,i){return '  '+(i+1)+'  '+h;}).join('\n')); return; }
+      if(R[k]!==undefined){ p(R[k].replace(/&lt;/g,'<').replace(/&gt;/g,'>')); return; }
+      if(k==='neofetch'){ if(!neo){ p("Command 'neofetch' not found, but can be installed with:\nsudo apt install neofetch"); } else p('            .-/+oossssoo+/-.               talaba@ubuntu-ot\n        `:+ssssssssssssssssss+:`           ----------------\n      -+ssssssssssssssssssyyssss+-         OS: Ubuntu 24.04.1 LTS x86_64\n    .ossssssssssssssssssdMMMNysssso.       Host: VirtualBox 1.2\n   /ssssssssssshdmmNNmmyNMMMMhssssss/      Kernel: 6.8.0-45-generic\n  +ssssssssshmydMMMMMMMNddddyssssssss+     Shell: bash 5.2.21\n /sssssssshNMMMyhhyyyyhmNMMMNhssssssss/    CPUs: 2  Memory: 1.1GiB / 3.8GiB'); return; }
+      if(/^sudo apt update$/.test(k)){ sudo(function(){ p('Hit:1 http://uz.archive.ubuntu.com/ubuntu noble InRelease\nGet:2 http://uz.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]\nGet:3 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]\nFetched 1,214 kB in 2s (607 kB/s)\nReading package lists... Done\nBuilding dependency tree... Done\nReading state information... Done\n23 packages can be upgraded. Run \'apt list --upgradable\' to see them.'); upd=true; chk(k); }); return; }
+      if(/^sudo apt (full-)?upgrade( -y)?$/.test(k)){ sudo(function(){ if(!upd){ p('Reading package lists... Done\n0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n(Avval sudo apt update bajaring — paketlar ro‘yxati eskirgan!)'); return; } p('Reading package lists... Done\nCalculating upgrade... Done\nThe following packages will be upgraded:\n  firefox libc6 linux-firmware snapd ubuntu-drivers-common ...\n23 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\nNeed to get 318 MB of archives.\n'+(/-y$/.test(k)?'':'Do you want to continue? [Y/n] Y\n')+'Setting up libc6:amd64 ...\nProcessing triggers for man-db ...'); upg=true; chk(k); }); return; }
+      if(/^sudo apt install /.test(k)){ var pk=k.replace(/^sudo apt install (-y )?/,''); sudo(function(){ p('Reading package lists... Done\nThe following NEW packages will be installed:\n  '+pk.replace(/\$\(uname -r\)/,'6.8.0-45-generic')+'\nSetting up '+pk.split(' ')[0]+' ...\nDone.'); if(/neofetch/.test(pk)) neo=true; }); return; }
+      if(/^apt (update|upgrade|install)/.test(k)){ p('E: Could not open lock file /var/lib/apt/lists/lock - open (13: Permission denied)\nE: Unable to lock directory /var/lib/apt/lists/\nW: Problem unlinking the file /var/cache/apt/pkgcache.bin - RemoveCaches (13: Permission denied)\n(Maslahat: buyruq oldiga sudo qo‘shing)'); return; }
+      if(/^cd( |$)/.test(k)){ var a=k.slice(3).trim(); cwd=(!a||a==='~')?'~':(a==='..'?'/home':(a.charAt(0)==='/'?a:'~/'+a)); return; }
+      if(k==='dir'){ p(R.ls+'\n(Linux’da ham dir bor, lekin odatda ls ishlatiladi)'); return; }
+      if(/^(cls|ipconfig|ver)$/.test(k)){ p(k+': command not found\n(Bu Windows Cmd buyrug‘i! Linux’da: '+({cls:'clear',ipconfig:'ip a',ver:'lsb_release -a'}[k])+')'); return; }
+      p(k.split(' ')[0]+': command not found');
+    }
+    I.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){ var v=I.value; I.value='';
+        if(pend){ var q=pend; pend=null; p(q.q); q.fn(); pr(); return; }
+        p('talaba@ubuntu-ot:'+cwd+'$ '+v); if(v.trim()){ hist.push(v); hp=hist.length; } run(v); if(!pend) chk(v.trim().replace(/\s+/g,' ')); pr(); }
+      else if(e.key==='ArrowUp'){ if(hp>0){ hp--; I.value=hist[hp]; } e.preventDefault(); }
+      else if(e.key==='ArrowDown'){ if(hp<hist.length-1){ hp++; I.value=hist[hp]; } else { hp=hist.length; I.value=''; } e.preventDefault(); }
+    });
+    I.addEventListener('input',function(){ if(pend) I.style.color='transparent'; else I.style.color=''; });
+    S.addEventListener('click',function(){ if(!window.getSelection().toString()) I.focus({preventScroll:true}); });
+    p('Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-45-generic x86_64)\n'); pr(); drawM();
+  })();
+  </script>
+
+  <h3>Sinov ishlari: avval bashorat, keyin tekshiruv</h3>
+  <div class="w-trials" data-title="Nima bo‘ladi?"><script type="application/json">
+  [{"t":"ISO ulanmagan","task":"<p>VirtualBox simulyatorida «Yangidan» bosing, ISO ni tanlamasdan VM yarating va Start bosing.</p>","predict":{"q":"Ekranda nima chiqadi?","o":["Ubuntu o‘rnatuvchisi","FATAL: No bootable medium found!","Windows yuklanadi","Ko‘k ekran"],"a":1},"result":"<code>FATAL: No bootable medium found! System halted.</code>","why":"Virtual disk bo‘sh, optik diskda ISO yo‘q — yuklanadigan hech narsa topilmadi. Settings → Storage da ISO ni ulang."},
+   {"t":"sudo siz","task":"<p>Ubuntu terminalida yozing: <code>apt update</code></p>","predict":{"q":"Natija?","o":["Paketlar yangilanadi","Permission denied xatosi","Parol so‘raladi","Hech narsa"],"a":1},"result":"<code>E: Could not open lock file … (13: Permission denied)</code>","why":"Paketlar ro‘yxatini o‘zgartirish administrator huquqini talab qiladi: <code>sudo apt update</code>."},
+   {"t":"Windows buyrug‘i Linux’da","task":"<p>Yozing: <code>ipconfig</code></p>","predict":{"q":"Nima bo‘ladi?","o":["IP manzil chiqadi","ipconfig: command not found","Windows ochiladi","Terminal yopiladi"],"a":1},"result":"<code>ipconfig: command not found</code>","why":"Linux’da tarmoqni ko‘rish uchun <code>ip a</code> (yoki eskirgan <code>ifconfig</code>)."},
+   {"t":"NAT manzili","task":"<p>Yozing: <code>ip -br a</code></p>","predict":{"q":"enp0s3 interfeysining IP manzili qanday bo‘ladi?","o":["192.168.1.105 (xost bilan bir xil tarmoq)","10.0.2.15","127.0.0.1","IP yo‘q"],"a":1},"result":"<code>10.0.2.15/24</code>","why":"VirtualBox NAT rejimida VM ga odatda 10.0.2.15 manzilini beradi, shlyuz — 10.0.2.2. VM xostning tarmog‘ida alohida ko‘rinmaydi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Mustaqil topshiriqlar" data-sub="Amaliyot">
+  <h2>Mustaqil topshiriqlar</h2>
+  <p class="lead-p">Oson → qiyin tartibida 6 ta topshiriq va Boss level.</p>
+  <div class="w-order" data-title="1. To‘liq jarayon tartibi" data-desc="Ubuntu’ni VM ga o‘rnatish bosqichlarini to‘g‘ri tartibga keltiring."><script type="application/json">
+  ["Ubuntu ISO ni rasmiy saytdan yuklab olish","SHA256 nazorat yig‘indisini tekshirish","VirtualBox’da New: nom, ISO, Ubuntu (64-bit), Skip Unattended","4096 MB RAM va 2 ta protsessor","25 GB dinamik VDI disk","Settings: 128 MB video, NAT tarmoq","Start → Try or Install Ubuntu → Install Ubuntu","Erase disk and install Ubuntu (virtual disk)","Hisob, vaqt mintaqasi → Install → Restart","sudo apt update &amp;&amp; sudo apt upgrade -y, Guest Additions, snapshot"]
+  </script></div>
+
+  <div class="w-match" data-title="2. Xato va uning yechimi"><script type="application/json">
+  [["«VT-x is disabled in the BIOS»","BIOS/UEFI da Intel Virtualization Technology ni yoqish"],["Version ro‘yxatida faqat 32-bit variantlar","Virtualizatsiya o‘chiq yoki Hyper-V bilan ziddiyat — VT-x ni yoqish/Hyper-V sozlash"],["«No bootable medium found»","Settings → Storage da ISO ni ulash"],["Ekran juda kichik, kengaymaydi","Guest Additions o‘rnatish"],["VM internetga chiqmaydi","Network → NAT adapterini ulash"],["O‘rnatuvchi qayta-qayta ochilaveradi","ISO ni optik diskdan chiqarish"]]
+  </script></div>
+
+  <div class="w-quiz" data-title="3. To‘g‘ri tanlov"><script type="application/json">
+  [{"q":"Xostda 8 GB RAM bor. Ubuntu VM uchun eng to‘g‘ri tanlov?","o":["4096 MB","7680 MB","1024 MB","8192 MB"],"a":0,"e":"Xostning yarmigacha — yashil zona; Ubuntu uchun tavsiya 4 GB."},
+   {"q":"Dinamik VDI ning afzalligi?","o":["Diskda faqat haqiqatan yozilgan ma’lumot hajmicha joy egallaydi","Har doim tezroq ishlaydi","Uni boshqa dasturlar ocha olmaydi","U snapshot’ni o‘chiradi"],"a":0,"e":"Fixed (pre-allocated) biroz tezroq bo‘lishi mumkin, lekin butun hajmni darhol band qiladi."},
+   {"q":"Internetga chiqishi kerak bo‘lgan laboratoriya VM si uchun eng xavfsiz tarmoq rejimi?","o":["NAT","Bridged Adapter","Host-only (internet yo‘q)","Not attached (tarmoq umuman yo‘q)"],"a":0,"e":"NAT da VM internetga chiqadi, lekin tashqi tarmoqdan unga to‘g‘ridan-to‘g‘ri ulanib bo‘lmaydi."},
+   {"q":"Muhim tajribadan oldin VM holatini saqlab qo‘yish uchun?","o":["Machine → Take Snapshot","VM ni o‘chirish","ISO ni qayta yuklab olish","RAM ni oshirish"],"a":0,"e":"Snapshot — bir bosishda orqaga qaytish imkoniyati."}]
+  </script></div>
+
+  <div class="w-py" data-title="4. VM resurslarini rejalashtirish" data-desc="Xost RAM hajmi (GB) va mantiqiy protsessorlar soni kiritiladi. Qoidalar: VM RAM = min(xost_RAM // 2, 8) GB; xost RAM 4 GB dan kam bo‘lsa — «Xost xotirasi yetarli emas» deb chiqaring va to‘xtang. VM CPU = min(max(1, protsessorlar // 2), 4). Disk har doim 25 GB. Chiqish: «RAM: X MB» (1 GB = 1024 MB), «CPU: Y», «Disk: 25 GB»." data-stdin="16\n8">
+  <script type="text/plain" class="kod">
+ram = int(input())
+cpu = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"16\n8","out":"RAM: 8192 MB\nCPU: 4\nDisk: 25 GB"},{"in":"8\n4","out":"RAM: 4096 MB\nCPU: 2\nDisk: 25 GB"},{"in":"6\n2","out":"RAM: 3072 MB\nCPU: 1\nDisk: 25 GB","nom":"kuchsiz noutbuk"},{"in":"32\n16","out":"RAM: 8192 MB\nCPU: 4\nDisk: 25 GB","nom":"chegaralar"},{"in":"2\n2","out":"Xost xotirasi yetarli emas"}]</script>
+  <script type="text/plain" class="yechim">
+ram = int(input())
+cpu = int(input())
+if ram < 4:
+    print("Xost xotirasi yetarli emas")
+else:
+    vm_ram = min(ram // 2, 8)
+    vm_cpu = min(max(1, cpu // 2), 4)
+    print(f"RAM: {vm_ram * 1024} MB")
+    print(f"CPU: {vm_cpu}")
+    print("Disk: 25 GB")
+  </script></div>
+
+  <div class="w-py" data-title="5. SHA256 bilan yaxlitlikni tekshirish" data-desc="Birinchi qatorda rasmiy SHA256 (64 ta o‘n oltilik belgi, katta yoki kichik harflarda), ikkinchi qatorda «fayl mazmuni» (matn). Matnning SHA256 yig‘indisini hashlib bilan hisoblang (UTF-8). Mos kelsa «OK», aks holda «BUZILGAN» va keyingi qatorda hisoblangan yig‘indining birinchi 16 belgisi." data-stdin="8fb19d4423aae6ff0695025ac069d3ed7841f144522b10b43708aa2cf7623169\nUbuntu 24.04 LTS">
+  <script type="text/plain" class="kod">
+import hashlib
+rasmiy = input().strip()
+mazmun = input()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"8fb19d4423aae6ff0695025ac069d3ed7841f144522b10b43708aa2cf7623169\nUbuntu 24.04 LTS","out":"OK"},{"in":"8fb19d4423aae6ff0695025ac069d3ed7841f144522b10b43708aa2cf7623169\nUbuntu 24.04 LTS!","out":"BUZILGAN\n35e496383a83269c","nom":"bitta belgi farqi"},{"in":"038F270CA678C66F5BF393F958E8EEBCF98B049E5A0D32A69CABF46B576CABBF\nsalom","out":"OK","nom":"katta harflar"}]</script>
+  <script type="text/plain" class="yechim">
+import hashlib
+rasmiy = input().strip().lower()
+mazmun = input()
+h = hashlib.sha256(mazmun.encode("utf-8")).hexdigest()
+if h == rasmiy:
+    print("OK")
+else:
+    print("BUZILGAN")
+    print(h[:16])
+  </script></div>
+
+  <div class="w-py" data-title="6. GB, GiB va yuklab olish vaqti" data-desc="ISO hajmi baytlarda va internet tezligi (Mbit/s) kiritiladi. Chiqaring: «X GB (Y GiB)» — X = bayt/10^9, Y = bayt/2^30, ikkalasi 2 xona aniqlikda; keyingi qatorda «Yuklab olish: ~N daqiqa», N = bayt × 8 / (tezlik × 10^6) / 60 ni yuqoriga yaxlitlash (math.ceil)." data-stdin="6114656256\n50">
+  <script type="text/plain" class="kod">
+import math
+bayt = int(input())
+tezlik = int(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"6114656256\n50","out":"6.11 GB (5.69 GiB)\nYuklab olish: ~17 daqiqa"},{"in":"6114656256\n100","out":"6.11 GB (5.69 GiB)\nYuklab olish: ~9 daqiqa"},{"in":"3000000000\n20","out":"3.00 GB (2.79 GiB)\nYuklab olish: ~20 daqiqa"}]</script>
+  <script type="text/plain" class="yechim">
+import math
+bayt = int(input())
+tezlik = int(input())
+print(f"{bayt / 10**9:.2f} GB ({bayt / 2**30:.2f} GiB)")
+print(f"Yuklab olish: ~{math.ceil(bayt * 8 / (tezlik * 10**6) / 60)} daqiqa")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Belgi</th><th>Sababi</th><th>Yechimi</th></tr></thead><tbody>
+    <tr><td>«VT-x is disabled in the BIOS for all CPU modes»</td><td>Protsessor virtualizatsiyasi o‘chiq</td><td>Kompyuterni qayta yuklab BIOS/UEFI ga kiring (F2/Del) → Intel Virtualization Technology (yoki SVM Mode) → Enabled</td></tr>
+    <tr><td>Version ro‘yxatida faqat 32-bit, VM juda sekin («toshbaqa» belgisi)</td><td>VT-x o‘chiq yoki Windows’da Hyper-V/VBS yoqilgan, VirtualBox uning orqali ishlayapti</td><td>VT-x ni yoqing; kerak bo‘lsa Windows xususiyatlarida Hyper-V ni o‘chiring</td></tr>
+    <tr><td>«No bootable medium found»</td><td>ISO ulanmagan</td><td>Settings → Storage → Optical Drive → ISO tanlang</td></tr>
+    <tr><td>O‘rnatishdan keyin yana o‘rnatuvchi ochiladi</td><td>ISO optik diskda qolib ketgan</td><td>Devices → Optical Drives → Remove disk</td></tr>
+    <tr><td>Xost va VM ikkalasi ham qotadi</td><td>VM ga juda ko‘p RAM/CPU berilgan</td><td>Yashil zonada qoling: xost resurslarining yarmidan oshirmang</td></tr>
+    <tr><td><code>sudo</code> parol yozayotganda «hech narsa yozilmayapti»</td><td>Bu xato emas — xavfsizlik uchun belgilar ko‘rsatilmaydi</td><td>Parolni yozib Enter bosing</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="Loyiha">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>Boss level: laboratoriya serverida VM lar rejalashtiruvchisi</h3>
+    <p>Kafedra serverida bir nechta VM ishga tushirilmoqchi. Birinchi qatorda xost RAM (GB). Xost OT uchun doim <b>4 GB</b> zaxira qoldiriladi (qolgani VM larga). Ikkinchi qatorda n, keyin n ta qator <code>nom ram_mb</code> — VM lar shu tartibda ishga tushiriladi. Har biri uchun: sig‘sa — <code>nom: ishga tushdi (qoldi X MB)</code>, sig‘masa — <code>nom: xotira yetmaydi</code> (keyingilar baribir sinab ko‘riladi). Oxirida <code>Ishlayapti: k ta, bo‘sh: X MB</code>. Agar xost RAM 4 GB yoki undan kam bo‘lsa, faqat <code>VM uchun joy yo‘q</code>. (1 GB = 1024 MB) <span class="xp">+50 XP</span></p>
+    <div class="w-py" data-title="VM rejalashtiruvchi" data-stdin="16\n4\nUbuntu-OT 4096\nWinServer 6144\nKali 4096\nAlpine 512" data-rows="16">
+    <script type="text/plain" class="kod">
+xost = int(input())
+n = int(input())
+    </script>
+    <script type="application/json" class="testlar">[{"in":"16\n4\nUbuntu-OT 4096\nWinServer 6144\nKali 4096\nAlpine 512","out":"Ubuntu-OT: ishga tushdi (qoldi 8192 MB)\nWinServer: ishga tushdi (qoldi 2048 MB)\nKali: xotira yetmaydi\nAlpine: ishga tushdi (qoldi 1536 MB)\nIshlayapti: 3 ta, bo‘sh: 1536 MB"},{"in":"4\n1\nUbuntu 2048","out":"VM uchun joy yo‘q","nom":"faqat xost uchun yetadi"},{"in":"8\n2\nA 4096\nB 1","out":"A: ishga tushdi (qoldi 0 MB)\nB: xotira yetmaydi\nIshlayapti: 1 ta, bo‘sh: 0 MB","nom":"aynan sig‘adi"}]</script>
+    <script type="text/plain" class="yechim">
+xost = int(input())
+n = int(input())
+if xost <= 4:
+    print("VM uchun joy yo‘q")
+else:
+    bosh = (xost - 4) * 1024
+    ishlayapti = 0
+    for _ in range(n):
+        nom, ram = input().split()
+        ram = int(ram)
+        if ram <= bosh:
+            bosh -= ram
+            ishlayapti += 1
+            print(f"{nom}: ishga tushdi (qoldi {bosh} MB)")
+        else:
+            print(f"{nom}: xotira yetmaydi")
+    print(f"Ishlayapti: {ishlayapti} ta, bo‘sh: {bosh} MB")
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="w-quiz" data-title="5 ta savol"><script type="application/json">
+  [{"q":"VirtualBox qaysi turdagi gipervizor?","o":["2-tur (oddiy OT ustida ishlaydi)","1-tur (bevosita apparat ustida)","Gipervizor emas, emulyator","Konteyner tizimi"],"a":0,"e":"VirtualBox Windows, Linux yoki macOS ustida oddiy dastur sifatida ishlaydi."},
+   {"q":"Ubuntu 24.04 Desktop uchun rasmiy tavsiya etilgan minimal RAM va disk?","o":["4 GB RAM, 25 GB disk","1 GB RAM, 8 GB disk","16 GB RAM, 100 GB disk","512 MB RAM, 5 GB disk"],"a":0,"e":"Ikki yadroli 2 GHz protsessor, 4 GB RAM va 25 GB joy."},
+   {"q":"VM ichida «Erase disk and install Ubuntu» tanlansa nima o‘chadi?","o":["Faqat virtual disk (.vdi fayl) tarkibi","Xostdagi C: disk","Xostdagi barcha disklar","ISO fayl"],"a":0,"e":"O‘rnatuvchi faqat VM ga berilgan virtual diskni ko‘radi."},
+   {"q":"ISO yuklab olingandan keyin SHA256 ni nima uchun tekshiramiz?","o":["Fayl buzilmagan va soxta emasligiga ishonch hosil qilish uchun","Faylni kichraytirish uchun","ISO ni tezroq ochish uchun","Litsenziya kalitini olish uchun"],"a":0,"e":"Bitta bayt farq qilsa ham nazorat yig‘indisi butunlay boshqacha bo‘ladi."},
+   {"q":"Guest Additions nima beradi?","o":["Ekran o‘lchamini moslash, umumiy bufer va papkalar, yaxshiroq grafika","Internetga ulanish","Windows litsenziyasi","Yangi yadro versiyasi"],"a":0,"e":"Bu mehmon OT uchun VirtualBox drayverlari to‘plami."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>Virtual mashina nima va u nima uchun kerak?</summary><p>Dasturiy usulda yaratilgan kompyuter: xost resurslaridan foydalanadi, o‘z OT siga ega. Xavfsiz sinov, o‘qish, bir kompyuterda bir nechta OT, snapshot imkoniyati uchun kerak.</p></details>
+    <details class="qa"><summary>1-tur va 2-tur gipervizorlarning farqi nima?</summary><p>1-tur bevosita apparat ustida ishlaydi (Hyper-V, VMware ESXi) — serverlar uchun; 2-tur oddiy OT ustida dastur sifatida (VirtualBox, VMware Workstation) — shaxsiy kompyuterlar uchun.</p></details>
+    <details class="qa"><summary>VM uchun RAM va CPU miqdori qanday tanlanadi?</summary><p>Mehmon OT talablaridan kam bo‘lmasin, lekin xost resurslarining yarmidan oshmasin (VirtualBox slayderidagi yashil zona).</p></details>
+    <details class="qa"><summary>Dinamik va fiksirlangan virtual diskning farqi?</summary><p>Dinamik — yozilgan sari o‘sadi (joy tejaydi); fiksirlangan — butun hajm darhol band qilinadi (biroz tezroq bo‘lishi mumkin).</p></details>
+    <details class="qa"><summary>NAT va Bridged tarmoq rejimlari qanday farqlanadi?</summary><p>NAT — VM xost orqali internetga chiqadi, tashqaridan ko‘rinmaydi (odatda 10.0.2.15). Bridged — VM lokal tarmoqda alohida qurilma sifatida o‘z IP sini oladi.</p></details>
+    <details class="qa"><summary>Ubuntu o‘rnatuvchisining asosiy bosqichlarini ayting.</summary><p>Til, maxsus imkoniyatlar, klaviatura, internet, Install Ubuntu, interaktiv o‘rnatish, ilovalar, qo‘shimcha dasturlar, disk sozlamasi, hisob, vaqt mintaqasi, ko‘rib chiqish va o‘rnatish, qayta yuklash.</p></details>
+    <details class="qa"><summary>O‘rnatishdan keyin qaysi ishlar bajariladi?</summary><p><code>sudo apt update &amp;&amp; sudo apt upgrade</code>, Guest Additions o‘rnatish, snapshot olish, kerakli dasturlarni o‘rnatish.</p></details>
+    <details class="qa"><summary>«VT-x is disabled» xatosi qanday tuzatiladi?</summary><p>BIOS/UEFI sozlamalarida Intel Virtualization Technology (AMD’da SVM) ni yoqish; Windows’da Hyper-V bilan ziddiyat bo‘lsa, uni sozlash.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«OT o‘rnatish va yangilash jarayoni»</b> (6 soat). Variantingizdagi tizimni VirtualBox’da o‘rnating (yoki o‘rnatish jarayonini rasmiy hujjatlar asosida batafsil tavsiflang), o‘rnatishdan keyingi yangilash usulini ko‘rsating va Ubuntu bilan solishtiring.</p>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Linux Mint (Cinnamon) — Ubuntu asosidagi distributiv","Debian 13 — barqaror server distributivi (2026-yil holatiga ko‘ra)","Fedora Workstation — yangi texnologiyalar sinov maydoni","Ubuntu Server 24.04 LTS — grafik interfeyssiz o‘rnatish","Kubuntu — KDE Plasma muhitli Ubuntu","Xubuntu — kuchsiz kompyuterlar uchun yengil Ubuntu","Alpine Linux — juda kichik distributiv (konteynerlar uchun mashhur)","openSUSE Leap — YaST sozlash markazi bilan","Rocky Linux — korporativ serverlar uchun","Kali Linux — kiberxavfsizlik sinovlari uchun (faqat VM da!)","Windows 11 (sinov versiyasi) — TPM va Secure Boot talablari bilan","FreeBSD — Linux emas, UNIX oilasidagi boshqa OT"]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>O‘rnatish bosqichlari to‘liq (ekran rasmlari yoki batafsil tavsif)</td><td>2</td></tr>
+    <tr><td>VM resurslari asoslangan, tizim talablari keltirilgan</td><td>1</td></tr>
+    <tr><td>Yangilash usuli (paket menejeri buyruqlari) ko‘rsatilgan</td><td>1</td></tr>
+    <tr><td>Ubuntu bilan solishtirma jadval va xulosa</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>Virtual mashina</b>Xost ichidagi xavfsiz «kompyuter»: o‘rganish, sinov va snapshot uchun.</div>
+    <div><b>Tayyorgarlik</b>VirtualBox + rasmiy ISO + SHA256 tekshiruvi; VT-x yoqilgan bo‘lsin.</div>
+    <div><b>Resurslar</b>4 GB RAM, 2 CPU, 25 GB dinamik VDI — xostning yarmidan oshirmang.</div>
+    <div><b>Sozlamalar</b>128 MB video, NAT tarmoq; o‘rnatishni qo‘lda (Skip Unattended).</div>
+    <div><b>O‘rnatuvchi</b>Install Ubuntu → Interactive → Erase disk (faqat virtual!) → hisob → Tashkent.</div>
+    <div><b>Keyin</b>sudo apt update &amp;&amp; upgrade, Guest Additions, snapshot.</div>
+    <div><b>Xatolar</b>VT-x o‘chiq, ISO ulanmagan, ISO chiqarilmagan, ortiqcha resurs.</div>
+  </div>
+</section>

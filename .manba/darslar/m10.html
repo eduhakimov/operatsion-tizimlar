@@ -1,0 +1,620 @@
+<!--meta
+{
+  "lead": "Klaviaturada «a» tugmasini bosdingiz — harf ekranda ko‘z ochib-yumguncha paydo bo‘ldi. Shu bir lahzada qurilma protsessorni «chaqirdi», operatsion tizim bajarilayotgan dasturni to‘xtatib turdi, drayver tugma kodini o‘qidi va natijani buferga qo‘ydi. Bu darsda kompyuter «shahri» o‘z xizmatlari — disklar, klaviatura, tarmoq kartasi, printer — bilan qanday muloqot qilishini o‘rganasiz: <b>buferlash</b>, <b>polling</b>, <b>interruptlar</b> va <b>DMA</b>. Uchta simulyatorda bularni o‘z qo‘lingiz bilan sinaysiz.",
+  "goals": [
+    "I/O tizimining vazifasini va qatlamlarini (dastur → OT → drayver → kontroller → qurilma) tushuntira olasiz",
+    "qurilmalarni blokli, belgili va tarmoq turlariga ajratib, misollar keltira olasiz",
+    "qurilma kontrolleri registrlari, port orqali va xotiraga akslantirilgan (MMIO) kiritish-chiqarishni farqlay olasiz",
+    "buferlash turlarini (yagona, ikkilangan, halqa bufer) va ularning nima uchun kerakligini izohlay olasiz",
+    "polling, interrupt va DMA usullarini taqqoslab, qaysi vaziyatda qaysi biri samarali ekanini asoslay olasiz",
+    "interruptga ishlov berish bosqichlarini to‘g‘ri tartibda ayta olasiz",
+    "qurilma drayverining I/O tizimidagi o‘rni va asosiy vazifalarini sanab bera olasiz"
+  ],
+  "z": "Qurilmalar bilan muloqot",
+  "pyto": "Shahar tilida aytsam: <b>polling</b> — mer har 5 daqiqada har bir mahallaga borib «gap bormi?» deb so‘rashi; <b>interrupt</b> — mahalladan merga keladigan shoshilinch qo‘ng‘iroq; <b>bufer</b> — yuk mashinalari kelib-ketishini tekislaydigan omborxona; <b>DMA</b> — merni bezovta qilmasdan yukni o‘zi tashiydigan logistika xizmati."
+}
+-->
+<div class="hook"><b class="q">Nega YouTube ba’zan «buferlanmoqda» deb aylanib turadi?</b><p>Internet tezligi bir tekis emas: metroda signal yo‘qoladi, yotoqxonada hamma bir vaqtda Wi-Fi’dan foydalanadi. Video pleyer esa sekundiga aniq 30 kadr ko‘rsatishi kerak. Bu ikki xil «tezlik» o‘rtasida <b>bufer</b> turadi — oldindan yuklab olingan bir necha soniyalik zaxira. Bufer tugasa — aylanayotgan doiracha. Xuddi shu muammo kompyuter ichida har soniyada millionlab marta hal qilinadi: protsessor juda tez, disk va tarmoq esa sekinroq va «injiq». Ularni kelishtirib turadigan tizim — <b>kiritish-chiqarish (I/O) tizimi</b>.</p></div>
+
+<section class="sec" data-toc="Tayanch iboralar" data-sub="Lugʻat">
+  <h2>Tayanch iboralar</h2>
+  <p class="lead-p">Atamani avval o‘zingiz eslab ko‘ring, keyin kartani bosib tekshiring.</p>
+  <div class="w-flip" data-title="10 ta asosiy atama"><script type="application/json">
+  [
+   {"t":"Kiritish-chiqarish (I/O, Input/Output)","d":"Kompyuter bilan tashqi qurilmalar (disk, klaviatura, tarmoq, ekran, printer) o‘rtasida ma’lumot almashinuvi."},
+   {"t":"Qurilma kontrolleri (device controller)","d":"Qurilmani boshqaruvchi elektron sxema. Uning <b>registrlari</b> (holat, buyruq, ma’lumot) orqali OT qurilmaga buyruq beradi."},
+   {"t":"Port I/O va MMIO","d":"Kontroller registrlariga murojaat usullari: maxsus <code>in</code>/<code>out</code> buyruqlari bilan yoki registrlarni xotira manzillariga akslantirib (Memory-Mapped I/O)."},
+   {"t":"Bufer (buffer)","d":"Ikki qurilma yoki jarayon o‘rtasida uzatilayotgan ma’lumotni vaqtincha saqlovchi xotira sohasi. Tezliklar farqini tekislaydi."},
+   {"t":"Polling (so‘rov)","d":"Protsessor qurilma holat registrini sikl ichida qayta-qayta o‘qib, «tayyormisan?» deb so‘rashi. Boshqa nomi — band kutish (busy-waiting)."},
+   {"t":"Interrupt (uzilish)","d":"Qurilmaning protsessorga yuboradigan signali: «menda yangilik bor». Protsessor joriy ishini to‘xtatib, maxsus ishlov beruvchini bajaradi."},
+   {"t":"IRQ (Interrupt Request)","d":"Uzilish so‘rovi liniyasi yoki raqami. Klassik PC’da: IRQ0 — taymer, IRQ1 — klaviatura, IRQ14 — birinchi IDE disk kanali."},
+   {"t":"ISR (Interrupt Service Routine)","d":"Uzilishga ishlov beruvchi qisqa dastur. U qurilmadan ma’lumotni olib, kerakli jarayonni «uyg‘otadi»."},
+   {"t":"DMA (Direct Memory Access)","d":"Xotiraga to‘g‘ridan-to‘g‘ri murojaat: katta hajmdagi ma’lumot protsessor ishtirokisiz qurilma va RAM o‘rtasida ko‘chiriladi."},
+   {"t":"Qurilma drayveri (device driver)","d":"OT yadrosining aniq bir qurilma bilan «uning tilida» gaplashadigan qismi. OT’ning umumiy buyrug‘ini qurilma buyruqlariga aylantiradi."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="I/O tizimi va qurilmalar" data-sub="10.1-mavzu">
+  <h2>I/O tizimi va qurilmalar haqida tushuncha</h2>
+  <p class="lead-p">Kompyuter shahrini tasavvur qiling. Protsessor — shahar meri, operativ xotira — mer devoni. Disklar — omborlar, klaviatura va sichqoncha — fuqarolar murojaatlari bo‘limi, tarmoq kartasi — shahar pochtasi, ekran — reklama taxtalari. Ularning har biri o‘z tezligida, o‘z «tilida» ishlaydi. Ular bilan tartibli muloqotni ta’minlaydigan xizmat — <b>kiritish-chiqarish tizimi</b>.</p>
+
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Kiritish-chiqarish (I/O) tizimi</strong> — operatsion tizimning tashqi qurilmalarni boshqaradigan, ular bilan ma’lumot almashinuvini tashkil etadigan va dasturlarga qurilmalardan <b>bir xil, qulay interfeys</b> orqali foydalanish imkonini beradigan qismi. Dastur faylni yozayotganda u fleshkaga, SSD’ga yoki tarmoq diskiga yozilayotganini bilmasligi mumkin — farqni I/O tizimi «yashiradi».</p></div>
+
+  <h3>I/O tizimining asosiy vazifalari</h3>
+  <div class="grid c3">
+    <div class="feature"><div class="ic">1</div><h4>Yagona interfeys</h4><p>Har xil qurilmalar uchun bir xil amallar: <code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>. Linux’da qurilma ham «fayl»: <code>/dev/sda</code>.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Tezliklarni kelishtirish</h4><p>Protsessor nanosekundlarda ishlaydi, disk — mikro/millisekundlarda. Buferlash va keshlash farqni tekislaydi.</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Navbat va rejalashtirish</h4><p>Bir nechta dastur bitta diskka murojaat qilsa, so‘rovlar navbatga qo‘yiladi va qulay tartibda bajariladi.</p></div>
+    <div class="feature"><div class="ic">4</div><h4>Xatolarga ishlov</h4><p>O‘qishda xato bo‘lsa — qayta urinish, yomon sektorni belgilash, dasturga tushunarli xato kodi qaytarish.</p></div>
+    <div class="feature"><div class="ic">5</div><h4>Himoya</h4><p>Oddiy dastur qurilma registrlariga to‘g‘ridan-to‘g‘ri tegolmaydi — faqat tizim chaqiriqlari orqali, ruxsat tekshirilgandan keyin.</p></div>
+    <div class="feature"><div class="ic">6</div><h4>Bo‘lishib foydalanish</h4><p>Printer kabi «bitta-bitta» qurilmalar uchun spuling (navbat), disk kabilar uchun bir vaqtda ko‘p foydalanuvchi.</p></div>
+  </div>
+
+  <h3>I/O dasturiy ta’minotining qatlamlari</h3>
+  <p>Klassik darsliklarda (Tanenbaum) I/O dasturiy ta’minoti qatlamlarga bo‘linadi. So‘rov yuqoridan pastga tushadi, javob esa pastdan yuqoriga qaytadi:</p>
+  <figure class="fig">
+    <svg viewBox="0 0 680 300" role="img" aria-label="I/O dasturiy ta’minot qatlamlari">
+      <g font-family="Nunito Sans, sans-serif" font-size="14">
+        <rect x="20" y="10" width="440" height="44" rx="10" fill="#60A5FA" fill-opacity=".18" stroke="#60A5FA"/>
+        <text x="240" y="37" text-anchor="middle" fill="currentColor">Foydalanuvchi dasturi va kutubxonalar (printf, fopen)</text>
+        <rect x="20" y="66" width="440" height="44" rx="10" fill="#4ADE80" fill-opacity=".18" stroke="#4ADE80"/>
+        <text x="240" y="93" text-anchor="middle" fill="currentColor">Qurilmaga bog‘liq bo‘lmagan OT qismi (VFS, bufer, kesh)</text>
+        <rect x="20" y="122" width="440" height="44" rx="10" fill="#FB923C" fill-opacity=".2" stroke="#FB923C"/>
+        <text x="240" y="149" text-anchor="middle" fill="currentColor">Qurilma drayverlari</text>
+        <rect x="20" y="178" width="440" height="44" rx="10" fill="#F472B6" fill-opacity=".18" stroke="#F472B6"/>
+        <text x="240" y="205" text-anchor="middle" fill="currentColor">Uzilishlarga ishlov beruvchilar (ISR)</text>
+        <rect x="20" y="234" width="440" height="44" rx="10" fill="#94A3B8" fill-opacity=".25" stroke="#94A3B8"/>
+        <text x="240" y="261" text-anchor="middle" fill="currentColor">Apparat: kontroller + qurilma</text>
+        <line x1="500" y1="20" x2="500" y2="268" stroke="#FB923C" stroke-width="3" marker-end="url(#m10ar1)"/>
+        <line x1="560" y1="268" x2="560" y2="20" stroke="#4ADE80" stroke-width="3" marker-end="url(#m10ar2)"/>
+        <defs>
+          <marker id="m10ar1" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#FB923C"/></marker>
+          <marker id="m10ar2" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4ADE80"/></marker>
+        </defs>
+        <text x="490" y="150" fill="#FB923C" font-size="13" transform="rotate(-90 490 150)" text-anchor="middle">so‘rov</text>
+        <text x="585" y="150" fill="#4ADE80" font-size="13" transform="rotate(-90 585 150)" text-anchor="middle">javob</text>
+        <text x="620" y="40" font-size="12" fill="currentColor">foydalanuvchi</text><text x="620" y="56" font-size="12" fill="currentColor">rejimi</text>
+        <text x="620" y="150" font-size="12" fill="currentColor">yadro</text><text x="620" y="166" font-size="12" fill="currentColor">rejimi</text>
+        <line x1="470" y1="60" x2="670" y2="60" stroke="currentColor" stroke-dasharray="5 4" opacity=".5"/>
+      </g>
+    </svg>
+    <figcaption><b>10.1-rasm.</b> I/O so‘rovi qatlamlar bo‘ylab: dastur → OT → drayver → apparat; javob esa interrupt orqali yuqoriga qaytadi</figcaption>
+  </figure>
+
+  <h3>Qurilmalarning turlari</h3>
+  <p>OT nuqtai nazaridan qurilmalar ma’lumot bilan qanday ishlashiga qarab uch guruhga bo‘linadi:</p>
+  <div class="table-wrap"><div class="cap">10.1-jadval. Qurilmalar turlari</div>
+  <table><thead><tr><th>Tur</th><th>Xususiyati</th><th>Misollar</th><th>Linux’da</th></tr></thead><tbody>
+    <tr><td><b>Blokli</b> (block device)</td><td>Ma’lumot qat’iy o‘lchamli bloklar (512 B, 4 KB) bilan o‘qiladi/yoziladi; istalgan blokka murojaat mumkin (ixtiyoriy kirish)</td><td>HDD, SSD, NVMe, fleshka, SD karta</td><td><code>/dev/sda</code>, <code>/dev/nvme0n1</code> — <code>b</code> belgisi</td></tr>
+    <tr><td><b>Belgili</b> (character device)</td><td>Ma’lumot bayt-bayt oqim sifatida keladi; «orqaga qaytib» o‘qib bo‘lmaydi</td><td>klaviatura, sichqoncha, terminal, COM-port, ovoz kartasi</td><td><code>/dev/tty1</code>, <code>/dev/input/event0</code> — <code>c</code> belgisi</td></tr>
+    <tr><td><b>Tarmoq</b> (network device)</td><td>Paketlar bilan ishlaydi; fayl sifatida emas, <b>soket</b> interfeysi orqali boshqariladi</td><td>Ethernet, Wi-Fi, Bluetooth adapterlari</td><td><code>eth0</code>, <code>wlan0</code> (/dev’da yo‘q)</td></tr>
+  </tbody></table></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — ls -l /dev (namunaviy chiqish)</span></div><pre>$ ls -l /dev/sda /dev/nvme0n1 /dev/tty1 /dev/null
+brw-rw---- 1 root disk    8,   0 Nov 28 08:59 /dev/sda
+brw-rw---- 1 root disk  259,   0 Nov 28 08:59 /dev/nvme0n1
+crw--w---- 1 root tty     4,   1 Nov 28 08:59 /dev/tty1
+crw-rw-rw- 1 root root    1,   3 Nov 28 08:59 /dev/null</pre></div>
+  <p>Birinchi belgi turini bildiradi: <code>b</code> — blokli, <code>c</code> — belgili. Vergul bilan ajratilgan ikki son — <b>major</b> va <b>minor</b> raqamlar: major qaysi drayver xizmat qilishini, minor esa shu drayver ostidagi qaysi aniq qurilma ekanini bildiradi (8 — SCSI/SATA disk drayveri, 0 — birinchi disk).</p>
+
+  <h3>Qurilma kontrolleri va uning registrlari</h3>
+  <p>Har bir qurilma yonida uni boshqaradigan <b>kontroller</b> bor (masalan, SATA kontroller, USB xost-kontroller, tarmoq kartasidagi mikrosxema). OT qurilmaning o‘zi bilan emas, aynan kontroller bilan gaplashadi. Kontrollerda odatda to‘rt xil registr bo‘ladi:</p>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">Holat registri (status)</h4><p style="margin:0">«Bandman», «tayyorman», «xato yuz berdi» kabi bitlar. OT shu registrni o‘qib qurilma holatini biladi.</p></div>
+    <div class="card"><h4 style="margin-top:0">Buyruq registri (command)</h4><p style="margin:0">OT bu yerga «o‘qi», «yoz», «tozalab tashla» kabi buyruq kodini yozadi.</p></div>
+    <div class="card"><h4 style="margin-top:0">Kiruvchi ma’lumot (data-in)</h4><p style="margin:0">Qurilmadan kelgan ma’lumot (masalan, bosilgan tugmaning skan-kodi).</p></div>
+    <div class="card"><h4 style="margin-top:0">Chiquvchi ma’lumot (data-out)</h4><p style="margin:0">Qurilmaga yuboriladigan ma’lumot (masalan, printerga belgi).</p></div>
+  </div>
+  <p>Bu registrlarga murojaat qilishning ikki usuli bor:</p>
+  <div class="table-wrap"><div class="cap">10.2-jadval. Port orqali va xotiraga akslantirilgan I/O</div>
+  <table><thead><tr><th></th><th>Port I/O (port-mapped)</th><th>MMIO (memory-mapped I/O)</th></tr></thead><tbody>
+    <tr><td>G‘oyasi</td><td>Registrlar alohida «port manzillari» fazosida</td><td>Registrlar oddiy xotira manzillari sifatida ko‘rinadi</td></tr>
+    <tr><td>Buyruqlar</td><td>Maxsus <code>in</code> / <code>out</code> (x86)</td><td>Oddiy <code>mov</code> (load/store) buyruqlari</td></tr>
+    <tr><td>Misol</td><td>Eski PS/2 klaviatura kontrolleri: portlar 0x60 va 0x64</td><td>Videokarta, NVMe, zamonaviy tarmoq kartalari</td></tr>
+    <tr><td>Afzalligi</td><td>Xotira manzillarini egallamaydi</td><td>Qulay, tez, istalgan protsessor arxitekturasida ishlaydi (ARM’da port I/O umuman yo‘q)</td></tr>
+  </tbody></table></div>
+
+  <div class="table-wrap"><div class="cap">10.3-jadval. Qurilmalar tezligi qanchalik farq qiladi (taxminiy tartib)</div>
+  <table><thead><tr><th>Qurilma / interfeys</th><th>Taxminiy tezlik</th></tr></thead><tbody>
+    <tr><td>Klaviatura (inson yozishi)</td><td>sekundiga o‘nlab bayt</td></tr>
+    <tr><td>Sichqoncha</td><td>sekundiga yuzlab bayt</td></tr>
+    <tr><td>USB 2.0</td><td>480 Mbit/s (nazariy)</td></tr>
+    <tr><td>Gigabit Ethernet</td><td>1 Gbit/s ≈ 125 MB/s</td></tr>
+    <tr><td>SATA III SSD</td><td>~550 MB/s gacha</td></tr>
+    <tr><td>NVMe SSD (PCIe 4.0 x4)</td><td>bir necha GB/s</td></tr>
+    <tr><td>Operativ xotira (DDR4/DDR5)</td><td>o‘nlab GB/s</td></tr>
+  </tbody></table></div>
+  <p>Klaviatura va RAM orasidagi farq — <b>milliard</b> martaga yaqin. Shu sababli bitta universal usul hamma qurilmaga to‘g‘ri kelmaydi: sekin qurilmalarga — interrupt, juda tezlariga — DMA va ba’zan polling. Buni keyingi mavzuda simulyatorda ko‘rasiz.</p>
+
+  <div class="w-match" data-title="Qurilmani turi bilan juftlang"><script type="application/json">
+  [["NVMe SSD","Blokli qurilma"],["Klaviatura","Belgili qurilma"],["Wi-Fi adapter","Tarmoq qurilmasi (soket orqali)"],["<code>/dev/null</code>","Belgili «virtual» qurilma"],["SD karta","Blokli qurilma (bloklar bilan, ixtiyoriy kirish)"]]
+  </script></div>
+
+  <div class="w-tf" data-title="Tez tekshiruv: 10.1-mavzu"><script type="application/json">
+  [{"s":"OT qurilmaning o‘zi bilan emas, uning kontrolleri registrlari orqali gaplashadi.","a":true,"e":"Buyruq, holat va ma’lumot registrlari — OT bilan qurilma o‘rtasidagi «deraza»."},
+   {"s":"Tarmoq kartasi Linux’da <code>/dev/eth0</code> fayli sifatida ko‘rinadi.","a":false,"e":"Tarmoq qurilmalari /dev’da yo‘q, ular soketlar va <code>ip link</code> orqali boshqariladi."},
+   {"s":"MMIO’da qurilma registrlari oddiy xotira manzillari kabi o‘qiladi va yoziladi.","a":true,"e":"Shuning uchun maxsus in/out buyruqlari kerak emas."},
+   {"s":"Blokli qurilmada ma’lumotni faqat ketma-ket, orqaga qaytmasdan o‘qish mumkin.","a":false,"e":"Bu belgili qurilmaning xususiyati. Blokli qurilmada istalgan blokka murojaat qilinadi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Bufer, polling, interrupt" data-sub="10.2-mavzu">
+  <h2>Buferlash, polling va interruptlar</h2>
+  <p class="lead-p">Bu mavzu — I/O tizimining «yuragi». Uchta savolga javob beramiz: tezliklar farqini qanday tekislash (<b>buferlash</b>)? Qurilma tayyor bo‘lganini qanday bilish (<b>polling</b> yoki <b>interrupt</b>)? Katta hajmdagi ma’lumotni protsessorni qiynamasdan qanday ko‘chirish (<b>DMA</b>)?</p>
+
+  <h3>1. Buferlash (buffering)</h3>
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Buferlash</strong> — ma’lumotni bir joydan ikkinchisiga uzatishda uni vaqtincha xotiraning maxsus sohasida (buferda) saqlash. Bufer uch muammoni hal qiladi: (1) <b>tezliklar farqi</b> (tarmoq sekin, pleyer tez); (2) <b>blok o‘lchamlari farqi</b> (tarmoq 1500 baytli paket, disk 4096 baytli blok); (3) <b>nusxa semantikasi</b> — <code>write()</code> qaytgach, dastur o‘z massivini o‘zgartirsa ham diskka eski (to‘g‘ri) ma’lumot yoziladi.</p></div>
+  <div class="grid c3">
+    <div class="card"><h4 style="margin-top:0">Yagona bufer</h4><p style="margin:0">Qurilma buferni to‘ldiradi, keyin OT uni dasturga ko‘chiradi. Ko‘chirish paytida qurilma kutadi.</p></div>
+    <div class="card"><h4 style="margin-top:0">Ikkilangan bufer</h4><p style="margin:0">Ikkita bufer: biri to‘lyapti, ikkinchisi bo‘shatilyapti, keyin almashinadi. Videokartalarda kadrlar shunday chiziladi (double buffering) — ekran «miltillamaydi».</p></div>
+    <div class="card"><h4 style="margin-top:0">Halqa (aylanma) bufer</h4><p style="margin:0">N ta katakli massiv, ikkita ko‘rsatkich: yozish (<code>tail</code>) va o‘qish (<code>head</code>). Oxiriga yetganda boshiga qaytadi. Klaviatura buferi, tarmoq kartasi navbatlari, audio — hammasi shunday.</p></div>
+  </div>
+  <div class="callout info"><span class="ct">Bufer, kesh va spuling — farqi</span><p><b>Bufer</b> — ma’lumotning <i>yagona</i> nusxasi yo‘lda turgan joy. <b>Kesh</b> — boshqa joyda ham mavjud ma’lumotning tezroq joydagi <i>nusxasi</i> (masalan, diskdagi faylning RAM’dagi nusxasi). <b>Spuling</b> (spooling) — bir vaqtda faqat bitta ishni bajara oladigan qurilma (printer) uchun ishlarni diskdagi navbatga yig‘ish: dekanatda 10 kishi «Chop etish»ni bossa ham, varaqlar aralashib ketmaydi.</p></div>
+
+  <h3>Simulyator: bufer hajmi va «buferlanmoqda»</h3>
+  <p>Tarmoq har «tikda» 0–3 ta video bo‘lakcha olib keladi (o‘rtacha 1 tadan sal ko‘proq), pleyer esa har tikda aniq 1 ta bo‘lakcha ko‘rsatadi. Bufer hajmini o‘zgartirib, to‘xtashlar (stall) soni qanday o‘zgarishini kuzating.</p>
+  <div class="card" id="m10-buf">
+    <style>
+      #m10-buf .m10b-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+      #m10-buf .m10b-track{display:flex;gap:2px;height:26px;margin:10px 0;flex-wrap:nowrap;overflow:hidden}
+      #m10-buf .m10b-track i{flex:1;min-width:4px;border-radius:3px;background:var(--surface-2);border:1px solid var(--line)}
+      #m10-buf .m10b-track i.p{background:var(--ok);border-color:var(--ok)}
+      #m10-buf .m10b-track i.s{background:var(--bad);border-color:var(--bad)}
+      #m10-buf .m10b-buf{display:flex;gap:3px;min-height:30px;align-items:center;flex-wrap:wrap}
+      #m10-buf .m10b-buf b{width:22px;height:22px;border-radius:6px;background:var(--accent);opacity:.9}
+      #m10-buf .m10b-buf b.e{background:transparent;border:2px dashed var(--line-2)}
+      #m10-buf .m10b-st{font-family:var(--f-mono);font-size:.95rem;margin-top:6px}
+      #m10-buf input[type=range]{accent-color:var(--accent);width:180px}
+      #m10-buf .m10b-scr{display:inline-block;padding:4px 10px;border-radius:8px;font-weight:700}
+    </style>
+    <h4 style="margin-top:0">:ik-video: Video oqimi va bufer</h4>
+    <div class="m10b-row">
+      <label>Bufer hajmi: <b class="m10b-cv">4</b> bo‘lakcha</label>
+      <input type="range" min="0" max="12" value="4" class="m10b-cap" aria-label="bufer hajmi">
+      <button class="btn sm primary m10b-go" type="button">:ik-ijro: Ijro etish (60 tik)</button>
+      <button class="btn sm m10b-fast" type="button">:ik-tez: Darhol natija</button>
+    </div>
+    <div class="m10b-st">Bufer:</div>
+    <div class="m10b-buf"></div>
+    <div class="m10b-st">Vaqt chizig‘i (yashil — video ijro etildi, qizil — «buferlanmoqda»):</div>
+    <div class="m10b-track"></div>
+    <div class="m10b-st m10b-out">Hajmni tanlang va «Ijro etish»ni bosing.</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m10-buf'); if(!w) return;
+    var NET=[2,1,0,0,3,1,0,2,1,0,0,1,3,2,0,0,0,1,2,2,1,0,3,0,1,1,0,0,2,3,1,0,1,0,0,0,2,2,1,3,0,1,0,2,1,1,0,0,3,1,1,0,2,0,1,2,1,0,2,1];
+    var cap=w.querySelector('.m10b-cap'), cv=w.querySelector('.m10b-cv'), bufEl=w.querySelector('.m10b-buf'), tr=w.querySelector('.m10b-track'), out=w.querySelector('.m10b-out');
+    var timer=null;
+    function sim(c){
+      var buf=0, playing=false, res=[], stalls=0, played=0, lost=0, levels=[];
+      for(var t=0;t<NET.length;t++){
+        var inc=NET[t];
+        if(c===0){ if(inc>=1){res.push('p');played++;} else {res.push('s');stalls++;} levels.push(0); continue; }
+        buf+=inc; if(buf>c){ lost+=buf-c; buf=c; }
+        if(!playing && buf>=Math.min(c,2)) playing=true;
+        if(playing && buf>=1){ buf--; played++; res.push('p'); }
+        else { if(playing) playing=false; stalls++; res.push('s'); }
+        levels.push(buf);
+      }
+      return {res:res,stalls:stalls,played:played,levels:levels,lost:lost};
+    }
+    function drawBuf(level,c){
+      var h=''; for(var i=0;i<c;i++) h+= i<level?'<b></b>':'<b class="e"></b>';
+      bufEl.innerHTML = c===0 ? '<span style="color:var(--bad)">bufer yo‘q — har bir bo‘lakcha kelishi bilan darhol ko‘rsatiladi</span>' : h;
+    }
+    function summ(r,c){
+      var cnt=0; for(var i=0;i<r.res.length;i++) if(r.res[i]==='s') cnt++;
+      var baho = cnt>20?'juda yomon — tomosha qilib bo‘lmaydi':cnt>8?'yomon — tez-tez to‘xtaydi':cnt>3?'o‘rtacha':'yaxshi — deyarli uzilishsiz';
+      return 'Bufer = '+c+': ijro etildi '+r.played+' tik, «buferlanmoqda» '+cnt+' tik → '+baho+'.'+(r.lost?' Bufer to‘lgani sababli tarmoq '+r.lost+' marta kutib turdi.':'');
+    }
+    function track(r,n){ var h=''; for(var i=0;i<NET.length;i++) h+='<i class="'+(i<n?r.res[i]:'')+'"></i>'; tr.innerHTML=h; }
+    cap.addEventListener('input',function(){ cv.textContent=cap.value; drawBuf(0,+cap.value); });
+    w.querySelector('.m10b-fast').addEventListener('click',function(){ if(timer)clearInterval(timer); var c=+cap.value, r=sim(c); track(r,NET.length); drawBuf(r.levels[NET.length-1],c); out.textContent=summ(r,c); });
+    w.querySelector('.m10b-go').addEventListener('click',function(){
+      if(timer)clearInterval(timer); var c=+cap.value, r=sim(c), t=0;
+      timer=setInterval(function(){ t++; track(r,t); drawBuf(r.levels[t-1],c); out.textContent='Tik '+t+': tarmoq '+NET[t-1]+' ta bo‘lakcha olib keldi; '+(r.res[t-1]==='p'?'video ijro etilmoqda':'BUFERLANMOQDA...');
+        if(t>=NET.length){ clearInterval(timer); timer=null; out.textContent=summ(r,c); } },110);
+    });
+    drawBuf(0,4); track({res:[]},0);
+  })();
+  </script>
+  <p>Kuzatganingiz: bufer 0 bo‘lsa, tarmoq «qoqilgan» har bir tikda video to‘xtaydi. Bufer bir necha bo‘lakcha bo‘lsa, qisqa uzilishlar sezilmay qoladi. Lekin bufer juda katta bo‘lsa ham, <b>o‘rtacha</b> tarmoq tezligi pleyer tezligidan past bo‘lsa — bufer baribir tugaydi. Bufer tezliklar <b>tebranishini</b> tekislaydi, o‘rtacha tezlik kamligini emas.</p>
+
+  <h3>Halqa bufer Python’da</h3>
+  <p>Halqa bufer — I/O tizimining eng ko‘p ishlatiladigan tuzilmasi. Klaviatura drayveri bosilgan tugmalarni aynan shunday buferga yozadi, dastur esa o‘z vaqtida o‘qib oladi.</p>
+  <div class="w-py" data-title="Halqa bufer qanday ishlaydi" data-desc="Kodni ishga tushiring. Keyin hajmni 3 ga tushirib, nima o‘zgarishini kuzating.">
+  <script type="text/plain" class="kod">
+class HalqaBufer:
+    def __init__(self, hajm):
+        self.a = [None] * hajm
+        self.hajm = hajm
+        self.head = 0      # o‘qish joyi
+        self.tail = 0      # yozish joyi
+        self.soni = 0
+
+    def yoz(self, x):
+        if self.soni == self.hajm:
+            print(f"  bufer to‘la, '{x}' tashlab yuborildi")
+            return
+        self.a[self.tail] = x
+        self.tail = (self.tail + 1) % self.hajm   # oxiridan boshiga qaytish
+        self.soni += 1
+
+    def oqi(self):
+        if self.soni == 0:
+            return None
+        x = self.a[self.head]
+        self.head = (self.head + 1) % self.hajm
+        self.soni -= 1
+        return x
+
+kb = HalqaBufer(5)
+for harf in "SALOM":            # foydalanuvchi tez yozdi
+    kb.yoz(harf)
+print("Dastur o‘qidi:", kb.oqi(), kb.oqi())
+for harf in "!!":
+    kb.yoz(harf)
+print("Massiv ichida:", kb.a, " head =", kb.head, " tail =", kb.tail)
+natija = ""
+while (x := kb.oqi()) is not None:
+    natija += x
+print("Qolgani:", natija)
+  </script></div>
+
+  <h3>2. Polling: «tayyormisan? tayyormisan?»</h3>
+  <p>Eng sodda usul: protsessor qurilmaning holat registrini sikl ichida o‘qiydi va «band» biti tushishini kutadi. Bu xuddi kuryerni kutib, har 10 soniyada eshikni ochib qarash kabi.</p>
+  <pre class="code"><span class="code-cap">polling (psevdokod)</span><span class="tk">while</span> (holat_registri &amp; BAND)      <span class="tc">// 1. qurilma bo‘shashini kutamiz</span>
+    ;                                <span class="tc">//    (band kutish — busy waiting)</span>
+ma’lumot_registri = bayt;            <span class="tc">// 2. ma’lumotni yozamiz</span>
+buyruq_registri   = YOZ;             <span class="tc">// 3. buyruq beramiz</span>
+<span class="tk">while</span> (holat_registri &amp; BAND)      <span class="tc">// 4. bajarilishini yana kutamiz</span>
+    ;</pre>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--ok)">:ik-ok: Afzalligi</h4><p style="margin:0">Juda sodda; qurilma tez javob beradigan bo‘lsa, kechikish minimal (interrupt «xarajati» yo‘q). Mikrokontrollerlarda va juda tez NVMe disklarda qo‘llaniladi.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--bad)">:ik-xato: Kamchiligi</h4><p style="margin:0">Qurilma sekin bo‘lsa, protsessor vaqti behuda ketadi: printer bir varaqni 2 soniya chop etsa, protsessor 2 soniya davomida milliardlab marta «tayyormisan?» deb so‘raydi.</p></div>
+  </div>
+
+  <h3>3. Interrupt: «tayyor bo‘lsam, o‘zim aytaman»</h3>
+  <p>Interrupt mexanizmida protsessor qurilmani kutmaydi — boshqa ish bilan band bo‘ladi. Qurilma tayyor bo‘lganda maxsus liniya orqali <b>uzilish signali</b> yuboradi. Protsessor har bir buyruqni bajarib bo‘lgach, «uzilish keldimi?» deb liniyani tekshiradi — bu apparat darajasida, bepul bajariladi.</p>
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Uzilish (interrupt)</strong> — protsessorni joriy dasturni vaqtincha to‘xtatib, hodisaga ishlov beruvchi maxsus dasturni (ISR) bajarishga majbur qiluvchi signal. Manbasiga ko‘ra: <b>apparat uzilishlari</b> (qurilmalardan: klaviatura, taymer, disk), <b>dasturiy uzilishlar / tuzoqlar</b> (trap: tizim chaqiruvi, nolga bo‘lish, sahifa xatosi).</p></div>
+  <h4>Uzilishga ishlov berish bosqichlari</h4>
+  <ol class="steps">
+    <li><div class="st-title">Qurilma signal beradi</div><p>Kontroller IRQ liniyasiga signal yuboradi (zamonaviy PCIe qurilmalarda — MSI xabari).</p></li>
+    <li><div class="st-title">Uzilishlar kontrolleri</div><p>PIC/APIC bir nechta so‘rovni ustuvorlik bo‘yicha tartiblab, protsessorga uzilish vektori raqamini beradi.</p></li>
+    <li><div class="st-title">Protsessor joriy buyruqni tugatadi</div><p>Buyruq yarmida to‘xtamaydi — tugatib, keyin uzilishni qabul qiladi (agar uzilishlar maskalanmagan bo‘lsa).</p></li>
+    <li><div class="st-title">Kontekst saqlanadi</div><p>Buyruqlar hisoblagichi (PC/RIP), flaglar va kerakli registrlar stekka saqlanadi; protsessor yadro rejimiga o‘tadi.</p></li>
+    <li><div class="st-title">Vektor jadvalidan ISR topiladi</div><p>Uzilish vektori jadvali (x86’da IDT) — «qaysi raqamga qaysi ishlov beruvchi» ro‘yxati. Protsessor kerakli ISR manziliga o‘tadi.</p></li>
+    <li><div class="st-title">ISR ishlaydi</div><p>Qisqa va tez: qurilmadan ma’lumotni oladi, uzilish manbasini «tinchlantiradi», og‘ir ishni keyinga qoldiradi (Linux’da bottom half, Windows’da DPC).</p></li>
+    <li><div class="st-title">EOI va kontekstni tiklash</div><p>Kontrollerga «ishlov tugadi» (End Of Interrupt) xabari yuboriladi, saqlangan registrlar tiklanadi.</p></li>
+    <li><div class="st-title">Dastur davom etadi</div><p>Foydalanuvchi dasturi hech narsa bo‘lmagandek to‘xtagan joyidan davom etadi (yoki rejalashtiruvchi boshqa jarayonni tanlaydi).</p></li>
+  </ol>
+
+  <h3>Simulyator: uzilishlar markazi</h3>
+  <p>Protsessor «Telegram» dasturini bajaryapti. Qurilma tugmalarini bosing — har biri uzilish yuboradi. Bir nechta tugmani tez-tez bossangiz, so‘rovlar navbatga tushadi va <b>ustuvorlik</b> bo‘yicha (klassik PIC’da IRQ raqami qancha kichik bo‘lsa, ustuvorlik shuncha yuqori) ishlanadi. «Uzilishlarni taqiqlash» (x86’dagi <code>cli</code> buyrug‘i) yoqilsa, nima bo‘lishini ham sinang.</p>
+  <div class="card" id="m10-irq">
+    <style>
+      #m10-irq .m10i-dev{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+      #m10-irq .m10i-st{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+      @media (max-width:640px){#m10-irq .m10i-st{grid-template-columns:repeat(2,1fr)}}
+      #m10-irq .m10i-st div{padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-size:.85rem;min-height:52px;transition:.2s}
+      #m10-irq .m10i-st div.on{border-color:var(--accent);background:rgba(var(--accent-rgb),.18);transform:translateY(-2px)}
+      #m10-irq .m10i-st div.ok{border-color:var(--ok)}
+      #m10-irq .m10i-cpu{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0;font-family:var(--f-mono);font-size:.92rem}
+      #m10-irq .m10i-cpu span{padding:4px 10px;border-radius:8px;background:var(--surface-2)}
+      #m10-irq .m10i-q b{display:inline-block;padding:2px 8px;margin:2px;border-radius:6px;background:var(--warn);color:#111;font-size:.85rem}
+      #m10-irq .m10i-log{font-family:var(--f-mono);font-size:.82rem;max-height:150px;overflow:auto;background:var(--code-bg);color:#D6E2F5;border-radius:10px;padding:8px 10px;margin-top:8px;white-space:pre-wrap}
+    </style>
+    <h4 style="margin-top:0">:ik-qongiroq: Uzilishlar markazi</h4>
+    <div class="m10i-dev">
+      <button class="btn sm" type="button" data-irq="0">Taymer (IRQ0)</button>
+      <button class="btn sm" type="button" data-irq="1">Klaviatura (IRQ1)</button>
+      <button class="btn sm" type="button" data-irq="11">Tarmoq karta (IRQ11)</button>
+      <button class="btn sm" type="button" data-irq="14">Disk (IRQ14)</button>
+      <label style="margin-left:auto"><input type="checkbox" class="m10i-cli"> Uzilishlarni taqiqlash (cli)</label>
+    </div>
+    <div class="m10i-st">
+      <div>1. Qurilma signal beradi</div><div>2. APIC tartiblaydi</div><div>3. Joriy buyruq tugaydi</div><div>4. Kontekst saqlanadi</div>
+      <div>5. Vektor → ISR manzili</div><div>6. ISR ishlaydi</div><div>7. EOI, kontekst tiklanadi</div><div>8. Dastur davom etadi</div>
+    </div>
+    <div class="m10i-cpu"><span class="m10i-now">CPU: Telegram (foydalanuvchi rejimi)</span><span>Telegram buyruqlari: <b class="m10i-u">0</b></span><span>Ishlangan uzilishlar: <b class="m10i-h">0</b></span></div>
+    <div class="m10i-q">Navbat: <span class="m10i-qq">bo‘sh</span></div>
+    <div class="m10i-log">Tizim ishga tushdi. Qurilma tugmasini bosing...</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m10-irq'); if(!w) return;
+    var NOM={0:'Taymer',1:'Klaviatura',11:'Tarmoq karta',14:'Disk'};
+    var ISR={0:'taymer ISR: joriy jarayon kvanti kamaytirildi, rejalashtiruvchi tekshirildi',
+             1:'klaviatura ISR: 0x60 portidan skan-kod o‘qildi -> belgi klaviatura buferiga yozildi',
+             11:'tarmoq ISR: paket qabul halqasidan olindi, og‘ir ishlov (TCP/IP) bottom half’ga qoldirildi',
+             14:'disk ISR: o‘qish tugadi, kutayotgan jarayon «tayyor» holatiga o‘tkazildi'};
+    var st=w.querySelectorAll('.m10i-st div'), log=w.querySelector('.m10i-log'), qq=w.querySelector('.m10i-qq');
+    var q=[], cur=null, stage=-1, user=0, handled=0, tick=0;
+    function L(s){ log.textContent+= '\n['+String(tick).padStart(3,'0')+'] '+s; log.scrollTop=log.scrollHeight; }
+    function showQ(){ qq.innerHTML = q.length? q.map(function(x){return '<b>IRQ'+x+' '+NOM[x]+'</b>';}).join(''):'bo‘sh'; }
+    w.querySelectorAll('[data-irq]').forEach(function(b){ b.addEventListener('click',function(){
+      var n=+b.getAttribute('data-irq'); q.push(n); q.sort(function(a,c){return a-c;}); showQ(); L(NOM[n]+' IRQ'+n+' signal yubordi'+(cur!==null?' (navbatga tushdi)':''));
+    });});
+    var cli=w.querySelector('.m10i-cli');
+    cli.addEventListener('change',function(){ L(cli.checked?'cli: uzilishlar maskalandi — so‘rovlar navbatda kutadi':'sti: uzilishlarga yana ruxsat berildi'); });
+    setInterval(function(){
+      tick++;
+      if(cur===null){
+        if(q.length && !cli.checked){ cur=q.shift(); stage=0; showQ(); }
+        else { user+=1000; w.querySelector('.m10i-u').textContent=user; w.querySelector('.m10i-now').textContent='CPU: Telegram (foydalanuvchi rejimi)'; st.forEach(function(d){d.className='';}); return; }
+      }
+      st.forEach(function(d,i){ d.className = i===stage?'on':(i<stage?'ok':''); });
+      var m=['IRQ'+cur+' ('+NOM[cur]+') liniyasi faol','APIC: IRQ'+cur+' -> vektor '+(32+cur)+' ('+(q.length?'navbatda yana '+q.length+' ta':'raqobatchi yo‘q')+')','CPU joriy Telegram buyrug‘ini tugatdi','RIP, RFLAGS, registrlar stekka saqlandi; yadro rejimi','IDT['+(32+cur)+'] -> ISR manzili topildi',ISR[cur],'EOI yuborildi, registrlar tiklandi','Telegram to‘xtagan joyidan davom etdi'];
+      L(m[stage]); w.querySelector('.m10i-now').textContent= stage>=3&&stage<=6?'CPU: '+NOM[cur]+' ISR (yadro rejimi)':'CPU: uzilishni qabul qilyapti';
+      stage++;
+      if(stage>7){ cur=null; handled++; w.querySelector('.m10i-h').textContent=handled; }
+    },700);
+  })();
+  </script>
+  <p>E’tibor bering: uzilish ishlangan butun vaqt davomida Telegram buyruqlari hisoblagichi to‘xtab turadi. Agar qurilma sekundiga yuz minglab uzilish yuborsa, protsessor faqat ISR bilan band bo‘lib qoladi — bu holat <b>uzilishlar bo‘roni</b> (interrupt storm) yoki <b>livelock</b> deyiladi.</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — cat /proc/interrupts (qisqartirilgan namunaviy chiqish)</span></div><pre>           CPU0       CPU1
+  0:         34          0   IO-APIC    2-edge      timer
+  1:       1852        210   IO-APIC    1-edge      i8042
+  8:          0          0   IO-APIC    8-edge      rtc0
+ 12:      40311       5120   IO-APIC   12-edge      i8042
+126:     918274     402113   PCI-MSI 524288-edge    nvme0q1
+128:    2201945     187733   PCI-MSI 1048576-edge   enp3s0</pre></div>
+  <p>Linux’da <code>/proc/interrupts</code> har bir protsessor yadrosi qaysi uzilishni necha marta ishlaganini ko‘rsatadi: <code>i8042</code> — klaviatura/sichqoncha kontrolleri, <code>nvme0q1</code> — NVMe disk navbati, <code>enp3s0</code> — tarmoq kartasi (MSI orqali). Windows’da shunga o‘xshash ma’lumotni Resource Monitor va Device Manager’dagi «Resources» yorlig‘ida ko‘rish mumkin.</p>
+
+  <div class="w-order" data-title="Uzilishga ishlov berish tartibini tiklang" data-desc="Qadamlarni to‘g‘ri tartibga keltiring."><script type="application/json">
+  ["Qurilma kontrolleri IRQ signalini yuboradi","Uzilishlar kontrolleri (APIC) protsessorga vektor raqamini beradi","Protsessor joriy buyruqni tugatadi","Buyruqlar hisoblagichi va flaglar stekka saqlanadi","Vektor jadvalidan (IDT) ISR manzili olinadi","ISR qurilmadan ma’lumotni oladi","EOI yuboriladi va kontekst tiklanadi","To‘xtatilgan dastur davom etadi"]
+  </script></div>
+
+  <h3>4. DMA: protsessorni «hammol» qilmaslik</h3>
+  <p>Interrupt kichik hajmdagi ma’lumot uchun yaxshi. Lekin 4 GB lik filmni fleshkadan diskka ko‘chirishda har bir bayt uchun uzilish bo‘lsa, protsessor faqat «yuk tashuvchi»ga aylanadi. Bunga yechim — <b>DMA kontrolleri</b>:</p>
+  <ol class="num-list">
+    <li>Drayver DMA kontrolleriga yozadi: <b>manba</b>, <b>RAM’dagi manzil</b>, <b>baytlar soni</b>, <b>yo‘nalish</b> (o‘qish/yozish).</li>
+    <li>Protsessor o‘z ishiga qaytadi (boshqa jarayonlarni bajaradi).</li>
+    <li>DMA kontrolleri ma’lumotni qurilmadan RAM’ga to‘g‘ridan-to‘g‘ri ko‘chiradi. Bu vaqtda u xotira shinasini qisqa vaqtga «o‘g‘irlab» turadi (<i>cycle stealing</i>).</li>
+    <li>Butun blok ko‘chirilgach — <b>bitta</b> interrupt: «tayyor».</li>
+  </ol>
+  <p>Natijada 1 MB ma’lumot uchun million emas, bitta yoki bir necha uzilish bo‘ladi. Zamonaviy disklar, tarmoq kartalari, videokartalar, ovoz kartalari — hammasi DMA ishlatadi (ko‘pincha <i>bus mastering</i> — qurilmaning o‘zi DMA bajaradi).</p>
+
+  <h3>Simulyator: polling, interrupt yoki DMA?</h3>
+  <p>Qurilma va usulni tanlang. Hisob shartli qiymatlarga asoslangan: bitta holat registrini o‘qish — 1 mks, bitta uzilishga ishlov berish (kontekst + ISR + qaytish) — 5 mks, DMA bitta uzilishda 64 KB ko‘chiradi. Ko‘rsatkich — bitta protsessor yadrosi vaqtining necha foizi I/O’ga ketishi.</p>
+  <div class="card" id="m10-pi">
+    <style>
+      #m10-pi select{padding:6px 10px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font:inherit}
+      #m10-pi .m10p-bars{display:grid;gap:8px;margin-top:12px}
+      #m10-pi .m10p-bar{display:grid;grid-template-columns:150px 1fr 90px;gap:10px;align-items:center;font-size:.9rem}
+      @media (max-width:640px){#m10-pi .m10p-bar{grid-template-columns:90px 1fr 70px}}
+      #m10-pi .m10p-bg{height:18px;border-radius:9px;background:var(--surface-2);overflow:hidden;border:1px solid var(--line)}
+      #m10-pi .m10p-fg{height:100%;border-radius:9px;transition:width .4s}
+      #m10-pi .m10p-v{font-family:var(--f-mono);text-align:right}
+      #m10-pi .m10p-note{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:.92rem}
+    </style>
+    <h4 style="margin-top:0">:ik-tarozi: Qaysi usul arzonroq?</h4>
+    <label>Qurilma: <select class="m10p-dev">
+      <option value="k">Klaviatura — sekundiga ~10 hodisa</option>
+      <option value="m">O‘yin sichqonchasi — sekundiga 1000 hodisa</option>
+      <option value="n" selected>Gigabit tarmoq — sekundiga ~80 000 paket</option>
+      <option value="d">NVMe SSD — sekundiga 500 000 so‘rov (4 KB)</option>
+    </select></label>
+    <div class="m10p-bars"></div>
+    <div class="m10p-note"></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m10-pi'); if(!w) return;
+    var D={k:{ev:10,b:1,poll:1000,nom:'klaviatura'},m:{ev:1000,b:8,poll:8000,nom:'sichqoncha'},n:{ev:80000,b:1500,poll:200000,nom:'tarmoq'},d:{ev:500000,b:4096,poll:1000000,nom:'NVMe'}};
+    var NOTE={k:'Klaviatura uchun interrupt eng tejamkor: 10 ta uzilish deyarli sezilmaydi. Polling esa hodisa bo‘lmasa ham sekundiga 1000 marta so‘raydi — behuda.',
+      m:'Sichqoncha: interrupt hali ham arzon. Polling ham og‘ir emas, lekin bekorga takrorlanadi.',
+      n:'Tarmoqda uzilishlar soni ko‘payib, yadroning sezilarli qismini egallaydi. Shuning uchun Linux NAPI rejimida yuklama oshganda interruptni o‘chirib, paketlarni polling bilan to‘plab oladi, tarmoq kartalari esa uzilishlarni birlashtiradi (interrupt coalescing). Ma’lumotning o‘zi DMA bilan ko‘chiriladi.',
+      d:'NVMe’da har bir so‘rovga uzilish yuborilsa, bitta yadro bunga ulgurmaydi (100% dan oshadi — livelock). Juda tez qurilmalarda polling (masalan, Linux io_uring’ning IOPOLL rejimi, SPDK) yoki uzilishlarni birlashtirish ishlatiladi; ma’lumot esa albatta DMA bilan ko‘chiriladi.'};
+    var sel=w.querySelector('.m10p-dev'), bars=w.querySelector('.m10p-bars'), note=w.querySelector('.m10p-note');
+    function bar(nom,v,col,izoh){ var p=Math.min(100,v); return '<div class="m10p-bar"><span>'+nom+'</span><div class="m10p-bg"><div class="m10p-fg" style="width:'+p+'%;background:'+col+'"></div></div><span class="m10p-v">'+(v>100?'&gt;100%':v.toFixed(v<1?3:1)+'%')+'</span></div>'+(izoh?'<div style="font-size:.8rem;color:var(--muted);margin:-4px 0 0 160px">'+izoh+'</div>':''); }
+    function upd(){
+      var d=D[sel.value];
+      var pPoll=d.poll*1/1e6*100;
+      var pIrq=d.ev*5/1e6*100;
+      var bytes=d.ev*d.b; var pDma=Math.max(1,bytes/65536)*5/1e6*100;
+      var pPio=bytes*0.01/1e6*100;
+      bars.innerHTML=bar('Band kutish',100,'var(--bad)','protsessor hech narsa qilmay so‘rab turadi')+bar('Davriy polling',pPoll,'var(--warn)','sekundiga '+d.poll.toLocaleString()+' so‘rov')+bar('Interrupt',pIrq,'var(--info)','sekundiga '+d.ev.toLocaleString()+' uzilish')+bar('Interrupt + DMA',pDma,'var(--ok)','ma’lumot DMA bilan, uzilish faqat blok oxirida');
+      note.innerHTML='<b>Xulosa ('+d.nom+'):</b> '+NOTE[sel.value];
+    }
+    sel.addEventListener('change',upd); upd();
+  })();
+  </script>
+  <div class="table-wrap"><div class="cap">10.4-jadval. Uch usulni taqqoslash</div>
+  <table><thead><tr><th>Mezon</th><th>Polling</th><th>Interrupt</th><th>DMA</th></tr></thead><tbody>
+    <tr><td>Kim kutadi?</td><td>Protsessor (siklda)</td><td>Hech kim — qurilma xabar beradi</td><td>Hech kim — DMA kontrolleri ko‘chiradi</td></tr>
+    <tr><td>Protsessor yuklamasi</td><td>Qurilma sekin bo‘lsa — juda katta</td><td>Har bir hodisaga bitta uzilish</td><td>Har bir <b>blok</b>ka bitta uzilish</td></tr>
+    <tr><td>Kechikish</td><td>Eng kichik (agar so‘rov tez-tez bo‘lsa)</td><td>Kichik, lekin uzilish xarajati bor</td><td>Blok tugashini kutadi</td></tr>
+    <tr><td>Qachon yaxshi?</td><td>Juda tez qurilmalar, mikrokontrollerlar, yuqori yuklama</td><td>Sekin, kutilmagan hodisalar: klaviatura, sichqoncha</td><td>Katta hajm: disk, tarmoq, video, ovoz</td></tr>
+  </tbody></table></div>
+
+  <div class="w-trials" data-title="Bashorat qiling, keyin tekshiring"><script type="application/json">
+  [{"t":"Polling va sekin printer","task":"<p>Printer bitta belgini 1 ms da chop etadi. Protsessor polling bilan 1000 belgini yuboradi, har bir tekshiruv 1 mks oladi.</p>","predict":{"q":"Protsessor taxminan necha marta holat registrini o‘qiydi?","o":["1000 marta","Taxminan 1 000 000 marta","10 marta","Umuman o‘qimaydi"],"a":1},"result":"Taxminan <b>1 000 000</b> marta","why":"Har bir belgi uchun 1 ms = 1000 mks kutiladi, har mks da bitta tekshiruv → 1000 × 1000 = 10<sup>6</sup>. Deyarli hammasi behuda.","more":"Interrupt bilan atigi 1000 ta uzilish bo‘lardi, DMA + bufer bilan esa — bitta."},
+   {"t":"Uzilishlar maskalansa","task":"<p>Simulyatorda «Uzilishlarni taqiqlash»ni yoqing va klaviatura tugmasini uch marta bosing.</p>","predict":{"q":"Nima bo‘ladi?","o":["Bosishlar yo‘qoladi","So‘rovlar navbatda kutadi, taqiq olingach ishlanadi","Protsessor to‘xtaydi","Klaviatura o‘chadi"],"a":1},"result":"So‘rovlar <b>navbatda kutadi</b>","why":"Maskalash uzilishni yo‘q qilmaydi, faqat qabulini kechiktiradi. Yadro qisqa, «buzilmasligi» kerak bo‘lgan kod qismlarida shunday qiladi.","more":"Real apparatda bir xil IRQ’ning takroriy signallari birlashib ketishi mumkin — shuning uchun yadro uzilishlarni juda qisqa vaqtga taqiqlaydi."},
+   {"t":"Katta fayl nusxasi","task":"<p>4 GB fayl SSD’dan RAM’ga o‘qilyapti.</p>","predict":{"q":"Eng samarali usul qaysi?","o":["Har bayt uchun interrupt","Polling bilan bayt-bayt","DMA: katta bloklar, blok oxirida uzilish","Klaviatura buferi orqali"],"a":2},"result":"<b>DMA</b>","why":"Protsessor faqat ko‘chirishni boshlab beradi va tugaganini bitta uzilishdan biladi."}]
+  </script></div>
+
+  <div class="boss">
+    <h3>Mini-topshiriq: klaviatura buferi</h3>
+    <p>Klaviatura drayverining halqa buferini modellashtiring. Birinchi qatorda bufer hajmi <code>N</code>. Keyingi qatorlarda buyruqlar: <code>put X</code> (X — bitta so‘z) yoki <code>get</code>; oxirgi qator — <code>end</code>. Qoidalar: <code>put</code> bufer to‘la bo‘lsa <code>TO‘LA X</code> deb chiqaradi va X ni tashlab yuboradi; <code>get</code> bo‘sh buferda <code>BO‘SH</code>, aks holda olingan elementni chiqaradi. Oxirida <code>Qoldi: a b c</code> (bo‘sh bo‘lsa <code>Qoldi: -</code>). <span class="xp">+30 XP</span></p>
+    <div class="w-py" data-title="Klaviatura buferi" data-stdin="2\nput a\nput b\nput c\nget\nput d\nget\nget\nget\nend">
+    <script type="text/plain" class="kod">
+n = int(input())
+bufer = []
+while True:
+    satr = input()
+    if satr == "end":
+        break
+    # put / get buyruqlariga ishlov bering
+    </script>
+    <script type="application/json" class="testlar">[{"in":"2\nput a\nput b\nput c\nget\nput d\nget\nget\nget\nend","out":"TO‘LA c\na\nb\nd\nBO‘SH\nQoldi: -","nom":"to‘lib-bo‘shash"},{"in":"3\nput x\nput y\nget\nend","out":"x\nQoldi: y","nom":"oddiy"},{"in":"1\nget\nput q\nput w\nend","out":"BO‘SH\nTO‘LA w\nQoldi: q","nom":"hajm 1"}]</script>
+    <script type="text/plain" class="yechim">
+n = int(input())
+bufer = []
+while True:
+    satr = input()
+    if satr == "end":
+        break
+    if satr.startswith("put "):
+        x = satr[4:]
+        if len(bufer) == n:
+            print("TO‘LA", x)
+        else:
+            bufer.append(x)
+    elif satr == "get":
+        if bufer:
+            print(bufer.pop(0))
+        else:
+            print("BO‘SH")
+print("Qoldi:", " ".join(bufer) if bufer else "-")
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Qurilma drayverlari" data-sub="10.3-mavzu">
+  <h2>Qurilma drayverlari va ularning vazifalari</h2>
+  <p class="lead-p">Dunyoda minglab printer, videokarta va Wi-Fi adapter modellari bor. Ularning har biri o‘z registrlari, o‘z buyruqlari bilan ishlaydi. OT ishlab chiquvchilari ularning hammasini bilishi mumkin emas. Yechim: har bir qurilma uchun alohida «tarjimon» — <b>drayver</b>.</p>
+  <div class="callout def"><span class="ct">Ta’rif</span><p><strong>Qurilma drayveri</strong> — operatsion tizimning qurilmaga bog‘liq bo‘lmagan qismi beradigan umumiy so‘rovlarni («3-blokdan 8 ta sektor o‘qi») aniq bir kontrollerning buyruqlariga aylantiruvchi va shu qurilmadan keladigan uzilishlarga ishlov beruvchi dastur moduli. Odatda drayverni qurilma ishlab chiqaruvchisi yozadi.</p></div>
+  <p>Shahar tilida: mer (OT) «4-mahallaga suv yetkazing» deb buyuradi. Suv idorasining dispetcheri (drayver) qaysi nasosni yoqish, qaysi zadvijkani ochishni biladi. Mer nasoslarning tuzilishini bilishi shart emas.</p>
+  <h3>Drayverning asosiy vazifalari</h3>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">:ik-raketa: Ishga tushirish</h4><p style="margin:0">Qurilmani aniqlash, registrlarini boshlang‘ich holatga keltirish, bufer va DMA sohalarini ajratish, uzilish ishlov beruvchisini ro‘yxatdan o‘tkazish.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-strelka: So‘rovlarni tarjima qilish</h4><p style="margin:0">OT’ning umumiy <code>read</code>/<code>write</code> so‘rovini qurilma buyruqlariga aylantirish, navbatga qo‘yish.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-qongiroq: Uzilishlarga ishlov</h4><p style="margin:0">ISR va kechiktirilgan ishlov (bottom half/DPC): ma’lumotni olish, kutayotgan jarayonni uyg‘otish.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-ogoh: Xatolarni boshqarish</h4><p style="margin:0">Taym-aut, qayta urinish, qurilmani qayta tiklash (reset), OT’ga xato kodini qaytarish.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-quyosh: Quvvatni boshqarish</h4><p style="margin:0">Uyqu rejimiga o‘tkazish va uyg‘otish, ishlatilmayotgan qurilmani o‘chirib turish (noutbuk batareyasi uchun muhim).</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-sozlama: Sozlash va holat</h4><p style="margin:0">Maxsus buyruqlar (Linux’da <code>ioctl</code>): ekran yorqinligi, ovoz balandligi, tarmoq tezligi rejimi.</p></div>
+  </div>
+  <div class="table-wrap"><div class="cap">10.5-jadval. Windows va Linux’da drayverlar</div>
+  <table><thead><tr><th></th><th>Windows</th><th>Linux</th></tr></thead><tbody>
+    <tr><td>Fayl ko‘rinishi</td><td><code>.sys</code> fayl + <code>.inf</code> o‘rnatish tavsifi</td><td>Yadro moduli <code>.ko</code> yoki yadroga ichki kompilyatsiya qilingan</td></tr>
+    <tr><td>Ko‘rish vositasi</td><td>Qurilmalar dispetcheri (<code>devmgmt.msc</code>), <code>driverquery</code></td><td><code>lsmod</code>, <code>lspci -k</code>, <code>lsusb</code>, <code>dmesg</code></td></tr>
+    <tr><td>Yuklash</td><td>Plug and Play avtomatik, Windows Update orqali</td><td><code>udev</code> avtomatik, qo‘lda <code>modprobe</code></td></tr>
+    <tr><td>Modellari</td><td>WDM, KMDF (yadro rejimi), UMDF (foydalanuvchi rejimi)</td><td>belgili, blokli, tarmoq drayverlari; USB, PCI quyi tizimlari</td></tr>
+  </tbody></table></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — lspci -k (qisqartirilgan namunaviy chiqish)</span></div><pre>$ lspci -k | grep -A2 -i ethernet
+03:00.0 Ethernet controller: Intel Corporation Ethernet Controller I225-V
+        Subsystem: ASUSTeK Computer Inc. Device 87d2
+        Kernel driver in use: igc</pre></div>
+  <p>«Kernel driver in use» qatori shu tarmoq kartasiga qaysi drayver (<code>igc</code> moduli) xizmat qilayotganini ko‘rsatadi. Drayver yo‘q bo‘lsa, bu qator bo‘lmaydi, Windows’da esa qurilma yonida sariq undov belgisi paydo bo‘ladi. Drayverlarning tuzilishi, yuklanishi va OT bilan ishlashini <b>keyingi ma’ruzada</b> batafsil o‘rganamiz.</p>
+  <div class="callout warn"><span class="ct">Nega drayver muhim?</span><p>Drayver yadro rejimida ishlaydi va butun tizimga kirish huquqiga ega. Shu sababli Windows’dagi «ko‘k ekran» (BSOD) xatolarining katta qismi aynan uchinchi tomon drayverlaridagi xatolar bilan bog‘liq ekani Microsoft tomonidan ko‘p marta qayd etilgan. Drayverni faqat ishonchli manbadan (ishlab chiqaruvchi sayti, Windows Update) o‘rnating.</p></div>
+  <div class="w-quiz" data-title="10.3-mavzu bo‘yicha tez test"><script type="application/json">
+  [{"q":"Drayverni odatda kim yozadi?","o":["Qurilma ishlab chiqaruvchisi (yoki OT hamjamiyati)","Foydalanuvchi","Antivirus","BIOS"],"a":0,"e":"Qurilmaning registrlari va buyruqlarini eng yaxshi uni yasagan kompaniya biladi."},
+   {"q":"Qaysi vazifa drayverga tegishli EMAS?","o":["Fayl nomlarini katalogda saqlash","Uzilishga ishlov berish","Qurilmani ishga tushirish","Quvvat rejimini boshqarish"],"a":0,"e":"Kataloglar — fayl tizimining (qurilmaga bog‘liq bo‘lmagan qatlamning) ishi."},
+   {"q":"Linux’da qaysi buyruq yuklangan yadro modullarini ko‘rsatadi?","o":["lsmod","ls /dev","ps","df"],"a":0,"e":"lsmod — /proc/modules ni chiroyli ko‘rinishda chiqaradi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Ko‘p uchraydigan xatolar" data-sub="Ogohlantirish">
+  <h2>Ko‘p uchraydigan xatolar va noto‘g‘ri tasavvurlar</h2>
+  <div class="table-wrap"><table><thead><tr><th>Noto‘g‘ri fikr</th><th>Aslida</th></tr></thead><tbody>
+    <tr><td>«Bufer va kesh — bir narsa»</td><td>Bufer ma’lumotning yo‘ldagi yagona nusxasini ushlaydi; kesh esa boshqa joyda bor ma’lumotning tezroq nusxasi. Bitta xotira sohasi ikkala vazifani bajarishi mumkin, lekin maqsadlari har xil.</td></tr>
+    <tr><td>«Polling har doim yomon»</td><td>Juda tez qurilmalarda (NVMe, 10/100 Gbit tarmoq) yuqori yuklamada polling interruptdan samaraliroq bo‘lishi mumkin.</td></tr>
+    <tr><td>«Interrupt kelsa, protsessor buyruqni yarmida to‘xtatadi»</td><td>Joriy buyruq tugaydi, so‘ng uzilish qabul qilinadi (aks holda dasturni to‘g‘ri davom ettirib bo‘lmasdi).</td></tr>
+    <tr><td>«ISR ichida hamma ishni qilish kerak»</td><td>ISR iloji boricha qisqa bo‘ladi; og‘ir ish keyinga (bottom half, DPC, workqueue) qoldiriladi, aks holda boshqa uzilishlar kechikadi.</td></tr>
+    <tr><td>«DMA bo‘lsa, interrupt kerak emas»</td><td>DMA ko‘chirish tugaganini aynan interrupt orqali xabar qiladi.</td></tr>
+    <tr><td>«Katta bufer — har qanday sekin tarmoqni qutqaradi»</td><td>Bufer faqat tebranishlarni tekislaydi; o‘rtacha tezlik yetmasa, u baribir bo‘shab qoladi.</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Mustahkamlash" data-sub="Mashqlar">
+  <h2>Mustahkamlash</h2>
+  <div class="minut"><h4>// 1 DAQIQADA ESLAB QOLING</h4><ol>
+    <li>I/O tizimi qurilmalar farqini yashiradi: yagona interfeys, buferlash, navbat, xatolar, himoya.</li>
+    <li>Qurilmalar: <b>blokli</b> (disk), <b>belgili</b> (klaviatura), <b>tarmoq</b> (soket orqali).</li>
+    <li>Kontroller registrlari: holat, buyruq, data-in, data-out; murojaat — port I/O yoki MMIO.</li>
+    <li>Bufer tezlik farqini tekislaydi; turlari — yagona, ikkilangan, halqa.</li>
+    <li>Polling — protsessor so‘raydi; interrupt — qurilma xabar beradi; DMA — katta hajmni protsessorsiz ko‘chiradi.</li>
+    <li>Interrupt: signal → APIC → buyruq tugashi → kontekst → IDT → ISR → EOI → davom.</li>
+  </ol></div>
+  <div class="hayot">
+    <div><span class="e">:ik-video:</span><b>YouTube va Kinopoisk</b>Pleyer oldindan bir necha soniya yuklab oladi — bu halqa bufer. «Buferlanmoqda» — bufer bo‘shab qoldi.</div>
+    <div><span class="e">:ik-oyin:</span><b>O‘yin sichqonchasi</b>«1000 Hz polling rate» — sichqoncha har 1 ms da USB orqali holatini yuboradi; USB xost aslida qurilmalarni davriy so‘rab turadi.</div>
+    <div><span class="e">:ik-hujjat:</span><b>Dekanat printeri</b>10 kishi bir vaqtda chop etsa ham varaqlar aralashmaydi — spuler navbatga qo‘yadi.</div>
+  </div>
+  <div class="w-tf" data-title="To‘g‘rimi yoki noto‘g‘rimi?"><script type="application/json">
+  [{"s":"Halqa buferda yozish ko‘rsatkichi massiv oxiriga yetganda boshiga qaytadi.","a":true,"e":"Indeks <code>(i + 1) % N</code> ko‘rinishida hisoblanadi."},
+   {"s":"Klaviatura kabi sekin qurilmalar uchun band kutish (busy-waiting) eng yaxshi usul.","a":false,"e":"Sekin qurilmalar uchun interrupt: protsessor kutish o‘rniga foydali ish qiladi."},
+   {"s":"DMA katta hajmdagi ma’lumotni protsessor ishtirokisiz RAM’ga ko‘chiradi.","a":true,"e":"Protsessor faqat ko‘chirishni sozlaydi va tugash uzilishini qabul qiladi."},
+   {"s":"ISR uzoq hisob-kitoblarni bajarishi uchun mo‘ljallangan.","a":false,"e":"ISR qisqa bo‘lishi kerak; og‘ir ish bottom half yoki DPC’ga qoldiriladi."},
+   {"s":"Spuling printer kabi bitta-bitta ishlaydigan qurilmalar uchun navbat yaratadi.","a":true,"e":"Ishlar diskdagi navbatga yig‘ilib, ketma-ket chop etiladi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Yakuniy test" data-sub="Nazorat">
+  <h2>Yakuniy test</h2>
+  <div class="w-quiz" data-title="10-ma’ruza bo‘yicha yakuniy test"><script type="application/json">
+  [{"q":"Qaysi qurilma blokli qurilmaga misol bo‘ladi?","o":["SSD disk","Klaviatura","Sichqoncha","COM-port"],"a":0,"e":"SSD ma’lumotni qat’iy o‘lchamli bloklar bilan, ixtiyoriy tartibda o‘qiydi."},
+   {"q":"Polling usulining asosiy kamchiligi nima?","o":["Qurilma sekin bo‘lsa, protsessor vaqti behuda ketadi","Juda murakkab apparat talab qiladi","Ma’lumot yo‘qoladi","DMA ishlamay qoladi"],"a":0,"e":"Band kutishda protsessor foydali ish qilmay, holat registrini qayta-qayta o‘qiydi."},
+   {"q":"Uzilish kelganda protsessor birinchi navbatda nima qiladi?","o":["Joriy buyruqni tugatadi va kontekstni saqlaydi","Dasturni butunlay yopadi","Kompyuterni qayta yuklaydi","Diskni tozalaydi"],"a":0,"e":"Buyruq tugaydi, PC va flaglar saqlanadi — keyin ISR’ga o‘tiladi."},
+   {"q":"Uzilish vektorlari jadvali (IDT) nima uchun kerak?","o":["Uzilish raqami bo‘yicha ishlov beruvchi (ISR) manzilini topish uchun","Fayllar ro‘yxatini saqlash uchun","Parollarni saqlash uchun","Ekran piksellarini saqlash uchun"],"a":0,"e":"Har bir vektor raqamiga ISR manzili mos qo‘yilgan."},
+   {"q":"DMA’ning asosiy afzalligi qaysi?","o":["Katta hajmdagi ma’lumot protsessor ishtirokisiz ko‘chiriladi","Uzilishlar umuman kerak bo‘lmaydi","Qurilma tezroq aylanadi","Drayver kerak bo‘lmaydi"],"a":0,"e":"Protsessor faqat sozlaydi; ko‘chirish tugaganda bitta uzilish keladi."},
+   {"q":"Ikkilangan buferlashning (double buffering) mohiyati nima?","o":["Bir bufer to‘ldirilayotganda ikkinchisi bo‘shatiladi, so‘ng ular almashinadi","Ma’lumot ikki marta yoziladi","Ikki disk birlashtiriladi","Bufer hajmi ikki baravar oshadi"],"a":0,"e":"Ishlab chiqaruvchi va iste’molchi bir-birini kutmaydi."},
+   {"q":"MMIO (memory-mapped I/O) da kontroller registrlariga qanday murojaat qilinadi?","o":["Oddiy xotira o‘qish/yozish buyruqlari bilan","Faqat in/out buyruqlari bilan","Faqat BIOS orqali","Tarmoq orqali"],"a":0,"e":"Registrlar fizik manzillar fazosiga akslantiriladi."},
+   {"q":"Linux’da <code>crw-rw-rw- 1 root root 1, 3 /dev/null</code> qatoridagi <code>c</code> nimani bildiradi?","o":["Belgili qurilma","Blokli qurilma","Katalog","Tarmoq qurilmasi"],"a":0,"e":"c — character device, b — block device."},
+   {"q":"Sekundiga juda ko‘p uzilish kelib, protsessor faqat ISR bilan band bo‘lib qolishi qanday ataladi?","o":["Uzilishlar bo‘roni (livelock)","Deadlock","Spuling","Paging"],"a":0,"e":"Bunga qarshi uzilishlarni birlashtirish va NAPI kabi gibrid polling ishlatiladi."},
+   {"q":"Qaysi vazifa qurilma drayveriga tegishli?","o":["OT so‘rovini kontroller buyruqlariga aylantirish","Foydalanuvchi parolini tekshirish","Jarayonlarni rejalashtirish","Fayl nomini katalogda izlash"],"a":0,"e":"Drayver — OT va aniq kontroller o‘rtasidagi tarjimon."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Nazorat savollari" data-sub="Savol-javob">
+  <h2>Nazorat savollari</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>I/O tizimi nima va uning asosiy vazifalari qaysilar?</summary><p>OT’ning tashqi qurilmalarni boshqaruvchi qismi. Vazifalari: yagona interfeys, tezliklarni kelishtirish (buferlash, keshlash), so‘rovlarni navbatlash, xatolarga ishlov berish, himoya, qurilmalardan birgalikda foydalanishni tashkil etish.</p></details>
+    <details class="qa"><summary>I/O dasturiy ta’minoti qanday qatlamlardan iborat?</summary><p>Foydalanuvchi kutubxonalari → qurilmaga bog‘liq bo‘lmagan OT qismi → qurilma drayverlari → uzilishlarga ishlov beruvchilar → apparat (kontroller va qurilma).</p></details>
+    <details class="qa"><summary>Blokli, belgili va tarmoq qurilmalari qanday farqlanadi?</summary><p>Blokli — qat’iy bloklar, ixtiyoriy kirish (disk); belgili — bayt oqimi, ketma-ket (klaviatura); tarmoq — paketlar, soket interfeysi (Ethernet, Wi-Fi).</p></details>
+    <details class="qa"><summary>Qurilma kontrollerida qanday registrlar bo‘ladi?</summary><p>Holat (status), buyruq (command), kiruvchi ma’lumot (data-in), chiquvchi ma’lumot (data-out).</p></details>
+    <details class="qa"><summary>Port I/O va MMIO farqi nimada?</summary><p>Port I/O’da registrlar alohida port fazosida, maxsus in/out buyruqlari bilan; MMIO’da registrlar xotira manzillari sifatida oddiy load/store buyruqlari bilan o‘qiladi va yoziladi.</p></details>
+    <details class="qa"><summary>Buferlash qanday muammolarni hal qiladi? Turlarini ayting.</summary><p>Tezliklar farqi, uzatish birliklari o‘lchami farqi va nusxa semantikasi. Turlari: yagona, ikkilangan, halqa (aylanma) bufer.</p></details>
+    <details class="qa"><summary>Polling qanday ishlaydi va qachon o‘zini oqlaydi?</summary><p>Protsessor holat registrini siklda o‘qib, qurilma tayyorligini kutadi. Juda tez qurilmalarda yoki doimiy yuqori yuklamada (kechikishni minimallashtirish uchun) o‘zini oqlaydi.</p></details>
+    <details class="qa"><summary>Uzilishga ishlov berish bosqichlarini tartib bilan ayting.</summary><p>Signal → uzilishlar kontrolleri → joriy buyruq tugashi → kontekstni saqlash → vektor jadvalidan ISR → ISR bajarilishi → EOI va kontekstni tiklash → dastur davomi.</p></details>
+    <details class="qa"><summary>DMA qanday ishlaydi?</summary><p>Drayver DMA kontrolleriga manba, manzil, hajm va yo‘nalishni yozadi; kontroller ma’lumotni protsessorsiz ko‘chiradi; tugagach bitta uzilish yuboradi.</p></details>
+    <details class="qa"><summary>Qurilma drayverining asosiy vazifalarini sanang.</summary><p>Qurilmani ishga tushirish, so‘rovlarni tarjima qilish va navbatlash, uzilishlarga ishlov berish, xatolarni boshqarish, quvvat rejimlarini boshqarish, maxsus sozlash buyruqlari (ioctl).</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Mustaqil ish" data-sub="Topshiriq">
+  <h2>Mustaqil ish</h2>
+  <p>Fan dasturidagi mustaqil ta’lim mavzusi: <b>«Kirish–chiqish tizimi (I/O management)»</b> (6 soat).</p>
+  <ol class="num-list">
+    <li>O‘z kompyuteringizda qurilmalarni o‘rganing: Windows’da <code>devmgmt.msc</code> (Qurilmalar dispetcheri) va <code>msinfo32</code> → «Hardware Resources» → «IRQs»; Linux’da <code>lspci -k</code>, <code>lsusb</code>, <code>cat /proc/interrupts</code>. Kamida 8 ta qurilma uchun jadval tuzing: nomi, turi (blokli/belgili/tarmoq), IRQ yoki MSI, drayver nomi.</li>
+    <li>Variantingizdagi qurilma yoki vaziyat uchun polling, interrupt va DMA usullarini taqqoslab, qaysi biri qachon mos ekanini asoslang (1–2 sahifa).</li>
+    <li>Ma’ruzadagi halqa bufer kodini kengaytiring: bufer to‘lganda eng eski elementni ustidan yozish rejimini qo‘shing (audio yozuvchilarda shunday) va ikki rejimni solishtiring.</li>
+  </ol>
+  <div class="w-variant" data-title="Individual topshiriq"><script type="application/json">
+  ["Klaviatura: tugma bosilishidan ekranda harf paydo bo‘lguncha bo‘lgan barcha bosqichlarni (skan-kod, IRQ, ISR, bufer, terminal) sxema bilan tushuntiring.",
+   "Sichqoncha: USB «polling rate» (125, 500, 1000 Hz) nimani anglatadi? Uning kechikish va protsessor yuklamasiga ta’sirini hisoblang.",
+   "Printer: spuling qanday ishlaydi? Windows’da chop etish navbatini (Print Spooler) o‘rganib, ishni to‘xtatish va bekor qilish tartibini yozing.",
+   "Video pleyer: bufer hajmi va boshlang‘ich kechikish o‘rtasidagi kelishuvni (trade-off) misol bilan tushuntiring.",
+   "Gigabit tarmoq kartasi: interrupt coalescing va Linux NAPI mexanizmlarini tushuntiring.",
+   "NVMe SSD: navbatlar (submission/completion queues) va MSI-X uzilishlari qanday ishlaydi?",
+   "Ovoz kartasi: mikrofondan yozishda ikkilangan buferlash va DMA qanday qo‘llaniladi?",
+   "Videokarta: double/triple buffering va vertikal sinxronizatsiya (V-Sync) — o‘yinlarda nima uchun kerak?",
+   "Arduino/mikrokontroller: tugma holatini polling va tashqi interrupt bilan o‘qish kodini solishtiring.",
+   "USB fleshka: fayl nusxalashda DMA va bufer/kesh («Xavfsiz chiqarish» nega kerak?) bog‘liqligini tushuntiring.",
+   "Taymer uzilishi: OT nima uchun doimiy taymer uzilishiga muhtoj (rejalashtirish, vaqt hisobi)? Linux’dagi «tickless» rejimni izohlang.",
+   "Interrupt storm: nosoz qurilma tufayli tizim sekinlashgan holatni qanday aniqlash (Windows: DPC/ISR vaqti, Linux: /proc/interrupts) mumkin?"]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Baholash mezonlari (individual topshiriq)</div>
+  <table><thead><tr><th>Mezon</th><th>Ball</th></tr></thead><tbody>
+    <tr><td>Qurilmalar jadvali to‘liq va to‘g‘ri (tur, IRQ/MSI, drayver)</td><td>2</td></tr>
+    <tr><td>Variant mavzusi aniq tushuntirilgan, sxema yoki hisob-kitob bor</td><td>1</td></tr>
+    <tr><td>Polling/interrupt/DMA taqqoslashi asosli</td><td>1</td></tr>
+    <tr><td>Halqa bufer kodi ishlaydi, ikki rejim solishtirilgan</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Xulosa" data-sub="Yakun">
+  <h2>Xulosa</h2>
+  <div class="takeaways">
+    <div><b>I/O tizimi</b>Qurilmalar farqini yashirib, dasturlarga yagona interfeys beradi.</div>
+    <div><b>Qurilma turlari</b>Blokli (disk), belgili (klaviatura), tarmoq (soket).</div>
+    <div><b>Kontroller</b>OT holat, buyruq va ma’lumot registrlari orqali gaplashadi: port I/O yoki MMIO.</div>
+    <div><b>Bufer</b>Tezliklar tebranishini tekislaydi: yagona, ikkilangan, halqa bufer.</div>
+    <div><b>Polling</b>Sodda, lekin sekin qurilmada protsessorni isrof qiladi.</div>
+    <div><b>Interrupt</b>Qurilma o‘zi xabar beradi; ISR qisqa, og‘ir ish keyinga.</div>
+    <div><b>DMA</b>Katta hajm protsessorsiz ko‘chiriladi, oxirida bitta uzilish.</div>
+    <div><b>Drayver</b>OT so‘rovlarini aniq qurilma tiliga tarjima qiluvchi yadro moduli.</div>
+  </div>
+</section>
