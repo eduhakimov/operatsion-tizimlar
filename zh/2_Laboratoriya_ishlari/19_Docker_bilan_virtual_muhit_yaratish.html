@@ -1,0 +1,1872 @@
+<!doctype html>
+<html lang="zh" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>实验室19：使用Docker创建虚拟环境</title>
+<meta name="description" content="在第13节中，我们看到了一个容器是&quot;简单的虚拟环境&quot;. 今天我们要手动构建它：加载图像，启动容器，打开端口，浏览，编写我们的Docker文件并将两个服务与docker compose一起上传. 这一切都来自前面的Docker CL.">
+<meta name="author" content="Hakimov Bahtiyorjon Muzaffar o‘g‘li">
+<link rel="canonical" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/19_Docker_bilan_virtual_muhit_yaratish.html">
+<meta name="theme-color" content="#F3F8FC">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('ot26:theme')||'light')}catch(e){}</script>
+<script src="../../sayt.js" data-ks-ulangan></script>
+<style>
+/* ===== Kompyuter grafikasi — interaktiv dars dizayn tizimi ===== */
+:root{
+  --accent:#8B7CFF; --accent-2:#5EE6D0; --accent-rgb:139,124,255;
+  --bg:#0B0D14; --bg-2:#11141F; --surface:rgba(255,255,255,.045); --surface-2:rgba(255,255,255,.075);
+  --line:rgba(255,255,255,.10); --line-2:rgba(255,255,255,.18);
+  --text:#ECEEF6; --text-2:#B4B9CC; --muted:#7D8399;
+  --ok:#3DDC97; --bad:#FF6B7A; --warn:#FFC145; --info:#52B6FF;
+  --radius:18px; --radius-sm:12px;
+  --shadow:0 10px 40px rgba(0,0,0,.35);
+  --f-display:"Bahnschrift","Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  --f-body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --f-mono:"Cascadia Code","Cascadia Mono",Consolas,"SFMono-Regular",Menlo,monospace;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#F5F6FA; --bg-2:#FFFFFF; --surface:rgba(255,255,255,.75); --surface-2:rgba(20,24,40,.045);
+  --line:rgba(20,24,40,.10); --line-2:rgba(20,24,40,.18);
+  --text:#151826; --text-2:#41465A; --muted:#6B7085;
+  --shadow:0 10px 30px rgba(30,35,60,.10);
+  color-scheme:light;
+}
+/* dastur ranglari */
+body[data-prog="ps"]{--accent:#31A8FF;--accent-2:#7FD0FF;--accent-rgb:49,168,255}
+body[data-prog="ai"]{--accent:#FF9A00;--accent-2:#FFC766;--accent-rgb:255,154,0}
+body[data-prog="cdr"]{--accent:#3DD68C;--accent-2:#A6F0C6;--accent-rgb:61,214,140}
+body[data-prog="id"]{--accent:#FF3D7F;--accent-2:#FF9EBF;--accent-rgb:255,61,127}
+body[data-prog="gd"]{--accent:#8B7CFF;--accent-2:#5EE6D0;--accent-rgb:139,124,255}
+:root[data-theme="light"] body[data-prog="ps"]{--accent:#0A84D6}
+:root[data-theme="light"] body[data-prog="ai"]{--accent:#D97B00}
+:root[data-theme="light"] body[data-prog="cdr"]{--accent:#16A866}
+:root[data-theme="light"] body[data-prog="id"]{--accent:#E01F63}
+:root[data-theme="light"] body[data-prog="gd"]{--accent:#6A58F0}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--text);font:16.5px/1.7 var(--f-body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:
+   radial-gradient(900px 600px at 85% -10%,rgba(var(--accent-rgb),.22),transparent 60%),
+   radial-gradient(700px 500px at -10% 30%,rgba(var(--accent-rgb),.10),transparent 60%),
+   radial-gradient(600px 600px at 60% 110%,rgba(94,230,208,.07),transparent 60%);}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.035;
+  background-image:linear-gradient(var(--text) 1px,transparent 1px),linear-gradient(90deg,var(--text) 1px,transparent 1px);background-size:48px 48px;
+  mask-image:radial-gradient(ellipse at 50% 0%,#000 30%,transparent 75%)}
+a{color:var(--accent)}
+img,svg{max-width:100%}
+::selection{background:rgba(var(--accent-rgb),.35)}
+h1,h2,h3,h4{font-family:var(--f-display);line-height:1.2;letter-spacing:-.01em;margin:0}
+h2{font-size:clamp(1.55rem,2.6vw,2.1rem);font-weight:700}
+h3{font-size:1.25rem;font-weight:650;margin:1.8em 0 .6em}
+h4{font-size:1.05rem;font-weight:650;margin:1.4em 0 .4em}
+p{margin:.7em 0}
+strong{color:var(--text);font-weight:650}
+kbd{font:600 .82em var(--f-mono);padding:.15em .5em;border-radius:7px;border:1px solid var(--line-2);border-bottom-width:3px;background:var(--surface-2);color:var(--text);white-space:nowrap}
+code{font:.88em var(--f-mono);background:var(--surface-2);padding:.1em .4em;border-radius:6px;overflow-wrap:anywhere}
+.menu{font:600 .86em var(--f-mono);color:var(--accent);background:rgba(var(--accent-rgb),.10);padding:.1em .5em;border-radius:6px;white-space:normal;overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+hr{border:0;border-top:1px solid var(--line);margin:2.5em 0}
+
+/* ===== Top bar ===== */
+.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:14px;padding:10px clamp(14px,3vw,28px);
+  background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);font:700 .95rem var(--f-display);white-space:nowrap}
+.brand .logo{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#0B0D14;font-weight:800;font-size:.8rem}
+.topbar .crumb{color:var(--muted);font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.topbar .actions{display:flex;gap:8px;margin-left:auto}
+.topbar .brand{min-width:0;flex:0 1 auto;overflow:hidden}.topbar .brand>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.topbar .brand .logo{flex:none}.topbar .actions{flex:none}
+.icon-btn{width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--text);display:grid;place-items:center;cursor:pointer;transition:.2s}
+.icon-btn:hover{border-color:rgba(var(--accent-rgb),.6);background:rgba(var(--accent-rgb),.12)}
+.icon-btn svg{width:18px;height:18px}
+.read-progress{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .1s}
+@media (max-width:640px){.topbar .crumb{display:none}}
+
+/* ===== Layout ===== */
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:clamp(20px,3vw,44px);max-width:1320px;margin:0 auto;padding:0 clamp(14px,3vw,28px) 80px}
+@media (max-width:1020px){.layout{grid-template-columns:1fr}}
+.toc{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 96px);overflow:auto;padding:18px 6px 18px 0;scrollbar-width:thin}
+.toc .toc-title{font:700 .72rem var(--f-display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 10px 12px}
+.toc a{display:flex;gap:10px;align-items:flex-start;padding:7px 12px;border-radius:10px;color:var(--text-2);text-decoration:none;font-size:.9rem;line-height:1.4;border-left:2px solid transparent;transition:.15s}
+.toc a:hover{background:var(--surface);color:var(--text)}
+.toc a.active{color:var(--text);background:rgba(var(--accent-rgb),.10);border-left-color:var(--accent)}
+.toc a .dot{flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;border:1.5px solid var(--line-2);display:grid;place-items:center;font-size:.6rem;color:transparent;transition:.2s}
+.toc a.seen .dot{background:var(--accent);border-color:var(--accent);color:#0B0D14}
+.toc .toc-progress{margin:16px 12px 0;padding:14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:.82rem;color:var(--text-2)}
+.toc .bar{height:6px;border-radius:9px;background:var(--surface-2);overflow:hidden;margin-top:8px}
+.toc .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .4s}
+@media (max-width:1020px){.toc{position:fixed;inset:0 auto 0 0;width:min(320px,86vw);top:0;max-height:none;z-index:60;background:var(--bg-2);padding:20px 10px;transform:translateX(-102%);transition:transform .3s;box-shadow:var(--shadow)}
+  .toc.open{transform:none}}
+.toc-toggle{display:none}
+@media (max-width:1020px){.toc-toggle{display:grid}}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:55;opacity:0;pointer-events:none;transition:.3s}
+.scrim.show{opacity:1;pointer-events:auto}
+main{min-width:0}
+
+/* ===== Hero ===== */
+.hero{position:relative;margin:28px 0 10px;padding:clamp(26px,4vw,48px);border-radius:28px;overflow:hidden;border:1px solid var(--line);
+  background:linear-gradient(140deg,rgba(var(--accent-rgb),.20),rgba(var(--accent-rgb),.03) 55%),var(--surface)}
+.hero::after{content:"";position:absolute;right:-80px;top:-80px;width:340px;height:340px;border-radius:50%;
+  background:conic-gradient(from 200deg,var(--accent),var(--accent-2),transparent 70%);filter:blur(60px);opacity:.35;pointer-events:none}
+.hero .kicker{display:inline-flex;align-items:center;gap:8px;font:700 .76rem var(--f-display);letter-spacing:.14em;text-transform:uppercase;color:var(--accent);
+  padding:6px 12px;border-radius:99px;background:rgba(var(--accent-rgb),.12);border:1px solid rgba(var(--accent-rgb),.3)}
+.hero h1{font-size:clamp(1.9rem,4.4vw,3.2rem);font-weight:750;margin:18px 0 12px;max-width:22ch;position:relative;z-index:1}
+.hero .lead{font-size:1.1rem;color:var(--text-2);max-width:62ch;position:relative;z-index:1}
+.hero .meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;position:relative;z-index:1}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:.85rem;color:var(--text-2)}
+.chip b{color:var(--text);font-weight:650}
+.hero .num{position:absolute;right:clamp(16px,4vw,44px);bottom:-30px;font:800 clamp(7rem,16vw,12rem)/1 var(--f-display);color:transparent;-webkit-text-stroke:1.5px rgba(var(--accent-rgb),.35);pointer-events:none;user-select:none}
+
+/* ===== Sections ===== */
+.sec{margin-top:clamp(44px,6vw,72px);scroll-margin-top:80px}
+.sec-head{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.sec-head .sec-no{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font:750 1rem var(--f-display);color:#0B0D14;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 6px 24px rgba(var(--accent-rgb),.35)}
+.sec-head .sec-sub{display:block;font:600 .75rem var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(18px,2.6vw,28px);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.card + .card{margin-top:16px}
+.grid{display:grid;gap:16px}
+.grid.c2{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.grid.c3{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.grid.c4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.feature{padding:20px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--line);transition:.25s;position:relative;overflow:hidden}
+.feature:hover{transform:translateY(-3px);border-color:rgba(var(--accent-rgb),.45)}
+.feature .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:rgba(var(--accent-rgb),.14);color:var(--accent);font:700 1.1rem var(--f-display);margin-bottom:12px}
+.feature h4{margin:0 0 6px}
+.feature p{margin:0;color:var(--text-2);font-size:.94rem}
+.lead-p{font-size:1.08rem;color:var(--text-2)}
+ul.clean,ol.clean{padding-left:1.2em}
+ul.clean li,ol.clean li{margin:.35em 0}
+ol.num-list{counter-reset:n;list-style:none;padding:0;margin:1em 0;display:grid;gap:10px}
+ol.num-list>li{counter-increment:n;position:relative;padding:14px 16px 14px 58px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+ol.num-list>li::before{content:counter(n);position:absolute;left:14px;top:13px;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(var(--accent-rgb),.15);color:var(--accent);font:700 .9rem var(--f-display)}
+
+/* goals / plan */
+.plan{display:grid;gap:8px;counter-reset:p;margin:0;padding:0;list-style:none}
+.plan li{counter-increment:p;display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.plan li::before{content:counter(p,decimal-leading-zero);font:700 .85rem var(--f-mono);color:var(--accent)}
+
+/* ===== Callouts ===== */
+.callout{position:relative;margin:22px 0;padding:18px 20px 18px 64px;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface)}
+.callout::before{position:absolute;left:18px;top:17px;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font:700 1rem var(--f-display)}
+.callout .ct{display:block;font:700 .74rem var(--f-display);letter-spacing:.13em;text-transform:uppercase;margin-bottom:4px}
+.callout p:first-of-type{margin-top:0}.callout p:last-child{margin-bottom:0}
+.callout.def{border-color:rgba(var(--accent-rgb),.4);background:linear-gradient(120deg,rgba(var(--accent-rgb),.12),var(--surface))}
+.callout.def::before{content:"✎";background:rgba(var(--accent-rgb),.2);color:var(--accent)}.callout.def .ct{color:var(--accent)}
+.callout.tip{border-color:rgba(61,220,151,.35)}.callout.tip::before{content:"✓";background:rgba(61,220,151,.16);color:var(--ok)}.callout.tip .ct{color:var(--ok)}
+.callout.warn{border-color:rgba(255,193,69,.4)}.callout.warn::before{content:"!";background:rgba(255,193,69,.16);color:var(--warn)}.callout.warn .ct{color:var(--warn)}
+.callout.info{border-color:rgba(82,182,255,.35)}.callout.info::before{content:"?";background:rgba(82,182,255,.16);color:var(--info)}.callout.info .ct{color:var(--info)}
+.callout.note::before{content:"i";background:var(--surface-2);color:var(--text-2)}.callout.note .ct{color:var(--text-2)}
+.callout.bad{border-color:rgba(255,107,122,.4)}.callout.bad::before{content:"✕";background:rgba(255,107,122,.16);color:var(--bad)}.callout.bad .ct{color:var(--bad)}
+
+/* ===== Tables ===== */
+.table-wrap{overflow-x:auto;margin:20px 0;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface)}
+.table-wrap .cap{padding:14px 18px 0;font:650 .9rem var(--f-display);color:var(--text-2)}
+table{width:100%;border-collapse:collapse;font-size:.94rem}
+th,td{padding:12px 16px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font:650 .78rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--surface-2)}
+tr:last-child td{border-bottom:0}
+tbody tr{transition:background .15s}
+tbody tr:hover{background:rgba(var(--accent-rgb),.06)}
+td:first-child{font-weight:600;color:var(--text)}
+
+/* ===== Figures ===== */
+figure.fig{margin:26px 0;padding:clamp(14px,2vw,22px);border-radius:var(--radius);background:var(--surface);border:1px solid var(--line)}
+figure.fig svg{display:block;width:100%;height:auto}
+figure.fig figcaption{margin-top:12px;font-size:.88rem;color:var(--muted);text-align:center}
+figure.fig figcaption b{color:var(--accent)}
+.svg-text{fill:var(--text);font-family:var(--f-body)}
+.svg-muted{fill:var(--muted);font-family:var(--f-body)}
+.svg-accent{fill:var(--accent)}
+.svg-stroke{stroke:var(--line-2)}
+.svg-surface{fill:var(--surface-2)}
+
+/* ===== Tabs ===== */
+.tabs{margin:22px 0;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface);overflow:hidden}
+.tabs .tab-list{display:flex;gap:4px;padding:6px;overflow-x:auto;border-bottom:1px solid var(--line);background:var(--surface-2);scrollbar-width:none}
+.tabs .tab-btn{flex:none;padding:9px 16px;border-radius:11px;border:0;background:transparent;color:var(--text-2);font:600 .9rem var(--f-body);cursor:pointer;transition:.2s}
+.tabs .tab-btn:hover{color:var(--text)}
+.tabs .tab-btn[aria-selected="true"]{background:var(--bg-2);color:var(--text);box-shadow:0 2px 10px rgba(0,0,0,.2),inset 0 -2px 0 var(--accent)}
+.tabs .tab{padding:clamp(16px,2.4vw,24px);display:none;animation:fade .3s}
+.tabs .tab.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ===== Accordion / QA ===== */
+details.acc,details.qa{margin:10px 0;border-radius:14px;border:1px solid var(--line);background:var(--surface);overflow:hidden;transition:border-color .2s}
+details.acc[open],details.qa[open]{border-color:rgba(var(--accent-rgb),.45)}
+details.acc summary,details.qa summary{cursor:pointer;list-style:none;padding:14px 50px 14px 18px;font-weight:600;position:relative}
+details summary::-webkit-details-marker{display:none}
+details.acc summary::after,details.qa summary::after{content:"+";position:absolute;right:16px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--surface-2);color:var(--accent);font-weight:700;transition:.25s}
+details[open] summary::after{transform:translateY(-50%) rotate(45deg)}
+details.acc .acc-body,details.qa .acc-body{padding:0 18px 16px;color:var(--text-2)}
+details.qa summary{padding-left:56px}
+details.qa summary::before{content:attr(data-n);position:absolute;left:16px;top:13px;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:rgba(var(--accent-rgb),.14);color:var(--accent);font:700 .8rem var(--f-display)}
+details.qa .acc-body::before{content:"Javob namunasi";display:block;font:700 .7rem var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--ok);margin-bottom:4px}
+
+/* ===== Buttons ===== */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font:600 .92rem var(--f-body);cursor:pointer;transition:.2s;text-decoration:none}
+.btn:hover{border-color:var(--accent);background:rgba(var(--accent-rgb),.12)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#0B0D14;border:0;box-shadow:0 6px 22px rgba(var(--accent-rgb),.35)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.sm{padding:7px 12px;font-size:.84rem;border-radius:10px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+/* ===== Widget shell ===== */
+.widget{margin:26px 0;border-radius:22px;border:1px solid rgba(var(--accent-rgb),.3);background:linear-gradient(160deg,rgba(var(--accent-rgb),.09),var(--surface) 50%);padding:clamp(18px,2.6vw,28px);position:relative}
+.widget .w-head{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.widget .w-badge{font:700 .7rem var(--f-display);letter-spacing:.13em;text-transform:uppercase;color:var(--accent);padding:5px 10px;border-radius:99px;background:rgba(var(--accent-rgb),.13)}
+.widget .w-title{font:700 1.12rem var(--f-display)}
+.widget .w-score{margin-left:auto;font:600 .88rem var(--f-body);color:var(--text-2)}
+.widget .w-desc{color:var(--text-2);margin:-6px 0 16px;font-size:.95rem}
+.fb{margin-top:12px;padding:12px 14px;border-radius:12px;font-size:.93rem;display:none}
+.fb.show{display:block;animation:fade .3s}
+.fb.ok{background:rgba(61,220,151,.12);border:1px solid rgba(61,220,151,.35)}
+.fb.no{background:rgba(255,107,122,.10);border:1px solid rgba(255,107,122,.35)}
+
+/* quiz */
+.q-item{display:none}.q-item.on{display:block;animation:fade .3s}
+.q-num{font:600 .8rem var(--f-display);color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.q-text{font:650 1.12rem/1.45 var(--f-display);margin:6px 0 16px}
+.q-opts{display:grid;gap:10px}
+.q-opt{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:13px 15px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:.97rem;cursor:pointer;transition:.18s;line-height:1.45}
+.q-opt:hover:not(:disabled){border-color:rgba(var(--accent-rgb),.6);transform:translateX(3px)}
+.q-opt .k{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--surface-2);font:700 .8rem var(--f-display);color:var(--text-2)}
+.q-opt.right{border-color:var(--ok);background:rgba(61,220,151,.12)}.q-opt.right .k{background:var(--ok);color:#0B0D14}
+.q-opt.wrong{border-color:var(--bad);background:rgba(255,107,122,.10)}.q-opt.wrong .k{background:var(--bad);color:#0B0D14}
+.q-opt:disabled{cursor:default}
+.q-nav{display:flex;justify-content:space-between;align-items:center;margin-top:18px;gap:10px;flex-wrap:wrap}
+.q-dots{display:flex;gap:5px;flex-wrap:wrap}
+.q-dots i{width:9px;height:9px;border-radius:50%;background:var(--surface-2);border:1px solid var(--line-2)}
+.q-dots i.cur{background:var(--accent);border-color:var(--accent)}.q-dots i.ok{background:var(--ok);border-color:var(--ok)}.q-dots i.no{background:var(--bad);border-color:var(--bad)}
+.q-result{text-align:center;padding:16px 0;display:none}
+.q-result.on{display:block;animation:fade .4s}
+.q-ring{--p:0;width:130px;height:130px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--accent) calc(var(--p)*1%),var(--surface-2) 0)}
+.q-ring span{width:104px;height:104px;border-radius:50%;background:var(--bg-2);display:grid;place-items:center;font:750 1.8rem var(--f-display)}
+
+/* flip cards */
+.flip-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.flip{perspective:1000px;height:170px;cursor:pointer;outline:none}
+.flip .fi{position:relative;width:100%;height:100%;transition:transform .55s cubic-bezier(.2,.8,.2,1);transform-style:preserve-3d}
+.flip.on .fi{transform:rotateY(180deg)}
+.flip .ff,.flip .fbk{position:absolute;inset:0;border-radius:16px;padding:18px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;justify-content:center;border:1px solid var(--line)}
+.flip .ff{background:linear-gradient(145deg,rgba(var(--accent-rgb),.18),var(--surface));text-align:center;align-items:center}
+.flip .ff b{font:700 1.12rem var(--f-display)}
+.flip .ff small{margin-top:8px;color:var(--muted);font-size:.75rem}
+.flip .fbk{transform:rotateY(180deg);background:var(--bg-2);font-size:.9rem;color:var(--text-2);line-height:1.5;overflow:auto}
+.flip:focus-visible .fi{outline:2px solid var(--accent);border-radius:16px}
+
+/* match */
+.match-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:560px){.match-cols{grid-template-columns:1fr}}
+.match-cols .mc{display:grid;gap:9px;align-content:start}
+.m-item{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:.93rem;text-align:left;cursor:pointer;transition:.18s;line-height:1.4}
+.m-item:hover:not(:disabled){border-color:rgba(var(--accent-rgb),.6)}
+.m-item.sel{border-color:var(--accent);background:rgba(var(--accent-rgb),.16);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.18)}
+.m-item.done{border-color:var(--ok);background:rgba(61,220,151,.1);opacity:.75;cursor:default}
+.m-item.shake{animation:shake .4s;border-color:var(--bad)}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+
+/* true/false */
+.tf-item{display:flex;gap:14px;align-items:center;padding:13px 15px;border-radius:14px;border:1px solid var(--line);background:var(--surface);margin:9px 0;flex-wrap:wrap}
+.tf-item .tf-s{flex:1;min-width:220px}
+.tf-item .tf-b{display:flex;gap:6px}
+.tf-item.ok{border-color:var(--ok)}.tf-item.no{border-color:var(--bad)}
+.tf-item .tf-e{flex-basis:100%;font-size:.88rem;color:var(--text-2);display:none}
+.tf-item.ok .tf-e,.tf-item.no .tf-e{display:block}
+
+/* order */
+.ord-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ord-list li{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:grab;user-select:none;transition:border-color .2s,background .2s}
+.ord-list li.drag{opacity:.4}
+.ord-list li.ok{border-color:var(--ok);background:rgba(61,220,151,.08)}
+.ord-list li.no{border-color:var(--bad)}
+.ord-list .grip{color:var(--muted);font-size:1.1rem;letter-spacing:-2px}
+.ord-list .t{flex:1;font-size:.94rem}
+.ord-list .mv{display:flex;gap:4px}
+.ord-list .mv button{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);cursor:pointer}
+
+/* kbd trainer */
+.kt-q{font:650 1.2rem var(--f-display);margin:4px 0 14px}
+.kt-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kt-opts button{padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;font:600 .95rem var(--f-mono);transition:.18s}
+.kt-opts button:hover:not(:disabled){border-color:var(--accent)}
+.kt-opts button.right{border-color:var(--ok);background:rgba(61,220,151,.12)}
+.kt-opts button.wrong{border-color:var(--bad);background:rgba(255,107,122,.1)}
+.kt-stats{display:flex;gap:16px;font-size:.88rem;color:var(--text-2);margin-top:14px;flex-wrap:wrap}
+.kt-stats b{color:var(--text)}
+
+/* hotspot map */
+.hs-wrap{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--bg-2)}
+.hs-wrap svg{display:block;width:100%;height:auto}
+.hs-dot{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:var(--accent);color:#0B0D14;font:800 .75rem var(--f-display);cursor:pointer;display:grid;place-items:center;box-shadow:0 0 0 0 rgba(var(--accent-rgb),.6);animation:pulse 2.2s infinite;padding:0}
+.hs-dot.on{background:#fff;animation:none;box-shadow:0 0 0 6px rgba(var(--accent-rgb),.35)}
+.hs-dot.seen{background:var(--ok)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(var(--accent-rgb),.6)}70%{box-shadow:0 0 0 14px rgba(var(--accent-rgb),0)}100%{box-shadow:0 0 0 0 rgba(var(--accent-rgb),0)}}
+.hs-info{margin-top:14px;padding:16px 18px;border-radius:14px;background:var(--surface);border:1px solid var(--line);min-height:76px}
+.hs-info b{font:700 1.05rem var(--f-display);color:var(--accent)}
+.hs-info p{margin:4px 0 0;color:var(--text-2);font-size:.94rem}
+
+/* steps (practical) */
+.steps{list-style:none;margin:20px 0;padding:0;counter-reset:s;position:relative}
+.steps>li{counter-increment:s;position:relative;padding:0 0 22px 62px}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--surface-2);border:1px solid var(--line-2);font:750 1rem var(--f-display);color:var(--text-2);transition:.25s;z-index:1}
+.steps>li::after{content:"";position:absolute;left:20px;top:46px;bottom:4px;width:2px;background:var(--line)}
+.steps>li:last-child::after{display:none}
+.steps>li.done::before{content:"✓";background:var(--ok);border-color:var(--ok);color:#0B0D14}
+.steps>li.done::after{background:var(--ok)}
+.steps .st-card{padding:16px 18px;border-radius:16px;background:var(--surface);border:1px solid var(--line);transition:.25s}
+.steps>li.done .st-card{border-color:rgba(61,220,151,.4)}
+.steps .st-title{font:700 1.05rem var(--f-display);margin:0 0 6px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.steps .st-check{flex:none;font:600 .78rem var(--f-body);padding:6px 10px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text-2);cursor:pointer;white-space:nowrap}
+.steps>li.done .st-check{background:rgba(61,220,151,.15);color:var(--ok);border-color:rgba(61,220,151,.4)}
+.steps .st-card p{margin:.4em 0;color:var(--text-2)}
+
+/* checklist */
+.checklist{list-style:none;padding:0;margin:16px 0;display:grid;gap:8px}
+.checklist li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line);cursor:pointer;transition:.2s}
+.checklist li .box{flex:none;width:22px;height:22px;margin-top:2px;border-radius:7px;border:2px solid var(--line-2);display:grid;place-items:center;font-size:.75rem;color:transparent;transition:.2s}
+.checklist li.on{border-color:rgba(61,220,151,.4)}
+.checklist li.on .box{background:var(--ok);border-color:var(--ok);color:#0B0D14}
+.checklist li .pts{margin-left:auto;font:600 .8rem var(--f-mono);color:var(--muted);white-space:nowrap}
+.cl-sum{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:.92rem;color:var(--text-2)}
+.cl-sum .bar{flex:1;height:8px;border-radius:9px;background:var(--surface-2);overflow:hidden}
+.cl-sum .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));transition:width .3s}
+
+/* variant picker */
+.vp-in{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.vp-in input{width:120px;padding:11px 14px;border-radius:12px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--text);font:600 1rem var(--f-body)}
+.vp-out{margin-top:14px;padding:18px;border-radius:16px;background:linear-gradient(135deg,rgba(var(--accent-rgb),.2),var(--surface));border:1px solid rgba(var(--accent-rgb),.4);display:none}
+.vp-out.on{display:block;animation:fade .35s}
+.vp-out .vn{font:700 .78rem var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.vp-out .vt{font:700 1.35rem var(--f-display);margin-top:4px}
+.vp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:14px}
+.vp-grid div{padding:9px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--line);font-size:.86rem;color:var(--text-2)}
+.vp-grid div.hl{border-color:var(--accent);color:var(--text);background:rgba(var(--accent-rgb),.12)}
+.vp-grid div b{color:var(--accent);margin-right:6px}
+
+/* timer */
+.timer{display:inline-flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.timer .tv{font:700 1.4rem var(--f-mono);min-width:5ch}
+
+/* notes */
+.notes-box textarea{width:100%;min-height:150px;padding:14px 16px;border-radius:14px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--text);font:inherit;resize:vertical}
+.notes-box .saved{font-size:.8rem;color:var(--muted);margin-top:6px}
+
+/* summary / key takeaways */
+.takeaways{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.takeaways div{padding:16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--accent);font-size:.94rem;color:var(--text-2)}
+.takeaways div b{display:block;color:var(--text);font-family:var(--f-display);margin-bottom:4px}
+
+/* do / dont */
+.dodont{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:20px 0}
+.dodont>div{padding:18px;border-radius:16px;border:1px solid var(--line);background:var(--surface)}
+.dodont .do{border-top:3px solid var(--ok)}.dodont .dont{border-top:3px solid var(--bad)}
+.dodont h4{margin:0 0 8px}.dodont .do h4{color:var(--ok)}.dodont .dont h4{color:var(--bad)}
+.dodont ul{margin:0;padding-left:1.1em;color:var(--text-2);font-size:.94rem}
+
+/* timeline */
+.timeline{position:relative;margin:22px 0;padding-left:28px}
+.timeline::before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--accent-2))}
+.timeline .tl{position:relative;margin-bottom:18px;padding:14px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.timeline .tl::before{content:"";position:absolute;left:-26px;top:18px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:3px solid var(--accent)}
+.timeline .tl .yr{font:700 .82rem var(--f-mono);color:var(--accent)}
+.timeline .tl h4{margin:2px 0 4px}
+.timeline .tl p{margin:0;color:var(--text-2);font-size:.93rem}
+
+/* demo playground */
+.demo{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:760px){.demo{grid-template-columns:1fr}}
+.demo .stage{border-radius:16px;border:1px solid var(--line);background:var(--bg-2);min-height:240px;display:grid;place-items:center;overflow:hidden;position:relative}
+.demo .controls{display:grid;gap:14px}
+.ctrl label{display:flex;justify-content:space-between;font-size:.86rem;color:var(--text-2);margin-bottom:5px}
+.ctrl label output{font:600 .84rem var(--f-mono);color:var(--accent)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+select,.inp{padding:9px 12px;border-radius:10px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--text);font:inherit;font-size:.92rem}
+input[type=color]{width:44px;height:36px;border:1px solid var(--line-2);border-radius:10px;background:none;padding:2px;cursor:pointer}
+.seg{display:inline-flex;padding:4px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);flex-wrap:wrap;gap:2px}
+.seg button{padding:7px 12px;border-radius:9px;border:0;background:transparent;color:var(--text-2);font:600 .85rem var(--f-body);cursor:pointer}
+.seg button.on{background:var(--bg-2);color:var(--text);box-shadow:0 1px 6px rgba(0,0,0,.2)}
+
+/* result panel */
+.final{margin-top:60px;padding:clamp(22px,3vw,34px);border-radius:26px;border:1px solid rgba(var(--accent-rgb),.4);background:linear-gradient(140deg,rgba(var(--accent-rgb),.18),var(--surface) 60%)}
+.final h2{margin-bottom:6px}
+.final .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+.final .stat{padding:16px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.final .stat b{display:block;font:750 1.7rem var(--f-display)}
+.final .stat span{font-size:.84rem;color:var(--muted)}
+.pager{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:26px}
+.pager a{display:block;min-width:0;overflow-wrap:anywhere;padding:18px 20px;border-radius:18px;background:var(--surface);border:1px solid var(--line);text-decoration:none;color:var(--text);transition:.2s}
+.pager a:hover{border-color:var(--accent);transform:translateY(-2px)}
+.pager a small{display:block;color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px}
+.pager a b{font-family:var(--f-display);font-weight:650}
+.pager a.next{text-align:right}
+.pager .ph{visibility:hidden}
+@media (max-width:480px){.pager{grid-template-columns:minmax(0,1fr)}.pager .ph{display:none}.pager a.next{text-align:left}}
+.checklist li{flex-wrap:wrap;min-width:0;overflow-wrap:anywhere}.checklist li>*{min-width:0}.checklist li .pts{min-width:0}.checklist li code{white-space:normal}.checklist li>.ct{flex:1 1 0;min-width:0}
+.pager a b{overflow-wrap:anywhere}
+footer.foot{text-align:center;color:var(--muted);font-size:.82rem;padding:30px 0 10px}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,40px);opacity:0;padding:12px 18px;border-radius:14px;background:var(--bg-2);border:1px solid var(--line-2);box-shadow:var(--shadow);z-index:100;transition:.35s;font-size:.92rem}
+.toast.show{transform:translate(-50%,0);opacity:1}
+.to-top{position:fixed;right:18px;bottom:18px;z-index:40;opacity:0;pointer-events:none;transition:.3s}
+.to-top.show{opacity:1;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+@media print{.topbar,.toc,.to-top,.widget .btn,.pager{display:none!important}.layout{display:block}body{background:#fff;color:#000}}
+@media (max-width:600px){.menu,kbd{white-space:normal}}
+.demo .controls,.demo .stage{min-width:0}code{overflow-wrap:anywhere}
+
+/* ===== Sinov ishlari (Predict–Observe–Explain) ===== */
+.trials{display:grid;gap:16px}
+.tr-card{border-radius:20px;border:1px solid var(--line);background:var(--surface);overflow:hidden;transition:border-color .25s}
+.tr-card.done{border-color:rgba(61,220,151,.45)}
+.tr-head{display:flex;align-items:center;gap:12px;padding:14px 18px;cursor:pointer;background:var(--surface-2)}
+.tr-no{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font:750 .95rem var(--f-display);color:#0B0D14;background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+.tr-card.done .tr-no{background:var(--ok)}
+.tr-ttl{flex:1;min-width:0;font:700 1.03rem/1.35 var(--f-display)}
+.tr-ttl small{display:block;font:600 .7rem var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.tr-tog{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--surface);color:var(--accent);font-weight:700;transition:transform .25s}
+.tr-card.open .tr-tog{transform:rotate(45deg)}
+.tr-body{display:none;padding:6px 18px 18px}
+.tr-card.open .tr-body{display:block;animation:fade .3s}
+.tr-part{margin-top:14px}
+.tr-lab{display:inline-flex;align-items:center;gap:6px;font:700 .7rem var(--f-display);letter-spacing:.13em;text-transform:uppercase;margin-bottom:6px}
+.tr-lab.t1{color:var(--accent)}.tr-lab.t2{color:var(--info)}.tr-lab.t3{color:var(--warn)}.tr-lab.t4{color:var(--ok)}.tr-lab.t5{color:var(--text-2)}
+.tr-part p{margin:.35em 0;color:var(--text-2)}
+.tr-part ol,.tr-part ul{margin:.3em 0;padding-left:1.25em;color:var(--text-2)}
+.tr-part li{margin:.25em 0}
+.tr-pred{display:grid;gap:8px}
+.tr-pred button{text-align:left;padding:10px 13px;border-radius:12px;border:1px solid var(--line);background:var(--bg-2);color:var(--text);font:inherit;font-size:.93rem;cursor:pointer;line-height:1.4}
+.tr-pred button:hover:not(:disabled){border-color:var(--accent)}
+.tr-pred button.right{border-color:var(--ok);background:rgba(61,220,151,.12)}
+.tr-pred button.wrong{border-color:var(--bad);background:rgba(255,107,122,.1)}
+.tr-reveal{display:none;margin-top:14px;padding:16px 18px;border-radius:16px;background:linear-gradient(140deg,rgba(61,220,151,.10),var(--surface));border:1px solid rgba(61,220,151,.3)}
+.tr-card.shown .tr-reveal{display:block;animation:fade .35s}
+.tr-reveal .tr-part:first-child{margin-top:0}
+.tr-note textarea{width:100%;min-height:74px;padding:10px 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--text);font:inherit;font-size:.93rem;resize:vertical}
+.tr-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tr-sum{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:.92rem;color:var(--text-2);flex-wrap:wrap}
+.tr-sum .bar{flex:1;min-width:120px;height:8px;border-radius:9px;background:var(--surface-2);overflow:hidden}
+.tr-sum .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));transition:width .3s}
+
+/* telefon (375px) uchun himoya — vidjet ichidagi flex/grid bolalari toshmasin */
+.sec-head>div{min-width:0}.sec .card div,.sec .card label{min-width:0}.sec .card select,.sec .card input,.sec .card textarea{min-width:0;max-width:100%}.hook{overflow-wrap:anywhere}
+/* 390px: uzun variant/identifikatorlar katakni kengaytirmasin (tarjima-4 QA) */
+.ord-list{grid-template-columns:minmax(0,1fr)}
+.ord-list li>*{min-width:0}.ord-list li .t{min-width:0;overflow-wrap:anywhere}
+.q-opts{grid-template-columns:minmax(0,1fr)}
+.q-opt{min-width:0;overflow-wrap:anywhere}
+
+:root{--code-bg:#0B1020;--code-line:#1B2440}
+/* --- statik kod bloklari --- */
+pre.code,pre.pe-static{margin:14px 0;padding:14px 16px;border-radius:14px;background:var(--code-bg);border:1px solid var(--code-line);color:#E6EAFF;font:14px/1.6 var(--f-mono);overflow:auto;white-space:pre;tab-size:4}
+pre.code .cap,.code-cap{display:block;font:600 11px/1 var(--f-mono);color:#7A84A8;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px}
+.tc{color:#6B7699;font-style:italic}.ts{color:#FDE68A}.tk{color:#C4B5FD;font-weight:600}.tb{color:#5EEAD4}.tn{color:#FDBA74}
+/* terminal ko'rinishidagi natija */
+.term{margin:12px 0;border-radius:14px;overflow:hidden;border:1px solid var(--code-line);background:#05080F}
+.term .tbar{display:flex;gap:6px;align-items:center;padding:8px 12px;background:#0E1426;font:600 12px var(--f-mono);color:#7A84A8}
+.term .tbar i{width:10px;height:10px;border-radius:50%;background:#FF5F57}.term .tbar i:nth-child(2){background:#FEBC2E}.term .tbar i:nth-child(3){background:#28C840}
+.term .tbar span{margin-left:8px}
+.term pre{margin:0;padding:12px 16px;color:#CFFFE3;font:14px/1.55 var(--f-mono);white-space:pre-wrap}
+
+/* --- Python vidjeti --- */
+.pyw .pe-wrap{display:flex;border-radius:14px;overflow:hidden;border:1px solid var(--code-line);background:var(--code-bg);font:14px/1.55 var(--f-mono)}
+.pe-gut{flex:0 0 auto;padding:.65em .55em;text-align:right;color:#4B5577;background:#080D1C;user-select:none;overflow:hidden;min-width:2.6em}
+.pe-gut span{display:block;line-height:1.55}
+.pe-box{position:relative;flex:1;min-width:0}
+.pe-hl,.pe-ta{position:absolute;inset:0;margin:0;padding:.65em .9em;font:inherit;line-height:1.55;white-space:pre;overflow:auto;tab-size:4;border:0;letter-spacing:0;word-spacing:0}
+.pe-hl{color:#E6EAFF;pointer-events:none}
+.pe-ta{background:transparent;color:transparent;caret-color:var(--accent);resize:none;outline:none;-webkit-text-fill-color:transparent}
+.pe-ta::selection{background:rgba(var(--accent-rgb),.25);-webkit-text-fill-color:#fff}
+.pe-wrap:focus-within{border-color:rgba(var(--accent-rgb),.55);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.12)}
+.pe-stdin{margin-top:10px}
+.pe-stdin label{display:block;font-size:.85rem;color:var(--text-2);margin-bottom:4px}
+.pe-stdin label small{color:var(--muted)}
+.pe-stdin textarea{width:100%;box-sizing:border-box;border-radius:10px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font:14px/1.5 var(--f-mono);padding:8px 10px;resize:vertical}
+.pe-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 10px}
+.pe-bar .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent));color:var(--bg);border-color:transparent;font-weight:700}
+.py-holat{font-size:.85rem;color:var(--muted);font-family:var(--f-mono)}
+.pe-out{margin:0;min-height:2.6em;max-height:340px;overflow:auto;padding:10px 14px;border-radius:12px;background:#05080F;border:1px solid var(--code-line);color:#CFFFE3;font:14px/1.55 var(--f-mono);white-space:pre-wrap;word-break:break-word}
+.pe-out .pe-err{color:#FF8FA3}.pe-out .pe-in{color:#FACC15}.pe-ph{color:#4B5577;font-style:italic}
+.pe-hint{margin-top:10px;padding:10px 14px;border-radius:12px;background:rgba(250,204,21,.08);border:1px solid rgba(250,204,21,.35);font-size:.94rem}
+.pe-hint .pe-q{color:var(--warn);font-weight:600}
+.pe-gui{margin-top:12px}
+.pe-turtle{display:block;margin:12px auto 0;max-width:100%;border-radius:12px;border:1px solid var(--line-2);background:#fff}
+.pe-tests{margin-top:10px}
+.pe-tsum{padding:10px 14px;border-radius:12px;font-weight:600;margin-bottom:8px}
+.pe-tsum.ok{background:rgba(var(--accent-rgb),.10);border:1px solid rgba(var(--accent-rgb),.45);color:var(--ok)}
+.pe-tsum.no{background:rgba(255,92,122,.08);border:1px solid rgba(255,92,122,.4);color:var(--bad)}
+details.pe-t{border:1px solid var(--line);border-radius:10px;margin:6px 0;background:var(--surface)}
+details.pe-t summary{cursor:pointer;padding:8px 12px;font-weight:600}
+details.pe-t.ok summary{color:var(--ok)}details.pe-t.no summary{color:var(--bad)}
+details.pe-t div{padding:0 12px 10px;display:grid;gap:4px}
+details.pe-t code{display:block;white-space:pre-wrap;padding:6px 10px;color:var(--text)}
+/* qadamma-qadam */
+.pe-iz{margin-top:14px;border:1px solid var(--line-2);border-radius:14px;padding:12px;background:var(--surface)}
+.iz-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.iz-n{font:600 .85rem var(--f-mono);color:var(--accent)}
+.iz-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px}
+@media (max-width:760px){.iz-grid{grid-template-columns:1fr}}
+.iz-kod{max-height:320px;overflow:auto;border-radius:10px;background:var(--code-bg);padding:8px 0;font:13.5px/1.6 var(--f-mono);color:#E6EAFF}
+.iz-l{display:flex;gap:10px;padding:0 10px;border-left:3px solid transparent;white-space:pre}
+.iz-l code{background:none;padding:0;color:inherit;font:inherit}
+.iz-l.on{background:rgba(var(--accent-rgb),.14);border-left-color:var(--accent)}
+.iz-l.on .iz-no:before{content:"➜ ";color:var(--accent)}
+.iz-no{color:#4B5577;min-width:2.4em;text-align:right;user-select:none}
+.iz-stek{font-size:.85rem;color:var(--text-2);margin-bottom:6px}
+.iz-var{width:100%;border-collapse:collapse;font:13px var(--f-mono)}
+.iz-var th,.iz-var td{border:1px solid var(--line);padding:5px 8px;text-align:left}
+.iz-var th{background:var(--surface-2);font-family:var(--f-body);font-size:.8rem}
+.iz-var tr.yangi td{background:rgba(250,204,21,.14);transition:background .3s}
+.iz-var tr.glob td{background:var(--surface-2);color:var(--muted);font-size:.75rem}
+.iz-lab{margin:8px 0 4px;font-size:.8rem;color:var(--muted)}
+.iz-out{margin:0;padding:8px 10px;border-radius:8px;background:#05080F;color:#CFFFE3;font:13px/1.5 var(--f-mono);min-height:2em;max-height:140px;overflow:auto;white-space:pre-wrap}
+.iz-nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.iz-nav input[type=range]{flex:1;min-width:120px;accent-color:var(--accent)}
+/* tkinter oynasi */
+.tk-oyna{display:inline-block;max-width:100%;border-radius:10px;overflow:hidden;border:1px solid #9aa3b5;box-shadow:0 10px 30px rgba(0,0,0,.35);background:#f0f0f0;color:#111;font:14px "Segoe UI",system-ui,sans-serif;margin:0 12px 12px 0;vertical-align:top}
+.tk-sarl{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:6px 10px;background:#fff;border-bottom:1px solid #d5d8de;font-size:12.5px}
+.tk-b{display:flex;gap:12px}.tk-b i{display:block;width:10px;height:10px;border-radius:2px;border:1.5px solid #666}.tk-b i:last-child{border-color:#c33}
+.tk-ich{padding:10px;min-width:220px;min-height:60px;box-sizing:border-box;position:relative}
+.tk-ich.tk-grid,.tk-frame.tk-grid{display:grid;align-items:center;justify-items:start}
+.tkw{box-sizing:border-box;font:inherit;color:inherit}
+.tk-label{padding:2px 4px}
+.tk-btn{padding:5px 14px;border:1px solid #adadad;border-radius:3px;background:#e1e1e1;color:#111;cursor:pointer}
+.tk-btn:hover{background:#e5f1fb;border-color:#0078d7}.tk-btn:active{background:#cce4f7}
+.tk-entry,.tk-text,.tk-list,.tk-check input{font:inherit}
+.tk-entry{padding:4px 6px;border:1px solid #7a7a7a;background:#fff;color:#111;border-radius:2px}
+.tk-text{border:1px solid #7a7a7a;background:#fff;color:#111;padding:4px;min-width:30ch}
+.tk-list{border:1px solid #7a7a7a;background:#fff;color:#111;min-width:16ch}
+.tk-frame{display:block;padding:2px}
+.tk-lframe{border:1px solid #c6c6c6;border-radius:4px;padding:14px 8px 8px;position:relative;margin-top:8px}
+.tk-lframe:before{content:attr(data-t);position:absolute;top:-9px;left:8px;background:#f0f0f0;padding:0 4px;font-size:12px}
+.tk-check{display:inline-flex;align-items:center;gap:2px;cursor:pointer}
+.tk-canvas{border:1px solid #bbb;background:#fff}
+/* Z-avlod elementlari */
+.hook{position:relative;margin:4px 0 22px;padding:18px 20px 18px 64px;border-radius:18px;background:linear-gradient(135deg,rgba(var(--accent-rgb),.10),rgba(167,139,250,.12));border:1px solid rgba(var(--accent-rgb),.28)}
+.hook:before{content:"";display:inline-block;width:1em;height:1em;vertical-align:-.15em;background-color:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M13 2 4 14h7l-1 8 9-12h-7z%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M13 2 4 14h7l-1 8 9-12h-7z%22/%3E%3C/svg%3E") center/contain no-repeat;position:absolute;left:18px;top:16px;font-size:28px}
+.hook b.q{display:block;font-family:var(--f-display);font-size:1.08rem;margin-bottom:4px}
+.hook p{margin:.2em 0 0}
+.minut{margin:22px 0;padding:18px 20px;border-radius:18px;border:1px dashed rgba(var(--accent-rgb),.5);background:rgba(var(--accent-rgb),.05)}
+.minut h4{margin:0 0 8px;font-family:var(--f-mono);color:var(--accent);font-size:.95rem;letter-spacing:.04em}
+.minut ol{margin:0;padding-left:1.3em}.minut li{margin:4px 0}
+.hayot{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0}
+.hayot>div{padding:14px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.hayot>div b{display:block;margin-bottom:4px}
+.hayot>div .e{font-size:1.6rem;line-height:1;display:block;margin-bottom:6px}
+.pyto{display:flex;gap:12px;align-items:flex-start;margin:16px 0;padding:12px 16px;border-radius:16px;background:var(--surface-2);border:1px solid var(--line)}
+.pyto:before{content:"";display:inline-block;width:1em;height:1em;vertical-align:-.15em;background-color:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z%22/%3E%3C/svg%3E") center/contain no-repeat;font-size:26px;line-height:1}
+.pyto p{margin:0}
+.xp{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.4);color:var(--warn);font:700 .8rem var(--f-mono)}
+.boss{margin:26px 0;padding:20px 22px;border-radius:20px;background:linear-gradient(135deg,rgba(255,92,122,.12),rgba(167,139,250,.14));border:1px solid rgba(255,92,122,.35)}
+.boss h3{margin-top:0}
+.boss h3:before{content:"";display:inline-block;width:1em;height:1em;vertical-align:-.15em;background-color:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 19h18M4 16 3 7l5 4 4-6 4 6 5-4-1 9z%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 19h18M4 16 3 7l5 4 4-6 4 6 5-4-1 9z%22/%3E%3C/svg%3E") center/contain no-repeat;margin-right:.35em;}
+.xarita{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.xarita a,.xarita div{display:block;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);text-decoration:none;color:var(--text)}
+.xarita small{display:block;color:var(--muted);font-family:var(--f-mono);font-size:.75rem}
+@media (max-width:600px){.pe-out{font-size:13px}.pyw .pe-wrap{font-size:13px}.hook{padding-left:54px}}
+
+/* --- SQL va veb vidjetlari --- */
+.sql-out{margin-top:4px}.sql-nat{margin:0}.sql-nat table{font:13.5px var(--f-mono)}.sql-nat td,.sql-nat th{padding:6px 10px}
+.sql-n{display:block;color:var(--muted);font-size:.8rem;margin-top:4px}.nul{color:var(--muted)}
+.sql-jad{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.9rem}
+.web-tab{display:flex;gap:6px;margin-bottom:8px}
+.web-natija{display:block;width:100%;border:1px solid var(--line-2);border-radius:12px;background:#fff}
+.web-t{padding:6px 12px;border-radius:10px;margin:4px 0;font-size:.92rem}.web-t.ok{color:var(--ok);background:rgba(var(--accent-rgb),.06)}.web-t.no{color:var(--bad);background:rgba(255,92,122,.06)}
+/* 390px: uzun so'z/identifikatorlar chiqib ketmasin (tarjima-4 QA) */
+.minut li{overflow-wrap:anywhere}
+
+/* --- Moslashuvchanlik himoyasi (telefon 360px dan katta monitorgacha) --- */
+img,video,canvas,iframe{max-width:100%}
+img,video{height:auto}
+.sec{min-width:0;overflow-wrap:break-word}
+.sec .widget,.sec .card,.sec figure,.sec .tabs,.sec .grid>*{min-width:0;max-width:100%}
+.sec .widget,.sec figure{overflow-x:auto}
+.sec button,.sec .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.sec code,.sec kbd,.sec .menu{overflow-wrap:anywhere}
+.sec table{max-width:100%}
+.sec svg{max-width:100%}
+@media (max-width:820px){.sec [style*="width:"]{max-width:100%}.sec pre{max-width:100%}}
+@media (max-width:480px){.steps .st-check{flex:0 1 auto;white-space:normal;text-align:center}.steps>li{flex-wrap:wrap}.sec select{max-width:100%;min-width:0}}
+
+/* «Shahar boshqaruvi — izometrik SimCity» mavzusi */
+:root{--accent:#FB923C;--accent-2:#4ADE80;--accent-rgb:251,146,60;--bg:#0F172A;--bg-2:#16213A;--text:#EEF2F9;--text-2:#B1BCD0;--muted:#7885A0;--code-bg:#0B1020;--code-line:#1B2440;--surface:rgba(255,255,255,.05);--surface-2:rgba(255,255,255,.085);--line:rgba(255,255,255,.12);--line-2:rgba(255,255,255,.22);
+  --ok:#34D399;--bad:#FB7185;--warn:#FBBF24;--info:#60A5FA;
+  --f-display:"Fredoka","Segoe UI",system-ui,sans-serif;--f-body:"Nunito Sans","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;--f-mono:"Ubuntu Mono",Consolas,Menlo,monospace}
+[data-theme="light"]{--accent:#EA580C;--accent-2:#16A34A;--accent-rgb:234,88,12;--bg:#F3F8FC;--bg-2:#E6EFF6;--text:#162033;--text-2:#42506A;--muted:#73819A;--code-bg:#0F172A;--code-line:#1B2440;--surface:#FFFFFF;--surface-2:rgba(0,0,0,.035);--line:rgba(20,30,60,.12);--line-2:rgba(20,30,60,.22);
+  --ok:#059669;--bad:#DC2626;--warn:#B45309;--info:#2563EB}
+body{background-image:radial-gradient(900px 420px at 90% -10%,rgba(56,189,248,.16),transparent 60%),radial-gradient(800px 400px at 0% 30%,rgba(134,239,172,.14),transparent 60%);background-attachment:fixed}
+.brand .logo{background:linear-gradient(135deg,var(--accent),var(--accent-2))!important;color:var(--bg)!important;font-weight:800}
+.hero h1{font-size:clamp(1.6rem,3.4vw,2.6rem)!important;line-height:1.15}
+.hero h1.uzun{font-size:clamp(1.35rem,2.6vw,2.05rem)!important}
+code{color:var(--accent)}
+.pyto:before{content:"";display:inline-block;width:1em;height:1em;vertical-align:-.15em;background-color:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 21h18M4 10h16M12 3l9 5H3zM6 10v8M10 10v8M14 10v8M18 10v8%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 21h18M4 10h16M12 3l9 5H3zM6 10v8M10 10v8M14 10v8M18 10v8%22/%3E%3C/svg%3E") center/contain no-repeat}
+.pe-bar .btn.primary{color:#fff}
+[data-theme="dark"] .pe-bar .btn.primary{color:var(--bg)}
+
+
+/* QA-mobil (2026-11): tor ekranda gorizontal toshishning oldini olish */
+@media (max-width:640px){
+  .sec select,.widget select{max-width:100%!important;min-width:0!important}
+  .sec :not(pre)>code{overflow-wrap:anywhere;word-break:break-word;white-space:normal}
+  .sec pre{max-width:100%!important;overflow-x:auto}
+  .sec svg{max-width:100%;height:auto}
+  .q-opt,.btn{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+  .pager{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .pager a{min-width:0;overflow-wrap:anywhere}
+  .checklist li{flex-wrap:wrap}
+  .sec li,.sec p{overflow-wrap:break-word}
+  /* QA-mobil-2 */
+  /* QA-mobil-4 */ .sec div,.sec pre,.sec label,.sec section{min-width:0}
+  /* QA-mobil-3 */ .sec .card>*,.sec .card svg,.sec label,.sec h5,.sec li{max-width:100%;box-sizing:border-box}
+  .sec .card [style*="grid"],.sec .card [class$="-cov"],.sec .card [class$="-pat"]{grid-template-columns:minmax(0,1fr)!important}
+  .sec .card table:not(.table-wrap table){display:block;overflow-x:auto;max-width:100%}
+  .sec [class*="tab"]:not(table):not(tbody):not(tr):not(td){flex-wrap:wrap}
+  .sec .card,.sec .widget{max-width:100%;min-width:0}
+}
+
+</style>
+<link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/19_Docker_bilan_virtual_muhit_yaratish.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/19_Docker_bilan_virtual_muhit_yaratish.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/19_Docker_bilan_virtual_muhit_yaratish.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/19_Docker_bilan_virtual_muhit_yaratish.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/19_Docker_bilan_virtual_muhit_yaratish.html">
+</head>
+<body data-prog="ot">
+<script type="application/json" id="lesson-meta">{"id": "A19", "kind": "laboratoriya", "num": 19, "prog": "ot", "title": "使用 Docker 创建虚拟环境", "lead": "在第13讲中，我们看到一个容器是\"轻微的虚拟环境\". 今天我们手工构建它：我们上传图像，启动容器，打开端口，进入其中，然后自行创建. <b>在Dockerfile</b>我们写下来 ， <b>docker 编写</b> 我们将这两个服务放在一起. <b>Docker CLI 训练器</b>然后在实体计算机上做.", "duration": "2 个学时（80 分钟）", "goals": ["您可以区分图像，容器，层，注册表，卷和端口.", "您可以使用docker run，ps，images，logs，exec，stop，rm和rmi命令来管理容器的生命周期.", "您可以使用 -p， -d， --name， -e， -v 来存储服务的数据.", "编写一个正确的Python Dockerfile 可以更有效地使用层缓存", "compose.yaml yordamida veb-server va ma’lumotlar bazasini bitta buyruq bilan ko‘tara olasiz", "在实践示例中解释容器是建立在名字空间和cgroups上", "您可以在Python中编写Dockerfile行列和端口/图像解析器"], "plan": ["使用 Docker 创建虚拟环境"], "file": "19_Docker_bilan_virtual_muhit_yaratish.html"}</script>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+  <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
+  <span class="crumb">/ 实验室工作 / 19</span>
+  <div class="actions">
+    <a class="icon-btn" href="../index.html" aria-label="首页" title="首页"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="切换颜色主题" title="深色 / 浅色模式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+  </div>
+  <div class="read-progress"></div>
+</header>
+<div class="scrim"></div>
+<div class="layout">
+<aside class="toc" aria-label="目录">
+  <div class="toc-title">目录</div>
+  <nav id="tocList"></nav>
+  <div class="toc-progress">掌握程度：<span id="tocPct"></span><div class="bar"><i id="tocBar"></i></div></div>
+</aside>
+<main>
+<header class="hero">
+  <span class="kicker">实验室工作 · 操作系统</span>
+  <h1>使用 Docker 创建虚拟环境</h1>
+  <p class="lead">在第13讲中，我们看到一个容器是"轻微的虚拟环境". 今天我们手工构建它：我们上传图像，启动容器，打开端口，进入其中，然后自行创建. <b>在Dockerfile</b>我们写下来 ， <b>docker 编写</b> 我们将这两个服务放在一起. <b>Docker CLI 训练器</b>然后在实体计算机上做.</p>
+  <div class="meta">
+    <span class="chip">：双册： <b>实验室工作</b></span>
+    <span class="chip">⏱ <b>2个学术小时 （80分钟）</b></span>
+    <span class="chip">🏙 <b>在线模拟器</b> · 终端</span>
+    <span class="chip">对我来说是可以的 对所有人来说都是可以的</span>
+  </div>
+  <div class="num">19</div>
+</header>
+<section class="sec" data-toc="目标与计划" data-no="★"><h2>课程目标与计划</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">学完本课后，你将…</h4><ul class="clean"><li>您可以区分图像，容器，层，注册表，卷和端口.</li><li>您可以使用docker run，ps，images，logs，exec，stop，rm和rmi命令来管理容器的生命周期.</li><li>您可以使用 -p， -d， --name， -e， -v 来存储服务的数据.</li><li>编写一个正确的Python Dockerfile 可以更有效地使用层缓存</li><li>compose.yaml yordamida veb-server va ma’lumotlar bazasini bitta buyruq bilan ko‘tara olasiz</li><li>在实践示例中解释容器是建立在名字空间和cgroups上</li><li>您可以在Python中编写Dockerfile行列和端口/图像解析器</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">计划（依据课程大纲）</h4><ol class="plan"><li>使用 Docker 创建虚拟环境</li></ol></div></div><div class="pyto"><p>容器不是一个虚拟机. <b>在主机内核中运行的简单进程</b>只有一个单独的"名字空间"和"食物限制组".如果你记住这个想法，你就能找到答案.</p></div></section>
+<div class="hook"><b class="q">它在我的笔记本电脑上运行！为什么这句话成为程序员们的常识？</b><p>萨尔多为Telegram编写了一个课程机器人：他的笔记本电脑上有Python 3.12，需要的库，正确的设置这个机器人运行得很好.而在教学服务器上是Python 3.8，不同的库版本，机器人在第一秒就崩了. <b>整个环境</b> 现在，Python将所有的库和设置都放入一个盒子里，它可以在笔记本电脑上，服务器上或云端运行.</p></div>
+
+<section class="sec" data-toc="关键术语" data-sub="术语表">
+  <h2>关键术语</h2>
+  <div class="w-flip" data-title="9 个术语"><script type="application/json">
+  [
+   {"t":"Obraz (image)","d":"Faqat o‘qiladigan «shablon»: fayl tizimi qatlamlari + ishga tushirish sozlamalari. Masalan, <code>nginx:1.27</code>, <code>python:3.12-slim</code>. Obrazdan istalgancha konteyner yaratish mumkin."},
+   {"t":"Konteyner (container)","d":"图像的运行副本：一个由单独的名字空间和cgroups限制的主机进程，在图像层上添加了一个薄层."},
+   {"t":"Dockerfile","d":"这是一个文本文件 ， 记录图片的组装步骤： <code>FROM</code>, <code>WORKDIR</code>, <code>COPY</code>, <code>RUN</code>, <code>CMD</code> 这样就好了."},
+   {"t":"Qatlam (layer)","d":"每个Dockerfile中的文件系统修改指令 （RUN，COPY，ADD） 都会创建一个新的层. 层将被切割并分成图像间的部分."},
+   {"t":"Registry (reestr)","d":"Obrazlar saqlanadigan ombor: Docker Hub (<code>docker.io</code>), GitHub Container Registry (<code>ghcr.io</code>) yoki tashkilotning o‘z registry’si. <code>docker pull</code> / <code>docker push</code>."},
+   {"t":"端口映射","d":"<code>-p 8080:80</code> — xostning 8080-portiga kelgan so‘rov konteynerning 80-portiga uzatiladi. Chap — xost, o‘ng — konteyner."},
+   {"t":"Volume (hajm)","d":"删除容器时仍保留的数据库： <code>-v pgdata：/var/lib/postgresql/data 没有一个</code>. 数据库必须使用."},
+   {"t":"Docker Compose","d":"Bir nechta konteynerni (veb, baza, kesh) <code>compose.yaml</code> faylida tasvirlab, <code>docker compose up -d</code> bilan birga ko‘tarish vositasi."},
+   {"t":"命名空间和组","d":"Linux核心的机制包括：名字空间，进程能看到什么 （PID，网络，文件系统，主机名称），cgroups可以使用多少资源 （CPU，内存）."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="工作流程" data-sub="实验室">
+  <h2>关于实验课</h2>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: 实验目的</h4><p style="margin:0">使用 Docker 创建孤立的虚拟环境：使用 Docker Compose 来加载和编译图像，启动，停止和关闭容器，输出端口到主机，存储数据在卷上以及管理多容器应用程序; 实践中观察一个容器的OT层基础 （namespaces，cgroups）.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: 设备与软件</h4><p style="margin:0">电脑 （推使用8GB内存），互联网. <b>在Windows 10/11：</b> Docker 桌面 （使用WSL 2） <b>在Linux：</b> 在实验室4的Ubuntu虚拟机， <code>docker. io 的一个</code> 或 Docker Engine 软件包. 如果没有安装 Docker ，请在此页面上查看 <b>在 Docker 玩</b> 其他： VS Code， Python 3.</p></div>
+  </div>
+  <h3>执行步骤</h3>
+  <ol class="num-list">
+    <li>阅读说明：VM与容器的区别，图像层和容器生命周期 （10分钟）.</li>
+    <li>在 Docker CLI 训练器上完成 12 次任务 （30 分钟）.</li>
+    <li>在现实计算机上重复14的样本任务：hello-world，nginx + port，自己的Docker文件，compose （30分钟）.</li>
+    <li>测试时请先说出结果，然后再检查。</li>
+    <li>在Python中执行7个独立的任务和Boss level  Dockerfile.</li>
+    <li>请准备好报告，并发送到 Discord 上的课程帖子。</li>
+  </ol>
+  <h3>报告格式</h3>
+  <ul class="checklist">
+    <li data-pts="1">标题：姓名，团队名称和实验室工作日期; <code>在 docker 版本中</code> 结果 （截图）</li>
+    <li data-pts="1">nginx 的容器： <code>docker ps 没有</code> 结果和浏览器 <code>当地主机： 8080</code> 页面 （截图）</li>
+    <li data-pts="1">在您的 Docker 文件中， <code>在docker中建立</code> 输出 （在第二行中 ，请查看 CACHED 行）</li>
+    <li data-pts="1"><code>compose.yaml 没有</code> 文本和 <code>docker 编写 ps</code> 结果;图片证明卷中的数据已被保存到容器重新创建后</li>
+    <li data-pts="1">摘要：VM与容器的区别，名字空间/cgroups在哪里出现 （57句）</li>
+  </ul>
+</section>
+
+<section class="sec" data-toc="理论提示" data-sub="复习">
+  <h2>理论提示</h2>
+  <p>虚拟机 （VirtualBox， Hyper- V） <b>整台计算机</b> 容器模拟的是一个处理器，磁盘和网络卡，并包含一个独立的计算机核心. <b>从同一个核心</b> 使用：Docker只会告诉内核："给这个进程一个单独的 PID 列表，一个单独的网络，一个单独的文件系统和最多 512 MB 的存储空间".因此容器在几秒钟之内运行，并且占用了几个MB.</p>
+  <div class="table-wrap"><div class="cap">19.1 表 . 虚拟机和容器</div>
+  <table><thead><tr><th>标准</th><th>虚拟机</th><th>容器</th></tr></thead><tbody>
+    <tr><td>核心</td><td>每个VM都有自己的内核</td><td>共享宿主内核</td></tr>
+    <tr><td>隔离</td><td>超视频，在设备层面上强</td><td>命名空间 + cgroups，在进程层面上更轻松</td></tr>
+    <tr><td>启动</td><td>分钟 （加载OT）</td><td>秒或更快 （启动过程）</td></tr>
+    <tr><td>体积</td><td>gigabaytlar</td><td>从千兆到几百MB</td></tr>
+    <tr><td>启动另一个OT</td><td>可以 （Linux 中的 Windows）</td><td>没有： Linux 容器需要 Linux 内核</td></tr>
+    <tr><td>典型任务</td><td>完全服务器，其他的OT测试</td><td>微服务，CI/CD，相同的开发环境</td></tr>
+  </tbody></table></div>
+  <div class="callout info"><span class="ct">如何在 Windows 上使用 Docker？</span><p>需要 Linux 内核的 Linux 容器. 在 Windows 上使用 Docker Desktop <b>在WSL 2</b> 这意味着 Windows 需要在 VM 中运行容器模式，因此 BIOS 必须启用虚拟化 （Intel VT-x / AMD-V）.</p></div>
+  <figure class="fig">
+    <svg viewBox="0 0 760 250" role="img" aria-label="图片层和容器涂层">
+      <g font-family="Ubuntu Mono, monospace" font-size="13">
+        <text x="20" y="22" fill="#64748B">图像： 下：1.0 （仅供阅读）</text>
+        <rect x="20" y="190" width="330" height="34" rx="6" fill="rgba(96,165,250,.18)" stroke="#60A5FA"/><text x="32" y="212" fill="#2563EB">从 1 python：3.12-slim （德比安 + Python）</text>
+        <rect x="20" y="152" width="330" height="34" rx="6" fill="rgba(96,165,250,.14)" stroke="#60A5FA"/><text x="32" y="174" fill="#2563EB">2 工作 / app</text>
+        <rect x="20" y="114" width="330" height="34" rx="6" fill="rgba(52,211,153,.16)" stroke="#34D399"/><text x="32" y="136" fill="#059669">3 COPY requirements.txt 文件名</text>
+        <rect x="20" y="76" width="330" height="34" rx="6" fill="rgba(52,211,153,.16)" stroke="#34D399"/><text x="32" y="98" fill="#059669">4 RUN pip安装 -r 要求.txt</text>
+        <rect x="20" y="38" width="330" height="34" rx="6" fill="rgba(251,146,60,.18)" stroke="#FB923C"/><text x="32" y="60" fill="#EA580C">5 COPY . （代码最快改变的是）</text>
+        <rect x="420" y="38" width="150" height="34" rx="6" fill="rgba(251,191,36,.25)" stroke="#F59E0B" stroke-dasharray="5 3"/><text x="432" y="60" fill="#B45309">写入层</text>
+        <rect x="590" y="38" width="150" height="34" rx="6" fill="rgba(251,191,36,.25)" stroke="#F59E0B" stroke-dasharray="5 3"/><text x="602" y="60" fill="#B45309">写入层</text>
+        <text x="432" y="100" fill="#475569">容器 bot1</text><text x="602" y="100" fill="#475569">容器 bot2</text>
+        <path d="M495 110 L495 150 L350 150 M665 110 L665 170 L350 170" stroke="#94A3B8" fill="none" stroke-width="1.5"/>
+        <text x="420" y="205" fill="#475569">两个容器是相同的</text><text x="420" y="223" fill="#475569">分享层 （复制- 写入）</text>
+      </g>
+    </svg>
+    <figcaption><b>19.1 图</b> 图片是一个层集;它只在每个容器上添加了自己的薄涂层</figcaption>
+  </figure>
+  <figure class="fig">
+    <svg viewBox="0 0 760 170" role="img" aria-label="容器生命周期">
+      <defs><marker id="a19ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#EA580C"/></marker></defs>
+      <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
+        <rect x="10" y="60" width="110" height="44" rx="22" fill="rgba(96,165,250,.15)" stroke="#60A5FA"/><text x="65" y="87" fill="#2563EB">created</text>
+        <rect x="200" y="60" width="110" height="44" rx="22" fill="rgba(52,211,153,.18)" stroke="#34D399"/><text x="255" y="87" fill="#059669">running</text>
+        <rect x="200" y="125" width="110" height="38" rx="19" fill="rgba(167,139,250,.18)" stroke="#A78BFA"/><text x="255" y="149" fill="#7C3AED">paused</text>
+        <rect x="400" y="60" width="110" height="44" rx="22" fill="rgba(251,191,36,.2)" stroke="#F59E0B"/><text x="455" y="87" fill="#B45309">exited</text>
+        <rect x="610" y="60" width="130" height="44" rx="22" fill="rgba(248,113,113,.15)" stroke="#F87171"/><text x="675" y="87" fill="#DC2626">removed</text>
+        <path d="M120 82H196" stroke="#EA580C" stroke-width="2" marker-end="url(#a19ar)"/><text x="158" y="74" fill="#475569" font-size="11">start</text>
+        <path d="M310 76H396" stroke="#EA580C" stroke-width="2" marker-end="url(#a19ar)"/><text x="353" y="68" fill="#475569" font-size="11">停止 / 消灭</text>
+        <path d="M400 92H314" stroke="#EA580C" stroke-width="2" marker-end="url(#a19ar)"/><text x="357" y="110" fill="#475569" font-size="11">start</text>
+        <path d="M510 82H606" stroke="#EA580C" stroke-width="2" marker-end="url(#a19ar)"/><text x="558" y="74" fill="#475569" font-size="11">rm</text>
+        <path d="M240 104V121" stroke="#7C3AED" stroke-width="2" marker-end="url(#a19ar)"/><path d="M270 125V108" stroke="#7C3AED" stroke-width="2" marker-end="url(#a19ar)"/>
+        <text x="180" y="148" fill="#475569" font-size="11">pause</text><text x="335" y="148" fill="#475569" font-size="11">unpause</text>
+        <text x="65" y="40" fill="#475569" font-size="11">创建一个docker</text><text x="255" y="40" fill="#475569" font-size="11">docker run = create + start</text>
+      </g>
+    </svg>
+    <figcaption><b>19.2 图</b> 集装箱生命周期：使用的集装箱 <code>rm 在线</code> 不能删除 之前 <code>停止</code> 或根据 <code>rm -f 在</code></figcaption>
+  </figure>
+  <div class="w-tf" data-title="热身：5 个想法"><script type="application/json">
+  [{"s":"运行在 Ubuntu 上的 Alpine 容器会加载一个独立的 Linux 内核.","a":false,"e":"容器没有内核，它使用主机内核.Alpine只提供用户空间 （文件，库）."},
+   {"s":"<code>-p 8080:80</code> da 8080 — xost porti, 80 — konteyner porti.","a":true,"e":"Tartib: <code>-p XOST:KONTEYNER</code>. Brauzerda localhost:8080 ochasiz, so‘rov konteynerning 80-portiga boradi."},
+   {"s":"当你删除一个容器时，它也会自动删除包含在该容器中的数据.","a":false,"e":"它可以独立地存在于容器中. <code>docker volume rm 没有一个</code> 这样就关闭了."},
+   {"s":"一个字符可以同时运行 10 个容器.","a":true,"e":"每个容器都会有它自己写的图片层."},
+   {"s":"在容器中 <code>这里</code> 命令显示主机中的所有进程.","a":false,"e":"由于 PID 名字空间，容器只能看到它自己的进程，而它的代码是 PID 1."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="在 Docker 中" data-sub="主题 19.1">
+  <h2>使用 Docker 创建虚拟环境</h2>
+  <p class="lead-p">我们将在四个步骤中完成这项工作：安装和检查 → 从现成的图像上进行服务 → 组建自己的图像 → 使用 compose 来管理多容器环境.首先，我们会在滑雪机上"打破手臂"，然后在真实终端重复.</p>
+
+  <h3>范例任务 1. 安装和验证Docker</h3>
+  <ol class="steps">
+    <li><div class="st-title">在Windows： Docker桌面上</div><p>在 docker. com 上下载安装 Docker 桌面 <b>在WSL 2</b> 留下此选项. 重启计算机. 如果显示"虚拟化必须被启用"，请在BIOS/UEFI中打开Intel VT-x或AMD-V （SVM） （3号和4号实验室）.</p></li>
+    <li><div class="st-title">通过Ubuntu：包管理器</div><p>最简单的方法是： 在 Ubuntu 存储库中查看包 <code>sudo apt 更新 &amp;&amp; sudo apt 安装 -y docker. io 在线</code>. 然后将用户 <code>在docker中</code> 添加到组，否则每次 <code>南方</code> 需要 （18实验室组的主题！）.</p></li>
+    <li><div class="st-title">检查</div><p><code>在 docker 版本中</code> 显示客户端 （CLI） 和服务器 （Docker Engine， démon） 的版本. 如果只有客户端出现了"无法连接到 Docker daemon的错误"，那么不起作用：打开 Docker Desktop 或 <code>sudo systemctl 启动套件</code>.</p></li>
+    <li><div class="st-title">第一个容器</div><p><code>运行docker hello- world</code> 如果图像不是本地化，它会从Docker Hub上加载，容器发出消息并结束.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  Ubuntu 的 VM</span></div><pre>学生@ubuntu：~$ sudo apt install -y docker.io学生@ubuntu： ~$ sudo usermod -aG docker $USER # 然后退出并重新登录学生@ubuntu：~~$ docker版本 --format '{{.Server.Version}}'学生@ubuntu： ~~$ docker run hello-world 无法找到图像'hello-world：latest'本地最新：从库/hello-world拉开状态： 下载了最新的图像，用于hello-world：latest Hello from Docker！ 这个消息显示您的安装似乎正确工作.</pre></div>
+  <div class="callout warn"><span class="ct">安全提示</span><p><code>在docker中</code> 组中的用户实际上 <b>转换为root</b> 拥有：它可以将任何主机目录连接到容器中并进行更改. 因此，在服务器上只添加受信任的管理员加入该组.</p></div>
+
+  <h3>模拟任务 2. nginx：背景模式，名称，端口</h3>
+  <p><b>条件：</b> 在 nginx 网络服务器上加载和浏览此页面 <code>http://localhost:8080</code> 然后查看日志，进入容器中，停下来并关闭.</p>
+  <ol class="steps">
+    <li><div class="st-title">运行</div><p><code>docker run -d --name web -p 8080： 80 nginx 没有任何问题</code>: <code>-d 在</code> 分离的背景模式 <code>--name 网站</code> 可以读到的名字 <code>-p 8080：80 没有</code> 港口的地图</p></li>
+    <li><div class="st-title">查看状态</div><p><code>docker ps 没有</code> 正在工作; <code>docker ps-a 没有</code> 在 PORTS 列中 <code>0.0.0.0:8080-&gt;80/tcp 的</code> 现在我们可以看到.</p></li>
+    <li><div class="st-title">日志和内部世界</div><p><code>docker日志 web</code> nginx 的登录日志 <code>docker exec -it web bash 在线</code> 在容器中的外; <code>这里</code>, <code>主机名</code>, <code>ls /usr/share/nginx/html 提供一个</code> 然后与主机进行比较.</p></li>
+    <li><div class="st-title">完成</div><p><code>docker 停止 web</code> （SIGTERM， 10 秒后的 SIGKILL），然后 <code>docker rm web 在线</code>. 两者同时： <code>docker rm -f web （没有任何文件）</code>.</p></li>
+  </ol>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  nginx 在</span></div><pre>$ docker run -d --name web -p 8080：80 nginx $ docker ps CONTAINER ID IMAGE STATUS PORTS NAMES 4f1c2a9b7e10 nginx Up 8 seconds 0.0.0.0：8080- 没有任何一个字符串 ，只要它是使用的&gt;80/tcp web $ curl -s localhost:8080 grep title
+&lt;标题&gt;欢迎来到 nginx！&lt;/标题&gt;
+$ docker exec web主机名 4f1c2a9b7e10 # 主机名 = 容器ID  UTS命名空间 $ docker rm -f web</pre></div>
+
+  <h3>多克 CLI 训练器： 12 次任务</h3>
+  <p>下面的终端是一个简化的 Docker 模型. 它会删除图像，容器，端口，卷和层的缓存，并将错误返回到类似于真实的 Docker 文本. 请按顺序执行任务;如果有困难的话 <code>帮助</code> 按此键注册或在任务旁边打开咨询. 上/下箭头是指令的历史.</p>
+  <div class="card" id="a19-dk">
+    <style>
+      #a19-dk .a19-g{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
+      @media (max-width:820px){#a19-dk .a19-g{grid-template-columns:1fr}}
+      #a19-dk .a19-t{background:#05080F;border-radius:12px;border:1px solid #1B2440;overflow:hidden}
+      #a19-dk .a19-out{height:340px;overflow:auto;margin:0;padding:10px 14px;color:#CFFFE3;font:13.5px/1.5 var(--f-mono);white-space:pre-wrap;word-break:break-word}
+      #a19-dk .a19-out .c{color:#FDBA74}#a19-dk .a19-out .e{color:#FCA5A5}#a19-dk .a19-out .o{color:#86EFAC}#a19-dk .a19-out .m{color:#93C5FD}
+      #a19-dk .a19-in{display:flex;align-items:center;gap:8px;border-top:1px solid #1B2440;padding:8px 12px;font:13.5px var(--f-mono);color:#FDBA74}
+      #a19-dk .a19-in input{flex:1;background:transparent;border:0;outline:0;color:#E2FBEA;font:inherit}
+      #a19-dk .a19-ms{list-style:none;margin:0;padding:0;font-size:.92rem}
+      #a19-dk .a19-ms li{padding:6px 8px;border-radius:8px;margin-bottom:4px;background:var(--surface-2);display:flex;gap:8px;align-items:flex-start}
+      #a19-dk .a19-ms li.ok{background:rgba(52,211,153,.16)}
+      #a19-dk .a19-ms li b{min-width:22px;font-family:var(--f-mono)}
+      #a19-dk .a19-ms li details{flex:1}#a19-dk .a19-ms li summary{cursor:pointer}
+      #a19-dk .a19-ms li code{font-size:.85em}
+      #a19-dk .a19-st{font:12.5px/1.45 var(--f-mono);background:var(--surface-2);border-radius:10px;padding:8px 10px;margin-top:10px;white-space:pre-wrap;max-height:180px;overflow:auto}
+      #a19-dk .a19-bar{height:8px;border-radius:5px;background:var(--surface-2);overflow:hidden;margin:6px 0 10px}#a19-dk .a19-bar i{display:block;height:100%;width:0;background:var(--accent-2);transition:width .3s}
+    </style>
+    <h4 style="margin-top:0">：ik-terminal： Docker CLI 训练器</h4>
+    <div class="a19-g">
+      <div>
+        <div class="a19-t"><pre class="a19-out" aria-live="polite"></pre>
+        <div class="a19-in"><span>学生@ubuntu：~/botim$</span><input type="text" aria-label="命令" spellcheck="false" autocomplete="off" placeholder="在 docker 版本中"></div></div>
+        <div class="row" style="margin-top:8px"><button class="btn sm a19-reset" type="button">↻ 从头开始</button><button class="btn sm a19-help" type="button">：ik-info： 帮助</button></div>
+      </div>
+      <div>
+        <b>任务包括： <span class="a19-n">0</span>/12</b>
+        <div class="a19-bar"><i></i></div>
+        <ul class="a19-ms"></ul>
+        <div class="a19-st"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('a19-dk'); if(!w) return;
+    var out=w.querySelector('.a19-out'), inp=w.querySelector('input'), msl=w.querySelector('.a19-ms'), stv=w.querySelector('.a19-st');
+    var REG={'hello-world':{t:'latest',sz:'13.3kB'},'nginx':{t:'latest',sz:'192MB'},'python':{t:'3.12-slim',sz:'124MB'},'postgres':{t:'16',sz:'432MB'},'redis':{t:'7',sz:'117MB'},'alpine':{t:'latest',sz:'7.8MB'},'ubuntu':{t:'24.04',sz:'78MB'}};
+    var DF='FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY . .\nCMD ["python", "bot.py"]';
+    var CY='services:\n  web:\n    image: nginx\n    ports:\n      - "8081:80"\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_PASSWORD: maxfiy\n    volumes:\n      - dbdata:/var/lib/postgresql/data\nvolumes:\n  dbdata:';
+    var NOMLAR=['jasur_tiger','quirky_lovelace','eager_turing','brave_hopper','calm_ritchie','jolly_torvalds'];
+    var S, hist=[], hi=0;
+    var M=[
+      {t:'检查是否安装了 Docker',h:'<code>docker version</code>',k:function(c){return c.cmd==='version';}},
+      {t:'第一个容器： hello- world',h:'<code>运行docker hello- world</code>',k:function(c){return c.cmd==='run'&&c.img==='hello-world:latest'&&c.ok;}},
+      {t:'预先下载一个 nginx 图像',h:'<code>docker pull nginx 没有</code>',k:function(c){return c.cmd==='pull'&&c.img==='nginx:latest'&&c.ok;}},
+      {t:'在后台的 nginx 里面， <b>在线</b> 在主机的 8080 端口上运行',h:'<code>docker run -d --name web -p 8080:80 nginx</code>',k:function(c){return c.cmd==='run'&&c.ok&&c.name==='web'&&c.det&&c.ports.some(function(p){return p.h==='8080'&&p.c==='80';});}},
+      {t:'用curl检查页面是否打开',h:'<code>curl localhost:8080</code>',k:function(c){return c.cmd==='curl'&&c.ok&&c.port==='8080';}},
+      {t:'查看正在运行的容器列表',h:'<code>docker ps</code>',k:function(c){return c.cmd==='ps';}},
+      {t:'阅读 web容器日志',h:'<code>docker日志 web</code>',k:function(c){return c.cmd==='logs'&&c.ok&&c.name==='web';}},
+      {t:'查看网络中的流程  PID 1 是谁？',h:'<code>docker exec web ps 没有</code>',k:function(c){return c.cmd==='exec'&&c.ok&&c.name==='web'&&c.sub==='ps';}},
+      {t:'暂停并删除网页',h:'<code>docker 停止 web</code>， 然后 <code>docker rm web 在线</code>',k:function(c){return c.cmd==='rm'&&c.ok&&c.names.indexOf('web')>=0;}},
+      {t:'Dockerfile’dan <b>botim:1.0</b> obrazini yig‘ing, <code>nano bot.py</code> bilan kodni o‘zgartirib, qayta yig‘ing (kesh!)',h:'<code>cat Dockerfile</code>, <code>docker build -t botim:1.0 .</code>, <code>nano bot.py</code>, yana build',k:function(c){return c.cmd==='build'&&c.ok&&c.cached>=3;}},
+      {t:'postgres:16 ni parol va <b>pgdata</b> volume bilan ishga tushiring',h:'<code>docker run -d --name db -e POSTGRES_PASSWORD=maxfiy -v pgdata:/var/lib/postgresql/data postgres:16</code>',k:function(c){return c.cmd==='run'&&c.ok&&c.img==='postgres:16'&&c.env.POSTGRES_PASSWORD&&c.vols.length>0;}},
+      {t:'compose.yaml’dagi ikki xizmatni bitta buyruq bilan ko‘taring',h:'<code>cat compose.yaml</code>, <code>docker compose up -d</code>',k:function(c){return c.cmd==='compose-up'&&c.ok;}}
+    ];
+    function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+    function p(s,cl){var d=document.createElement('span');if(cl)d.className=cl;d.textContent=s+'\n';out.appendChild(d);out.scrollTop=out.scrollHeight;}
+    function hex(n){var s='';for(var i=0;i<n;i++)s+='0123456789abcdef'[Math.floor(Math.random()*16)];return s;}
+    function ref(x){ if(!x) return null; var t='latest',n=x; var i=x.lastIndexOf(':'); if(i>0){n=x.slice(0,i);t=x.slice(i+1);} return {n:n,t:t,full:n+':'+t}; }
+    function init(){
+      S={imgs:{},cons:[],vols:{},nets:{},built:null,changed:{code:false,req:false},done:{}};
+      out.innerHTML=''; p('Docker CLI trenajori. «help» — buyruqlar ro‘yxati. Joriy katalog: ~/botim (Dockerfile, compose.yaml, bot.py, requirements.txt)','m');
+      render();
+    }
+    function find(n){ for(var i=0;i<S.cons.length;i++){ if(S.cons[i].name===n||S.cons[i].id.indexOf(n)===0) return S.cons[i]; } return null; }
+    function usedPort(h){ for(var i=0;i<S.cons.length;i++){ var c=S.cons[i]; if(c.st==='running'){ for(var j=0;j<c.ports.length;j++){ if(c.ports[j].h===h) return c; } } } return null; }
+    function pull(r,quiet){
+      if(S.imgs[r.full]) return true;
+      var base=REG[r.n];
+      if(!base && r.full!=='botim:1.0'){ p('Error response from daemon: pull access denied for '+r.n+', repository does not exist or may require \'docker login\'','e'); return false; }
+      if(!quiet) p(r.t+': Pulling from library/'+r.n);
+      p('Status: Downloaded newer image for '+r.full,'o');
+      S.imgs[r.full]={id:hex(12),sz:base?base.sz:'?',age:'2 weeks ago'}; return true;
+    }
+    function render(){
+      var n=0; msl.innerHTML='';
+      M.forEach(function(m,i){ var ok=!!S.done[i]; if(ok)n++; var li=document.createElement('li'); if(ok)li.className='ok';
+        li.innerHTML='<b>'+(ok?'✓':(i+1))+'</b><details><summary>'+m.t+'</summary><small>Maslahat: '+m.h+'</small></details>'; msl.appendChild(li); });
+      w.querySelector('.a19-n').textContent=n; w.querySelector('.a19-bar i').style.width=(n*100/M.length)+'%';
+      var s='OBRAZLAR: '+(Object.keys(S.imgs).join(', ')||'—')+'\nKONTEYNERLAR:\n';
+      S.cons.forEach(function(c){ s+='  '+c.name+' ['+c.img+'] '+c.st+(c.ports.length?' '+c.ports.map(function(q){return q.h+'->'+q.c;}).join(','):'')+'\n'; });
+      if(!S.cons.length) s+='  —\n';
+      s+='VOLUME: '+(Object.keys(S.vols).join(', ')||'—');
+      stv.textContent=s;
+      if(n===M.length && !S.fin){ S.fin=true; p('\n*** Barcha 12 missiya bajarildi! Endi xuddi shu buyruqlarni haqiqiy Docker’da takrorlang. ***','o'); }
+    }
+    function check(c){ M.forEach(function(m,i){ if(!S.done[i]){ try{ if(m.k(c)) S.done[i]=true; }catch(e){} } }); render(); }
+    function logsFor(c){
+      if(c.img.indexOf('nginx')===0) return ['/docker-entrypoint.sh: Configuration complete; ready for start up','nginx： 启动工作进程'].concat(c.hits.map(function(h){return '172.17.0.1 - - "GET / HTTP/1.1" 200 615 "-" "curl/8.5.0"';}));
+      if(c.img.indexOf('postgres')===0) return c.env.POSTGRES_PASSWORD?['PostgreSQL init process complete; ready for start up.','LOG： 数据库系统已准备接受连接']:['错误：数据库未初始化，并没有指定超级用户密码.','       您必须将 POSTGRES_PASSWORD 指定为超级用户的非空值'];
+      if(c.img.indexOf('hello-world')===0) return ['Hello from Docker!','这个消息显示您的安装似乎正确工作.'];
+      if(c.img.indexOf('botim')===0) return c.env.BOT_TOKEN?['机器人启动：投票模式','新的消息： / table'] : ['Traceback (most recent call last):','KeyError: \'BOT_TOKEN\'  -> -e BOT_TOKEN=... bilan bering'];
+      if(c.img.indexOf('redis')===0) return ['Ready to accept connections tcp'];
+      return c.cmdline?[c.cmdline.replace(/^echo\s+/,'')]:[];
+    }
+    function run(a){
+      var c={cmd:'run',ok:false,det:false,name:null,ports:[],env:{},vols:[],rm:false};
+      var i=0, img=null, rest=[];
+      while(i<a.length){ var x=a[i];
+        if(img===null && x.charAt(0)==='-'){
+          if(x==='-d'||x==='--detach') c.det=true;
+          else if(x==='-it'||x==='-ti'||x==='-i'||x==='-t'||x==='-dit') { if(x==='-dit') c.det=true; c.it=true; }
+          else if(x==='--rm') c.rm=true;
+          else if(x==='--name'){ c.name=a[++i]; }
+          else if(x==='-p'||x==='--publish'){ var pp=(a[++i]||'').split(':'); if(pp.length<2){ p('simulyator: -p XOST:KONTEYNER ko‘rinishida yozing (masalan, -p 8080:80)','e'); return c; } c.ports.push({h:pp[pp.length-2],c:pp[pp.length-1]}); }
+          else if(x==='-e'||x==='--env'){ var kv=(a[++i]||'').split('='); c.env[kv[0]]=kv.slice(1).join('=')||''; }
+          else if(x==='-v'||x==='--volume'){ var vv=(a[++i]||'').split(':'); if(vv.length<2){ p('在模拟器： -v 中以NOM：/路径形式输入','e'); return c; } c.vols.push({v:vv[0],d:vv[1]}); }
+          else if(x==='--memory'||x==='-m'||x==='--cpus'){ i++; c.lim=true; }
+          else { p('unknown flag: '+x,'e'); return c; }
+        } else if(img===null){ img=x; } else rest.push(x);
+        i++; }
+      if(!img){ p('"docker run" requires at least 1 argument.','e'); return c; }
+      var r=ref(img); c.img=r.full;
+      if(r.full==='botim:1.0' && !S.imgs['botim:1.0']){ p('Unable to find image \'botim:1.0\' locally','e'); p('错误响应： pull access denied for botim 首先要建立一个软件','e'); return c; }
+      if(c.name && find(c.name) && find(c.name).name===c.name){ p('docker： 错误响应来自 daemon： Conflict. The container name "/'+c.name+'" 已经在使用中. 你必须删除 （或重命名） 该容器才能重新使用该名称.','e'); return c; }
+      for(var k=0;k<c.ports.length;k++){ var u=usedPort(c.ports[k].h); if(u){ p('docker: Error response from daemon: driver failed programming external connectivity: Bind for 0.0.0.0:'+c.ports[k].h+' 失败了：端口已经分配.','e'); return c; } var hn=+c.ports[k].h, cn=+c.ports[k].c; if(!(hn>=1&&hn<=65535&&cn>=1&&cn<=65535)){ p('docker： 已关闭端口 '+c.ports[k].h+':'+c.ports[k].c,'e'); return c; } }
+      if(!S.imgs[r.full]){ p('Unable to find image \''+r.full+'\' locally'); if(!pull(r)) return c; }
+      var id=hex(12); var con={id:id,name:c.name||NOMLAR[S.cons.length%NOMLAR.length]+'_'+S.cons.length,img:r.full,ports:c.ports,env:c.env,vols:c.vols,hits:[],cmdline:rest.join(' '),st:'running'};
+      c.vols.forEach(function(v){ if(v.v.charAt(0)!=='/'&&v.v.charAt(0)!=='.') S.vols[v.v]=true; });
+      var server=/^(nginx|redis|postgres|botim)/.test(r.n);
+      if(r.n==='postgres' && !c.env.POSTGRES_PASSWORD) server=false;
+      if(r.n==='botim' && !c.env.BOT_TOKEN) server=false;
+      if(rest.length && /^(alpine|ubuntu|python)/.test(r.n)) server=false;
+      if(!server) con.st='exited';
+      if(!(c.rm && con.st==='exited')) S.cons.push(con);
+      c.name=con.name; c.ok=true;
+      if(c.det) p(id+hex(52));
+      if(!c.det || con.st==='exited'){ var L=logsFor(con); if(r.n==='alpine'||r.n==='ubuntu'||r.n==='python'){ if(!rest.length) p('(konteyner ishga tushdi va darhol tugadi: bosh jarayon yo‘q. Masalan: docker run alpine echo salom)','m'); } L.forEach(function(s){p(s);}); }
+      if(con.st==='exited' && (r.n==='postgres'||r.n==='botim')){ p('(konteyner xato bilan tugadi — docker ps -a va docker logs '+con.name+' bilan tekshiring)','m'); c.ok=(r.n!=='postgres'); }
+      if(!c.det && server) p('(simulyator: -d siz terminal konteyner loglariga «yopishib» qolardi; konteyner ishlayapti)','m');
+      return c;
+    }
+    function ps(all){
+      p('CONTAINER ID IMAGE STATUS PORTS NAMES （所有输入端口的名称）');
+      S.cons.forEach(function(c){ if(!all && c.st!=='running' && c.st!=='paused') return;
+        var st=c.st==='running'?'Up 2 minutes':c.st==='paused'?'2 分钟以上 （暂停）':c.st==='created'?'Created':'Exited ('+(c.img.indexOf('postgres')===0||c.img.indexOf('botim')===0?'1':'0')+') 1 minute ago';
+        var pt=(c.st==='running'||c.st==='paused')?c.ports.map(function(q){return '0.0.0.0:'+q.h+'->'+q.c+'/tcp';}).join(', '):'';
+        p(c.id+'   '+(c.img+'                     ').slice(0,19)+'  '+(st+'                          ').slice(0,25)+' '+(pt+'                       ').slice(0,22)+' '+c.name); });
+    }
+    function build(a){
+      var c={cmd:'build',ok:false,cached:0};
+      var t=null; for(var i=0;i<a.length;i++){ if(a[i]==='-t') t=a[i+1]; }
+      if(a[a.length-1]!=='.'){ p('ERROR: "docker buildx build" requires exactly 1 argument (kontekst — oxirida nuqta: docker build -t botim:1.0 .)','e'); return c; }
+      if(!t){ p('(ogohlantirish: -t berilmadi — obraz nomsiz <none> bo‘lib qoladi; -t botim:1.0 qo‘shing)','m'); t='<none>'; }
+      var steps=['FROM docker.io/library/python:3.12-slim','WORKDIR /app','COPY requirements.txt .','RUN pip install --no-cache-dir -r requirements.txt','COPY . .'];
+      var prev=S.built, br=99;
+      if(!prev) br=0; else if(S.changed.req) br=2; else if(S.changed.code) br=4;
+      p('[+] Building '+(br===99?'0.6':br===0?'21.4':br>=4?'1.9':'14.8')+'s (10/10) FINISHED');
+      if(!S.imgs['python:3.12-slim']) S.imgs['python:3.12-slim']={id:hex(12),sz:'124MB',age:'2 weeks ago'};
+      steps.forEach(function(s,i){ var ca=(i<br); if(ca) c.cached++; p(' => '+(ca?'CACHED ':'')+'['+(i+1)+'/5] '+s, ca?'o':null); });
+      p(' => exporting to image'); p(' => => naming to docker.io/library/'+t);
+      if(br===0) p('(birinchi yig‘ish: barcha qatlamlar yangidan quriladi)','m'); else if(br===4) p('(faqat kod o‘zgardi — 1–4 qatlam keshdan olindi, pip install qayta bajarilmadi)','m'); else if(br===2) p('(requirements.txt o‘zgardi — undan keyingi barcha qatlamlar qayta qurildi)','m');
+      S.built=true; S.changed={code:false,req:false}; S.imgs[t]={id:hex(12),sz:'161MB',age:'不到一秒前'};
+      c.ok=(t==='botim:1.0'); return c;
+    }
+    function compose(a){
+      var sub=a[0], c={cmd:'compose-'+sub,ok:false};
+      if(sub==='up'){
+        if(usedPort('8081')){ p('Error: Bind for 0.0.0.0:8081 failed: port is already allocated','e'); return c; }
+        if(find('botim-web-1')&&find('botim-web-1').st==='running'){ p(' ✓ Container botim-db-1   Running\n ✓ Container botim-web-1  Running','o'); c.ok=true; return c; }
+        if(!S.imgs['nginx:latest']) pull(ref('nginx'),true); if(!S.imgs['postgres:16']) pull(ref('postgres:16'),true);
+        p('[+] Running 4/4'); p(' ✓ 创建了网络boot','o'); p(' ✓ " botim_dbdata"卷创建了','o'); p(' ✓ 开始了容器内存db-1','o'); p(' ✓ 开始了容器内存- web-1','o');
+        S.vols['botim_dbdata']=true;
+        S.cons=S.cons.filter(function(x){return x.name!=='botim-web-1'&&x.name!=='botim-db-1';});
+        S.cons.push({id:hex(12),name:'botim-db-1',img:'postgres:16',ports:[],env:{POSTGRES_PASSWORD:'maxfiy'},vols:[{v:'botim_dbdata',d:'/var/lib/postgresql/data'}],hits:[],st:'running'});
+        S.cons.push({id:hex(12),name:'botim-web-1',img:'nginx:latest',ports:[{h:'8081',c:'80'}],env:{},vols:[],hits:[],st:'running'});
+        if(a.indexOf('-d')<0) p('(simulyator: -d siz compose loglarni ekranga chiqarib turardi)','m');
+        c.ok=true; return c;
+      }
+      if(sub==='down'){ var n=0; S.cons=S.cons.filter(function(x){ if(/^botim-(web|db)-1$/.test(x.name)){n++;return false;} return true; }); p(n?'[+] Running 3/3\n ✓ Container botim-web-1  Removed\n ✓ Container botim-db-1   Removed\n ✓ Network botim_default  Removed':'(compose loyihasi ishlamayapti)', n?'o':'m'); if(n) p('(volume botim_dbdata saqlanib qoldi — o‘chirish uchun: docker compose down -v)','m'); c.ok=true; return c; }
+      if(sub==='ps'){ p('NAME IMAGE 服务状态'); S.cons.forEach(function(x){ if(/^botim-/.test(x.name)) p(x.name+'   '+x.img+'   '+x.name.split('-')[1]+'       '+(x.st==='running'?'Up':'Exited')); }); c.ok=true; return c; }
+      p('simulyator: docker compose up -d | down | ps','e'); return c;
+    }
+    function exe(line){
+      var a=line.trim().split(/\s+/); if(!a[0]) return;
+      p('$ '+line,'c'); var c={cmd:'?'};
+      if(a[0]==='clear'){ out.innerHTML=''; return; }
+      if(a[0]==='help'){ p('docker version | pull IMG | images | run [-d] [--name N] [-p H:K] [-e K=V] [-v VOL:/yo‘l] [--rm] IMG [buyruq]\ndocker ps [-a] | logs N | exec N buyruq (ls, ps, hostname, env, cat, whoami) | stop/start/restart N | rm [-f] N | rmi IMG\ndocker build -t NOM . | docker volume ls | docker volume create V | docker compose up -d | down | ps\nboshqa: curl localhost:PORT | ls | cat FAYL | nano bot.py | nano requirements.txt | clear','m'); return; }
+      if(a[0]==='ls'){ p('Dockerfile  bot.py  compose.yaml  requirements.txt'); return; }
+      if(a[0]==='pwd'){ p('/home/talaba/botim'); return; }
+      if(a[0]==='cat'){ if(a[1]==='Dockerfile') p(DF); else if(a[1]==='compose.yaml') p(CY); else if(a[1]==='requirements.txt') p('aiogram==3.13.1'); else if(a[1]==='bot.py') p('import os\nTOKEN = os.environ["BOT_TOKEN"]\n# ... jadval boti kodi ...'); else p('cat: '+(a[1]||'')+': No such file or directory','e'); return; }
+      if(a[0]==='nano'){ if(a[1]==='bot.py'){ S.changed.code=true; p('(bot.py tahrirlandi va saqlandi)','m'); } else if(a[1]==='requirements.txt'){ S.changed.req=true; p('(requirements.txt tahrirlandi: yangi kutubxona qo‘shildi)','m'); } else p('(simulyatorda faqat bot.py va requirements.txt tahrirlanadi)','m'); return; }
+      if(a[0]==='curl'){ var u=(a[1]||'').replace(/^https?:\/\//,''); var mm=u.match(/^(localhost|127\.0\.0\.1)(:(\d+))?/); c={cmd:'curl',ok:false};
+        if(!mm){ p('curl： （6） 不能解决主机','e'); check(c); return; }
+        var port=mm[3]||'80', h=usedPort(port); c.port=port;
+        if(!h){ p('curl: (7) Failed to connect to localhost port '+port+' after 0 ms： 连接被拒绝','e'); }
+        else if(h.img.indexOf('nginx')===0){ h.hits.push(1); p('<!DOCTYPE html>\n<html>\n<head>\n<title>Welcome to nginx!</title>\n...\n<h1>Welcome to nginx!</h1>'); c.ok=true; }
+        else { p('curl： （52） 服务器的空回复 （不是HTTP端口）','e'); }
+        check(c); return; }
+      if(a[0]!=='docker'){ p(a[0]+': command not found (help — buyruqlar ro‘yxati)','e'); return; }
+      var s=a[1], r=a.slice(2);
+      if(s==='version'||s==='--version'||s==='-v'){ p('Client:\n Version:  27.x (simulyator)\nServer: Docker Engine\n Engine:\n  Version:  27.x\n  OS/Arch:  linux/amd64'); c={cmd:'version'}; }
+      else if(s==='pull'){ c={cmd:'pull',ok:false}; if(!r[0]){p('"docker pull" requires exactly 1 argument.','e');} else { var rr=ref(r[0]); c.img=rr.full; if(S.imgs[rr.full]){ p(rr.t+': Pulling from library/'+rr.n+'\nStatus: Image is up to date for '+rr.full,'o'); c.ok=true; } else c.ok=pull(rr); } }
+      else if(s==='images'||(s==='image'&&r[0]==='ls')){ p('存储器标签图像ID SIZE'); Object.keys(S.imgs).forEach(function(k){ var q=ref(k); p((q.n+'                    ').slice(0,20)+(q.t+'            ').slice(0,12)+S.imgs[k].id+'   '+S.imgs[k].sz); }); c={cmd:'images'}; }
+      else if(s==='run'){ c=run(r); }
+      else if(s==='ps'){ ps(r.indexOf('-a')>=0||r.indexOf('--all')>=0); c={cmd:'ps',all:r.indexOf('-a')>=0}; }
+      else if(s==='logs'){ var k=find(r[r.length-1]||''); c={cmd:'logs',ok:!!k,name:k&&k.name}; if(!k) p('Error response from daemon: No such container: '+(r[0]||''),'e'); else logsFor(k).forEach(function(x){p(x);}); }
+      else if(s==='exec'){ var j=0; while(r[j]&&r[j].charAt(0)==='-') j++; var k2=find(r[j]||''), sub=r[j+1], arg=r.slice(j+2).join(' '); c={cmd:'exec',ok:false,name:k2&&k2.name,sub:sub};
+        if(!k2) p('Error response from daemon: No such container: '+(r[j]||''),'e');
+        else if(k2.st!=='running') p('Error response from daemon: container '+k2.id+' is not running','e');
+        else if(!sub) p('"docker exec" requires at least 2 arguments.','e');
+        else { c.ok=true; var ng=k2.img.indexOf('nginx')===0;
+          if(sub==='ps'){ p('使用者命令'); p('  1   root     '+(ng?'nginx: master process nginx -g daemon off;':k2.img.indexOf('postgres')===0?'postgres':k2.img.indexOf('redis')===0?'redis-server *:6379':'python bot.py')); if(ng) p(' 29 nginx nginx： 工作进程'); p(' 41   root     ps'); p('(PID namespace: konteyner xostdagi jarayonlarni ko‘rmaydi, bosh jarayoni — PID 1)','m'); }
+          else if(sub==='hostname') { p(k2.id); p('(UTS namespace: hostname = konteyner ID)','m'); }
+          else if(sub==='whoami') p('root');
+          else if(sub==='env'){ p('PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\nHOSTNAME='+k2.id); Object.keys(k2.env).forEach(function(e){p(e+'='+k2.env[e]);}); }
+          else if(sub==='ls'){ if(/nginx\/html/.test(arg)) p('50x.html  index.html'); else if(/var\/lib\/postgresql/.test(arg)) p('data'); else p('机器人 boot dev etc home lib proc root run sbin srv sys tmp usr 有没有'); }
+          else if(sub==='cat'){ if(/os-release/.test(arg)) p('PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"'); else if(/index\.html/.test(arg)) p('<h1>欢迎来到 nginx！</h1>'); else p('cat: '+arg+': No such file or directory','e'); }
+          else if(sub==='bash'||sub==='sh') p('(simulyator: interaktiv shell o‘rniga buyruqni to‘g‘ridan-to‘g‘ri yozing: docker exec '+k2.name+' ps)','m');
+          else { p('OCI 运行时间执行失败： exec： "'+sub+'": executable file not found in $PATH','e'); c.ok=false; } } }
+      else if(s==='stop'||s==='start'||s==='restart'||s==='kill'||s==='pause'||s==='unpause'){ c={cmd:s,ok:true,names:[]}; if(!r.length){p('"docker '+s+'" requires at least 1 argument.','e');c.ok=false;}
+        r.forEach(function(n){ var k=find(n); if(!k){ p('Error response from daemon: No such container: '+n,'e'); c.ok=false; return; }
+          if(s==='stop'||s==='kill'){ if(k.st==='running'||k.st==='paused') k.st='exited'; }
+          else if(s==='pause'){ if(k.st!=='running'){ p('Error response from daemon: container '+k.id+' is not running','e'); c.ok=false; return; } k.st='paused'; }
+          else if(s==='unpause'){ if(k.st!=='paused'){ p('Error response from daemon: container '+k.id+' is not paused','e'); c.ok=false; return; } k.st='running'; }
+          else { if(s==='start'&&k.st==='running'){ p(n); c.names.push(k.name); return; } var u=null; for(var q=0;q<k.ports.length;q++){ var o=usedPort(k.ports[q].h); if(o&&o!==k) u=o; } if(u){ p('Error response from daemon: Bind for 0.0.0.0 failed: port is already allocated','e'); c.ok=false; return; }
+            k.st=(/^(nginx|redis)/.test(k.img)||(k.img.indexOf('postgres')===0&&k.env.POSTGRES_PASSWORD)||(k.img.indexOf('botim')===0&&k.env.BOT_TOKEN))?'running':'exited'; }
+          p(n); c.names.push(k.name); }); }
+      else if(s==='rm'){ var f=r.indexOf('-f')>=0||r.indexOf('--force')>=0; c={cmd:'rm',ok:true,names:[]};
+        r.filter(function(x){return x.charAt(0)!=='-';}).forEach(function(n){ var k=find(n); if(!k){ p('Error response from daemon: No such container: '+n,'e'); c.ok=false; return; }
+          if((k.st==='running'||k.st==='paused')&&!f){ p('错误响应来自daemon： 不能删除容器 "/'+k.name+'"： 容器正在运行： 在删除或强制删除之前停止容器','e'); c.ok=false; return; }
+          S.cons.splice(S.cons.indexOf(k),1); p(n); c.names.push(k.name); }); }
+      else if(s==='rmi'){ c={cmd:'rmi',ok:false}; var q=ref(r.filter(function(x){return x.charAt(0)!=='-';})[0]||''); if(!q||!S.imgs[q.full]){ p('Error response from daemon: No such image: '+(q?q.full:''),'e'); } else { var us=S.cons.filter(function(x){return x.img===q.full;})[0]; if(us&&r.indexOf('-f')<0){ p('错误响应来自 daemon：冲突：无法删除库引用 "'+q.full+'" (must force) - container '+us.id+' is使用其引用的图像','e'); } else { delete S.imgs[q.full]; p('Untagged: '+q.full+'\nDeleted: sha256:'+hex(24)); c.ok=true; } } }
+      else if(s==='build'){ c=build(r); }
+      else if(s==='volume'){ c={cmd:'volume'}; if(r[0]==='ls'){ p('DRIVER    VOLUME NAME'); Object.keys(S.vols).forEach(function(v){p('local     '+v);}); } else if(r[0]==='create'&&r[1]){ S.vols[r[1]]=true; p(r[1]); } else if(r[0]==='rm'&&r[1]){ var bz=S.cons.some(function(x){return x.vols.some(function(v){return v.v===r[1];});}); if(bz) p('Error response from daemon: remove '+r[1]+': volume is in use','e'); else { delete S.vols[r[1]]; p(r[1]); } } else p('simulyator: docker volume ls | create NOM | rm NOM','e'); }
+      else if(s==='compose'){ c=compose(r); }
+      else if(s==='inspect'){ var k3=find(r[0]||''); if(!k3) p('Error: No such object: '+(r[0]||''),'e'); else p('[{\n  "Id": "'+k3.id+hex(52)+'",\n  "State": {"Status": "'+k3.st+'"},\n  "Config": {"Image": "'+k3.img+'"},\n  "HostConfig": {"PortBindings": '+JSON.stringify(k3.ports)+'},\n  "Mounts": '+JSON.stringify(k3.vols)+'\n}]'); c={cmd:'inspect'}; }
+      else p('docker: \''+(s||'')+'\' is not a docker command. (help — buyruqlar ro‘yxati)','e');
+      check(c);
+    }
+    inp.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){ var v=inp.value; if(v.trim()){ hist.push(v); hi=hist.length; } inp.value=''; exe(v); }
+      else if(e.key==='ArrowUp'){ if(hi>0){ hi--; inp.value=hist[hi]; } e.preventDefault(); }
+      else if(e.key==='ArrowDown'){ if(hi<hist.length-1){ hi++; inp.value=hist[hi]; } else { hi=hist.length; inp.value=''; } e.preventDefault(); }
+    });
+    w.querySelector('.a19-reset').addEventListener('click',function(){ init(); inp.focus(); });
+    w.querySelector('.a19-help').addEventListener('click',function(){ exe('help'); inp.focus(); });
+    out.addEventListener('click',function(){ inp.focus(); });
+    init();
+  })();
+  </script>
+
+  <h3>模范任务 3. 我们的形象： Telegram bot 的 Dockerfile</h3>
+  <p><b>条件：</b> 把鱼的船放在一个集装箱里. <code>图形表示</code> 它会使用它的图书馆， <code>BOT_TOKEN</code> 环境变量中的一个.</p>
+  <pre class="code"><span class="code-cap">在Dockerfile</span><span class="tc"># 1. 基本形象：明确的版本，轻的选择</span>
+<span class="tk">FROM</span> python：3.12-slim 在线
+<span class="tc"># 2 工作目录 （而不是 cd）</span>
+<span class="tk">WORKDIR</span> /app 没有
+<span class="tc"># 3. 首先，只有关联列表是重要的！</span>
+<span class="tk">COPY</span> requirements.txt 这个文件
+<span class="tk">RUN</span> 需要安装 --no-cache-dir -r requirements.txt
+<span class="tc"># 4 然后是代码 （它会变化最多）</span>
+<span class="tk">COPY</span> . .
+<span class="tc"># 5. 不是root，而是普通用户</span>
+<span class="tk">RUN</span> 用户add -m 机器人
+<span class="tk">USER</span> 机器人
+<span class="tc"># 6. 执行形式：信号 （SIGTERM） 将直接传输到 Python</span>
+<span class="tk">CMD</span> [<span class="ts">"python"</span>, <span class="ts">"bot.py"</span>]</pre>
+  <ol class="steps">
+    <li><div class="st-title">.dockerignore</div><p>删除不需要的内容： <code>.git</code>, <code>__pycache__</code>, <code>.env</code> （代币！）， <code>这里</code>. 否则图像会变大，并且隐藏的文件将被在图像上.</p></li>
+    <li><div class="st-title">收集</div><p><code>docker build -t 机器人：1.0 .</code> 最后的点 <b>语境 （时间）</b> （当前目录） 第一个编译过程很长：pips加载了库.</p></li>
+    <li><div class="st-title">缓存体验</div><p><code>bot.py</code> 增加一行，然后重组： 14步 <code>CACHED</code>只有最后一个 <code>COPY . ~ ~ ~ 在</code> 如果我们在秒钟内完成 <code>COPY . ~ ~ ~ 在</code> 没有了 <b>在此之前</b> 每次编写代码时，这些库都会被重建.</p></li>
+    <li><div class="st-title">运行</div><p><code>docker run -d --name bot --restart unless-stopped -e BOT_TOKEN=123：ABC 机器人：1.0 在这个问题上，我们可以使用</code>. 永远不要将代币写入 Dockerfile 中 <code>在 docker 历史</code> 他会让所有人都看到.</p></li>
+  </ol>
+
+  <h3>范例任务 4. Volume 和 Docker Compose</h3>
+  <p><b>条件：</b> 请同时加载 nginx 和 PostgreSQL 作为表页面; 在重新创建容器时不要丢失数据库.</p>
+  <pre class="code"><span class="code-cap">compose.yaml 没有</span><span class="tk">服务：</span>
+  <span class="tk">网站：</span>
+    image： nginx：1.27 端口： - <span class="ts">"8081:80"</span>
+    depend_on： - db 在
+  <span class="tk">db： 没有</span>
+    image： postgres：16 environment： POSTGRES_PASSWORD： 隐私的 ， 这是一个非常好的方法      <span class="tc"># 在真实项目中的 . env 文件</span>
+    volumes： - dbdata：/var/lib/postgresql/data 没有一个
+<span class="tk">时间：</span>
+  db数据：</pre>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  编写</span></div><pre>$ docker compose up -d          # tarmoq, volume, ikki konteyner
+$ docker compose ps
+$ docker compose exec db psql -U postgres -c "CREATE TABLE t(x int); INSERT INTO t VALUES (42);"
+$ docker compose down            # konteynerlar o‘chdi, volume QOLDI
+$ docker compose up -d
+$ docker compose exec db psql -U postgres -c "SELECT * FROM t;"    # 42 joyida!
+$ docker compose down -v         # -v — volume’ni ham o‘chiradi (ehtiyot bo‘ling)</pre></div>
+  <div class="callout tip"><span class="ct">在 Compose 中的名称</span><p>Compose 将所有服务连接到一个通用网络 ， 使它们相互联系 <b>服务名称</b> 联系：网站应用程序 <code>在本地主机</code> 不是通过 <code>db：5432 没有</code> 在一个容器里面， <code>在本地主机</code> 是容器本身！</p></div>
+
+  <h3>浏览OT：查看名字空间和cgroups</h3>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash 主机 （Linux）</span></div><pre>$ docker run -d --name limit --memory 256m --cpus 0.5 nginx $ docker inspect -f '{{.State.Pid}}' limit # 容器中的主进程的 PID 是 21874 $ ps -p 21874 -o pid，user，cmd # 主机将其视为一个普通过程 $ sudo ls -l /proc/21874/ns # net，pid，mnt，uts，ipc ... 名字空间 $ docker stats --no-stream limit # 在 MEM LIMIT 列中的 256MiB</pre></div>
+  <p>在容器内相同的过程 <b>一个PID1</b>在主机上 <b>21874</b> 是PID名字空间本身. <code>--memory 256m 没有</code> 在cgroup v2 中 <code>memory.max 的时间</code> 在文件中 <code>--cpus 0.5 没有</code> — <code>cpu.max 的值</code> 50000 100000 （每100毫秒周期为50毫秒） 的值.</p>
+
+  <h3>测试：先预测，再验证</h3>
+  <div class="w-trials" data-title="先说出结果"><script type="application/json">
+  [{"t":"两个 nginx，一个端口","task":"<pre class=\"code\">docker run -d --name a -p 8080:80 nginx\ndocker run -d --name b -p 8080:80 nginx</pre>","predict":{"q":"第二个命令的结果是什么？","o":["两个容器都可以使用","错误： 端口已被分配","b birinchisini almashtiradi","8081 avtomatik tanlanadi"],"a":1},"result":"<code>Bind for 0.0.0.0:8080 failed: port is already allocated</code>","why":"只有一个进程可以在主机上听到一个TCP端口，而容器中的80号端口可能是两个不同的网名空间.","more":"Yechim: <code>-p 8081:80</code>. Konteyner porti bir xil qolaveradi."},
+   {"t":"在容器中的文件","task":"<pre class=\"code\">docker run --name t alpine sh -c \"echo salom &gt; /tmp/a.txt\"\ndocker rm t\ndocker run --name t alpine cat /tmp/a.txt</pre>","predict":{"q":"最后一个命令是什么？","o":["salom","没有这样的文件或目录","Bo‘sh qator","错误： name in use"],"a":1},"result":"<code>cat: can't open '/tmp/a.txt': No such file or directory</code>","why":"Fayl birinchi konteynerning yoziladigan qatlamida edi. <code>docker rm</code> bu qatlamni o‘chirdi; yangi konteyner toza obrazdan boshlanadi.","more":"需要存储的数据只能在卷或绑定山上."},
+   {"t":"Ubuntu konteyneri","task":"<pre class=\"code\">docker run -d --name u ubuntu\ndocker ps</pre>","predict":{"q":"在 docker ps 中，它是否会出现？","o":["是的，已在上方","没有  它已经退出了 （0）","Ha, Paused","Xato chiqadi"],"a":1},"result":"<code>docker ps</code> bo‘sh; <code>docker ps -a</code> da <code>Exited (0)</code>","why":"当容器进程 （PID 1） 结束时停止使用. ubuntu图像的标准命令是 <code>没有</code>终端没有连接，所以它会立即停止.","more":"Konteyner = jarayon. Uzoq ishlaydigan jarayon bo‘lmasa, konteyner ham yashamaydi. Sinash uchun: <code>docker run -it ubuntu bash</code>."},
+   {"t":"Ishlayotganni o‘chirish","task":"<pre class=\"code\">docker run -d --name web nginx\ndocker rm web</pre>","predict":{"q":"Nima bo‘ladi?","o":["web o‘chiriladi","错误： 容器正在运行","网络停止但不会关闭","删除 nginx 图像"],"a":1},"result":"<code>cannot remove container \"/web\": container is running</code>","why":"在没有警告的情况下，Docker 不会关闭正在运行的进程. <code>docker 停止 web</code> 或一次性 <code>docker rm -f web （没有任何文件）</code>.","more":"<code>在rm</code> 一个容器， <code>docker rmi 的时间</code> 图像. 当使用该容器时，无法删除图像."},
+   {"t":"什么时候缓存会被破坏？","task":"<pre class=\"code\">FROM python:3.12-slim\nWORKDIR /app\nCOPY . .\nRUN pip install -r requirements.txt\nCMD [\"python\", \"bot.py\"]</pre><p>bot.py’da bitta vergul o‘zgardi va qayta yig‘ildi.</p>","predict":{"q":"需要重新安装？","o":["没有，可以缓存","是的，因为 COPY . . 已被修改，并且后者将被重建","仅重建CMD","从零开始"],"a":1},"result":"<code>需要安装</code> 每次都会重复执行","why":"缓存是链式的：当一个层被改变时，所有其它层都会被重建. <code>COPY . ~ ~ ~ 在</code> 它是基于代码的，而Pip则是在它之后.","more":"To‘g‘ri tartib: <code>COPY requirements.txt .</code> → <code>RUN pip install</code> → <code>COPY . .</code>."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="自主任务" data-sub="实践">
+  <h2>自主任务</h2>
+  <p class="lead-p">现在，我们将Docker的逻辑编写到Python中：字符名称，端口，生命周期，缓存，层和cgroups. 数据是串行输入;多行输入 <code>END</code> 它们的结尾是： <code>input()</code> 没有邀请文本.</p>
+
+  <div class="w-py" id="py-1" data-title="1. 将图像名称恢复到完整的形式" data-desc="每行都是图像名称 （到END）. Docker 规则：如果没有注明 registry，将添加 docker.io;如果docker.io中没有/，将添加 library/;如果没有标签，将添加 ：latest （但如果是@sha256：digest，则不会添加标签）. 如果第一部分包含.或：或者它是localhost，则该区域就是注册表. 请为每个名字输出完整的形式." data-stdin="nginx\nsardor/botim:1.0\nghcr.io/kafedra/api\nEND">
+  <script type="text/plain" class="kod">
+while True:
+    nom = input()
+    if nom == "END":
+        break
+    # registry / yo‘l / teg ni ajrating
+  </script>
+  <script type="application/json" class="testlar">[{"in":"nginx\nsardor/botim:1.0\nghcr.io/kafedra/api\nEND","out":"docker.io/library/nginx:latest\ndocker.io/sardor/botim:1.0\nghcr.io/kafedra/api:latest"},{"in":"python:3.12-slim\nlocalhost:5000/jadval\nEND","out":"docker.io/library/python:3.12-slim\nlocalhost:5000/jadval:latest","nom":"localhost:5000 — registry"},{"in":"alpine@sha256:abc123\ndocker.io/library/redis:7\nEND","out":"docker.io/library/alpine@sha256:abc123\ndocker.io/library/redis:7","nom":"digest va to‘liq nom"}]</script>
+  <script type="text/plain" class="yechim">
+while True:
+    nom = input()
+    if nom == "END":
+        break
+    qism = nom.split("/")
+    if len(qism) > 1 and ("." in qism[0] or ":" in qism[0] or qism[0] == "localhost"):
+        reg = qism[0]
+        yol = "/".join(qism[1:])
+    else:
+        reg = "docker.io"
+        yol = nom
+    if reg == "docker.io" and "/" not in yol:
+        yol = "library/" + yol
+    oxirgi = yol.split("/")[-1]
+    if "@" not in oxirgi and ":" not in oxirgi:
+        yol += ":latest"
+    print(reg + "/" + yol)
+  </script></div>
+
+  <div class="w-py" id="py-2" data-title="2. 分析港口地图" data-desc="每行的 -p值 （到END）： HOST：KONTEYNER， IP：HOST：KONTAINER或仅为 KONTAINER ？？;最后可能是 /udp或 /tcp （标准tcp）.输出： 0.0.0.0：8080 -> 80/tcp （0.0.0.0） 如果只有集装箱端口，则是  随机 -> 3000/tcp. 在 1..65535 端口之外或者如果不是数字，则是 错误： 收益" data-stdin="8080:80\n127.0.0.1:5432:5432\n53:53/udp\n3000\n80:70000\nEND">
+  <script type="text/plain" class="kod">
+while True:
+    s = input()
+    if s == "END":
+        break
+    # protokol, IP, xost va konteyner portlarini ajrating
+  </script>
+  <script type="application/json" class="testlar">[{"in":"8080:80\n127.0.0.1:5432:5432\n53:53/udp\n3000\n80:70000\nEND","out":"0.0.0.0:8080 -> 80/tcp\n127.0.0.1:5432 -> 5432/tcp\n0.0.0.0:53 -> 53/udp\ntasodifiy -> 3000/tcp\nXato: 80:70000"},{"in":"0:80\nabc:80\n443:443/tcp\nEND","out":"Xato: 0:80\nXato: abc:80\n0.0.0.0:443 -> 443/tcp","nom":"0 va son emas"}]</script>
+  <script type="text/plain" class="yechim">
+def port_ok(x):
+    return x.isdigit() and 1 <= int(x) <= 65535
+
+while True:
+    s = input()
+    if s == "END":
+        break
+    asosiy, proto = s, "tcp"
+    if "/" in s:
+        asosiy, proto = s.split("/")
+    q = asosiy.split(":")
+    if len(q) == 1:
+        ip, xost, kon = None, None, q[0]
+    elif len(q) == 2:
+        ip, xost, kon = "0.0.0.0", q[0], q[1]
+    else:
+        ip, xost, kon = q[0], q[1], q[2]
+    if not port_ok(kon) or (xost is not None and not port_ok(xost)):
+        print("Xato:", s)
+    elif xost is None:
+        print(f"tasodifiy -> {kon}/{proto}")
+    else:
+        print(f"{ip}:{xost} -> {kon}/{proto}")
+  </script></div>
+
+  <div class="w-py" id="py-3" data-title="3 ， 容器生命周期 （制造机）" data-desc="容器处于created状态. 每行都包含一个命令 （直到END）. 规则： start： created/exited → running; pause： running → paused; unpause： paused → running; stop： running/paused → exited; restart：任意 → running; rm： created/exited→ removed; rm -f：任意 → removed. 在未经授权的状态下或移除后，任何命令都是错误的. 随着每个命令的执行，命令 -> 状态或者命令 -> 错误 （情况：X）" data-stdin="start\npause\nrm\nunpause\nstop\nrm\nstart\nEND">
+  <script type="text/plain" class="kod">
+holat = "created"
+while True:
+    b = input()
+    if b == "END":
+        break
+    # holatni yangilang yoki xato chiqaring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"start\npause\nrm\nunpause\nstop\nrm\nstart\nEND","out":"start -> running\npause -> paused\nrm -> Xato (holat: paused)\nunpause -> running\nstop -> exited\nrm -> removed\nstart -> Xato (holat: removed)"},{"in":"stop\npause\nrestart\nrm -f\nEND","out":"stop -> created\npause -> Xato (holat: created)\nrestart -> running\nrm -f -> removed","nom":"created’da stop, rm -f"},{"in":"start\nstart\nstop\nstart\nEND","out":"start -> running\nstart -> running\nstop -> exited\nstart -> running","nom":"qayta start"}]</script>
+  <script type="text/plain" class="yechim">
+holat = "created"
+while True:
+    b = input()
+    if b == "END":
+        break
+    yangi = None
+    if holat != "removed":
+        if b == "start" and holat in ("created", "exited", "running"):
+            yangi = "running"
+        elif b == "pause" and holat == "running":
+            yangi = "paused"
+        elif b == "unpause" and holat == "paused":
+            yangi = "running"
+        elif b == "stop":
+            yangi = "exited" if holat in ("running", "paused") else holat
+        elif b == "restart":
+            yangi = "running"
+        elif b == "rm" and holat in ("created", "exited"):
+            yangi = "removed"
+        elif b == "rm -f":
+            yangi = "removed"
+    if yangi is None:
+        print(f"{b} -> Xato (holat: {holat})")
+    else:
+        holat = yangi
+        print(f"{b} -> {holat}")
+  </script></div>
+
+  <div class="w-py" id="py-4" data-title="4. 哪里有层次的缓冲损坏？" data-desc="输入：旧的Dockerfile指令，---，新指令，----，已更改文件列表 （每行一个）， END. 在新文件中的每个指令中，输出 N CACHED或 N BUILD. 规则：如果指令文本与原来的相同编号指令相同，并且前面的所有步骤都是CACHED，那么 CACHED; 但如果 COPY/ADD 源中包含了.或更改的文件，那么它就是 BUILD. 一旦它是 Build 的话，其次也会是 BUILD. 最后是 Kesh： K/N" data-stdin="FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\n---\nFROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\n---\nbot.py\nEND">
+  <script type="text/plain" class="kod">
+def blok():
+    qatorlar = []
+    while True:
+        s = input()
+        if s in ("---", "END"):
+            return qatorlar
+        qatorlar.append(s)
+
+eski = blok()
+yangi = blok()
+ozgargan = blok()
+# har bir yangi ko‘rsatma uchun CACHED yoki BUILD
+  </script>
+  <script type="application/json" class="testlar">[{"in":"FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\n---\nFROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\n---\nbot.py\nEND","out":"1 CACHED\n2 CACHED\n3 CACHED\n4 CACHED\n5 BUILD\nKesh: 4/5","nom":"faqat kod o‘zgardi"},{"in":"FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\n---\nFROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\n---\nrequirements.txt\nEND","out":"1 CACHED\n2 CACHED\n3 BUILD\n4 BUILD\n5 BUILD\nKesh: 2/5","nom":"requirements o‘zgardi"},{"in":"FROM python:3.11-slim\nWORKDIR /app\nCOPY . .\n---\nFROM python:3.12-slim\nWORKDIR /app\nCOPY . .\n---\nEND","out":"1 BUILD\n2 BUILD\n3 BUILD\nKesh: 0/3","nom":"asos obraz yangilandi"},{"in":"FROM alpine:3.20\nRUN apk add curl\n---\nFROM alpine:3.20\nRUN apk add curl\nRUN apk add git\n---\nEND","out":"1 CACHED\n2 CACHED\n3 BUILD\nKesh: 2/3","nom":"yangi qator qo‘shildi"}]</script>
+  <script type="text/plain" class="yechim">
+def blok():
+    qatorlar = []
+    while True:
+        s = input()
+        if s in ("---", "END"):
+            return qatorlar
+        qatorlar.append(s)
+
+eski = blok()
+yangi = blok()
+ozgargan = blok()
+buzildi = False
+kesh = 0
+for i, k in enumerate(yangi):
+    if not buzildi:
+        if i >= len(eski) or eski[i] != k:
+            buzildi = True
+        else:
+            soz = k.split()
+            if soz[0].upper() in ("COPY", "ADD"):
+                manba = soz[1:-1]
+                if "." in manba or any(f in manba for f in ozgargan):
+                    buzildi = True
+    if buzildi:
+        print(i + 1, "BUILD")
+    else:
+        kesh += 1
+        print(i + 1, "CACHED")
+print(f"Kesh: {kesh}/{len(yangi)}")
+  </script></div>
+
+  <div class="w-py" id="py-5" data-title="5. 分隔的层和磁盘容量" data-desc="每行图像： 名字：layer_id：MB layer_id：MB ... （至END）. 同一个标识的层只能存储一次. 输出： 简单总和： X MB， 实际大小： Y MB， 耗费： Z MB以及最多图像的层： 最不受欢迎： id （k个图像）  （如果相同的话，则是第一个按字母顺序排在第一位）." data-stdin="botim: a1:74 b2:50 c3:12\napi: a1:74 b2:50 d4:30\nweb: e5:180\nEND">
+  <script type="text/plain" class="kod">
+while True:
+    s = input()
+    if s == "END":
+        break
+    nom, qatlamlar = s.split(":", 1)
+    # qatlamlar.split() -> ["a1:74", ...]
+  </script>
+  <script type="application/json" class="testlar">[{"in":"botim: a1:74 b2:50 c3:12\napi: a1:74 b2:50 d4:30\nweb: e5:180\nEND","out":"Oddiy yig‘indi: 470 MB\nHaqiqiy hajm: 346 MB\nTejaldi: 124 MB\nEng ommabop: a1 (2 ta obraz)"},{"in":"x: z9:10\ny: z9:10\nz: z9:10 k1:5\nEND","out":"Oddiy yig‘indi: 35 MB\nHaqiqiy hajm: 15 MB\nTejaldi: 20 MB\nEng ommabop: z9 (3 ta obraz)"},{"in":"solo: q1:7 q2:3\nEND","out":"Oddiy yig‘indi: 10 MB\nHaqiqiy hajm: 10 MB\nTejaldi: 0 MB\nEng ommabop: q1 (1 ta obraz)","nom":"bitta obraz"}]</script>
+  <script type="text/plain" class="yechim">
+oddiy = 0
+hajm = {}
+soni = {}
+while True:
+    s = input()
+    if s == "END":
+        break
+    nom, qatlamlar = s.split(":", 1)
+    for q in qatlamlar.split():
+        qid, mb = q.split(":")
+        mb = int(mb)
+        oddiy += mb
+        hajm[qid] = mb
+        soni[qid] = soni.get(qid, 0) + 1
+haqiqiy = sum(hajm.values())
+print(f"Oddiy yig‘indi: {oddiy} MB")
+print(f"Haqiqiy hajm: {haqiqiy} MB")
+print(f"Tejaldi: {oddiy - haqiqiy} MB")
+eng = sorted(soni, key=lambda k: (-soni[k], k))[0]
+print(f"Eng ommabop: {eng} ({soni[eng]} ta obraz)")
+  </script></div>
+
+  <div class="w-py" id="py-6" data-title="6. Compose： 查找端口冲突" data-desc="在每一行中，如果有两个或多个相同的主机端口在服务中，则该服务是 HOST：CONTEYNER （到END）. 冲突. 将每个相互冲突的端口排列成PORT：service1，service2 （按输入服务顺序），以逐渐增长的顺序. 如果没有冲突，则不存在冲突." data-stdin="web 8080:80\nadmin 8080:8000\ndb 5432:5432\nadminer 8081:8080\nEND">
+  <script type="text/plain" class="kod">
+portlar = {}
+while True:
+    s = input()
+    if s == "END":
+        break
+    xizmat, xarita = s.split()
+  </script>
+  <script type="application/json" class="testlar">[{"in":"web 8080:80\nadmin 8080:8000\ndb 5432:5432\nadminer 8081:8080\nEND","out":"8080: web, admin"},{"in":"a 9000:80\nb 443:443\nc 9000:9000\nd 443:8443\ne 80:80\nEND","out":"443: b, d\n9000: a, c","nom":"ikki to‘qnashuv, son bo‘yicha tartib"},{"in":"web 8080:80\ndb 5432:5432\nEND","out":"To‘qnashuv yo‘q"}]</script>
+  <script type="text/plain" class="yechim">
+portlar = {}
+while True:
+    s = input()
+    if s == "END":
+        break
+    xizmat, xarita = s.split()
+    xost = int(xarita.split(":")[0])
+    portlar.setdefault(xost, []).append(xizmat)
+bor = False
+for p in sorted(portlar):
+    if len(portlar[p]) > 1:
+        bor = True
+        print(f"{p}: " + ", ".join(portlar[p]))
+if not bor:
+    print("To‘qnashuv yo‘q")
+  </script></div>
+
+  <div class="w-py" id="py-7" data-title="7. --memory 和 --cpus → cgroup v2 的文件" data-desc="两个行： --memory值 （数 + 单位 b，k，m 或 g; 1k = 1024字节） 和 --cpus值 （十进制）. 取出 cgroup v2 的值： memory.max = BAYT和 cpu.max = QUOTA 100000，其中 QUOTA = cpus × 100000 （整体）. 如果存储量小于 6 MB （6291456字节），请不要取出 错误：最小存储量为 6m和 cpu 行" data-stdin="512m\n1.5">
+  <script type="text/plain" class="kod">
+mem = input().strip().lower()
+cpus = float(input())
+  </script>
+  <script type="application/json" class="testlar">[{"in":"512m\n1.5","out":"memory.max = 536870912\ncpu.max = 150000 100000"},{"in":"2g\n0.5","out":"memory.max = 2147483648\ncpu.max = 50000 100000"},{"in":"262144k\n2","out":"memory.max = 268435456\ncpu.max = 200000 100000"},{"in":"4m\n1","out":"Xato: minimal xotira 6m","nom":"juda kam xotira"},{"in":"10485760b\n0.25","out":"memory.max = 10485760\ncpu.max = 25000 100000","nom":"baytlarda"}]</script>
+  <script type="text/plain" class="yechim">
+mem = input().strip().lower()
+cpus = float(input())
+kop = {"b": 1, "k": 1024, "m": 1024 ** 2, "g": 1024 ** 3}
+bayt = int(mem[:-1]) * kop[mem[-1]]
+if bayt < 6 * 1024 ** 2:
+    print("Xato: minimal xotira 6m")
+else:
+    print("memory.max =", bayt)
+    print("cpu.max =", round(cpus * 100000), 100000)
+  </script></div>
+</section>
+
+<section class="sec" data-toc="常见错误" data-sub="注意">
+  <h2>常见错误</h2>
+  <div class="table-wrap"><table><thead><tr><th>错误</th><th>后果</th><th>正确答案</th></tr></thead><tbody>
+    <tr><td><code>-p 80：8080 没有</code> （错误排序）</td><td>浏览器无法在 8080 中找到任何内容</td><td><code>-p HOST： KONTEYNER （主机： 容器）</code> → <code>-p 8080：80 没有</code></td></tr>
+    <tr><td>没有容量运行数据库</td><td><code>在rm</code> 之后的所有表格都会消失</td><td><code>-v pgdata:/var/lib/postgresql/data</code></td></tr>
+    <tr><td><code>从 python 中</code> （没有标签）</td><td>明天的 <code>最新的</code> 是另一个版本，图像会被破坏</td><td><code>在 FROM python：3.12-slim 中</code> 明确标签</td></tr>
+    <tr><td><code>COPY . ~ ~ ~ 在</code> → <code>运行引擎安装</code></td><td>在每次代码更改时都会重置库</td><td>在此之前 <code>requirements.txt</code>，然后是pip，最后是一个代码</td></tr>
+    <tr><td>代币/密码在 Dockerfile 中 （<code>没有任何问题</code>)</td><td>任何获取图像的人都能看到代币</td><td><code>-e 的</code>, <code>.env</code> 文件 （<code>.dockerignore</code> 或是 secrets</td></tr>
+    <tr><td>在容器中 <code>本地主机：5432</code> 连接到</td><td>连接被拒绝 本地主机</td><td>在 compose 中的服务名称： <code>db：5432 没有</code></td></tr>
+    <tr><td><code>docker 构建 -t 的机器人</code> （没有点）</td><td>需要确切的1个参数</td><td><code>docker build -t 机器人：1.0 .</code></td></tr>
+  </tbody></table></div>
+  <div class="w-py" id="py-8" data-bug data-title="虚拟端口检查器" data-desc="程序接收一个 -p值 （HOST：CONTEYNER） 并返回主机：X，容器：Y;如果端口不在165535的范围内，则输出错误. 该程序有3个错误." data-stdin="8080:80">
+  <script type="text/plain" class="kod">
+s = input()
+kon, xost = s.split(":")
+if 1 < int(xost) < 65535 and 1 < int(kon) < 65535:
+    print(f"Xost: {xost}, konteyner: {kon}")
+else:
+    print("Xato")
+  </script>
+  <script type="application/json" class="testlar">[{"in":"8080:80","out":"Xost: 8080, konteyner: 80"},{"in":"1:65535","out":"Xost: 1, konteyner: 65535","nom":"chegaralar"},{"in":"0:80","out":"Xato"},{"in":"8080:65536","out":"Xato"}]</script>
+  <script type="text/plain" class="yechim">
+s = input()
+xost, kon = s.split(":")
+if 1 <= int(xost) <= 65535 and 1 <= int(kon) <= 65535:
+    print(f"Xost: {xost}, konteyner: {kon}")
+else:
+    print("Xato")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Boss level" data-sub="项目">
+  <h2>Boss level</h2>
+  <div class="boss">
+    <h3>主层： Dockerfile 链接</h3>
+    <p>在实时项目中使用 Dockerfile <b>哈多林特</b> 创建自己的微型文件. 输入 Dockerfile 的行，最后的 <code>END</code>. 没有空格行和 <code>#</code> 标题也包括序列号，但不被检查. 参数名称对大小字母无敏感性. <span class="xp">+ 60 XP 的时间</span></p>
+    <div class="table-wrap"><table><thead><tr><th>代码</th><th>规则</th></tr></thead><tbody>
+      <tr><td>L1</td><td>第一个指令 （除了ARG） 必须是FROM，如果被打破，那么在该行中只有一次： <code>第一个指令不是 FROM</code></td></tr>
+      <tr><td>L2</td><td>FROM 图像没有标签或 <code>测试时间：</code> (<code>这里是</code> 其中包括： <code>指定一个标签</code></td></tr>
+      <tr><td>L3</td><td>在 RUN <code>apt-get 安装</code> 是的，但是 <code>-y 年</code> 没有： <code>需要 apt-get install -y</code></td></tr>
+      <tr><td>L4</td><td>RUN <code>cd 的值 </code> 开始于： <code>在cd的位置上WORK</code></td></tr>
+      <tr><td>L5</td><td>ADD 的源 <code>在http</code> 不开始于： <code>不是 ADD ，而是 COPY</code></td></tr>
+      <tr><td>L6</td><td>在 RUN <code>apt-get 更新</code> 是的，但是 <code>apt-get 安装</code> 没有： <code>在一个RUN中更新和安装</code></td></tr>
+      <tr><td>L7</td><td>CMD 没有 exec 格式 （<code>[</code> （以下简称） 开始： <code>将 CMD 置于 exec 中</code></td></tr>
+      <tr><td>L8</td><td>文件中没有USER或最后一个USER是root： <code>文件： 使用L8 root容器</code></td></tr>
+    </tbody></table></div>
+    <p>每个发现： <code>行号： 代码消息</code> （排序，如果一行有多个字符号），然后是L8的列，最后 <code>总数： K</code>. 如果没有找到任何东西 ，请只 <code>总数为： 0</code>.</p>
+    <div class="w-py" id="py-9" data-title="在Dockerfile中" data-rows="22" data-stdin="FROM python\nRUN cd /app\nRUN apt-get update\nRUN apt-get install curl\nADD bot.py /app/\nCMD python bot.py\nEND">
+    <script type="text/plain" class="kod">
+qatorlar = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    qatorlar.append(s)
+# qoidalarni tekshiring
+    </script>
+    <script type="application/json" class="testlar">[{"in":"FROM python\nRUN cd /app\nRUN apt-get update\nRUN apt-get install curl\nADD bot.py /app/\nCMD python bot.py\nEND","out":"qator 1: L2 aniq teg ko‘rsating\nqator 2: L4 cd o‘rniga WORKDIR\nqator 3: L6 update va install bitta RUN da\nqator 4: L3 apt-get install -y kerak\nqator 5: L5 ADD o‘rniga COPY\nqator 6: L7 CMD exec shaklida bo‘lsin\nfayl: L8 konteyner root bilan ishlaydi\nJami: 7"},{"in":"# toza fayl\nFROM python:3.12-slim\nWORKDIR /app\nCOPY . .\nRUN apt-get update && apt-get install -y curl\nUSER bot\nCMD [\"python\", \"bot.py\"]\nEND","out":"Jami: 0","nom":"toza Dockerfile"},{"in":"WORKDIR /app\nfrom ubuntu:latest\nadd https://example.com/a.tar.gz /tmp/\nUSER app\nUSER root\nEND","out":"qator 1: L1 birinchi ko‘rsatma FROM emas\nqator 2: L2 aniq teg ko‘rsating\nfayl: L8 konteyner root bilan ishlaydi\nJami: 3","nom":"FROM birinchi emas, kichik harflar, oxirgi USER root"},{"in":"ARG VER=3.12\nFROM python:${VER}-slim AS build\nRUN apt-get install vim\nFROM scratch\nUSER 1000\nCMD [\"/app\"]\nEND","out":"qator 3: L3 apt-get install -y kerak\nJami: 1","nom":"ARG va scratch"}]</script>
+    <script type="text/plain" class="yechim">
+qatorlar = []
+while True:
+    s = input()
+    if s == "END":
+        break
+    qatorlar.append(s)
+top = []
+birinchi = True
+user = None
+for n, q in enumerate(qatorlar, 1):
+    q = q.strip()
+    if not q or q.startswith("#"):
+        continue
+    soz = q.split()
+    ins = soz[0].upper()
+    arg = q[len(soz[0]):].strip()
+    if birinchi and ins != "ARG":
+        birinchi = False
+        if ins != "FROM":
+            top.append(f"qator {n}: L1 birinchi ko‘rsatma FROM emas")
+    if ins == "FROM":
+        obraz = soz[1]
+        oxiri = obraz.split("/")[-1]
+        if obraz != "scratch" and (":" not in oxiri or oxiri.endswith(":latest")):
+            top.append(f"qator {n}: L2 aniq teg ko‘rsating")
+    elif ins == "RUN":
+        if "apt-get install" in arg and "-y" not in arg:
+            top.append(f"qator {n}: L3 apt-get install -y kerak")
+        if arg.startswith("cd "):
+            top.append(f"qator {n}: L4 cd o‘rniga WORKDIR")
+        if "apt-get update" in arg and "apt-get install" not in arg:
+            top.append(f"qator {n}: L6 update va install bitta RUN da")
+    elif ins == "ADD":
+        if not soz[1].startswith("http"):
+            top.append(f"qator {n}: L5 ADD o‘rniga COPY")
+    elif ins == "CMD":
+        if not arg.startswith("["):
+            top.append(f"qator {n}: L7 CMD exec shaklida bo‘lsin")
+    elif ins == "USER":
+        user = soz[1]
+for t in top:
+    print(t)
+jami = len(top)
+if user is None or user in ("root", "0"):
+    print("fayl: L8 konteyner root bilan ishlaydi")
+    jami += 1
+print("Jami:", jami)
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="巩固" data-sub="练习">
+  <h2>巩固</h2>
+  <div class="w-quiz" data-title="5 个问题"><script type="application/json">
+  [{"q":"容器和虚拟机有什么区别？","o":["分享主机内核，而不是单独加载","只有在 Windows 上运行","永远不会使用 ，因为它不太安全","在硬件层面模拟处理器"],"a":0,"e":"Konteyner — namespaces va cgroups bilan cheklangan oddiy jarayon; VM esa o‘z yadrosiga ega."},
+   {"q":"Brauzerda localhost:3000 orqali konteynerdagi 80-portdagi saytni ochish uchun qaysi parametr kerak?","o":["<code>-p 3000:80</code>","<code>-p 80:3000</code>","<code>--port 80</code>","<code>-e PORT=3000</code>"],"a":0,"e":"-p XOST:KONTEYNER."},
+   {"q":"<code>docker 编写向下</code> 什么是第二卷的信息？","o":["Saqlanib qoladi","O‘chadi","移动到另一个卷","Obrazga yoziladi"],"a":0,"e":"仅使用卷 <code>down -v 在</code> 或根据 <code>docker volume rm 没有一个</code> 他会把它关掉."},
+   {"q":"Dockerfile’da <code>COPY requirements.txt .</code> ni <code>COPY . .</code> dan oldin yozishning sababi?","o":["在代码更改时缓存 pip 安装层","缩小图像大小一倍","否则Docker会返回一个错误","requirements.txt maxfiy fayl"],"a":0,"e":"层存储是链式的：把变化较少的步骤放在顶部."},
+   {"q":"在容器中 <code>这里</code> 在执行过程中，主进程的PID通常是多少？","o":["1","0","与主机的 PID 相同","Har doim 1000"],"a":0,"e":"在 PID 名字空间中，容器的第一个进程是PID 1 ，就像init一样."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="复习题" data-sub="问答">
+  <h2>复习题</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>图表和容器有什么区别？</summary><p>图像 （image） 是一组只能读取的层和启动设置 （模板）.容器 （container） 是图像的工作副本：一个被添加覆盖层的过程，受限于单独的名字空间/cgroups.</p></details>
+    <details class="qa"><summary>什么是Docker的核心机制，以保证容器的绝缘性？</summary><p>命名空间 （PID，NET，MNT，UTS，IPC，USER） 程序可以看到什么;cgroups  CPU，内存和I/O限制;另外还有 capabilities，seccomp 和 union 文件系统的覆盖.</p></details>
+    <details class="qa"><summary><code>-p 8080：80 没有</code> 它是如何工作的？</summary><p>通过iptables/NAT规则或docker-proxy，Docker将接入主机8080端口的TCP连接引导到容器网络名字空间中的80端口.</p></details>
+    <details class="qa"><summary>为什么没有容量运行数据库是危险的？</summary><p>容器中的变化会存在于其写入层中 ，并且 <code>在rm</code> 容器的体积是独立于容器.</p></details>
+    <details class="qa"><summary>Dockerfile 中的层缓存是如何工作的？</summary><p>每个指令的结果都会被切割.如果指令文本 （包括COPY/ADD 文件内容） 没有变化，则将使用缓存;如果改变一个步骤，那么所有后续步骤都会被重建.</p></details>
+    <details class="qa"><summary><code>停下一个docker</code> 和第 <code>在docker中</code> 它们有什么不同？</summary><p><code>停止</code> 首先发送 SIGTERM ，并给应用程序有序关闭时间 （标准为 10 秒），然后发送 SIGKILL; <code>杀死一个</code> 这样一来，你就能得到一个SIGKILL.</p></details>
+    <details class="qa"><summary>为什么要将 CMD 存储为 exec （<code>["python","bot.py"]</code>） 建议写下来吗？</summary><p>在 shell 中的进程 <code>/bin/sh -c 在</code> 作为一个 exec，应用程序本身就是 PID 1.</p></details>
+    <details class="qa"><summary>为什么需要Docker Compose？</summary><p>在一个YAML文件中描述多容器应用程序 （web，数据库，缓存），创建共享网络和卷，并使用单个命令进行上传/下载.</p></details>
+    <details class="qa"><summary>如何在Windows上使用Linux容器？</summary><p>Docker Desktop通过 WSL 2 装载轻量级的 Linux VM;容器运行在该 VM 的 Linux 内核中.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="自主学习" data-sub="任务">
+  <h2>自主学习</h2>
+  <p>科目课程中的独立教育主题： <b>虚拟化基础知识</b> 在这个实验室中，您将选择的应用程序容器化并与虚拟机进行对比.</p>
+  <ol class="num-list">
+    <li>对于您的应用程序，请使用 Dockerfile （明确标签，缓存格式，USER，exec CMD） 和 <code>.dockerignore</code> 写下来</li>
+    <li>如果需要，可以使用第二种服务 （基地或仓库） <code>compose.yaml 没有</code> 存储在数据卷中.</li>
+    <li>测量：图像大小 （<code>没有多克图像</code>），启动时间， <code>在 docker stats</code> 在实验室4的虚拟机中使用同一个应用程序时，请将其与表格中的数据进行比较.</li>
+    <li>通过对比Boss级别的linter来验证你的Docker文件，并附加结果.</li>
+  </ol>
+  <div class="w-variant" data-title="个人任务"><script type="application/json">
+  ["Telegram bot (aiogram): dars jadvali; token -e orqali; --restart unless-stopped.",
+   "一个Flask网站 部门新闻 + PostgreSQL （compose， volume）.",
+   "Statik sayt (HTML/CSS) nginx’da: o‘z index.html’ingiz bind mount orqali.",
+   "FastAPI 奖学金计算器 API + Redis 的缓存 （compose）.",
+   "Python skript: har daqiqada valyuta kursini faylga yozuvchi; natija volume’da.",
+   "Node.js (Express) «Kutubxona katalogi» + MongoDB (compose).",
+   "Jupyter Notebook muhiti: numpy/pandas bilan; notebooklar volume’da.",
+   "WordPress + MySQL (compose): fakultet blogi; ma’lumotlar volume’da.",
+   "Django «Talabalar ro‘yxati» + PostgreSQL; migratsiyalar konteyner ichida.",
+   "Go yoki Python’da «Navbat raqami» xizmati; obraz hajmini multi-stage build bilan kamaytiring.",
+   "Mosquitto MQTT 经纪人 + Python 传感器模拟器 （compose）",
+   "Gitea (o‘z Git serveringiz) + SQLite volume; 3000-portda."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
+  <table><thead><tr><th>标准</th><th>分数</th></tr></thead><tbody>
+    <tr><td>Dockerfile 正确：特定标签，缓存，USER，exec CMD;图像可以打包并运行</td><td>2</td></tr>
+    <tr><td>compose.yaml / volume： 已被证明可以在重建后保存数据</td><td>1</td></tr>
+    <tr><td>VM 和容器测量表和结论</td><td>1</td></tr>
+    <tr><td>林特的结果是隐私数据没有被丢失 （.dockerignore， -e）</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="小结" data-sub="总结">
+  <h2>小结</h2>
+  <div class="takeaways">
+    <div><b>容器 = 进程</b>主机核心是通用的;隔离名字空间，通过cgroups限制.</div>
+    <div><b>碎片和容器</b>图片只有读取层;容器加上写入层的副本.</div>
+    <div><b>基本命令</b>运行，ps （-a），日志，执行，停止，启动，rm （-f），图像，rmi，构建</div>
+    <div><b>输入端口</b><code>-p HOST： KONTEYNER （主机： 容器）</code>一个容器占据一个主机端口.</div>
+    <div><b>更多信息</b>所有需要保存的内容都在卷中; 否则 <code>rm 在线</code> 它们会消失.</div>
+    <div><b>在Dockerfile</b>标签是明确的，变量较少的是上方的 USER，exec CMD，而不是密码图像.</div>
+    <div><b>编写</b>多个服务在一个文件中;服务通过名称来找到对方.</div>
+    <div><b>下一步：</b>在20号实验室，我们将从容器下面的"引擎"中挖掘出计算机核心 （Xv6，RTOS，Android）.</div>
+  </div>
+</section>
+<section class="final" id="natija">
+  <h2>你的本课成绩</h2>
+  <p style="color:var(--text-2);margin:0">成绩保存在此浏览器中。请阅读所有章节，完成练习和任务。</p>
+  <div class="stats" id="finalStats"></div>
+  <div id="finalList" class="row"></div>
+  <h3>我的笔记</h3>
+  <div class="notes-box"></div>
+  <div class="row" style="margin-top:16px"><button class="btn sm" id="resetBtn" type="button">↻ 清除成绩</button></div>
+</section>
+<nav class="pager"><a class="prev" href="18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html"><small>← 上一个课</small><b>实验室18工作. Linux ACL，root/regular用户角色，sudo，chmod</b></a><a class="next" href="20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><small>下一个课 →</small><b>20号实验室的工作. 分析Android内核，RTOS或Xv6</b></a></nav>
+<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · 基于"操作系统"科研计划 （OPT12606） · 安迪жан州立大学 <a href="../index.html">课程页面</a> · <a href="https://eduhakimov.github.io/?lang=zh" rel="author">： 首页 · eduhakimov.github.io</a></footer>
+</main>
+</div>
+<button class="icon-btn to-top" type="button" aria-label="返回顶部">↑</button>
+<script>
+/* ===== Dasturlash asoslari — interaktiv dars dvigateli ===== */
+(function(){
+"use strict";
+var META = {};
+try{ META = JSON.parse(document.getElementById('lesson-meta').textContent); }catch(e){}
+var LID = 'ot26:' + (META.id || location.pathname);
+var store = {
+  get:function(k,d){ try{ var v = localStorage.getItem(LID+':'+k); return v===null?d:JSON.parse(v);}catch(e){return d;} },
+  set:function(k,v){ try{ localStorage.setItem(LID+':'+k, JSON.stringify(v)); }catch(e){} }
+};
+window.KG = {store:store, meta:META, toast:toast, shuffle:shuffle, prefix:'ot26:', setScore:function(a,b,c,d){setScore(a,b,c,d);}, refresh:function(){renderFinal();}};
+function $(s,r){return (r||document).querySelector(s);}
+function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
+function el(tag,cls,html){var e=document.createElement(tag); if(cls)e.className=cls; if(html!=null)e.innerHTML=html; return e;}
+function shuffle(a){a=a.slice(); for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t;} return a;}
+function readJSON(w){ var s=w.querySelector('script[type="application/json"]'); if(!s) return null; try{return JSON.parse(s.textContent);}catch(e){ console.error('JSON xato', w, e); return null;} }
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+var tt;
+function toast(msg){ var t=$('.toast'); if(!t){t=el('div','toast');document.body.appendChild(t);} t.innerHTML=msg; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(function(){t.classList.remove('show');},2200); }
+
+/* ---- theme ---- */
+var root=document.documentElement;
+function applyTheme(t){ root.setAttribute('data-theme',t); try{localStorage.setItem('ot26:theme',t);}catch(e){} }
+var savedTheme='dark'; try{savedTheme=localStorage.getItem('ot26:theme')||'dark';}catch(e){}
+applyTheme(savedTheme);
+var tb=$('#themeBtn'); if(tb) tb.addEventListener('click',function(){applyTheme(root.getAttribute('data-theme')==='light'?'dark':'light');});
+
+/* ---- scores registry ---- */
+var SCORES = {}; // id -> {got,total,label}
+function setScore(id,got,total,label){ SCORES[id]={got:got,total:total,label:label}; store.set('score:'+id,SCORES[id]); renderFinal(); }
+
+/* ---- sections & toc ---- */
+var secs=$$('main .sec');
+var tocList=$('#tocList');
+secs.forEach(function(s,i){
+  if(!s.id) s.id='s'+(i+1);
+  var h=s.querySelector('h2');
+  if(h && !s.querySelector('.sec-head')){
+    var head=el('div','sec-head');
+    var no=el('div','sec-no', s.getAttribute('data-no') || String(i+1));
+    var wrap=el('div');
+    if(s.dataset.sub){ wrap.appendChild(el('span','sec-sub',esc(s.dataset.sub))); }
+    h.parentNode.insertBefore(head,h); wrap.appendChild(h); head.appendChild(no); head.appendChild(wrap);
+  }
+  if(tocList){
+    var a=el('a',null,'<span class="dot">✓</span><span>'+esc(s.dataset.toc || (h?h.textContent:'章节'))+'</span>');
+    a.href='#'+s.id; a.dataset.for=s.id; tocList.appendChild(a);
+  }
+});
+var seen=store.get('seen',{}); store.set('secTotal',secs.length);
+function markSeen(id){ if(!seen[id]){ seen[id]=1; store.set('seen',seen); } var a=$('.toc a[data-for="'+id+'"]'); if(a) a.classList.add('seen'); updateTocProg(); }
+function updateTocProg(){ var n=secs.filter(function(s){return seen[s.id];}).length; var p=secs.length?Math.round(n/secs.length*100):0; var b=$('#tocBar'); if(b) b.style.width=p+'%'; var t=$('#tocPct'); if(t) t.textContent=n+' / '+secs.length+' 个章节'; renderFinal(); }
+Object.keys(seen).forEach(function(id){var a=$('.toc a[data-for="'+id+'"]'); if(a)a.classList.add('seen');});
+if('IntersectionObserver' in window){
+  var io=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ $$('.toc a').forEach(function(a){a.classList.toggle('active',a.dataset.for===e.target.id);}); } }); },{rootMargin:'-30% 0px -60% 0px'});
+  secs.forEach(function(s){io.observe(s);});
+  var io2=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ var s=e.target; s._t=setTimeout(function(){markSeen(s.id);},2500);} else { clearTimeout(e.target._t);} }); },{threshold:.35});
+  secs.forEach(function(s){io2.observe(s);});
+}
+updateTocProg();
+var toc=$('.toc'), scrim=$('.scrim');
+var tg=$('#tocBtn'); if(tg) tg.addEventListener('click',function(){toc.classList.add('open');scrim.classList.add('show');});
+if(scrim) scrim.addEventListener('click',function(){toc.classList.remove('open');scrim.classList.remove('show');});
+$$('.toc a').forEach(function(a){a.addEventListener('click',function(){toc.classList.remove('open');scrim&&scrim.classList.remove('show');});});
+
+/* read progress + to top */
+var rp=$('.read-progress'), top=$('.to-top');
+window.addEventListener('scroll',function(){ var h=document.documentElement; var p=h.scrollTop/(h.scrollHeight-h.clientHeight)*100; if(rp) rp.style.width=p+'%'; if(top) top.classList.toggle('show',h.scrollTop>900); },{passive:true});
+if(top) top.addEventListener('click',function(){window.scrollTo({top:0});});
+
+/* ---- tabs ---- */
+$$('.tabs').forEach(function(t){
+  var tabs=$$(':scope > .tab',t); var list=el('div','tab-list'); list.setAttribute('role','tablist');
+  tabs.forEach(function(tab,i){ var b=el('button','tab-btn',esc(tab.dataset.label||('标签页 '+(i+1)))); b.type='button'; b.setAttribute('role','tab');
+    b.addEventListener('click',function(){ tabs.forEach(function(x,j){x.classList.toggle('on',j===i); list.children[j].setAttribute('aria-selected',j===i);}); });
+    list.appendChild(b); });
+  t.insertBefore(list,t.firstChild); if(tabs.length){tabs[0].classList.add('on'); list.children[0].setAttribute('aria-selected','true');}
+});
+/* ---- qa numbering ---- */
+$$('.qa-list').forEach(function(l){ $$('details.qa',l).forEach(function(d,i){ var s=d.querySelector('summary'); if(s) s.setAttribute('data-n',i+1); }); });
+$$('details.qa, details.acc').forEach(function(d){ var s=d.querySelector('summary'); if(!s) return; if(!d.querySelector('.acc-body')){ var b=el('div','acc-body'); while(s.nextSibling) b.appendChild(s.nextSibling); d.appendChild(b);} });
+
+/* ---- widget shell helper ---- */
+var wcount=0;
+function shell(w,badge,defTitle){
+  wcount++; var id=w.id||('w'+wcount); w.id=id; w.classList.add('widget');
+  var head=el('div','w-head','<span class="w-badge">'+esc(badge)+'</span><span class="w-title">'+esc(w.dataset.title||defTitle)+'</span><span class="w-score"></span>');
+  w.insertBefore(head,w.firstChild);
+  if(w.dataset.desc){ head.insertAdjacentElement('afterend',el('p','w-desc',w.dataset.desc)); }
+  return id;
+}
+
+/* ---- QUIZ ---- */
+$$('.w-quiz').forEach(function(w){
+  var data=readJSON(w); if(!data) return; var id=shell(w,'测试','检验你的知识');
+  var body=el('div'); w.appendChild(body);
+  var L='ABCDEFG'; var answers=[]; var cur=0;
+  var items=data.map(function(q,qi){
+    var it=el('div','q-item'); it.innerHTML='<div class="q-num">问题 '+(qi+1)+' / '+data.length+'</div><div class="q-text">'+q.q+'</div>';
+    var opts=el('div','q-opts'); var order=shuffle(q.o.map(function(o,i){return i;}));
+    order.forEach(function(oi,k){ var b=el('button','q-opt','<span class="k">'+L[k]+'</span><span>'+q.o[oi]+'</span>'); b.type='button'; b.dataset.i=oi;
+      b.addEventListener('click',function(){ if(answers[qi]!=null) return; answers[qi]=oi;
+        $$('.q-opt',opts).forEach(function(x){x.disabled=true; if(+x.dataset.i===q.a) x.classList.add('right');});
+        if(oi!==q.a) b.classList.add('wrong');
+        var fb=it.querySelector('.fb'); fb.className='fb show '+(oi===q.a?'ok':'no'); fb.innerHTML=(oi===q.a?'<b>正确！</b> ':'<b>错误。</b> ')+(q.e||'');
+        dots(); nextBtn.disabled=false; upd(); });
+      opts.appendChild(b); });
+    it.appendChild(opts); it.appendChild(el('div','fb')); body.appendChild(it); return it; });
+  var nav=el('div','q-nav'); var dotsEl=el('div','q-dots'); var prevBtn=el('button','btn sm','← 上一页'); var nextBtn=el('button','btn sm primary','下一页 →');
+  prevBtn.type=nextBtn.type='button';
+  nav.appendChild(prevBtn); nav.appendChild(dotsEl); nav.appendChild(nextBtn); w.appendChild(nav);
+  var res=el('div','q-result'); w.appendChild(res);
+  function dots(){ dotsEl.innerHTML=''; data.forEach(function(q,i){ var d=el('i'); if(answers[i]!=null) d.className=answers[i]===q.a?'ok':'no'; if(i===cur) d.classList.add('cur'); dotsEl.appendChild(d); }); }
+  function show(i){ cur=i; items.forEach(function(x,j){x.classList.toggle('on',j===i);}); prevBtn.disabled=i===0; nextBtn.disabled=answers[i]==null; nextBtn.textContent=i===data.length-1?'结果':'下一页 →'; dots(); }
+  function upd(){ var got=answers.filter(function(a,i){return a===data[i].a;}).length; var done=answers.filter(function(a){return a!=null;}).length; $('.w-score',w).textContent=got+' / '+data.length; if(done===data.length) setScore(id,got,data.length,w.dataset.title||'测试'); }
+  function finish(){ var got=answers.filter(function(a,i){return a===data[i].a;}).length; var p=Math.round(got/data.length*100);
+    items.forEach(function(x){x.classList.remove('on');}); nav.style.display='none';
+    var msg=p>=86?'优秀！你已经很好地掌握了本主题。':p>=71?'成绩不错。回顾一下你答错的题目。':p>=56?'及格。请再读一遍本主题。':'请重新阅读本主题，然后再做一次测试。';
+    res.innerHTML='<div class="q-ring" style="--p:'+p+'"><span>'+p+'%</span></div><h3 style="margin:0">'+got+' 个正确答案（共 '+data.length+' 题）</h3><p style="color:var(--text-2)">'+msg+'</p><button class="btn" type="button">↻ 重做</button>';
+    res.classList.add('on'); res.querySelector('button').addEventListener('click',reset); }
+  function reset(){ answers=[]; res.classList.remove('on'); nav.style.display=''; items.forEach(function(it){ $$('.q-opt',it).forEach(function(b){b.disabled=false;b.classList.remove('right','wrong');}); var fb=it.querySelector('.fb'); fb.className='fb'; var o=it.querySelector('.q-opts'); shuffle($$('.q-opt',o)).forEach(function(b,k){ b.querySelector('.k').textContent=L[k]; o.appendChild(b);}); }); $('.w-score',w).textContent=''; show(0); }
+  prevBtn.addEventListener('click',function(){ if(cur>0) show(cur-1); });
+  nextBtn.addEventListener('click',function(){ if(cur<data.length-1) show(cur+1); else finish(); });
+  var prev=store.get('score:'+id,null); if(prev){ SCORES[id]=prev; $('.w-score',w).textContent='上次成绩：'+prev.got+' / '+prev.total; }
+  show(0);
+});
+
+/* ---- TRUE / FALSE ---- */
+$$('.w-tf').forEach(function(w){
+  var data=readJSON(w); if(!data) return; var id=shell(w,'正确 / 错误','这个说法正确吗？');
+  var got=0, done=0;
+  data.forEach(function(d){ var it=el('div','tf-item','<div class="tf-s">'+d.s+'</div><div class="tf-b"><button class="btn sm" type="button" data-v="1">正确</button><button class="btn sm" type="button" data-v="0">错误</button></div><div class="tf-e"></div>');
+    $$('button',it).forEach(function(b){ b.addEventListener('click',function(){ if(it.dataset.done) return; it.dataset.done=1; done++; var ok=(b.dataset.v==='1')===!!d.a; if(ok)got++; it.classList.add(ok?'ok':'no'); b.classList.add('primary');
+      $$('button',it).forEach(function(x){x.disabled=true;}); it.querySelector('.tf-e').innerHTML=(ok?'✓ ':'✕ ')+'<b>'+(d.a?'正确':'错误')+'.</b> '+(d.e||'');
+      $('.w-score',w).textContent=got+' / '+data.length; if(done===data.length) setScore(id,got,data.length,w.dataset.title||'正确/错误'); }); });
+    w.appendChild(it); });
+  var r=el('button','btn sm','↻ 再来'); r.type='button'; r.style.marginTop='8px'; r.addEventListener('click',function(){ got=0;done=0; $$('.tf-item',w).forEach(function(it){ delete it.dataset.done; it.classList.remove('ok','no'); $$('button',it).forEach(function(x){x.disabled=false;x.classList.remove('primary');}); }); $('.w-score',w).textContent=''; }); w.appendChild(r);
+});
+
+/* ---- MATCH ---- */
+$$('.w-match').forEach(function(w){
+  var data=readJSON(w); if(!data) return; var id=shell(w,'匹配','配对');
+  if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','先点击左列中的一项，再点击右列中与之对应的一项。'));
+  var cols=el('div','match-cols'); var L=el('div','mc'), R=el('div','mc'); cols.appendChild(L); cols.appendChild(R); w.appendChild(cols);
+  var fb=el('div','fb'); w.appendChild(fb);
+  var sel=null, matched=0, errors=0;
+  function build(){ L.innerHTML='';R.innerHTML=''; sel=null; matched=0; errors=0; fb.className='fb'; $('.w-score',w).textContent='';
+    shuffle(data.map(function(p,i){return i;})).forEach(function(i){ var b=el('button','m-item',data[i][0]); b.type='button'; b.dataset.i=i; b.addEventListener('click',function(){ if(b.disabled)return; $$('.m-item',L).forEach(function(x){x.classList.remove('sel');}); b.classList.add('sel'); sel=b; }); L.appendChild(b); });
+    shuffle(data.map(function(p,i){return i;})).forEach(function(i){ var b=el('button','m-item',data[i][1]); b.type='button'; b.dataset.i=i; b.addEventListener('click',function(){ if(b.disabled)return; if(!sel){ toast('请先从左列中选择'); return; }
+      if(sel.dataset.i===b.dataset.i){ sel.classList.remove('sel'); sel.classList.add('done'); b.classList.add('done'); sel.disabled=b.disabled=true; sel=null; matched++;
+        $('.w-score',w).textContent=matched+' / '+data.length;
+        if(matched===data.length){ var g=Math.max(0,data.length-errors); fb.className='fb show ok'; fb.innerHTML='<b>太棒了！</b> 全部配对完成。错误次数：'+errors+'. <button class="btn sm" type="button">↻ Qayta</button>'; fb.querySelector('button').addEventListener('click',build); setScore(id,g,data.length,w.dataset.title||'匹配'); }
+      } else { errors++; b.classList.add('shake'); setTimeout(function(){b.classList.remove('shake');},420); } }); R.appendChild(b); });
+  }
+  build();
+});
+
+/* ---- ORDER ---- */
+$$('.w-order').forEach(function(w){
+  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
+  var ul=el('ul','ord-list'); w.appendChild(ul);
+  var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
+  var fb=el('div','fb'); w.appendChild(fb); var dragEl=null;
+  function build(){ ul.innerHTML=''; fb.className='fb'; var idx=shuffle(data.map(function(d,i){return i;})); if(data.length>2 && idx.every(function(v,i){return v===i;})) idx.reverse();
+    idx.forEach(function(i){ var li=el('li',null,'<span class="grip">⋮⋮</span><span class="t">'+data[i]+'</span><span class="mv"><button type="button" aria-label="Yuqoriga">↑</button><button type="button" aria-label="Pastga">↓</button></span>'); li.dataset.i=i; li.draggable=true;
+      var bs=$$('.mv button',li); bs[0].addEventListener('click',function(){ if(li.previousElementSibling) ul.insertBefore(li,li.previousElementSibling); clr(); }); bs[1].addEventListener('click',function(){ if(li.nextElementSibling) ul.insertBefore(li.nextElementSibling,li); clr(); });
+      li.addEventListener('dragstart',function(){dragEl=li;li.classList.add('drag');}); li.addEventListener('dragend',function(){li.classList.remove('drag');dragEl=null;clr();});
+      li.addEventListener('dragover',function(e){ e.preventDefault(); if(!dragEl||dragEl===li) return; var r=li.getBoundingClientRect(); ul.insertBefore(dragEl, (e.clientY-r.top)>r.height/2?li.nextSibling:li); });
+      ul.appendChild(li); }); }
+  function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
+  chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
+    fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+  rs.addEventListener('click',build); build();
+});
+
+/* ---- FLIP CARDS ---- */
+$$('.w-flip').forEach(function(w){
+  var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
+  var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
+  data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
+  var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
+  a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
+  row.appendChild(a);row.appendChild(b);row.appendChild(s); w.appendChild(row);
+});
+
+/* ---- KEYBOARD TRAINER ---- */
+$$('.w-kbd').forEach(function(w){
+  var data=readJSON(w); if(!data||data.length<2) return; var id=shell(w,'Trenajyor','记住快捷键');
+  var box=el('div'); w.appendChild(box); var right=0, total=0, streak=0, best=0, pool=[];
+  var stats=el('div','kt-stats'); w.appendChild(stats);
+  var tbl=el('details','acc','<summary>全部快捷键</summary><div class="acc-body"><div class="table-wrap" style="margin:6px 0"><table><thead><tr><th>操作</th><th>按键</th></tr></thead><tbody>'+data.map(function(d){return '<tr><td>'+d.d+'</td><td>'+d.k.split(' / ').map(function(k){return k.split('+').map(function(x){return '<kbd>'+esc(x)+'</kbd>';}).join('+');}).join(' yoki ')+'</td></tr>';}).join('')+'</tbody></table></div></div>');
+  w.appendChild(tbl);
+  function next(){ if(!pool.length) pool=shuffle(data.map(function(d,i){return i;})); var i=pool.pop(); var d=data[i];
+    var others=shuffle(data.filter(function(x,j){return j!==i && x.k!==d.k;})).slice(0,3).map(function(x){return x.k;}); var opts=shuffle([d.k].concat(others));
+    box.innerHTML='<div class="q-num">哪个键？</div><div class="kt-q">'+d.d+'</div>'; var o=el('div','kt-opts'); box.appendChild(o);
+    opts.forEach(function(k){ var b=el('button',null,esc(k)); b.type='button'; b.addEventListener('click',function(){ total++; var ok=k===d.k; if(ok){right++;streak++;best=Math.max(best,streak);} else streak=0;
+      $$('button',o).forEach(function(x){x.disabled=true; if(x.textContent===d.k) x.classList.add('right');}); if(!ok) b.classList.add('wrong');
+      upd(); setTimeout(next, ok?650:1500); }); o.appendChild(b); }); }
+  function upd(){ stats.innerHTML='<span>正确：<b>'+right+'</b> / '+total+'</span><span>连对：<b>'+streak+'</b></span><span>最佳：<b>'+best+'</b></span>'; $('.w-score',w).textContent=total?Math.round(right/total*100)+'%':''; if(total>=data.length) setScore(id,Math.min(right,data.length),data.length,w.dataset.title||'快捷键'); }
+  upd(); next();
+});
+
+/* ---- HOTSPOT MAP ---- */
+$$('.w-hotspot').forEach(function(w){
+  var data=readJSON(w); if(!data) return; shell(w,'界面导览','点击各个圆点进行了解');
+  var svg=w.querySelector('svg'); var wrap=el('div','hs-wrap'); if(svg){ svg.parentNode.insertBefore(wrap,svg); wrap.appendChild(svg); } else w.appendChild(wrap);
+  var info=el('div','hs-info','<b>选择一个圆点</b><p>点击图片上带编号的圆点——每个元素的作用会显示在这里。</p>'); w.appendChild(info);
+  var cnt=0;
+  data.forEach(function(d,i){ var b=el('button','hs-dot',String(i+1)); b.type='button'; b.style.left=d.x+'%'; b.style.top=d.y+'%'; b.title=d.t.replace(/<[^>]+>/g,'');
+    b.addEventListener('click',function(){ $$('.hs-dot',wrap).forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); if(!b.dataset.s){b.dataset.s=1;cnt++;} b.classList.add('seen'); info.innerHTML='<b>'+(i+1)+'. '+d.t+'</b><p>'+d.d+'</p>'; $('.w-score',w).textContent=cnt+' / '+data.length+' 已学习'; });
+    wrap.appendChild(b); });
+});
+
+/* ---- VARIANT PICKER ---- */
+$$('.w-variant').forEach(function(w){
+  var data=readJSON(w); if(!data) return; shell(w,'个人任务','查找你的题目');
+  var inp=el('div','vp-in','<label for="'+w.id+'n">你在点名册中的序号：</label><input id="'+w.id+'n" type="number" min="1" max="99" placeholder="例如 7"><button class="btn primary sm" type="button">显示</button>');
+  var out=el('div','vp-out'); var grid=el('div','vp-grid'); w.appendChild(inp); w.appendChild(out); w.appendChild(grid);
+  data.forEach(function(v,i){ grid.appendChild(el('div',null,'<b>'+(i+1)+'</b>'+v)); });
+  function go(){ var n=parseInt(inp.querySelector('input').value,10); if(!n||n<1){toast('请输入数字');return;} var k=(n-1)%data.length; out.innerHTML='<div class="vn">你的题目 — '+(k+1)+'</div><div class="vt">'+data[k]+'</div>'+(n>data.length?'<p style="margin:.4em 0 0;color:var(--text-2);font-size:.88rem">'+n+' 号：按列表循环，对应第 '+(k+1)+' 题。</p>':''); out.classList.add('on'); $$('div',grid).forEach(function(d,i){d.classList.toggle('hl',i===k);}); store.set('variant',n); }
+  inp.querySelector('button').addEventListener('click',go); inp.querySelector('input').addEventListener('keydown',function(e){if(e.key==='Enter')go();});
+  var sv=store.get('variant',null); if(sv){ inp.querySelector('input').value=sv; go(); }
+});
+
+/* ---- STEPS ---- */
+$$('ol.steps').forEach(function(ol,oi){
+  var key='steps'+oi; var st=store.get(key,{});
+  $$(':scope > li',ol).forEach(function(li,i){ var title=li.querySelector('.st-title'); if(!title) return; var b=el('button','st-check','已完成'); b.type='button'; title.appendChild(b);
+    function set(v){ li.classList.toggle('done',v); b.textContent=v?'✓ 已完成':'已完成'; }
+    set(!!st[i]); b.addEventListener('click',function(){ st[i]=!st[i]; store.set(key,st); set(st[i]); renderFinal(); }); });
+});
+
+/* ---- CHECKLIST ---- */
+$$('ul.checklist').forEach(function(ul,ci){
+  var key='cl'+ci; var st=store.get(key,{}); var items=$$(':scope > li',ul); var hasPts=items.some(function(li){return li.dataset.pts;});
+  var sum=el('div','cl-sum','<span class="v"></span><div class="bar"><i></i></div>'); ul.insertAdjacentElement('afterend',sum);
+  function upd(){ var tot=0,got=0,n=0; items.forEach(function(li,i){ var p=+(li.dataset.pts||1); tot+=p; if(st[i]){got+=p;n++;} }); sum.querySelector('.v').textContent=hasPts?(got+' / '+tot+' 分'):(n+' / '+items.length+' 已完成'); sum.querySelector('i').style.width=(tot?got/tot*100:0)+'%'; renderFinal(); }
+  items.forEach(function(li,i){ /* li matnini bitta flex bandga o‘raymiz: ichidagi <code>/<b> alohida flex bo‘lib qolmasin (telefonda toshib ketadi) */
+    var ct=document.createElement('span'); ct.className='ct'; while(li.firstChild) ct.appendChild(li.firstChild); li.appendChild(ct);
+    li.insertAdjacentHTML('afterbegin','<span class="box">✓</span>'); if(li.dataset.pts) li.insertAdjacentHTML('beforeend','<span class="pts">'+li.dataset.pts+' 分</span>'); li.classList.toggle('on',!!st[i]);
+    li.addEventListener('click',function(){ st[i]=!st[i]; store.set(key,st); li.classList.toggle('on',st[i]); upd(); }); });
+  upd();
+});
+
+/* ---- JADVALLAR: .table-wrap siz jadvalni o‘rash (telefonda gorizontal aylantiriladi, sahifa toshmaydi) ---- */
+$$('table').forEach(function(t){ if(t.closest('.table-wrap,.widget,.pyw,pre')) return; var w=el('div','table-wrap',''); t.parentNode.insertBefore(w,t); w.appendChild(t); });
+
+/* ---- TIMER ---- */
+$$('.timer').forEach(function(t){
+  var mins=+(t.dataset.min||10); var left=mins*60, iv=null;
+  t.innerHTML='<span>⏱</span><span class="tv"></span><button class="btn sm" type="button">开始</button><button class="btn sm" type="button">↻</button>'+(t.dataset.label?'<span style="color:var(--text-2);font-size:.88rem">'+esc(t.dataset.label)+'</span>':'');
+  var tv=t.querySelector('.tv'), bs=$$('button',t);
+  function r(){ var m=Math.floor(left/60), s=left%60; tv.textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s; tv.style.color=left<60?'var(--bad)':''; }
+  bs[0].addEventListener('click',function(){ if(iv){clearInterval(iv);iv=null;bs[0].textContent='继续';return;} bs[0].textContent='暂停'; iv=setInterval(function(){ left--; r(); if(left<=0){clearInterval(iv);iv=null;bs[0].textContent='开始';toast('⏰ 时间到！');left=0;} },1000); });
+  bs[1].addEventListener('click',function(){ clearInterval(iv); iv=null; left=mins*60; bs[0].textContent='开始'; r(); }); r();
+});
+
+/* ---- NOTES ---- */
+$$('.notes-box').forEach(function(n,i){
+  var key='notes'+i; n.innerHTML='<textarea placeholder="Shu darsdan o\'zingiz uchun eslatmalar, savollar va g\'oyalarni yozing — ular shu brauzerda saqlanib qoladi."></textarea><div class="saved"></div>';
+  var ta=n.querySelector('textarea'), sv=n.querySelector('.saved'); ta.value=store.get(key,''); var to;
+  ta.addEventListener('input',function(){ clearTimeout(to); sv.textContent='正在保存…'; to=setTimeout(function(){ store.set(key,ta.value); sv.textContent='✓ 已保存'; },500); });
+});
+
+/* ---- FINAL PANEL ---- */
+function renderFinal(){
+  var f=$('#finalStats'); if(!f) return;
+  var ids=Object.keys(SCORES); var got=0,tot=0; ids.forEach(function(k){got+=SCORES[k].got; tot+=SCORES[k].total;});
+  var n=secs.filter(function(s){return seen[s.id];}).length;
+  var stepsDone=0, stepsTot=0; $$('ol.steps > li').forEach(function(li){ if(li.querySelector('.st-check')){stepsTot++; if(li.classList.contains('done'))stepsDone++;} });
+  var widgets=$$('.w-quiz,.w-tf,.w-match,.w-order,.w-kbd').length+$$('.w-py').filter(function(w){return w.querySelector('script.testlar');}).length+$$('.w-sql').filter(function(w){return w.querySelector('script.yechim');}).length+$$('.w-web').filter(function(w){return w.querySelector('script.talablar');}).length;
+  var html='<div class="stat"><b>'+n+' / '+secs.length+'</b><span>已读章节</span></div>'+
+    '<div class="stat"><b>'+ids.length+' / '+widgets+'</b><span>已完成的练习</span></div>'+
+    '<div class="stat"><b>'+(tot?Math.round(got/tot*100):0)+'%</b><span>练习总成绩</span></div>';
+  if(stepsTot) html+='<div class="stat"><b>'+stepsDone+' / '+stepsTot+'</b><span>已完成的实践步骤</span></div>';
+  f.innerHTML=html;
+  var list=$('#finalList'); if(list){ list.innerHTML=ids.map(function(k){var s=SCORES[k]; return '<span class="chip">'+esc(s.label)+': <b>'+s.got+'/'+s.total+'</b></span>';}).join(' '); }
+}
+$$('.w-quiz,.w-tf,.w-match,.w-order,.w-kbd,.w-py,.w-sql,.w-web').forEach(function(w){ if(!w.id) return; var p=store.get('score:'+w.id,null); if(p) SCORES[w.id]=p; });
+renderFinal();
+var rb=$('#resetBtn'); if(rb) rb.addEventListener('click',function(){ if(!confirm('要删除本课的所有成绩和标记吗？')) return; try{ Object.keys(localStorage).forEach(function(k){ if(k.indexOf(LID+':')===0) localStorage.removeItem(k); }); }catch(e){} location.reload(); });
+var pb=$('#printBtn'); if(pb) pb.addEventListener('click',function(){window.print();});
+})();
+
+/* ---- SINOV ISHLARI (w-trials) — Bashorat → Kuzatish → Izoh ---- */
+(function(){
+var LIDp = (function(){ try{ return document.getElementById('lesson-meta') ? JSON.parse(document.getElementById('lesson-meta').textContent).id : location.pathname; }catch(e){ return location.pathname; } })();
+var PFX = (window.KG && window.KG.prefix) || '';
+function sget(k,d){ try{ var v=localStorage.getItem(PFX+LIDp+':'+k); return v===null?d:JSON.parse(v);}catch(e){return d;} }
+function sset(k,v){ try{ localStorage.setItem(PFX+LIDp+':'+k,JSON.stringify(v)); }catch(e){} }
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+var blocks=document.querySelectorAll('.w-trials');
+Array.prototype.forEach.call(blocks,function(w,wi){
+  var sc=w.querySelector('script[type="application/json"]'); if(!sc) return; var data;
+  try{ data=JSON.parse(sc.textContent); }catch(e){ console.error('w-trials JSON xato',e); return; }
+  var key='trials'+wi, st=sget(key,{});
+  w.classList.add('widget');
+  var head=document.createElement('div'); head.className='w-head';
+  head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
+  w.insertBefore(head,w.firstChild);
+  var desc=document.createElement('p'); desc.className='w-desc';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  head.insertAdjacentElement('afterend',desc);
+  var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
+  var list=document.createElement('div'); list.className='trials'; w.appendChild(list);
+  function upd(){ var d=0,p=0,pr=0; data.forEach(function(x,i){ var s=st[i]||{}; if(s.done)d++; if(x.predict){p++; if(s.pick!=null && s.pick===x.predict.a) pr++;} });
+    sum.querySelector('.v').innerHTML='已完成：<b>'+d+' / '+data.length+'</b>'+(p?' · 预测正确：<b>'+pr+' / '+p+'</b>':'');
+    sum.querySelector('i').style.width=(d/data.length*100)+'%'; head.querySelector('.w-score').textContent=d+' / '+data.length;
+    if(window.KG && window.KG.setScore && p){ var answered=data.filter(function(x,i){return x.predict && (st[i]||{}).pick!=null;}).length; if(answered===p) window.KG.setScore(w.id||('trials'+wi),pr,p,'实验预测'); }
+    if(window.KG && window.KG.refresh) window.KG.refresh(); }
+  sum.querySelector('button').onclick=function(){ var all=list.querySelectorAll('.tr-card'); var anyClosed=Array.prototype.some.call(all,function(c){return !c.classList.contains('open');}); Array.prototype.forEach.call(all,function(c){c.classList.toggle('open',anyClosed);}); this.textContent=anyClosed?'全部收起':'全部展开'; };
+  data.forEach(function(x,i){
+    var s=st[i]||(st[i]={});
+    var c=document.createElement('div'); c.className='tr-card'+(s.done?' done':'')+(s.shown?' shown':'');
+    var h='<div class="tr-head"><span class="tr-no">'+(i+1)+'</span><div class="tr-ttl"><small>实验 '+(i+1)+' / '+data.length+(x.time?' · ⏱ '+esc(x.time):'')+'</small>'+x.t+'</div><span class="tr-tog">+</span></div><div class="tr-body">';
+    h+='<div class="tr-part"><div class="tr-lab t1">▶ 任务——动手完成</div>'+x.task+'</div>';
+    if(x.observe) h+='<div class="tr-part"><div class="tr-lab t2">◉ 观察</div><p>'+x.observe+'</p></div>';
+    if(x.predict){ h+='<div class="tr-part"><div class="tr-lab t3">? 先做预测</div><p>'+x.predict.q+'</p><div class="tr-pred">'+x.predict.o.map(function(o,k){return '<button type="button" data-k="'+k+'">'+o+'</button>';}).join('')+'</div></div>'; }
+    h+='<div class="tr-reveal"><div class="tr-part"><div class="tr-lab t4">✓ 结果</div><p>'+(x.result||'')+'</p></div><div class="tr-part"><div class="tr-lab t4">💡 为什么会这样？——解释</div>'+(/^\s*</.test(x.why||'')?x.why:'<p>'+(x.why||'')+'</p>')+'</div>'+(x.more?'<div class="tr-part"><div class="tr-lab t5">↻ 再试一次</div><p>'+x.more+'</p></div>':'')+'</div>';
+    h+='<div class="tr-part tr-note"><div class="tr-lab t5">:ik-qalam: 我的观察与结论</div><textarea placeholder="Nimani koʻrdingiz? Bashoratingiz toʻgʻri chiqdimi? Nima uchun?"></textarea></div>';
+    h+='<div class="tr-actions"><button class="btn sm tr-show" type="button">💡 查看结果与解释</button><button class="btn sm primary tr-done" type="button">'+(s.done?'✓ 已完成':'已完成')+'</button></div></div>';
+    c.innerHTML=h; list.appendChild(c);
+    c.querySelector('.tr-head').onclick=function(){ c.classList.toggle('open'); };
+    var ta=c.querySelector('textarea'); ta.value=s.note||''; var to; ta.oninput=function(){ clearTimeout(to); to=setTimeout(function(){ s.note=ta.value; sset(key,st); },400); };
+    function reveal(){ c.classList.add('shown'); s.shown=1; sset(key,st); }
+    c.querySelector('.tr-show').onclick=function(){ if(x.predict && s.pick==null && !confirm('先做预测，学习效果更好。仍要打开解释吗？')) return; reveal(); };
+    c.querySelector('.tr-done').onclick=function(){ s.done=!s.done; c.classList.toggle('done',!!s.done); this.textContent=s.done?'✓ 已完成':'已完成'; sset(key,st); upd(); };
+    if(x.predict){ var bs=c.querySelectorAll('.tr-pred button');
+      function mark(){ Array.prototype.forEach.call(bs,function(b){ b.disabled=true; var k=+b.dataset.k; if(k===x.predict.a) b.classList.add('right'); else if(k===s.pick) b.classList.add('wrong'); }); }
+      Array.prototype.forEach.call(bs,function(b){ b.onclick=function(){ if(s.pick!=null) return; s.pick=+b.dataset.k; sset(key,st); mark(); reveal(); upd(); }; });
+      if(s.pick!=null) mark(); }
+  });
+  if(list.firstChild) list.firstChild.classList.add('open');
+  upd();
+});
+})();
+
+</script>
+<script src="../py.js?v=080afe63"></script>
+</body>
+</html>

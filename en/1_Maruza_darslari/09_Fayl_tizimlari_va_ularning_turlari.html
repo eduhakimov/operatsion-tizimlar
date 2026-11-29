@@ -1,0 +1,1867 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File systems and their types Operating systems</title>
+<meta name="description" content="The flash drive has 25 GB of space, but a 6GB movie won't fit on it. Windows can't see the Ubuntu disk, and your phone won't lose your photos if you have a power outage. It all depends on the file system. In this tutorial, we will show you how to manually distribute filesystem disk blocks in the simulator.">
+<meta name="author" content="Hakimov Bahtiyorjon Muzaffar o‘g‘li">
+<link rel="canonical" href="https://eduhakimov.github.io/operatsion-tizimlar/en/1_Maruza_darslari/09_Fayl_tizimlari_va_ularning_turlari.html">
+<meta name="theme-color" content="#F3F8FC">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('ot26:theme')||'light')}catch(e){}</script>
+<script src="../../sayt.js" data-ks-ulangan></script>
+<style>
+/* ===== Kompyuter grafikasi — interaktiv dars dizayn tizimi ===== */
+:root{
+  --accent:#8B7CFF; --accent-2:#5EE6D0; --accent-rgb:139,124,255;
+  --bg:#0B0D14; --bg-2:#11141F; --surface:rgba(255,255,255,.045); --surface-2:rgba(255,255,255,.075);
+  --line:rgba(255,255,255,.10); --line-2:rgba(255,255,255,.18);
+  --text:#ECEEF6; --text-2:#B4B9CC; --muted:#7D8399;
+  --ok:#3DDC97; --bad:#FF6B7A; --warn:#FFC145; --info:#52B6FF;
+  --radius:18px; --radius-sm:12px;
+  --shadow:0 10px 40px rgba(0,0,0,.35);
+  --f-display:"Bahnschrift","Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  --f-body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --f-mono:"Cascadia Code","Cascadia Mono",Consolas,"SFMono-Regular",Menlo,monospace;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#F5F6FA; --bg-2:#FFFFFF; --surface:rgba(255,255,255,.75); --surface-2:rgba(20,24,40,.045);
+  --line:rgba(20,24,40,.10); --line-2:rgba(20,24,40,.18);
+  --text:#151826; --text-2:#41465A; --muted:#6B7085;
+  --shadow:0 10px 30px rgba(30,35,60,.10);
+  color-scheme:light;
+}
+/* dastur ranglari */
+body[data-prog="ps"]{--accent:#31A8FF;--accent-2:#7FD0FF;--accent-rgb:49,168,255}
+body[data-prog="ai"]{--accent:#FF9A00;--accent-2:#FFC766;--accent-rgb:255,154,0}
+body[data-prog="cdr"]{--accent:#3DD68C;--accent-2:#A6F0C6;--accent-rgb:61,214,140}
+body[data-prog="id"]{--accent:#FF3D7F;--accent-2:#FF9EBF;--accent-rgb:255,61,127}
+body[data-prog="gd"]{--accent:#8B7CFF;--accent-2:#5EE6D0;--accent-rgb:139,124,255}
+:root[data-theme="light"] body[data-prog="ps"]{--accent:#0A84D6}
+:root[data-theme="light"] body[data-prog="ai"]{--accent:#D97B00}
+:root[data-theme="light"] body[data-prog="cdr"]{--accent:#16A866}
+:root[data-theme="light"] body[data-prog="id"]{--accent:#E01F63}
+:root[data-theme="light"] body[data-prog="gd"]{--accent:#6A58F0}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--text);font:16.5px/1.7 var(--f-body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:
+   radial-gradient(900px 600px at 85% -10%,rgba(var(--accent-rgb),.22),transparent 60%),
+   radial-gradient(700px 500px at -10% 30%,rgba(var(--accent-rgb),.10),transparent 60%),
+   radial-gradient(600px 600px at 60% 110%,rgba(94,230,208,.07),transparent 60%);}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.035;
+  background-image:linear-gradient(var(--text) 1px,transparent 1px),linear-gradient(90deg,var(--text) 1px,transparent 1px);background-size:48px 48px;
+  mask-image:radial-gradient(ellipse at 50% 0%,#000 30%,transparent 75%)}
+a{color:var(--accent)}
+img,svg{max-width:100%}
+::selection{background:rgba(var(--accent-rgb),.35)}
+h1,h2,h3,h4{font-family:var(--f-display);line-height:1.2;letter-spacing:-.01em;margin:0}
+h2{font-size:clamp(1.55rem,2.6vw,2.1rem);font-weight:700}
+h3{font-size:1.25rem;font-weight:650;margin:1.8em 0 .6em}
+h4{font-size:1.05rem;font-weight:650;margin:1.4em 0 .4em}
+p{margin:.7em 0}
+strong{color:var(--text);font-weight:650}
+kbd{font:600 .82em var(--f-mono);padding:.15em .5em;border-radius:7px;border:1px solid var(--line-2);border-bottom-width:3px;background:var(--surface-2);color:var(--text);white-space:nowrap}
+code{font:.88em var(--f-mono);background:var(--surface-2);padding:.1em .4em;border-radius:6px;overflow-wrap:anywhere}
+.menu{font:600 .86em var(--f-mono);color:var(--accent);background:rgba(var(--accent-rgb),.10);padding:.1em .5em;border-radius:6px;white-space:normal;overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+hr{border:0;border-top:1px solid var(--line);margin:2.5em 0}
+
+/* ===== Top bar ===== */
+.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:14px;padding:10px clamp(14px,3vw,28px);
+  background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);font:700 .95rem var(--f-display);white-space:nowrap}
+.brand .logo{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#0B0D14;font-weight:800;font-size:.8rem}
+.topbar .crumb{color:var(--muted);font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.topbar .actions{display:flex;gap:8px;margin-left:auto}
+.topbar .brand{min-width:0;flex:0 1 auto;overflow:hidden}.topbar .brand>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.topbar .brand .logo{flex:none}.topbar .actions{flex:none}
+.icon-btn{width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--text);display:grid;place-items:center;cursor:pointer;transition:.2s}
+.icon-btn:hover{border-color:rgba(var(--accent-rgb),.6);background:rgba(var(--accent-rgb),.12)}
+.icon-btn svg{width:18px;height:18px}
+.read-progress{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .1s}
+@media (max-width:640px){.topbar .crumb{display:none}}
+
+/* ===== Layout ===== */
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:clamp(20px,3vw,44px);max-width:1320px;margin:0 auto;padding:0 clamp(14px,3vw,28px) 80px}
+@media (max-width:1020px){.layout{grid-template-columns:1fr}}
+.toc{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 96px);overflow:auto;padding:18px 6px 18px 0;scrollbar-width:thin}
+.toc .toc-title{font:700 .72rem var(--f-display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 10px 12px}
+.toc a{display:flex;gap:10px;align-items:flex-start;padding:7px 12px;border-radius:10px;color:var(--text-2);text-decoration:none;font-size:.9rem;line-height:1.4;border-left:2px solid transparent;transition:.15s}
+.toc a:hover{background:var(--surface);color:var(--text)}
+.toc a.active{color:var(--text);background:rgba(var(--accent-rgb),.10);border-left-color:var(--accent)}
+.toc a .dot{flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;border:1.5px solid var(--line-2);display:grid;place-items:center;font-size:.6rem;color:transparent;transition:.2s}
+.toc a.seen .dot{background:var(--accent);border-color:var(--accent);color:#0B0D14}
+.toc .toc-progress{margin:16px 12px 0;padding:14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:.82rem;color:var(--text-2)}
+.toc .bar{height:6px;border-radius:9px;background:var(--surface-2);overflow:hidden;margin-top:8px}
+.toc .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .4s}
+@media (max-width:1020px){.toc{position:fixed;inset:0 auto 0 0;width:min(320px,86vw);top:0;max-height:none;z-index:60;background:var(--bg-2);padding:20px 10px;transform:translateX(-102%);transition:transform .3s;box-shadow:var(--shadow)}
+  .toc.open{transform:none}}
+.toc-toggle{display:none}
+@media (max-width:1020px){.toc-toggle{display:grid}}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:55;opacity:0;pointer-events:none;transition:.3s}
+.scrim.show{opacity:1;pointer-events:auto}
+main{min-width:0}
+
+/* ===== Hero ===== */
+.hero{position:relative;margin:28px 0 10px;padding:clamp(26px,4vw,48px);border-radius:28px;overflow:hidden;border:1px solid var(--line);
+  background:linear-gradient(140deg,rgba(var(--accent-rgb),.20),rgba(var(--accent-rgb),.03) 55%),var(--surface)}
+.hero::after{content:"";position:absolute;right:-80px;top:-80px;width:340px;height:340px;border-radius:50%;
+  background:conic-gradient(from 200deg,var(--accent),var(--accent-2),transparent 70%);filter:blur(60px);opacity:.35;pointer-events:none}
+.hero .kicker{display:inline-flex;align-items:center;gap:8px;font:700 .76rem var(--f-display);letter-spacing:.14em;text-transform:uppercase;color:var(--accent);
+  padding:6px 12px;border-radius:99px;background:rgba(var(--accent-rgb),.12);border:1px solid rgba(var(--accent-rgb),.3)}
+.hero h1{font-size:clamp(1.9rem,4.4vw,3.2rem);font-weight:750;margin:18px 0 12px;max-width:22ch;position:relative;z-index:1}
+.hero .lead{font-size:1.1rem;color:var(--text-2);max-width:62ch;position:relative;z-index:1}
+.hero .meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;position:relative;z-index:1}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:.85rem;color:var(--text-2)}
+.chip b{color:var(--text);font-weight:650}
+.hero .num{position:absolute;right:clamp(16px,4vw,44px);bottom:-30px;font:800 clamp(7rem,16vw,12rem)/1 var(--f-display);color:transparent;-webkit-text-stroke:1.5px rgba(var(--accent-rgb),.35);pointer-events:none;user-select:none}
+
+/* ===== Sections ===== */
+.sec{margin-top:clamp(44px,6vw,72px);scroll-margin-top:80px}
+.sec-head{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.sec-head .sec-no{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font:750 1rem var(--f-display);color:#0B0D14;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 6px 24px rgba(var(--accent-rgb),.35)}
+.sec-head .sec-sub{display:block;font:600 .75rem var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(18px,2.6vw,28px);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.card + .card{margin-top:16px}
+.grid{display:grid;gap:16px}
+.grid.c2{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.grid.c3{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.grid.c4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.feature{padding:20px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--line);transition:.25s;position:relative;overflow:hidden}
+.feature:hover{transform:translateY(-3px);border-color:rgba(var(--accent-rgb),.45)}
+.feature .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:rgba(var(--accent-rgb),.14);color:var(--accent);font:700 1.1rem var(--f-display);margin-bottom:12px}
+.feature h4{margin:0 0 6px}
+.feature p{margin:0;color:var(--text-2);font-size:.94rem}
+.lead-p{font-size:1.08rem;color:var(--text-2)}
+ul.clean,ol.clean{padding-left:1.2em}
+ul.clean li,ol.clean li{margin:.35em 0}
+ol.num-list{counter-reset:n;list-style:none;padding:0;margin:1em 0;display:grid;gap:10px}
+ol.num-list>li{counter-increment:n;position:relative;padding:14px 16px 14px 58px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+ol.num-list>li::before{content:counter(n);position:absolute;left:14px;top:13px;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(var(--accent-rgb),.15);color:var(--accent);font:700 .9rem var(--f-display)}
+
+/* goals / plan */
+.plan{display:grid;gap:8px;counter-reset:p;margin:0;padding:0;list-style:none}
+.plan li{counter-increment:p;display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.plan li::before{content:counter(p,decimal-leading-zero);font:700 .85rem var(--f-mono);color:var(--accent)}
+
+/* ===== Callouts ===== */
+.callout{position:relative;margin:22px 0;padding:18px 20px 18px 64px;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface)}
+.callout::before{position:absolute;left:18px;top:17px;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font:700 1rem var(--f-display)}
+.callout .ct{display:block;font:700 .74rem var(--f-display);letter-spacing:.13em;text-transform:uppercase;margin-bottom:4px}
+.callout p:first-of-type{margin-top:0}.callout p:last-child{margin-bottom:0}
+.callout.def{border-color:rgba(var(--accent-rgb),.4);background:linear-gradient(120deg,rgba(var(--accent-rgb),.12),var(--surface))}
+.callout.def::before{content:"✎";background:rgba(var(--accent-rgb),.2);color:var(--accent)}.callout.def .ct{color:var(--accent)}
+.callout.tip{border-color:rgba(61,220,151,.35)}.callout.tip::before{content:"✓";background:rgba(61,220,151,.16);color:var(--ok)}.callout.tip .ct{color:var(--ok)}
+.callout.warn{border-color:rgba(255,193,69,.4)}.callout.warn::before{content:"!";background:rgba(255,193,69,.16);color:var(--warn)}.callout.warn .ct{color:var(--warn)}
+.callout.info{border-color:rgba(82,182,255,.35)}.callout.info::before{content:"?";background:rgba(82,182,255,.16);color:var(--info)}.callout.info .ct{color:var(--info)}
+.callout.note::before{content:"i";background:var(--surface-2);color:var(--text-2)}.callout.note .ct{color:var(--text-2)}
+.callout.bad{border-color:rgba(255,107,122,.4)}.callout.bad::before{content:"✕";background:rgba(255,107,122,.16);color:var(--bad)}.callout.bad .ct{color:var(--bad)}
+
+/* ===== Tables ===== */
+.table-wrap{overflow-x:auto;margin:20px 0;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface)}
+.table-wrap .cap{padding:14px 18px 0;font:650 .9rem var(--f-display);color:var(--text-2)}
+table{width:100%;border-collapse:collapse;font-size:.94rem}
+th,td{padding:12px 16px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font:650 .78rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--surface-2)}
+tr:last-child td{border-bottom:0}
+tbody tr{transition:background .15s}
+tbody tr:hover{background:rgba(var(--accent-rgb),.06)}
+td:first-child{font-weight:600;color:var(--text)}
+
+/* ===== Figures ===== */
+figure.fig{margin:26px 0;padding:clamp(14px,2vw,22px);border-radius:var(--radius);background:var(--surface);border:1px solid var(--line)}
+figure.fig svg{display:block;width:100%;height:auto}
+figure.fig figcaption{margin-top:12px;font-size:.88rem;color:var(--muted);text-align:center}
+figure.fig figcaption b{color:var(--accent)}
+.svg-text{fill:var(--text);font-family:var(--f-body)}
+.svg-muted{fill:var(--muted);font-family:var(--f-body)}
+.svg-accent{fill:var(--accent)}
+.svg-stroke{stroke:var(--line-2)}
+.svg-surface{fill:var(--surface-2)}
+
+/* ===== Tabs ===== */
+.tabs{margin:22px 0;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface);overflow:hidden}
+.tabs .tab-list{display:flex;gap:4px;padding:6px;overflow-x:auto;border-bottom:1px solid var(--line);background:var(--surface-2);scrollbar-width:none}
+.tabs .tab-btn{flex:none;padding:9px 16px;border-radius:11px;border:0;background:transparent;color:var(--text-2);font:600 .9rem var(--f-body);cursor:pointer;transition:.2s}
+.tabs .tab-btn:hover{color:var(--text)}
+.tabs .tab-btn[aria-selected="true"]{background:var(--bg-2);color:var(--text);box-shadow:0 2px 10px rgba(0,0,0,.2),inset 0 -2px 0 var(--accent)}
+.tabs .tab{padding:clamp(16px,2.4vw,24px);display:none;animation:fade .3s}
+.tabs .tab.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ===== Accordion / QA ===== */
+details.acc,details.qa{margin:10px 0;border-radius:14px;border:1px solid var(--line);background:var(--surface);overflow:hidden;transition:border-color .2s}
+details.acc[open],details.qa[open]{border-color:rgba(var(--accent-rgb),.45)}
+details.acc summary,details.qa summary{cursor:pointer;list-style:none;padding:14px 50px 14px 18px;font-weight:600;position:relative}
+details summary::-webkit-details-marker{display:none}
+details.acc summary::after,details.qa summary::after{content:"+";position:absolute;right:16px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--surface-2);color:var(--accent);font-weight:700;transition:.25s}
+details[open] summary::after{transform:translateY(-50%) rotate(45deg)}
+details.acc .acc-body,details.qa .acc-body{padding:0 18px 16px;color:var(--text-2)}
+details.qa summary{padding-left:56px}
+details.qa summary::before{content:attr(data-n);position:absolute;left:16px;top:13px;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:rgba(var(--accent-rgb),.14);color:var(--accent);font:700 .8rem var(--f-display)}
+details.qa .acc-body::before{content:"Javob namunasi";display:block;font:700 .7rem var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--ok);margin-bottom:4px}
+
+/* ===== Buttons ===== */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font:600 .92rem var(--f-body);cursor:pointer;transition:.2s;text-decoration:none}
+.btn:hover{border-color:var(--accent);background:rgba(var(--accent-rgb),.12)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#0B0D14;border:0;box-shadow:0 6px 22px rgba(var(--accent-rgb),.35)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.sm{padding:7px 12px;font-size:.84rem;border-radius:10px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+/* ===== Widget shell ===== */
+.widget{margin:26px 0;border-radius:22px;border:1px solid rgba(var(--accent-rgb),.3);background:linear-gradient(160deg,rgba(var(--accent-rgb),.09),var(--surface) 50%);padding:clamp(18px,2.6vw,28px);position:relative}
+.widget .w-head{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.widget .w-badge{font:700 .7rem var(--f-display);letter-spacing:.13em;text-transform:uppercase;color:var(--accent);padding:5px 10px;border-radius:99px;background:rgba(var(--accent-rgb),.13)}
+.widget .w-title{font:700 1.12rem var(--f-display)}
+.widget .w-score{margin-left:auto;font:600 .88rem var(--f-body);color:var(--text-2)}
+.widget .w-desc{color:var(--text-2);margin:-6px 0 16px;font-size:.95rem}
+.fb{margin-top:12px;padding:12px 14px;border-radius:12px;font-size:.93rem;display:none}
+.fb.show{display:block;animation:fade .3s}
+.fb.ok{background:rgba(61,220,151,.12);border:1px solid rgba(61,220,151,.35)}
+.fb.no{background:rgba(255,107,122,.10);border:1px solid rgba(255,107,122,.35)}
+
+/* quiz */
+.q-item{display:none}.q-item.on{display:block;animation:fade .3s}
+.q-num{font:600 .8rem var(--f-display);color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.q-text{font:650 1.12rem/1.45 var(--f-display);margin:6px 0 16px}
+.q-opts{display:grid;gap:10px}
+.q-opt{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:13px 15px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:.97rem;cursor:pointer;transition:.18s;line-height:1.45}
+.q-opt:hover:not(:disabled){border-color:rgba(var(--accent-rgb),.6);transform:translateX(3px)}
+.q-opt .k{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--surface-2);font:700 .8rem var(--f-display);color:var(--text-2)}
+.q-opt.right{border-color:var(--ok);background:rgba(61,220,151,.12)}.q-opt.right .k{background:var(--ok);color:#0B0D14}
+.q-opt.wrong{border-color:var(--bad);background:rgba(255,107,122,.10)}.q-opt.wrong .k{background:var(--bad);color:#0B0D14}
+.q-opt:disabled{cursor:default}
+.q-nav{display:flex;justify-content:space-between;align-items:center;margin-top:18px;gap:10px;flex-wrap:wrap}
+.q-dots{display:flex;gap:5px;flex-wrap:wrap}
+.q-dots i{width:9px;height:9px;border-radius:50%;background:var(--surface-2);border:1px solid var(--line-2)}
+.q-dots i.cur{background:var(--accent);border-color:var(--accent)}.q-dots i.ok{background:var(--ok);border-color:var(--ok)}.q-dots i.no{background:var(--bad);border-color:var(--bad)}
+.q-result{text-align:center;padding:16px 0;display:none}
+.q-result.on{display:block;animation:fade .4s}
+.q-ring{--p:0;width:130px;height:130px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--accent) calc(var(--p)*1%),var(--surface-2) 0)}
+.q-ring span{width:104px;height:104px;border-radius:50%;background:var(--bg-2);display:grid;place-items:center;font:750 1.8rem var(--f-display)}
+
+/* flip cards */
+.flip-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.flip{perspective:1000px;height:170px;cursor:pointer;outline:none}
+.flip .fi{position:relative;width:100%;height:100%;transition:transform .55s cubic-bezier(.2,.8,.2,1);transform-style:preserve-3d}
+.flip.on .fi{transform:rotateY(180deg)}
+.flip .ff,.flip .fbk{position:absolute;inset:0;border-radius:16px;padding:18px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;justify-content:center;border:1px solid var(--line)}
+.flip .ff{background:linear-gradient(145deg,rgba(var(--accent-rgb),.18),var(--surface));text-align:center;align-items:center}
+.flip .ff b{font:700 1.12rem var(--f-display)}
+.flip .ff small{margin-top:8px;color:var(--muted);font-size:.75rem}
+.flip .fbk{transform:rotateY(180deg);background:var(--bg-2);font-size:.9rem;color:var(--text-2);line-height:1.5;overflow:auto}
+.flip:focus-visible .fi{outline:2px solid var(--accent);border-radius:16px}
+
+/* match */
+.match-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:560px){.match-cols{grid-template-columns:1fr}}
+.match-cols .mc{display:grid;gap:9px;align-content:start}
+.m-item{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:.93rem;text-align:left;cursor:pointer;transition:.18s;line-height:1.4}
+.m-item:hover:not(:disabled){border-color:rgba(var(--accent-rgb),.6)}
+.m-item.sel{border-color:var(--accent);background:rgba(var(--accent-rgb),.16);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.18)}
+.m-item.done{border-color:var(--ok);background:rgba(61,220,151,.1);opacity:.75;cursor:default}
+.m-item.shake{animation:shake .4s;border-color:var(--bad)}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+
+/* true/false */
+.tf-item{display:flex;gap:14px;align-items:center;padding:13px 15px;border-radius:14px;border:1px solid var(--line);background:var(--surface);margin:9px 0;flex-wrap:wrap}
+.tf-item .tf-s{flex:1;min-width:220px}
+.tf-item .tf-b{display:flex;gap:6px}
+.tf-item.ok{border-color:var(--ok)}.tf-item.no{border-color:var(--bad)}
+.tf-item .tf-e{flex-basis:100%;font-size:.88rem;color:var(--text-2);display:none}
+.tf-item.ok .tf-e,.tf-item.no .tf-e{display:block}
+
+/* order */
+.ord-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ord-list li{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:grab;user-select:none;transition:border-color .2s,background .2s}
+.ord-list li.drag{opacity:.4}
+.ord-list li.ok{border-color:var(--ok);background:rgba(61,220,151,.08)}
+.ord-list li.no{border-color:var(--bad)}
+.ord-list .grip{color:var(--muted);font-size:1.1rem;letter-spacing:-2px}
+.ord-list .t{flex:1;font-size:.94rem}
+.ord-list .mv{display:flex;gap:4px}
+.ord-list .mv button{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);cursor:pointer}
+
+/* kbd trainer */
+.kt-q{font:650 1.2rem var(--f-display);margin:4px 0 14px}
+.kt-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kt-opts button{padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;font:600 .95rem var(--f-mono);transition:.18s}
+.kt-opts button:hover:not(:disabled){border-color:var(--accent)}
+.kt-opts button.right{border-color:var(--ok);background:rgba(61,220,151,.12)}
+.kt-opts button.wrong{border-color:var(--bad);background:rgba(255,107,122,.1)}
+.kt-stats{display:flex;gap:16px;font-size:.88rem;color:var(--text-2);margin-top:14px;flex-wrap:wrap}
+.kt-stats b{color:var(--text)}
+
+/* hotspot map */
+.hs-wrap{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--bg-2)}
+.hs-wrap svg{display:block;width:100%;height:auto}
+.hs-dot{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:var(--accent);color:#0B0D14;font:800 .75rem var(--f-display);cursor:pointer;display:grid;place-items:center;box-shadow:0 0 0 0 rgba(var(--accent-rgb),.6);animation:pulse 2.2s infinite;padding:0}
+.hs-dot.on{background:#fff;animation:none;box-shadow:0 0 0 6px rgba(var(--accent-rgb),.35)}
+.hs-dot.seen{background:var(--ok)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(var(--accent-rgb),.6)}70%{box-shadow:0 0 0 14px rgba(var(--accent-rgb),0)}100%{box-shadow:0 0 0 0 rgba(var(--accent-rgb),0)}}
+.hs-info{margin-top:14px;padding:16px 18px;border-radius:14px;background:var(--surface);border:1px solid var(--line);min-height:76px}
+.hs-info b{font:700 1.05rem var(--f-display);color:var(--accent)}
+.hs-info p{margin:4px 0 0;color:var(--text-2);font-size:.94rem}
+
+/* steps (practical) */
+.steps{list-style:none;margin:20px 0;padding:0;counter-reset:s;position:relative}
+.steps>li{counter-increment:s;position:relative;padding:0 0 22px 62px}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--surface-2);border:1px solid var(--line-2);font:750 1rem var(--f-display);color:var(--text-2);transition:.25s;z-index:1}
+.steps>li::after{content:"";position:absolute;left:20px;top:46px;bottom:4px;width:2px;background:var(--line)}
+.steps>li:last-child::after{display:none}
+.steps>li.done::before{content:"✓";background:var(--ok);border-color:var(--ok);color:#0B0D14}
+.steps>li.done::after{background:var(--ok)}
+.steps .st-card{padding:16px 18px;border-radius:16px;background:var(--surface);border:1px solid var(--line);transition:.25s}
+.steps>li.done .st-card{border-color:rgba(61,220,151,.4)}
+.steps .st-title{font:700 1.05rem var(--f-display);margin:0 0 6px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.steps .st-check{flex:none;font:600 .78rem var(--f-body);padding:6px 10px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text-2);cursor:pointer;white-space:nowrap}
+.steps>li.done .st-check{background:rgba(61,220,151,.15);color:var(--ok);border-color:rgba(61,220,151,.4)}
+.steps .st-card p{margin:.4em 0;color:var(--text-2)}
+
+/* checklist */
+.checklist{list-style:none;padding:0;margin:16px 0;display:grid;gap:8px}
+.checklist li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line);cursor:pointer;transition:.2s}
+.checklist li .box{flex:none;width:22px;height:22px;margin-top:2px;border-radius:7px;border:2px solid var(--line-2);display:grid;place-items:center;font-size:.75rem;color:transparent;transition:.2s}
+.checklist li.on{border-color:rgba(61,220,151,.4)}
+.checklist li.on .box{background:var(--ok);border-color:var(--ok);color:#0B0D14}
+.checklist li .pts{margin-left:auto;font:600 .8rem var(--f-mono);color:var(--muted);white-space:nowrap}
+.cl-sum{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:.92rem;color:var(--text-2)}
+.cl-sum .bar{flex:1;height:8px;border-radius:9px;background:var(--surface-2);overflow:hidden}
+.cl-sum .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));transition:width .3s}
+
+/* variant picker */
+.vp-in{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.vp-in input{width:120px;padding:11px 14px;border-radius:12px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--text);font:600 1rem var(--f-body)}
+.vp-out{margin-top:14px;padding:18px;border-radius:16px;background:linear-gradient(135deg,rgba(var(--accent-rgb),.2),var(--surface));border:1px solid rgba(var(--accent-rgb),.4);display:none}
+.vp-out.on{display:block;animation:fade .35s}
+.vp-out .vn{font:700 .78rem var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.vp-out .vt{font:700 1.35rem var(--f-display);margin-top:4px}
+.vp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:14px}
+.vp-grid div{padding:9px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--line);font-size:.86rem;color:var(--text-2)}
+.vp-grid div.hl{border-color:var(--accent);color:var(--text);background:rgba(var(--accent-rgb),.12)}
+.vp-grid div b{color:var(--accent);margin-right:6px}
+
+/* timer */
+.timer{display:inline-flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.timer .tv{font:700 1.4rem var(--f-mono);min-width:5ch}
+
+/* notes */
+.notes-box textarea{width:100%;min-height:150px;padding:14px 16px;border-radius:14px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--text);font:inherit;resize:vertical}
+.notes-box .saved{font-size:.8rem;color:var(--muted);margin-top:6px}
+
+/* summary / key takeaways */
+.takeaways{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.takeaways div{padding:16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--accent);font-size:.94rem;color:var(--text-2)}
+.takeaways div b{display:block;color:var(--text);font-family:var(--f-display);margin-bottom:4px}
+
+/* do / dont */
+.dodont{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:20px 0}
+.dodont>div{padding:18px;border-radius:16px;border:1px solid var(--line);background:var(--surface)}
+.dodont .do{border-top:3px solid var(--ok)}.dodont .dont{border-top:3px solid var(--bad)}
+.dodont h4{margin:0 0 8px}.dodont .do h4{color:var(--ok)}.dodont .dont h4{color:var(--bad)}
+.dodont ul{margin:0;padding-left:1.1em;color:var(--text-2);font-size:.94rem}
+
+/* timeline */
+.timeline{position:relative;margin:22px 0;padding-left:28px}
+.timeline::before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),var(--accent-2))}
+.timeline .tl{position:relative;margin-bottom:18px;padding:14px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.timeline .tl::before{content:"";position:absolute;left:-26px;top:18px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:3px solid var(--accent)}
+.timeline .tl .yr{font:700 .82rem var(--f-mono);color:var(--accent)}
+.timeline .tl h4{margin:2px 0 4px}
+.timeline .tl p{margin:0;color:var(--text-2);font-size:.93rem}
+
+/* demo playground */
+.demo{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:760px){.demo{grid-template-columns:1fr}}
+.demo .stage{border-radius:16px;border:1px solid var(--line);background:var(--bg-2);min-height:240px;display:grid;place-items:center;overflow:hidden;position:relative}
+.demo .controls{display:grid;gap:14px}
+.ctrl label{display:flex;justify-content:space-between;font-size:.86rem;color:var(--text-2);margin-bottom:5px}
+.ctrl label output{font:600 .84rem var(--f-mono);color:var(--accent)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+select,.inp{padding:9px 12px;border-radius:10px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--text);font:inherit;font-size:.92rem}
+input[type=color]{width:44px;height:36px;border:1px solid var(--line-2);border-radius:10px;background:none;padding:2px;cursor:pointer}
+.seg{display:inline-flex;padding:4px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);flex-wrap:wrap;gap:2px}
+.seg button{padding:7px 12px;border-radius:9px;border:0;background:transparent;color:var(--text-2);font:600 .85rem var(--f-body);cursor:pointer}
+.seg button.on{background:var(--bg-2);color:var(--text);box-shadow:0 1px 6px rgba(0,0,0,.2)}
+
+/* result panel */
+.final{margin-top:60px;padding:clamp(22px,3vw,34px);border-radius:26px;border:1px solid rgba(var(--accent-rgb),.4);background:linear-gradient(140deg,rgba(var(--accent-rgb),.18),var(--surface) 60%)}
+.final h2{margin-bottom:6px}
+.final .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+.final .stat{padding:16px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.final .stat b{display:block;font:750 1.7rem var(--f-display)}
+.final .stat span{font-size:.84rem;color:var(--muted)}
+.pager{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:26px}
+.pager a{display:block;min-width:0;overflow-wrap:anywhere;padding:18px 20px;border-radius:18px;background:var(--surface);border:1px solid var(--line);text-decoration:none;color:var(--text);transition:.2s}
+.pager a:hover{border-color:var(--accent);transform:translateY(-2px)}
+.pager a small{display:block;color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px}
+.pager a b{font-family:var(--f-display);font-weight:650}
+.pager a.next{text-align:right}
+.pager .ph{visibility:hidden}
+@media (max-width:480px){.pager{grid-template-columns:minmax(0,1fr)}.pager .ph{display:none}.pager a.next{text-align:left}}
+.checklist li{flex-wrap:wrap;min-width:0;overflow-wrap:anywhere}.checklist li>*{min-width:0}.checklist li .pts{min-width:0}.checklist li code{white-space:normal}.checklist li>.ct{flex:1 1 0;min-width:0}
+.pager a b{overflow-wrap:anywhere}
+footer.foot{text-align:center;color:var(--muted);font-size:.82rem;padding:30px 0 10px}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,40px);opacity:0;padding:12px 18px;border-radius:14px;background:var(--bg-2);border:1px solid var(--line-2);box-shadow:var(--shadow);z-index:100;transition:.35s;font-size:.92rem}
+.toast.show{transform:translate(-50%,0);opacity:1}
+.to-top{position:fixed;right:18px;bottom:18px;z-index:40;opacity:0;pointer-events:none;transition:.3s}
+.to-top.show{opacity:1;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+@media print{.topbar,.toc,.to-top,.widget .btn,.pager{display:none!important}.layout{display:block}body{background:#fff;color:#000}}
+@media (max-width:600px){.menu,kbd{white-space:normal}}
+.demo .controls,.demo .stage{min-width:0}code{overflow-wrap:anywhere}
+
+/* ===== Sinov ishlari (Predict–Observe–Explain) ===== */
+.trials{display:grid;gap:16px}
+.tr-card{border-radius:20px;border:1px solid var(--line);background:var(--surface);overflow:hidden;transition:border-color .25s}
+.tr-card.done{border-color:rgba(61,220,151,.45)}
+.tr-head{display:flex;align-items:center;gap:12px;padding:14px 18px;cursor:pointer;background:var(--surface-2)}
+.tr-no{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font:750 .95rem var(--f-display);color:#0B0D14;background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+.tr-card.done .tr-no{background:var(--ok)}
+.tr-ttl{flex:1;min-width:0;font:700 1.03rem/1.35 var(--f-display)}
+.tr-ttl small{display:block;font:600 .7rem var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.tr-tog{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--surface);color:var(--accent);font-weight:700;transition:transform .25s}
+.tr-card.open .tr-tog{transform:rotate(45deg)}
+.tr-body{display:none;padding:6px 18px 18px}
+.tr-card.open .tr-body{display:block;animation:fade .3s}
+.tr-part{margin-top:14px}
+.tr-lab{display:inline-flex;align-items:center;gap:6px;font:700 .7rem var(--f-display);letter-spacing:.13em;text-transform:uppercase;margin-bottom:6px}
+.tr-lab.t1{color:var(--accent)}.tr-lab.t2{color:var(--info)}.tr-lab.t3{color:var(--warn)}.tr-lab.t4{color:var(--ok)}.tr-lab.t5{color:var(--text-2)}
+.tr-part p{margin:.35em 0;color:var(--text-2)}
+.tr-part ol,.tr-part ul{margin:.3em 0;padding-left:1.25em;color:var(--text-2)}
+.tr-part li{margin:.25em 0}
+.tr-pred{display:grid;gap:8px}
+.tr-pred button{text-align:left;padding:10px 13px;border-radius:12px;border:1px solid var(--line);background:var(--bg-2);color:var(--text);font:inherit;font-size:.93rem;cursor:pointer;line-height:1.4}
+.tr-pred button:hover:not(:disabled){border-color:var(--accent)}
+.tr-pred button.right{border-color:var(--ok);background:rgba(61,220,151,.12)}
+.tr-pred button.wrong{border-color:var(--bad);background:rgba(255,107,122,.1)}
+.tr-reveal{display:none;margin-top:14px;padding:16px 18px;border-radius:16px;background:linear-gradient(140deg,rgba(61,220,151,.10),var(--surface));border:1px solid rgba(61,220,151,.3)}
+.tr-card.shown .tr-reveal{display:block;animation:fade .35s}
+.tr-reveal .tr-part:first-child{margin-top:0}
+.tr-note textarea{width:100%;min-height:74px;padding:10px 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--text);font:inherit;font-size:.93rem;resize:vertical}
+.tr-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tr-sum{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:.92rem;color:var(--text-2);flex-wrap:wrap}
+.tr-sum .bar{flex:1;min-width:120px;height:8px;border-radius:9px;background:var(--surface-2);overflow:hidden}
+.tr-sum .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));transition:width .3s}
+
+/* telefon (375px) uchun himoya — vidjet ichidagi flex/grid bolalari toshmasin */
+.sec-head>div{min-width:0}.sec .card div,.sec .card label{min-width:0}.sec .card select,.sec .card input,.sec .card textarea{min-width:0;max-width:100%}.hook{overflow-wrap:anywhere}
+/* 390px: uzun variant/identifikatorlar katakni kengaytirmasin (tarjima-4 QA) */
+.ord-list{grid-template-columns:minmax(0,1fr)}
+.ord-list li>*{min-width:0}.ord-list li .t{min-width:0;overflow-wrap:anywhere}
+.q-opts{grid-template-columns:minmax(0,1fr)}
+.q-opt{min-width:0;overflow-wrap:anywhere}
+
+:root{--code-bg:#0B1020;--code-line:#1B2440}
+/* --- statik kod bloklari --- */
+pre.code,pre.pe-static{margin:14px 0;padding:14px 16px;border-radius:14px;background:var(--code-bg);border:1px solid var(--code-line);color:#E6EAFF;font:14px/1.6 var(--f-mono);overflow:auto;white-space:pre;tab-size:4}
+pre.code .cap,.code-cap{display:block;font:600 11px/1 var(--f-mono);color:#7A84A8;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px}
+.tc{color:#6B7699;font-style:italic}.ts{color:#FDE68A}.tk{color:#C4B5FD;font-weight:600}.tb{color:#5EEAD4}.tn{color:#FDBA74}
+/* terminal ko'rinishidagi natija */
+.term{margin:12px 0;border-radius:14px;overflow:hidden;border:1px solid var(--code-line);background:#05080F}
+.term .tbar{display:flex;gap:6px;align-items:center;padding:8px 12px;background:#0E1426;font:600 12px var(--f-mono);color:#7A84A8}
+.term .tbar i{width:10px;height:10px;border-radius:50%;background:#FF5F57}.term .tbar i:nth-child(2){background:#FEBC2E}.term .tbar i:nth-child(3){background:#28C840}
+.term .tbar span{margin-left:8px}
+.term pre{margin:0;padding:12px 16px;color:#CFFFE3;font:14px/1.55 var(--f-mono);white-space:pre-wrap}
+
+/* --- Python vidjeti --- */
+.pyw .pe-wrap{display:flex;border-radius:14px;overflow:hidden;border:1px solid var(--code-line);background:var(--code-bg);font:14px/1.55 var(--f-mono)}
+.pe-gut{flex:0 0 auto;padding:.65em .55em;text-align:right;color:#4B5577;background:#080D1C;user-select:none;overflow:hidden;min-width:2.6em}
+.pe-gut span{display:block;line-height:1.55}
+.pe-box{position:relative;flex:1;min-width:0}
+.pe-hl,.pe-ta{position:absolute;inset:0;margin:0;padding:.65em .9em;font:inherit;line-height:1.55;white-space:pre;overflow:auto;tab-size:4;border:0;letter-spacing:0;word-spacing:0}
+.pe-hl{color:#E6EAFF;pointer-events:none}
+.pe-ta{background:transparent;color:transparent;caret-color:var(--accent);resize:none;outline:none;-webkit-text-fill-color:transparent}
+.pe-ta::selection{background:rgba(var(--accent-rgb),.25);-webkit-text-fill-color:#fff}
+.pe-wrap:focus-within{border-color:rgba(var(--accent-rgb),.55);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.12)}
+.pe-stdin{margin-top:10px}
+.pe-stdin label{display:block;font-size:.85rem;color:var(--text-2);margin-bottom:4px}
+.pe-stdin label small{color:var(--muted)}
+.pe-stdin textarea{width:100%;box-sizing:border-box;border-radius:10px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font:14px/1.5 var(--f-mono);padding:8px 10px;resize:vertical}
+.pe-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 10px}
+.pe-bar .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent));color:var(--bg);border-color:transparent;font-weight:700}
+.py-holat{font-size:.85rem;color:var(--muted);font-family:var(--f-mono)}
+.pe-out{margin:0;min-height:2.6em;max-height:340px;overflow:auto;padding:10px 14px;border-radius:12px;background:#05080F;border:1px solid var(--code-line);color:#CFFFE3;font:14px/1.55 var(--f-mono);white-space:pre-wrap;word-break:break-word}
+.pe-out .pe-err{color:#FF8FA3}.pe-out .pe-in{color:#FACC15}.pe-ph{color:#4B5577;font-style:italic}
+.pe-hint{margin-top:10px;padding:10px 14px;border-radius:12px;background:rgba(250,204,21,.08);border:1px solid rgba(250,204,21,.35);font-size:.94rem}
+.pe-hint .pe-q{color:var(--warn);font-weight:600}
+.pe-gui{margin-top:12px}
+.pe-turtle{display:block;margin:12px auto 0;max-width:100%;border-radius:12px;border:1px solid var(--line-2);background:#fff}
+.pe-tests{margin-top:10px}
+.pe-tsum{padding:10px 14px;border-radius:12px;font-weight:600;margin-bottom:8px}
+.pe-tsum.ok{background:rgba(var(--accent-rgb),.10);border:1px solid rgba(var(--accent-rgb),.45);color:var(--ok)}
+.pe-tsum.no{background:rgba(255,92,122,.08);border:1px solid rgba(255,92,122,.4);color:var(--bad)}
+details.pe-t{border:1px solid var(--line);border-radius:10px;margin:6px 0;background:var(--surface)}
+details.pe-t summary{cursor:pointer;padding:8px 12px;font-weight:600}
+details.pe-t.ok summary{color:var(--ok)}details.pe-t.no summary{color:var(--bad)}
+details.pe-t div{padding:0 12px 10px;display:grid;gap:4px}
+details.pe-t code{display:block;white-space:pre-wrap;padding:6px 10px;color:var(--text)}
+/* qadamma-qadam */
+.pe-iz{margin-top:14px;border:1px solid var(--line-2);border-radius:14px;padding:12px;background:var(--surface)}
+.iz-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.iz-n{font:600 .85rem var(--f-mono);color:var(--accent)}
+.iz-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px}
+@media (max-width:760px){.iz-grid{grid-template-columns:1fr}}
+.iz-kod{max-height:320px;overflow:auto;border-radius:10px;background:var(--code-bg);padding:8px 0;font:13.5px/1.6 var(--f-mono);color:#E6EAFF}
+.iz-l{display:flex;gap:10px;padding:0 10px;border-left:3px solid transparent;white-space:pre}
+.iz-l code{background:none;padding:0;color:inherit;font:inherit}
+.iz-l.on{background:rgba(var(--accent-rgb),.14);border-left-color:var(--accent)}
+.iz-l.on .iz-no:before{content:"➜ ";color:var(--accent)}
+.iz-no{color:#4B5577;min-width:2.4em;text-align:right;user-select:none}
+.iz-stek{font-size:.85rem;color:var(--text-2);margin-bottom:6px}
+.iz-var{width:100%;border-collapse:collapse;font:13px var(--f-mono)}
+.iz-var th,.iz-var td{border:1px solid var(--line);padding:5px 8px;text-align:left}
+.iz-var th{background:var(--surface-2);font-family:var(--f-body);font-size:.8rem}
+.iz-var tr.yangi td{background:rgba(250,204,21,.14);transition:background .3s}
+.iz-var tr.glob td{background:var(--surface-2);color:var(--muted);font-size:.75rem}
+.iz-lab{margin:8px 0 4px;font-size:.8rem;color:var(--muted)}
+.iz-out{margin:0;padding:8px 10px;border-radius:8px;background:#05080F;color:#CFFFE3;font:13px/1.5 var(--f-mono);min-height:2em;max-height:140px;overflow:auto;white-space:pre-wrap}
+.iz-nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.iz-nav input[type=range]{flex:1;min-width:120px;accent-color:var(--accent)}
+/* tkinter oynasi */
+.tk-oyna{display:inline-block;max-width:100%;border-radius:10px;overflow:hidden;border:1px solid #9aa3b5;box-shadow:0 10px 30px rgba(0,0,0,.35);background:#f0f0f0;color:#111;font:14px "Segoe UI",system-ui,sans-serif;margin:0 12px 12px 0;vertical-align:top}
+.tk-sarl{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:6px 10px;background:#fff;border-bottom:1px solid #d5d8de;font-size:12.5px}
+.tk-b{display:flex;gap:12px}.tk-b i{display:block;width:10px;height:10px;border-radius:2px;border:1.5px solid #666}.tk-b i:last-child{border-color:#c33}
+.tk-ich{padding:10px;min-width:220px;min-height:60px;box-sizing:border-box;position:relative}
+.tk-ich.tk-grid,.tk-frame.tk-grid{display:grid;align-items:center;justify-items:start}
+.tkw{box-sizing:border-box;font:inherit;color:inherit}
+.tk-label{padding:2px 4px}
+.tk-btn{padding:5px 14px;border:1px solid #adadad;border-radius:3px;background:#e1e1e1;color:#111;cursor:pointer}
+.tk-btn:hover{background:#e5f1fb;border-color:#0078d7}.tk-btn:active{background:#cce4f7}
+.tk-entry,.tk-text,.tk-list,.tk-check input{font:inherit}
+.tk-entry{padding:4px 6px;border:1px solid #7a7a7a;background:#fff;color:#111;border-radius:2px}
+.tk-text{border:1px solid #7a7a7a;background:#fff;color:#111;padding:4px;min-width:30ch}
+.tk-list{border:1px solid #7a7a7a;background:#fff;color:#111;min-width:16ch}
+.tk-frame{display:block;padding:2px}
+.tk-lframe{border:1px solid #c6c6c6;border-radius:4px;padding:14px 8px 8px;position:relative;margin-top:8px}
+.tk-lframe:before{content:attr(data-t);position:absolute;top:-9px;left:8px;background:#f0f0f0;padding:0 4px;font-size:12px}
+.tk-check{display:inline-flex;align-items:center;gap:2px;cursor:pointer}
+.tk-canvas{border:1px solid #bbb;background:#fff}
+/* Z-avlod elementlari */
+.hook{position:relative;margin:4px 0 22px;padding:18px 20px 18px 64px;border-radius:18px;background:linear-gradient(135deg,rgba(var(--accent-rgb),.10),rgba(167,139,250,.12));border:1px solid rgba(var(--accent-rgb),.28)}
+.hook:before{content:"";display:inline-block;width:1em;height:1em;vertical-align:-.15em;background-color:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M13 2 4 14h7l-1 8 9-12h-7z%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M13 2 4 14h7l-1 8 9-12h-7z%22/%3E%3C/svg%3E") center/contain no-repeat;position:absolute;left:18px;top:16px;font-size:28px}
+.hook b.q{display:block;font-family:var(--f-display);font-size:1.08rem;margin-bottom:4px}
+.hook p{margin:.2em 0 0}
+.minut{margin:22px 0;padding:18px 20px;border-radius:18px;border:1px dashed rgba(var(--accent-rgb),.5);background:rgba(var(--accent-rgb),.05)}
+.minut h4{margin:0 0 8px;font-family:var(--f-mono);color:var(--accent);font-size:.95rem;letter-spacing:.04em}
+.minut ol{margin:0;padding-left:1.3em}.minut li{margin:4px 0}
+.hayot{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0}
+.hayot>div{padding:14px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.hayot>div b{display:block;margin-bottom:4px}
+.hayot>div .e{font-size:1.6rem;line-height:1;display:block;margin-bottom:6px}
+.pyto{display:flex;gap:12px;align-items:flex-start;margin:16px 0;padding:12px 16px;border-radius:16px;background:var(--surface-2);border:1px solid var(--line)}
+.pyto:before{content:"";display:inline-block;width:1em;height:1em;vertical-align:-.15em;background-color:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z%22/%3E%3C/svg%3E") center/contain no-repeat;font-size:26px;line-height:1}
+.pyto p{margin:0}
+.xp{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.4);color:var(--warn);font:700 .8rem var(--f-mono)}
+.boss{margin:26px 0;padding:20px 22px;border-radius:20px;background:linear-gradient(135deg,rgba(255,92,122,.12),rgba(167,139,250,.14));border:1px solid rgba(255,92,122,.35)}
+.boss h3{margin-top:0}
+.boss h3:before{content:"";display:inline-block;width:1em;height:1em;vertical-align:-.15em;background-color:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 19h18M4 16 3 7l5 4 4-6 4 6 5-4-1 9z%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 19h18M4 16 3 7l5 4 4-6 4 6 5-4-1 9z%22/%3E%3C/svg%3E") center/contain no-repeat;margin-right:.35em;}
+.xarita{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.xarita a,.xarita div{display:block;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);text-decoration:none;color:var(--text)}
+.xarita small{display:block;color:var(--muted);font-family:var(--f-mono);font-size:.75rem}
+@media (max-width:600px){.pe-out{font-size:13px}.pyw .pe-wrap{font-size:13px}.hook{padding-left:54px}}
+
+/* --- SQL va veb vidjetlari --- */
+.sql-out{margin-top:4px}.sql-nat{margin:0}.sql-nat table{font:13.5px var(--f-mono)}.sql-nat td,.sql-nat th{padding:6px 10px}
+.sql-n{display:block;color:var(--muted);font-size:.8rem;margin-top:4px}.nul{color:var(--muted)}
+.sql-jad{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.9rem}
+.web-tab{display:flex;gap:6px;margin-bottom:8px}
+.web-natija{display:block;width:100%;border:1px solid var(--line-2);border-radius:12px;background:#fff}
+.web-t{padding:6px 12px;border-radius:10px;margin:4px 0;font-size:.92rem}.web-t.ok{color:var(--ok);background:rgba(var(--accent-rgb),.06)}.web-t.no{color:var(--bad);background:rgba(255,92,122,.06)}
+/* 390px: uzun so'z/identifikatorlar chiqib ketmasin (tarjima-4 QA) */
+.minut li{overflow-wrap:anywhere}
+
+/* --- Moslashuvchanlik himoyasi (telefon 360px dan katta monitorgacha) --- */
+img,video,canvas,iframe{max-width:100%}
+img,video{height:auto}
+.sec{min-width:0;overflow-wrap:break-word}
+.sec .widget,.sec .card,.sec figure,.sec .tabs,.sec .grid>*{min-width:0;max-width:100%}
+.sec .widget,.sec figure{overflow-x:auto}
+.sec button,.sec .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.sec code,.sec kbd,.sec .menu{overflow-wrap:anywhere}
+.sec table{max-width:100%}
+.sec svg{max-width:100%}
+@media (max-width:820px){.sec [style*="width:"]{max-width:100%}.sec pre{max-width:100%}}
+@media (max-width:480px){.steps .st-check{flex:0 1 auto;white-space:normal;text-align:center}.steps>li{flex-wrap:wrap}.sec select{max-width:100%;min-width:0}}
+
+/* «Shahar boshqaruvi — izometrik SimCity» mavzusi */
+:root{--accent:#FB923C;--accent-2:#4ADE80;--accent-rgb:251,146,60;--bg:#0F172A;--bg-2:#16213A;--text:#EEF2F9;--text-2:#B1BCD0;--muted:#7885A0;--code-bg:#0B1020;--code-line:#1B2440;--surface:rgba(255,255,255,.05);--surface-2:rgba(255,255,255,.085);--line:rgba(255,255,255,.12);--line-2:rgba(255,255,255,.22);
+  --ok:#34D399;--bad:#FB7185;--warn:#FBBF24;--info:#60A5FA;
+  --f-display:"Fredoka","Segoe UI",system-ui,sans-serif;--f-body:"Nunito Sans","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;--f-mono:"Ubuntu Mono",Consolas,Menlo,monospace}
+[data-theme="light"]{--accent:#EA580C;--accent-2:#16A34A;--accent-rgb:234,88,12;--bg:#F3F8FC;--bg-2:#E6EFF6;--text:#162033;--text-2:#42506A;--muted:#73819A;--code-bg:#0F172A;--code-line:#1B2440;--surface:#FFFFFF;--surface-2:rgba(0,0,0,.035);--line:rgba(20,30,60,.12);--line-2:rgba(20,30,60,.22);
+  --ok:#059669;--bad:#DC2626;--warn:#B45309;--info:#2563EB}
+body{background-image:radial-gradient(900px 420px at 90% -10%,rgba(56,189,248,.16),transparent 60%),radial-gradient(800px 400px at 0% 30%,rgba(134,239,172,.14),transparent 60%);background-attachment:fixed}
+.brand .logo{background:linear-gradient(135deg,var(--accent),var(--accent-2))!important;color:var(--bg)!important;font-weight:800}
+.hero h1{font-size:clamp(1.6rem,3.4vw,2.6rem)!important;line-height:1.15}
+.hero h1.uzun{font-size:clamp(1.35rem,2.6vw,2.05rem)!important}
+code{color:var(--accent)}
+.pyto:before{content:"";display:inline-block;width:1em;height:1em;vertical-align:-.15em;background-color:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 21h18M4 10h16M12 3l9 5H3zM6 10v8M10 10v8M14 10v8M18 10v8%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 21h18M4 10h16M12 3l9 5H3zM6 10v8M10 10v8M14 10v8M18 10v8%22/%3E%3C/svg%3E") center/contain no-repeat}
+.pe-bar .btn.primary{color:#fff}
+[data-theme="dark"] .pe-bar .btn.primary{color:var(--bg)}
+
+
+/* QA-mobil (2026-11): tor ekranda gorizontal toshishning oldini olish */
+@media (max-width:640px){
+  .sec select,.widget select{max-width:100%!important;min-width:0!important}
+  .sec :not(pre)>code{overflow-wrap:anywhere;word-break:break-word;white-space:normal}
+  .sec pre{max-width:100%!important;overflow-x:auto}
+  .sec svg{max-width:100%;height:auto}
+  .q-opt,.btn{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+  .pager{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .pager a{min-width:0;overflow-wrap:anywhere}
+  .checklist li{flex-wrap:wrap}
+  .sec li,.sec p{overflow-wrap:break-word}
+  /* QA-mobil-2 */
+  /* QA-mobil-4 */ .sec div,.sec pre,.sec label,.sec section{min-width:0}
+  /* QA-mobil-3 */ .sec .card>*,.sec .card svg,.sec label,.sec h5,.sec li{max-width:100%;box-sizing:border-box}
+  .sec .card [style*="grid"],.sec .card [class$="-cov"],.sec .card [class$="-pat"]{grid-template-columns:minmax(0,1fr)!important}
+  .sec .card table:not(.table-wrap table){display:block;overflow-x:auto;max-width:100%}
+  .sec [class*="tab"]:not(table):not(tbody):not(tr):not(td){flex-wrap:wrap}
+  .sec .card,.sec .widget{max-width:100%;min-width:0}
+}
+
+</style>
+<link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/09_Fayl_tizimlari_va_ularning_turlari.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/1_Maruza_darslari/09_Fayl_tizimlari_va_ularning_turlari.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/1_Maruza_darslari/09_Fayl_tizimlari_va_ularning_turlari.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/1_Maruza_darslari/09_Fayl_tizimlari_va_ularning_turlari.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/09_Fayl_tizimlari_va_ularning_turlari.html">
+</head>
+<body data-prog="ot">
+<script type="application/json" id="lesson-meta">{"id": "M09", "kind": "maruza", "num": 9, "prog": "ot", "title": "File systems and their types", "lead": "There's 25GB of storage on the flash drive, but it won't fit a 6GB movie. Windows can't see Ubuntu disk space, and your phone doesn't lose photos when you turn off the power. <b>file system</b>In this tutorial, you'll see first-hand how a file system allocates disk blocks in the simulator, compare types like FAT32, exFAT, NTFS, ext4, APFS, Btrfs and learn to choose the best file system for each situation.", "duration": "2 academic hours (80 minutes)", "goals": ["You can explain the concepts of file system, sector, block (cluster), metadata, superblock and space map", "You can tell the difference between continuous, bound (FAT) and indexed (inode, extent) space allocations and their advantages and disadvantages.", "You can calculate file size, wasted space and maximum file size based on inode indices and cluster size", "You can describe FAT32, exFAT, NTFS, ext4, XFS, Btrfs, ZFS, APFS, ISO 9660/UDF, network and virtual file systems", "Explain how journaling and copy-on-write protect data", "You can choose the appropriate file system for a given situation based on"], "plan": ["Understanding the file system", "Main types of file systems", "Functions and differences of file systems"], "file": "09_Fayl_tizimlari_va_ularning_turlari.html"}</script>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="Contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+  <a class="brand" href="../index.html"><span class="logo">⚙</span><span>Operating systems</span></a>
+  <span class="crumb">/ Lesson of the lecture / Lecture 9</span>
+  <div class="actions">
+    <a class="icon-btn" href="../index.html" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch color theme" title="Dark / light mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+  </div>
+  <div class="read-progress"></div>
+</header>
+<div class="scrim"></div>
+<div class="layout">
+<aside class="toc" aria-label="Contents">
+  <div class="toc-title">Contents</div>
+  <nav id="tocList"></nav>
+  <div class="toc-progress">Mastery: <span id="tocPct"></span><div class="bar"><i id="tocBar"></i></div></div>
+</aside>
+<main>
+<header class="hero">
+  <span class="kicker">Lecture Lesson · Operating systems</span>
+  <h1>File systems and their types</h1>
+  <p class="lead">There's 25GB of storage on the flash drive, but it won't fit a 6GB movie. Windows can't see Ubuntu disk space, and your phone doesn't lose photos when you turn off the power. <b>file system</b>In this tutorial, you'll see first-hand how a file system allocates disk blocks in the simulator, compare types like FAT32, exFAT, NTFS, ext4, APFS, Btrfs and learn to choose the best file system for each situation.</p>
+  <div class="meta">
+    <span class="chip">- two books: <b>Report number nine</b></span>
+    <span class="chip">⏱ <b>2 academic hours (80 minutes)</b></span>
+    <span class="chip">🏙 <b>Simulators of OT</b> · terminal</span>
+    <span class="chip">Cadastre of the city Disk</span>
+  </div>
+  <div class="num">09</div>
+</header>
+<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can explain the concepts of file system, sector, block (cluster), metadata, superblock and space map</li><li>You can tell the difference between continuous, bound (FAT) and indexed (inode, extent) space allocations and their advantages and disadvantages.</li><li>You can calculate file size, wasted space and maximum file size based on inode indices and cluster size</li><li>You can describe FAT32, exFAT, NTFS, ext4, XFS, Btrfs, ZFS, APFS, ISO 9660/UDF, network and virtual file systems</li><li>Explain how journaling and copy-on-write protect data</li><li>You can choose the appropriate file system for a given situation based on</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Understanding the file system</li><li>Main types of file systems</li><li>Functions and differences of file systems</li></ol></div></div><div class="pyto"><p>Imagine the file system as a city land registry: disk acreage, blocks plots, files houses. The cadaster records which plot belongs to whom and which is vacant. If the ledger disappears, the houses are in place but no one knows who owns them!</p></div></section>
+<div class="hook"><b class="q">Why can't a 25 GB flash drive hold 6 GB of movies?</b><p>Your friend wanted to download a movie: 32GB of flash, 25GB of storage and 6GB of video. <i>The file is too large for the target file system</i>. The problem is not in the location fleshka <b>FAT32</b> formatted in a file system, where one file <b>4 GB or more</b> It is not possible to use it. <b>exFAT</b> or <b>NTFS</b>Today you're going to learn where these "invisible rules" come from, how files actually fit on a disk and why different devices choose different file systems.</p></div>
+
+<section class="sec" data-toc="Key terms" data-sub="Glossary">
+  <h2>Key terms</h2>
+  <p class="lead-p">First, try to memorize the meaning of a term and then click on it to check.</p>
+  <div class="w-flip" data-title="10 key terms"><script type="application/json">
+  [
+   {"t":"File system","d":"A set of rules that organizes, stores and retrieves data on a disk in the form of files and directories, and the part of IT that implements it."},
+   {"t":"Sektor (sector)","d":"The smallest physical bit that a disk drive can read and write: traditional 512 bytes, compared to 4096 bytes (4 KiB) on modern disks."},
+   {"t":"Block or cluster","d":"The smallest unit that a file system allocates space to is several consecutive sectors."},
+   {"t":"Metama’lumot (metadata)","d":"Information about the data: file size, owner, permissions, timestamps and where blocks are located."},
+   {"t":"Superblok (superblock)","d":"The entire file system's passport: block size, number of blocks and inodes, space count, status flag. In Windows it is represented by the boot sector."},
+   {"t":"File allocation table (FAT)","d":"File table: a table that lists the number of files in each cluster, along with the name of the next file system."},
+   {"t":"inode (index button)","d":"A record in a Unix/Linux file system that stores the metadata and block pointers of a single file. The filename is stored in a directory, not an inode."},
+   {"t":"Extent (ekstent)","d":"The group of consecutive blocks is written as initial block + length. ext4, NTFS, XFS, APFS represent large files in this compact way."},
+   {"t":"Jurnallash (journaling)","d":"Write changes to a special log first and then apply them to the main site. In case of power failure, the file system will be restored quickly and correctly."},
+   {"t":"Copy-on-write (CoW)","d":"Copy while writing: Old data is not overwritten, the changed block is written to a new location. Btrfs, ZFS, APFS snapshots using this principle."}
+  ]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Definition of the file system" data-sub="Topic 9.1">
+  <h2>Understanding the file system</h2>
+  <p class="lead-p">The disk automatically recognizes only the numbered block sequence: read block 42, write to block 1000. diploma.docx, pictures folder, read-only concepts are not present on the disk save them <b>file system</b> It creates.</p>
+
+  <div class="callout def"><span class="ct">Definition</span><p><strong>The file system</strong> (file system, FS) to recover data from external memory <b>named files and directories</b> A file system is a method of organizing, allocating space to, finding, protecting and securely storing files in the form of a directory, as well as the software part of an operating system that implements it.</p></div>
+
+  <p>When you save a picture in Telegram , the app will simply<code>photo_2026.jpg</code> The file system does the rest: it finds the empty blocks, marks them as busy, writes the bytes, remembers which blocks the file is in and adds a name to the directory.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 680 300" role="img" aria-label="Layers of file system">
+      <g font-family="Ubuntu Mono, monospace" font-size="14" text-anchor="middle">
+        <rect x="40" y="10" width="600" height="38" rx="10" fill="#FB923C" fill-opacity=".18" stroke="#FB923C"/><text x="340" y="34" fill="currentColor">Application: Telegram, Word, browser open(), read ((), write (()</text>
+        <rect x="40" y="60" width="600" height="38" rx="10" fill="#60A5FA" fill-opacity=".15" stroke="#60A5FA"/><text x="340" y="84" fill="currentColor">System calls Kernel gateway</text>
+        <rect x="40" y="110" width="600" height="38" rx="10" fill="#A78BFA" fill-opacity=".15" stroke="#A78BFA"/><text x="340" y="134" fill="currentColor">VFS virtual file system (a common interface for all FS)</text>
+        <rect x="40" y="160" width="140" height="38" rx="10" fill="#4ADE80" fill-opacity=".15" stroke="#4ADE80"/><text x="110" y="184" fill="currentColor">ext4</text>
+        <rect x="193" y="160" width="140" height="38" rx="10" fill="#4ADE80" fill-opacity=".15" stroke="#4ADE80"/><text x="263" y="184" fill="currentColor">NTFS</text>
+        <rect x="347" y="160" width="140" height="38" rx="10" fill="#4ADE80" fill-opacity=".15" stroke="#4ADE80"/><text x="417" y="184" fill="currentColor">exFAT or FAT32</text>
+        <rect x="500" y="160" width="140" height="38" rx="10" fill="#4ADE80" fill-opacity=".15" stroke="#4ADE80"/><text x="570" y="184" fill="currentColor">tmpfs or NFS...</text>
+        <rect x="40" y="210" width="600" height="38" rx="10" fill="#FBBF24" fill-opacity=".15" stroke="#FBBF24"/><text x="340" y="234" fill="currentColor">Block layer + buffer cache + device driver</text>
+        <rect x="40" y="258" width="600" height="38" rx="10" fill="#94A3B8" fill-opacity=".2" stroke="#94A3B8"/><text x="340" y="282" fill="currentColor">Disk: SSD / HDD / flash drive numbered sectors only</text>
+      </g>
+    </svg>
+    <figcaption><b>Figure 9.1 is shown below.</b> A file system is the layer between an application and a disk. VFS shows all files in the same way, even though the application doesn't know which filesystem it runs on.</figcaption>
+  </figure>
+
+  <h3>Sector, block and cluster</h3>
+  <p>The disk drive data <b>sectors</b> Because it's too expensive to keep track of each byte separately, the file system can consolidate multiple sectors. <b>the block</b> (In the Windows/FAT term <b>clustered</b>It's like assigning land in a city by square footage, not by square meters.</p>
+  <div class="table-wrap"><div class="cap">Table 9.1 Chain of memory units</div>
+  <table><thead><tr><th>Unit</th><th>Who decides</th><th>Regular size</th><th>Note</th></tr></thead><tbody>
+    <tr><td>Sector</td><td>The disk drive</td><td>512 B or 4 KiB</td><td>Physical sector on disks Advanced Format 4 KiB</td></tr>
+    <tr><td>Block or Cluster</td><td>File system (when formatting)</td><td>4 KiB (may be 164 KiB or larger)</td><td>Minimum space allocation unit</td></tr>
+    <tr><td>Page (page)</td><td>OT memory management</td><td>4 KiB</td><td>Cache is handy when block = page (Lecture 7)</td></tr>
+    <tr><td>File</td><td>User / application name</td><td>0 bytes terabytes</td><td>Places in one or more blocks</td></tr>
+  </tbody></table></div>
+
+  <div class="callout warn"><span class="ct">Fragmentation from within</span><p>100 bytes if the cluster is 4 KiB (4096 bytes) <code>.txt</code> file is also on disk <b>4096 bytes</b> This is the reason why in Windows, file properties have a double output of Size and Disk Size. The larger the cluster, the faster the large files are going to be, but the more small the amount of waste will increase.</p></div>
+
+  <h3>How does the file system fit inside the disk?</h3>
+  <p>Formatting (format) is the process of writing a blank file system's card to disk. While file systems vary, almost all have the following four components:</p>
+  <figure class="fig">
+    <svg viewBox="0 0 680 150" role="img" aria-label="File system structure on disk">
+      <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
+        <rect x="10" y="30" width="110" height="60" fill="#FB923C" fill-opacity=".3" stroke="#FB923C"/><text x="65" y="56" fill="currentColor">The superblock /</text><text x="65" y="74" fill="currentColor">loading sector</text>
+        <rect x="120" y="30" width="110" height="60" fill="#FBBF24" fill-opacity=".3" stroke="#FBBF24"/><text x="175" y="56" fill="currentColor">Free space</text><text x="175" y="74" fill="currentColor">xaritasi</text>
+        <rect x="230" y="30" width="140" height="60" fill="#A78BFA" fill-opacity=".3" stroke="#A78BFA"/><text x="300" y="56" fill="currentColor">The metadata is:</text><text x="300" y="74" fill="currentColor">FAT / MFT / inodes are</text>
+        <rect x="370" y="30" width="300" height="60" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="520" y="64" fill="currentColor">Data field: file and directory blocks</text>
+        <text x="65" y="118" fill="currentColor" font-size="12">FS passport</text>
+        <text x="175" y="118" fill="currentColor" font-size="12">which block is empty?</text>
+        <text x="300" y="118" fill="currentColor" font-size="12">Where's the file?</text>
+        <text x="520" y="118" fill="currentColor" font-size="12">bytes themselves</text>
+      </g>
+    </svg>
+    <figcaption><b>Figure 9.2 is shown below.</b> A simplified scheme. The actual ext4 disk is divided into block groups and stores copies of superblocks in multiple locations; in NTFS, even the space map can be stored as a simple file (<code>$ Bitmap is</code>).</figcaption>
+  </figure>
+
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">@document: What is metadata?</h4><ul>
+      <li>file type (ordinary file, directory, link, device)</li>
+      <li>size in bytes</li>
+      <li>owner and group, permissions (rwx or ACL)</li>
+      <li>Timestamps: created, modified, last opened</li>
+      <li>number of links (hard link)</li>
+      <li>most important <b>where the data blocks are</b></li>
+    </ul></div>
+    <div class="card"><h4 style="margin-top:0">:ik-map: Accounting for space</h4>
+      <p><b>The bitmap</b>: 1 bit for each block, <code>0</code> is empty, <code>1</code> With 4 KiB blocks on a 1 TB disk, the map is only ~32 MB. ext4 and NTFS work that way.</p>
+      <p style="margin:0"><b>List of empty blocks</b>: empty blocks are linked in chains. In FAT, an empty cluster is simply a table <code>0</code> is defined by the value.</p></div>
+  </div>
+
+  <h3>Space allocation methods: where are the file blocks written?</h3>
+  <p>One of the most important decisions a file system makes is what blocks to put in a file and how to remember them.</p>
+  <div class="table-wrap"><div class="cap">Table 9.2 - Methods of allocating space</div>
+  <table><thead><tr><th>Method</th><th>How to Be Remembered</th><th>Advantage</th><th>Drawback</th><th>Where</th></tr></thead><tbody>
+    <tr><td><b>Continuous</b> (contiguous)</td><td>In the catalog: starting block + length</td><td>Very fast sequential and random reading</td><td>External fragmentation; file is difficult to enlarge</td><td>CD or DVD (ISO 9660)</td></tr>
+    <tr><td><b>Linked</b> (linked, FAT)</td><td>Each block (or FAT table) points to the next block</td><td>Fragmentation doesn't get in the way, growth is easy</td><td>You must go through the beginning of a chain to get to the middle of the file; one corrupt index breaks the chain</td><td>FAT12/16/32 and exFAT</td></tr>
+    <tr><td><b>Indexed</b> (indexed, inode)</td><td>All the block numbers in a separate index block / inode</td><td>Go directly to any block</td><td>Additional index space; multi-step index for very large files</td><td>ext2/ext3, Unix FS</td></tr>
+    <tr><td><b>Extent is</b>and the</td><td>List of pairs Head + height (tree)</td><td>Large files can be written compactly, quickly</td><td>More complex algorithms</td><td>ext4, NTFS, XFS, Btrfs or APFS</td></tr>
+  </tbody></table></div>
+
+  <p>There's a 40-block disk in the simulator below. Select the mode, create files, enlarge and delete them. <b>continuous</b> the file cannot be created even if there is enough space in the method (external fragmentation), <b>FAT</b>The file is then moved across the disk. <b>indexed</b> In this method, you spend an extra block of index on each file.</p>
+
+  <div class="card" id="m09-alloc">
+    <style>
+      #m09-alloc .m09-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+      #m09-alloc select,#m09-alloc input{font:600 .9rem var(--f-body);padding:7px 10px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);color:var(--text)}
+      #m09-alloc input{width:70px}
+      #m09-alloc .m09-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:12px 0}
+      #m09-alloc .m09-c{position:relative;min-height:52px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);font:12px var(--f-mono);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text);cursor:default;transition:transform .15s}
+      #m09-alloc .m09-c.f{cursor:pointer;color:#111827;border-color:rgba(0,0,0,.25)}
+      #m09-alloc .m09-c.sel{outline:3px solid var(--accent);outline-offset:1px;transform:translateY(-2px)}
+      #m09-alloc .m09-c .n{position:absolute;top:2px;left:5px;font-size:10px;opacity:.6}
+      #m09-alloc .m09-c b{font-size:15px}
+      #m09-alloc .m09-c small{font-size:11px}
+      #m09-alloc .m09-c.ix{background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.18) 0 4px,transparent 4px 9px)}
+      #m09-alloc .m09-files{display:flex;flex-wrap:wrap;gap:6px}
+      #m09-alloc .m09-chip{padding:5px 10px;border-radius:999px;border:2px solid transparent;font:700 .85rem var(--f-mono);color:#111827;cursor:pointer}
+      #m09-alloc .m09-chip.sel{border-color:var(--text)}
+      #m09-alloc .m09-info{margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);font:14px/1.55 var(--f-mono);white-space:pre-wrap}
+      #m09-alloc .m09-msg{margin-top:8px;padding:8px 12px;border-radius:10px;font-weight:600;font-size:.92rem}
+      #m09-alloc .m09-msg.ok{background:rgba(52,211,153,.15);border:1px solid var(--ok)}
+      #m09-alloc .m09-msg.bad{background:rgba(251,113,133,.15);border:1px solid var(--bad)}
+      #m09-alloc .m09-st{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+      #m09-alloc .m09-st span{padding:4px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);font:13px var(--f-mono)}
+      @media (max-width:640px){#m09-alloc .m09-grid{grid-template-columns:repeat(5,1fr)}}
+    </style>
+    <h4 style="margin-top:0">: bi-cubic: Simulator of the disk blocks</h4>
+    <div class="m09-bar">
+      <label>Method: <select class="m09-met" aria-label="Mode of allocation">
+        <option value="c">Continuous</option>
+        <option value="f">Linked FAT table</option>
+        <option value="i">Indexed inode / index block</option>
+      </select></label>
+      <label>Block size: <input class="m09-n" type="number" min="1" max="12" value="4" aria-label="File size in blocks"></label>
+      <button class="btn sm primary m09-new" type="button">: ik- plus: Creating a file from the original</button>
+    </div>
+    <div class="m09-bar">
+      <button class="btn sm m09-grow" type="button">+ 2 blocks to the selected file</button>
+      <button class="btn sm m09-del" type="button">Delete the selected file</button>
+      <button class="btn sm m09-reset" type="button">:ik-takror: Restart</button>
+    </div>
+    <div class="m09-files"></div>
+    <div class="m09-grid"></div>
+    <div class="m09-st"></div>
+    <div class="m09-msg ok">Click the block or name of a file to select it.</div>
+    <div class="m09-info"></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m09-alloc'); if(!w) return;
+    var N=40, disk=[], nxt=[], files={}, order=[], met='c', sel=null, cnt=0;
+    var COL=['#FDBA74','#86EFAC','#93C5FD','#F9A8D4','#C4B5FD','#FDE047','#5EEAD4','#FCA5A5','#A5B4FC','#BEF264'];
+    var NAMES='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    var $=function(s){return w.querySelector(s);};
+    function msg(t,ok){var m=$('.m09-msg'); m.className='m09-msg '+(ok?'ok':'bad'); m.textContent=t;}
+    function freeList(){var r=[];for(var i=0;i<N;i++) if(disk[i]===null) r.push(i);return r;}
+    function runs(){var r=[],s=-1;for(var i=0;i<=N;i++){if(i<N&&disk[i]===null){if(s<0)s=i;}else if(s>=0){r.push([s,i-s]);s=-1;}}return r;}
+    function maxRun(){var m=0;runs().forEach(function(r){if(r[1]>m)m=r[1];});return m;}
+    function firstFit(n,from){var rr=runs();for(var k=0;k<rr.length;k++){if(rr[k][1]>=n) return rr[k][0];}return -1;}
+    function take(id,b){disk[b]=id;nxt[b]=null;}
+    function linkChain(f){for(var k=0;k<f.blocks.length;k++){nxt[f.blocks[k]]=(k+1<f.blocks.length)?f.blocks[k+1]:'EOF';}}
+    function create(n,silent){
+      var fr=freeList(), need=(met==='i')?n+1:n;
+      if(fr.length<need){ if(!silent) msg('Not enough disk space: needed '+need+' blok, bo‘sh '+fr.length+' blok.',false); return null; }
+      var id=NAMES.charAt(cnt%26)+(cnt>=26?Math.floor(cnt/26):''), f={id:id,col:COL[cnt%COL.length],blocks:[],ix:null};
+      if(met==='c'){
+        var s=firstFit(n);
+        if(s<0){ if(!silent) msg('External fragmentation! is empty '+fr.length+' there\'s a block, but in sequence '+n+' there are no empty blocks (longest blank interval: '+maxRun()+'That\'s a major flaw in the continuum approach.',false); return null; }
+        for(var i=0;i<n;i++){f.blocks.push(s+i);take(id,s+i);}
+      } else if(met==='f'){
+        for(var j=0;j<n;j++){f.blocks.push(fr[j]);take(id,fr[j]);}
+        linkChain(f);
+      } else {
+        f.ix=fr[0]; take(id,fr[0]);
+        for(var k=1;k<=n;k++){f.blocks.push(fr[k]);take(id,fr[k]);}
+      }
+      cnt++; files[id]=f; order.push(id);
+      if(!silent){sel=id; msg('«'+id+'» fayli yaratildi ('+n+' blok'+(met==='i'?' + 1 indeks bloki':'')+').',true);}
+      return id;
+    }
+    function del(id,silent){
+      var f=files[id]; if(!f) return;
+      f.blocks.forEach(function(b){disk[b]=null;nxt[b]=null;}); if(f.ix!==null){disk[f.ix]=null;}
+      delete files[id]; order.splice(order.indexOf(id),1); if(sel===id) sel=null;
+      if(!silent) msg('«'+id+'deleted. Note that bytes remain on disk, the file system only marks blocks as empty.',true);
+    }
+    function grow(id,k){
+      var f=files[id]; if(!f){msg('Select a file first.',false);return;}
+      if(met==='c'){
+        var end=f.blocks[f.blocks.length-1], ok=true;
+        for(var i=1;i<=k;i++){ if(end+i>=N||disk[end+i]!==null){ok=false;break;} }
+        if(ok){ for(var j=1;j<=k;j++){f.blocks.push(end+j);take(id,end+j);} msg('If the blocks after the end of the file are empty, then is a lucky number because it\'s enlarged in place.',true); return; }
+        var n=f.blocks.length+k; f.blocks.forEach(function(b){disk[b]=null;});
+        var s=firstFit(n);
+        if(s<0){ f.blocks.forEach(function(b){disk[b]=id;}); msg('Could not zoom: next block item, '+n+' There are no consecutive empty blocks.',false); return; }
+        var old=f.blocks[0]; f.blocks=[]; for(var q=0;q<n;q++){f.blocks.push(s+q);take(id,s+q);}
+        msg('The next block was empty, so ALL the files '+old+'-blokdan '+s+'-blokka ko‘chirildi ('+n+' It\'s slow!',true); return;
+      }
+      var fr=freeList(); if(fr.length<k){msg('There\'s not enough disk space.',false);return;}
+      for(var t=0;t<k;t++){f.blocks.push(fr[t]);take(id,fr[t]);}
+      if(met==='f'){linkChain(f); msg('In FAT, new blocks have been added to the end of a chain: a new block number has been written in place of the previous EOF.',true);}
+      else msg('New indexes have been added to the index block. The file has not moved from its location.',true);
+    }
+    function reset(){
+      disk=[];nxt=[];for(var i=0;i<N;i++){disk.push(null);nxt.push(null);} files={};order=[];cnt=0;sel=null;
+      var sz=[5,3,6,4,5,3,6,5,3], ids=[], dd=(met==='i')?1:0;
+      for(var s=0;s<sz.length;s++) ids.push(create(sz[s]-dd,true));
+      del(ids[1],true); del(ids[3],true); del(ids[5],true); del(ids[8],true);
+      msg('Disk ready: 9 files created and 4 deleted. '+freeList().length+' block, but the longest empty interval '+maxRun()+' Now try to create a 7-block file.',true);
+    }
+    function contig(f){for(var i=1;i<f.blocks.length;i++) if(f.blocks[i]!==f.blocks[i-1]+1) return false; return true;}
+    function render(){
+      var g=$('.m09-grid'), h='';
+      for(var i=0;i<N;i++){
+        var id=disk[i], f=id?files[id]:null, cls='m09-c', inner='<span class="n">'+i+'</span>', st='';
+        if(f){ cls+=' f'; st=' style="background:'+f.col+'"'; if(sel===id) cls+=' sel';
+          if(f.ix===i){cls+=' ix'; inner+='<b>'+id+'</b><small>indeks</small>';}
+          else { inner+='<b>'+id+'</b>'; if(met==='f') inner+='<small>→ '+nxt[i]+'</small>'; else if(met==='i') inner+='<small>#'+(f.blocks.indexOf(i)+1)+'</small>'; }
+        } else inner+='<small style="opacity:.45">bo‘sh</small>';
+        h+='<div class="'+cls+'" data-id="'+(id||'')+'"'+st+'>'+inner+'</div>';
+      }
+      g.innerHTML=h;
+      var fl=$('.m09-files'), fh='';
+      order.forEach(function(id){var f=files[id]; fh+='<span class="m09-chip'+(sel===id?' sel':'')+'" data-id="'+id+'" style="background:'+f.col+'">'+id+' · '+f.blocks.length+' blok</span>';});
+      fl.innerHTML=fh||'<i>No files on disk</i>';
+      var fr=freeList().length, frag=0; order.forEach(function(id){ if(!contig(files[id])) frag++; });
+      var ixc=0; order.forEach(function(id){ if(files[id].ix!==null) ixc++; });
+      $('.m09-st').innerHTML='<span>Band: '+(N-fr)+' / '+N+'</span><span>Bo‘sh: '+fr+'</span><span>Maximum spacing: '+maxRun()+'</span><span>Bo‘laklangan fayllar: '+frag+'</span>'+(met==='i'?'<span>Indeks bloklari: '+ixc+'</span>':'');
+      var inf=$('.m09-info'), t='';
+      if(met==='c') t='USUL: uzluksiz. Katalog yozuvi: (nom, boshlang‘ich blok, uzunlik).\n';
+      else if(met==='f') t='USUL: FAT. Katalogda faqat boshlang‘ich klaster; qolgani FAT jadvalida: FAT[blok] = keyingi blok yoki EOF.\n';
+      else t='USUL: indeksli. Katalog → inode/indeks bloki → ma’lumot bloklari ro‘yxati.\n';
+      if(sel&&files[sel]){
+        var f=files[sel];
+        if(met==='c') t+='\nKatalogda: «'+f.id+'»  start='+f.blocks[0]+'  uzunlik='+f.blocks.length;
+        else if(met==='f'){ t+='\nKatalogda: «'+f.id+'»  boshlang‘ich klaster='+f.blocks[0]+'\nZanjir: '+f.blocks.join(' → ')+' → EOF\nFAT jadvali qismi:'; f.blocks.forEach(function(b){t+='\n  FAT['+b+'] = '+nxt[b];}); t+='\n'+f.blocks.length+'-cross the chain to read a block '+(f.blocks.length-1)+' You have to move forward.'; }
+        else t+='\nKatalogda: «'+f.id+'» → indeks bloki #'+f.ix+'\nIndeks bloki ichida: ['+f.blocks.join(', ')+']\nIstalgan blok bitta murojaatda topiladi: k-blok = indeks['+'k'+'].';
+      } else t+='\nFayl tanlanmagan.';
+      inf.textContent=t;
+    }
+    w.addEventListener('click',function(e){
+      var c=e.target.closest('[data-id]'); if(c&&c.getAttribute('data-id')){ sel=c.getAttribute('data-id'); render(); return; }
+      if(e.target.closest('.m09-new')){ var n=parseInt($('.m09-n').value,10); if(!(n>=1&&n<=12)){msg('Let the volume be between 1 and 12.',false);return;} create(n,false); render(); }
+      else if(e.target.closest('.m09-grow')){ grow(sel,2); render(); }
+      else if(e.target.closest('.m09-del')){ if(!sel){msg('Select a file first.',false);return;} del(sel,false); render(); }
+      else if(e.target.closest('.m09-reset')){ reset(); render(); }
+    });
+    $('.m09-met').addEventListener('change',function(){ met=this.value; reset(); render(); });
+    reset(); render();
+  })();
+  </script>
+
+  <div class="callout tip"><span class="ct">Try it</span><p>1) Create a 7-block file in the Continuous method Even if there are enough empty blocks, does it still get an error? 2) Replace the method with FAT and do the same thing and see the chain of the new file. 3) In the Indexed method count how many blocks go for indexing.</p></div>
+
+  <h3>inode: Personal card for Unix file systems</h3>
+  <p>In classic Unix file systems such as ext2/ext3 , each file has one <b>inode is</b> It has 15 block pointers: <b>12 direct</b> (direct), <b>1 one-stage indirect</b> (single indirect represents the full block with indicators), <b>1 two-stage</b> and <b>1 three-stage</b>. Small files (most of them are tiny!) can be opened quickly only with direct pointers, while large files can be opened indirectly through blocks.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 680 230" role="img" aria-label="Scheme of inode indicators">
+      <g font-family="Ubuntu Mono, monospace" font-size="13">
+        <rect x="20" y="15" width="170" height="205" rx="10" fill="#A78BFA" fill-opacity=".15" stroke="#A78BFA"/>
+        <text x="105" y="36" text-anchor="middle" fill="currentColor" font-weight="700">inode # 1234</text>
+        <text x="32" y="58" fill="currentColor">mode is -rw-r--r--</text>
+        <text x="32" y="76" fill="currentColor">owner: aziz</text>
+        <text x="32" y="94" fill="currentColor">The size, the times...</text>
+        <rect x="32" y="104" width="146" height="44" fill="#4ADE80" fill-opacity=".2" stroke="#4ADE80"/><text x="105" y="131" text-anchor="middle" fill="currentColor">12 direct</text>
+        <rect x="32" y="152" width="146" height="20" fill="#60A5FA" fill-opacity=".2" stroke="#60A5FA"/><text x="105" y="167" text-anchor="middle" fill="currentColor">single indirect</text>
+        <rect x="32" y="174" width="146" height="20" fill="#FBBF24" fill-opacity=".2" stroke="#FBBF24"/><text x="105" y="189" text-anchor="middle" fill="currentColor">double indirect</text>
+        <rect x="32" y="196" width="146" height="20" fill="#FB7185" fill-opacity=".2" stroke="#FB7185"/><text x="105" y="211" text-anchor="middle" fill="currentColor">triple indirect</text>
+        <line x1="178" y1="126" x2="250" y2="40" stroke="#4ADE80" stroke-width="2"/>
+        <rect x="250" y="22" width="120" height="34" rx="6" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="310" y="44" text-anchor="middle" fill="currentColor">blocks of data</text>
+        <line x1="178" y1="162" x2="250" y2="100" stroke="#60A5FA" stroke-width="2"/>
+        <rect x="250" y="82" width="120" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="310" y="104" text-anchor="middle" fill="currentColor">1024 indicator is</text>
+        <line x1="370" y1="99" x2="430" y2="99" stroke="#60A5FA" stroke-width="2"/><rect x="430" y="82" width="110" height="34" rx="6" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="485" y="104" text-anchor="middle" fill="currentColor">ma’lumot</text>
+        <line x1="178" y1="184" x2="250" y2="160" stroke="#FBBF24" stroke-width="2"/>
+        <rect x="250" y="143" width="120" height="34" rx="6" fill="#FBBF24" fill-opacity=".25" stroke="#FBBF24"/><text x="310" y="165" text-anchor="middle" fill="currentColor">1024 indicator is</text>
+        <line x1="370" y1="160" x2="430" y2="160" stroke="#FBBF24" stroke-width="2"/><rect x="430" y="143" width="110" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="485" y="165" text-anchor="middle" fill="currentColor">1024 × 1024</text>
+        <line x1="540" y1="160" x2="580" y2="160" stroke="#FBBF24" stroke-width="2"/><rect x="580" y="143" width="80" height="34" rx="6" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="620" y="165" text-anchor="middle" fill="currentColor">ma’lumot</text>
+        <text x="250" y="212" fill="currentColor" font-size="12">4 KiB block, with a 4-byte pointer → 4096 / 4 = 1024 pointers in the block</text>
+      </g>
+    </svg>
+    <figcaption><b>Figure 9.3 is shown below.</b> inode indices: direct, one-, two- and three-step indirect blocks.</figcaption>
+  </figure>
+  <p>Let's calculate (4 KB blocks, 4 bytes of pointers, 1024 pointers in one block):</p>
+  <div class="table-wrap"><div class="cap">Table 9.3 The volume that can be accessed through the inode</div>
+  <table><thead><tr><th>Indicator type</th><th>Number of blocks</th><th>Size</th></tr></thead><tbody>
+    <tr><td>12 direct</td><td>12</td><td>48 Kb</td></tr>
+    <tr><td>single indirect</td><td>1024</td><td>4 MB</td></tr>
+    <tr><td>double indirect</td><td>1024² = 1 048 576</td><td>4 as</td></tr>
+    <tr><td>triple indirect</td><td>10243 ≈ 1.07 billion</td><td>4 TiB is</td></tr>
+  </tbody></table></div>
+  <p>That's ~4 TiB in theory. In a true ext2/ext3, other fields (such as 32-bit calculators) reduce the limit to 2 TiB per 4 KiB block of file. <b>ext4</b> instead of a block list <b>extent</b>uses: one extent represents up to 32,768 consecutive blocks (128 MB per 4 KiB block) in a single entry, an inode holds up to 4 extensions, and for most of them it builds an extent tree.</p>
+
+  <div class="w-py" id="py-1" data-title="What index is used to find the logical block?" data-stdin="5000" data-desc="Enter the number of blocks (starting from 0) that you want a file to have: 5, 500, 5000, 2000000.The program tells you which part of the inode to go through and how many additional accesses to the disk.">
+  <script type="text/plain" class="kod">
+BLOK = 4096          # blok hajmi, bayt
+P = BLOK // 4        # bitta blokdagi ko‘rsatkichlar soni (1024)
+k = int(input("Mantiqiy blok raqami: "))
+
+if k < 12:
+    print(f"direct[{k}] -> qo‘shimcha murojaat yo‘q")
+elif k < 12 + P:
+    print(f"single indirect, ichidagi {k - 12}-ko‘rsatkich -> 1 ta qo‘shimcha o‘qish")
+elif k < 12 + P + P * P:
+    j = k - 12 - P
+    print(f"double indirect: {j // P}-blok, {j % P}-ko‘rsatkich -> 2 ta qo‘shimcha o‘qish")
+else:
+    j = k - 12 - P - P * P
+    print(f"triple indirect: {j // (P*P)} / {(j // P) % P} / {j % P} -> 3 ta qo‘shimcha o‘qish")
+print("Fayl ofseti:", k * BLOK, "bayt")
+  </script></div>
+
+  <div class="w-tf" data-title="Quick check: Topic 9.1"><script type="application/json">
+  [{"s":"If the cluster is 4 KB, a 1 byte file will take up 4 KB of disk space.","a":true,"e":"Space is allocated only to whole clusters the rest are internal fragmentation (slack)."},
+   {"s":"inode will store the file name.","a":false,"e":"The name is in the directory entry, and the inode is the metadata and block indexes. Therefore, one inode can have multiple names (hard links)."},
+   {"s":"When allocating continuous space, the file may be overloaded even though there is enough space overall.","a":true,"e":"It's an external fragmentation: the empty blocks are broken into tiny holes."},
+   {"s":"In FAT mode, you only need one access to get to block 1000 of a file.","a":false,"e":"You have to walk 999 steps in a chain (even if the FAT table is stored in memory , it will still be running sequentially)."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="File system types" data-sub="Topic 9.2">
+  <h2>Main types of file systems</h2>
+  <p class="lead-p">File systems are like cities: rural (FAT) is simple and universally understandable, megacities (NTFS, ext4) complex but safe and orderly, and smart cities (Btrfs, ZFS, APFS) monitor every change and reverse it.</p>
+
+  <h3>1. FAT family: FAT12, FAT16, FAT32 and exFAT</h3>
+  <p><b>FAT</b> (File Allocation Table) The file system of MS-DOS and early Windows, developed in the late 1970s. <b>FAT12</b> (discettes) and <b>FAT16</b> (Hard disks, typically partitions up to 2 GB), <b>FAT32</b> FAT is very simple: it has no permissions and no logs. Due to its simplicity, it can be understood by almost any device television, car stereo, camera, game console .</p>
+  <div class="callout warn"><span class="ct">A well-known FAT32 limitation</span><p>In FAT32 the file size is in the directory entry <b>32 bits</b> are stored in the field, so a single file can have multiple <b>4 GB - 1 byte</b> (4 294 967 295 bytes). Although the partition size is theoretically around 2 TB (in a 512-byte sector), Windows itself does not support formatting partitions larger than 32 GB to FAT32.</p></div>
+  <p><b>exFAT</b> (Extended FAT, Microsoft, 2006) Designed for flash drives and memory cards: no 4 GB limitation (theoretical file size is 16 EiB), large clusters, bitmaps for free space. The SDXC memory card standard requires exFAT. Windows, macOS and modern Linux (from kernel 5.4) can read and write it. But exFAT doesn't have logs or permissions either Pulling the plug Without removing it safely can break it.</p>
+
+  <h3>2. NTFS The main file system of Windows</h3>
+  <p><b>NTFS</b> The New Technology File System, which was released in 1993 with Windows NT 3.1, is still the standard file system on a Windows hard drive. <b>MFT</b> (Master File Table): typically 1 KB of data for each file and directory. Everything files in NTFS: even the MFT itself (<code>$ MFT</code>), space map (<code>$ Bitmap is</code>) and the journal (<code>$ LogFile is not available</code>) are also custom files.</p>
+  <div class="grid c2">
+    <div class="card"><h4 style="margin-top:0">: shield: NTFS capabilities</h4><ul style="margin:0">
+      <li>the metadata <b>recording</b> Fast recovery in the event of a power outage</li>
+      <li><b>ACL</b> (Access Control List) Detailed permissions for each user/group</li>
+      <li>file compression and <b>EFS</b> encryption; the entire disk is encrypted by BitLocker</li>
+      <li>hard/symbolic links and disk quotas</li>
+      <li>too small files can be stored in the MFT record itself</li>
+    </ul></div>
+    <div class="card"><h4 style="margin-top:0">:ik-ogoh: Limitations</h4><ul style="margin:0">
+      <li>macOS normally only reads NTFS (requires additional writing software)</li>
+      <li>devices such as televisions, car stereos often don't understand NTFS</li>
+      <li>weight for flashcards: the journal provides additional memory to the flash drive</li>
+      <li>Linux can read and write NTFS (from kernel 5.15 <code>ntfs3</code> driver), but it is not used as a system disk</li>
+    </ul></div>
+  </div>
+
+  <h3>3. ext family: ext2, ext3, ext4 The native language of Linux</h3>
+  <p><b>ext2</b> (1993) had the classic inode and block group structure, but no journal: after an unexpected deletion <code>fsck is</code> It would scan the entire hard drive remotely. <b>ext3</b> (2001) to which <b>the journal</b> He said, "I'm not going to die". <b>ext4</b> (2008), and <b>extent</b>ext4 is the most widely used version of ext4, which has led to more extensions, delayed allocation, larger volumes and faster checking. The majority of Ubuntu, Debian, and Android devices use ext4.</p>
+  <div class="table-wrap"><div class="cap">Table 9.4 . Key features of ext4 (in a 4 KiB block)</div>
+  <table><thead><tr><th>Indicator</th><th>Value</th></tr></thead><tbody>
+    <tr><td>Maximum file size</td><td>16 TiB is</td></tr>
+    <tr><td>Maximum file system size</td><td>1 EI (theoretical; current tools are less limiting)</td></tr>
+    <tr><td>File name length</td><td>255 bytes</td></tr>
+    <tr><td>inode size</td><td>typically 256 bytes</td></tr>
+    <tr><td>Ruxsatlar</td><td>POSIX (rwx: owner / group / others) + ACL</td></tr>
+    <tr><td>Journaling modes</td><td>journal, ordered (standard), writeback</td></tr>
+  </tbody></table></div>
+
+  <h3>4. for large servers: XFS, Btrfs, ZFS</h3>
+  <div class="grid c3">
+    <div class="feature"><div class="ic">X is</div><h4>XFS</h4><p>In 1993, SGI, a company that specializes in parallel processing of very large files and disks, introduced Red Hat Enterprise Linux 7 as the standard file system.</p></div>
+    <div class="feature"><div class="ic">B. Other</div><h4>Btrfs</h4><p>B-tree FS. Copy-on-write, <b>the snapshot</b>Checksums for files, data and metadata, multiple disk joining. standard since Fedora 33, also the core in openSUSE.</p></div>
+    <div class="feature"><div class="ic">Z is</div><h4>ZFS</h4><p>2005 by Sun Microsystems. File system and disk manager combined: RAID-Z, snapshot, checksum, compression. It is popular in NAS (data storage servers), FreeBSD, and TrueNAS.</p></div>
+  </div>
+
+  <h3>5. Apple and mobile devices: APFS, HFS+, F2FS</h3>
+  <p><b>APFS</b> (Apple File System) since 2017 is the standard on iPhone (iOS 10.3) and Mac (macOS High Sierra). It's designed for SSD: copy-on-write, snapshot (MacOS updates and Time Machine use this), built-in encryption, instant file cloning. Before that, Macs had <b>HFS+</b> On Android , you can typically <b>ext4</b>, while some manufacturers have flash memory <b>F2FS</b> It also supports Flash-Friendly File System (Samsung 2012).</p>
+
+  <h3>6. Optical disks, networking and virtual file systems</h3>
+  <div class="table-wrap"><div class="cap">Table 9.5 Specific file systems</div>
+  <table><thead><tr><th>Type</th><th>Examples</th><th>Separate with what</th></tr></thead><tbody>
+    <tr><td>Optical disc</td><td>ISO 9660 (CD), UDF (DVD, Blu-ray) and the like</td><td>It is written basically once; files are loaded continuously. <code>.iso</code> file exact copy of such disk</td></tr>
+    <tr><td>Network (network)</td><td>NFS (Unix/Linux), SMB/CIFS (Windows Common folder) and the like</td><td>The files are on another computer, and the operating system displays them over the network as a local disk</td></tr>
+    <tr><td>The virtual (psevdo)</td><td><code>/proc is</code> (procfs), and <code>/ sys</code> (sysfs)</td><td>No disk! Displays kernel data in the following file format: <code>cat /proc/cpuinfo</code></td></tr>
+    <tr><td>In Memory</td><td>and tmpfs (<code>/dev/shm is</code>, most systems <code>and /tmp</code>)</td><td>Files in RAM very fast, but disappear when the computer is turned off and on</td></tr>
+    <tr><td>In user mode (FUSE)</td><td>sshfs, rclone mount</td><td>A simple application acts as a file system: for example, a folder in the cloud appears to be a disk</td></tr>
+  </tbody></table></div>
+
+  <div class="callout info"><span class="ct">VFS all-inclusive layer</span><p>In the Linux kernel <b>VFS</b> (Virtual File System) provides a common interface to all file systems: <code>open / closed</code>, <code>read</code>, <code>write</code>, <code>close</code>VFS works with superblock, inode, dentry (catalog entry) and file objects, and each specific file system provides its own functions for these objects. <code>and cp</code> command from exFAT to ext4, <code>/proc is</code>In Windows, the I/O manager and file system drivers perform a similar function.</p></div>
+
+  <h3>Journaling and copy-on-write: what happens when the power goes out?</h3>
+  <p>Adding a new block to the file is not a single action, but rather several separate entries: occupying the block on the space map, writing the data itself, and then writing the block number and new volume to the inode. If electricity switches between these entries, the file system <b>is not appropriate</b> There are three possible solutions:</p>
+  <ul>
+    <li><b>Checking tool</b> (<code>fsck is</code>, <code>from chkdsk</code>It's reliable, but very slow on a large disk.</li>
+    <li><b>Logging</b> first logs what I want to do, then commit, then changes are applied to the main location. When reloading only the log is read: confirmed transactions are repeated and incomplete ones are discarded. ext3/ext4, NTFS, XFS</li>
+    <li><b>Copy-on-write</b> old blocks are not overwritten; the new version is written to a new location and atomically replaces one star index at the end. Btrfs, ZFS, APFS. Bonus: if you save older versions it's ready <b>the snapshot</b>.</li>
+  </ul>
+
+  <div class="card" id="m09-jur">
+    <style>
+      #m09-jur .m09-jb{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+      #m09-jur .m09-steps{list-style:none;padding:0;margin:10px 0;display:grid;gap:6px}
+      #m09-jur .m09-steps li{padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font:14px var(--f-mono);transition:.2s}
+      #m09-jur .m09-steps li.done{border-color:var(--ok);background:rgba(52,211,153,.14)}
+      #m09-jur .m09-steps li.cut{border-color:var(--bad);background:rgba(251,113,133,.14);text-decoration:line-through;opacity:.75}
+      #m09-jur .m09-out{padding:10px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);white-space:pre-wrap;font-size:.95rem}
+      #m09-jur .m09-out.bad{border-color:var(--bad)}
+      #m09-jur .m09-out.ok{border-color:var(--ok)}
+      #m09-jur .m09-tog{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line-2);border-radius:12px;overflow:hidden}
+      #m09-jur .m09-tog button{border:0;padding:8px 14px;background:transparent;color:var(--text);font:600 .9rem var(--f-body);cursor:pointer}
+      #m09-jur .m09-tog button.on{background:var(--accent);color:#fff}
+    </style>
+    <h4 style="margin-top:0">It's called the "Snow is gone!" experience.</h4>
+    <p style="margin-top:0">Select the mode, Next step start writing to a file and click on Talk Off! at any time. Then Reload What state will the filesystem wake up in?</p>
+    <div class="m09-tog"><button type="button" class="on" data-m="0">Without log (ext2, FAT)</button><button type="button" data-m="1">Log (ext4 or NTFS)</button></div>
+    <ol class="m09-steps"></ol>
+    <div class="m09-jb">
+      <button class="btn sm primary m09-step" type="button">:ik-oldinga: Next step</button>
+      <button class="btn sm m09-cut" type="button">The power went out!</button>
+      <button class="btn sm m09-boot" type="button">: repeat: reload</button>
+    </div>
+    <div class="m09-out">Nothing has been written yet.</div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m09-jur'); if(!w) return;
+    var S=[
+      ['Marking block 517 as band on the space map','Write data to block 517','write 517-block to inode, size 12 KiB'],
+      ['Write data to block 517 (ext4 ordered mode: previous information)','JURNAL: transaction started (bitmap and inode changes are logged)','JURNAL: COMMIT Transaction has been approved','Marking block 517 as band on the space map (to the main location)','write 517-block to the inode, size 12 KiB (to the main location)','JURNAL: Transaction completed, record released']
+    ];
+    var m=0,k=0,cut=false;
+    var ol=w.querySelector('.m09-steps'), out=w.querySelector('.m09-out');
+    function draw(){ var h=''; S[m].forEach(function(t,i){ h+='<li class="'+(i<k?'done':(cut?'cut':''))+'">'+(i+1)+'. '+t+'</li>'; }); ol.innerHTML=h; }
+    function say(t,c){ out.className='m09-out'+(c?' '+c:''); out.textContent=t; }
+    function reset(){ k=0; cut=false; draw(); say('Nothing has been written yet.',''); }
+    function verdict(){
+      if(m===0){
+        if(k===0) return ['Nothing was written The file system is old, in good condition.','ok'];
+        if(k===S[0].length) return ['All the steps were done.','ok'];
+        if(k===1) return ['NOTE: 517-block band, but no file points to it space missed. When uploading fsck has to scan the entire disk and find it. On a large disk this can take minutes or even hours.','bad'];
+        return ['NOTE: the block is full of items and data, but inode doesn\'t know about it file has been kept to its old size, no new information can be displayed, and the block is empty.','bad'];
+      }
+      if(k<3) return ['Jurnalda COMMIT yo‘q — tranzaksiya tugallanmagan deb hisoblanadi va tashlab yuboriladi. Fayl tizimi eski, to‘g‘ri holatda; tiklanish bir zumda (faqat jurnal o‘qildi). 517-blokka yozilgan bo‘lishi mumkin bo‘lgan ma’lumot hech bir faylga tegishli emas va blok bo‘sh hisoblanadi — yangi ma’lumot yo‘qoldi, lekin hech narsa buzilmadi.','ok'];
+      if(k<S[1].length) return ['COMMIT is in the log! The log will be replayed during upload: bitmap and inode changes are reapplied. The result new, correct state, recovery takes a few seconds. No need to scan the entire disk.','ok'];
+      return ['Transaction completed is true.','ok'];
+    }
+    w.addEventListener('click',function(e){
+      var b=e.target.closest('button'); if(!b) return;
+      if(b.hasAttribute('data-m')){ m=+b.getAttribute('data-m'); [].forEach.call(w.querySelectorAll('.m09-tog button'),function(x){x.className=(x===b?'on':'');}); reset(); return; }
+      if(b.classList.contains('m09-step')){
+        if(cut){say('Power out! Click Reload first.','bad');return;}
+        if(k<S[m].length){ k++; draw(); say(k===S[m].length?'The file was written successfully. Now try switching modes or shutting down the stream in-between processes.':'Bajarilmoqda: '+k+' / '+S[m].length+' qadam.',''); }
+      }
+      else if(b.classList.contains('m09-cut')){ if(cut) return; cut=true; draw(); say('Tok o‘chdi! '+k+' Now click on "Reload" and you\'ll see that it\'s already loaded.','bad'); }
+      else if(b.classList.contains('m09-boot')){
+        if(!cut){ say('First, click the Talk is off! button.',''); return; }
+        var v=verdict(); k=0; cut=false; draw(); say(v[0],v[1]);
+      }
+    });
+    reset();
+  })();
+  </script>
+
+  <div class="callout note"><span class="ct">What is the magazine defending?</span><p>Most systems only use the standard mode <b>the metadata</b> is logged (ex4 ' s <code>ordered</code> log file system ensures that blocks of data are written before metadata . <b>the structure of</b> It's important to remember that the data is stored for a long period of time, but it can be lost in the last few seconds. <code>fsync()</code> It's called a hard disk drive.</p></div>
+
+  <div class="w-match" data-title="File system and its properties"><script type="application/json">
+  [["FAT32","Plain, without logs, file ≤ 4 GiB"],["exFAT","Flash and SDXC cards, up to 4 GB"],["NTFS","MFT, ACL, log Windows system drive"],["ext4","inode, extent, journal The Linux standard is"],["APFS","Copy-on-write, snapshot iPhone and Mac"],["ZFS","File system and disk manager in one, RAID-Z"],["procfs","No disk, core data is in file view"]]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Roles and Differences" data-sub="Topic 9.3">
+  <h2>Functions and differences of file systems</h2>
+  <p class="lead-p">All file systems perform the same basic tasks, but they do them differently - some are simple, others reliable, and still others fast. Knowing the differences can help you make the right choices when it comes to both formatting your flash drive and configuring your server.</p>
+
+  <h3>Main functions of the file system</h3>
+  <div class="grid c3">
+    <div class="feature"><div class="ic">1</div><h4>Name and Locate</h4><p>Convert file name and path to block numbers: <code>C:\Diplom\ish.docx</code> → Blocks 1024, 1025, and 7310.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Allocating space</h4><p>Finding the empty blocks, putting them in a file, retrieving them when deleted, reducing fragmentation.</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Metadata</h4><p>Save and update data such as volume, times, owner, type.</p></div>
+    <div class="feature"><div class="ic">4</div><h4>Defense</h4><p>Controlling who can read, write and execute: rwx, ACL, encryption.</p></div>
+    <div class="feature"><div class="ic">5</div><h4>Reliability</h4><p>Recovery from failure: the journal, copy-on-write, checksum, and backup superblocks.</p></div>
+    <div class="feature"><div class="ic">6</div><h4>Performance</h4><p>Caching, read-ahead, extensions, compact storage of small files.</p></div>
+  </div>
+  <p>In addition , modern file systems <b>and quotas</b> (the boundary of the space allocated to the user), <b>the snapshot</b>and <b>squeezed</b>, <b>deduplication</b> (saving the same blocks once) and when multiple processes write to one file at a time <b>locking</b> It's also used for locking.</p>
+
+  <h3>Smoothing table</h3>
+  <div class="table-wrap"><div class="cap">Table 9.6 Most common file systems</div>
+  <table><thead><tr><th>Property</th><th>FAT32</th><th>exFAT</th><th>NTFS</th><th>ext4</th><th>APFS</th><th>Btrfs / ZFS</th></tr></thead><tbody>
+    <tr><td>Max. file size</td><td>4 GiB - 1 B</td><td>16 EB (theoretical)</td><td>16 TiB to PB (depending on cluster and Windows version)</td><td>16 TiB is</td><td>8 EI</td><td>16 EI</td></tr>
+    <tr><td>Newspaper / CoW</td><td>yo‘q</td><td>yo‘q</td><td>jurnal</td><td>jurnal</td><td>CoW</td><td>CoW</td></tr>
+    <tr><td>Ruxsatlar</td><td>yo‘q</td><td>yo‘q</td><td>ACL</td><td>POSIX + ACL is used</td><td>POSIX + ACL is used</td><td>POSIX + ACL is used</td></tr>
+    <tr><td>Snapshot</td><td>yo‘q</td><td>yo‘q</td><td>through shadow copies (VSS)</td><td>no (via the LVM)</td><td>bor</td><td>bor</td></tr>
+    <tr><td>Checksum (for reference)</td><td>yo‘q</td><td>yo‘q</td><td>yo‘q</td><td>metadata only</td><td>metadata only</td><td>bor</td></tr>
+    <tr><td>Windows</td><td>read/write</td><td>read/write</td><td>main</td><td>not (via WSL)</td><td>yo‘q</td><td>yo‘q</td></tr>
+    <tr><td>macOS</td><td>read/write</td><td>read/write</td><td>read-only</td><td>yo‘q</td><td>main</td><td>not (ZFS additional)</td></tr>
+    <tr><td>Linux</td><td>read/write</td><td>read/write</td><td>read/write</td><td>main</td><td>cheklangan</td><td>bor</td></tr>
+    <tr><td>Regular location</td><td>old flask, with automagnitola</td><td>flash drive, SD card</td><td>The Windows drive</td><td>Linux and Android</td><td>iPhone or Mac</td><td>the server, NAS</td></tr>
+  </tbody></table></div>
+  <div class="callout tip"><span class="ct">The Universal Markup Policy</span><p>If you want to use Flash on Windows, macOS and Linux at the same time <b>exFAT</b>. For very old equipment (automatic magnets, old TVs) <b>FAT32</b> (but files should be smaller than 4 GB). If you only need the flash drive for Windows and want a log <b>NTFS</b>.</p></div>
+
+  <h3>Mount: How does the file system mount?</h3>
+  <p>To use the file system , transfer it to OT <b>connect</b> Windows has to mount every partition. <b>the letter</b> gives: <code>C is for</code>, <code>D is:</code>, flesh <code>E is</code>And in Linux , we have a single tree: everything . <code>/</code> (root), the other disks connect to some catalog of this tree: fleshka <code>/media/dear/FLESHKA is</code>, second disk <code>and / data</code>. Here are the commands to view file systems on both systems:</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>This is Aziz @ Ubuntu:</span></div><pre>$ lsblk -f NAME FSTYPE LABEL UUID MOUNTPOINTS sda ─sda1 vfat 4C1A-2F0B /boot/efi ─sda2 ext4 7d1e4b9a-58a3-4f0e-9c1b-2b6f0a3c9e11 / sdb ─sdb1 exfat FLESHKA 6A3E-91D2 /media/aziz/FLESHKA $ df -hT Filesystem Size Type Used Avail Use% Mounted on //sda ext2dev4 234G 61G 28% //sda1 vfat 511M 6.15% 2% 50M /boot/efi tfs9gmp 0fs 3.9% 0% 3.9G /shm/dev/dev1b ex 29G / media 4.2 15% 25G /asd/FLESHKA</pre></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Administrator: Command Prompt</span></div><pre>C:\&gt; fsutil fsinfo volumeinfo C: Volume Name : Windows Volume Serial Number: 0x9c2e4a1b Max Component Length: 255 File System Name : NTFS Supports Case-sensitive filenames It also supports Unicode in filenames It supports disk quotas It supports encryption It supports named streams ...&gt; chkdsk E: The type of the file system is FAT32. ...</pre></div>
+  <p>Please note: <code>lsblk is</code> section of EFI on output <code>deaths</code> is the name of the FAT family in Linux. The UEFI standard requires a FAT file system for EFI System Partition, so even on a Linux computer there will be a small FAT32 partition.</p>
+
+  <div class="table-wrap"><div class="cap">Table 9.7 . Basic tools for working with file systems</div>
+  <table><thead><tr><th>Task</th><th>Windows</th><th>Linux</th></tr></thead><tbody>
+    <tr><td>Formatting (create an FS)</td><td><code>format E: /FS: exFAT</code>, Disk management</td><td><code>It is not possible to change the name of this file.</code>, <code>Excluded</code></td></tr>
+    <tr><td>Check and fix</td><td><code>chkdsk from C: / f</code></td><td><code>fsck is /dev/sdb1</code> (without being touched!)</td></tr>
+    <tr><td>Connect / Disconnect</td><td>automatic writing of letters <code>mounted</code></td><td><code>mounted</code>, <code>unmount</code>, <code>/etc/fstab is</code></td></tr>
+    <tr><td>View the data</td><td><code>fsutil fsinfo</code>, the properties window</td><td><code>df -T</code>, <code>lsblk is</code>, <code>tune2fs -l</code></td></tr>
+    <tr><td>List of supported FS</td><td>—</td><td><code>cat /proc/filesystems</code></td></tr>
+  </tbody></table></div>
+
+  <h3>Exercise: Select the appropriate file system</h3>
+  <p>Now, test your knowledge by choosing the best file system for each situation.</p>
+  <div class="card" id="m09-tanla">
+    <style>
+      #m09-tanla .m09-sc{font-size:1.05rem;font-weight:600;margin:6px 0 12px;min-height:3em}
+      #m09-tanla .m09-op{display:flex;flex-wrap:wrap;gap:8px}
+      #m09-tanla .m09-op button{padding:8px 14px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font:700 .9rem var(--f-mono);cursor:pointer}
+      #m09-tanla .m09-op button:hover{border-color:var(--accent)}
+      #m09-tanla .m09-op button.ok{background:rgba(52,211,153,.2);border-color:var(--ok)}
+      #m09-tanla .m09-op button.bad{background:rgba(251,113,133,.2);border-color:var(--bad)}
+      #m09-tanla .m09-ex{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);display:none}
+      #m09-tanla .m09-top{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font:600 .9rem var(--f-mono);color:var(--text-2)}
+      #m09-tanla .m09-prog{height:6px;border-radius:6px;background:var(--surface-2);overflow:hidden;margin:6px 0}
+      #m09-tanla .m09-prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+    </style>
+    <h4 style="margin-top:0">What file system?</h4>
+    <div class="m09-top"><span class="m09-num"></span><span class="m09-score"></span></div>
+    <div class="m09-prog"><i></i></div>
+    <div class="m09-sc"></div>
+    <div class="m09-op"></div>
+    <div class="m09-ex"></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm primary m09-next" type="button">Keyingi vaziyat →</button></div>
+  </div>
+  <script>
+  (function(){
+    var w=document.getElementById('m09-tanla'); if(!w) return;
+    var OP=['FAT32','exFAT','NTFS','ext4','APFS','Btrfs / ZFS','UDF','SMB / NFS','tmpfs'];
+    var Q=[
+      {s:'32 GB flash drive: 6 GB of storage for watching movies on a Windows laptop, your friend\'s MacBook and a modern TV.',a:[1],e:'exFAT: There is no 4 GB limit, and Windows, macOS, and most modern TVs understand it. FAT32 doesn\'t support 6 GB files, while NTFS isn\'t something that Macs can typically write to or some TVs will read.'},
+      {s:'The SSD partition where Windows 11 will be installed on the new laptop.',a:[2],e:'NTFS: Windows is only installed on an NTFS partition. ACL permissions, logs, BitLocker encryption are required for the system disk.'},
+      {s:'The Ubuntu Server drive that runs the university site.',a:[3,5],e:'ext4 Ubuntu\'s standard, tried-and-true choice. If you need a snapshot and checksum, either Btrfs or ZFS is the right answer (XFS is also good for servers).'},
+      {s:'MP3 songs on an 8 GB flash drive for the 2010 cartridge.',a:[0],e:'FAT32: Older devices often only understand FAT32. MP3 files are much smaller than 4 GB, so the limitation doesn\'t bother you.'},
+      {s:'A family file server (NAS) that takes snapshots every night, checksums for disk failures.',a:[5],e:'Btrfs or ZFS: copy-on-write snapshots are inexpensive, and checksum only finds broken blocks and fixes them (if there\'s a RAID).'},
+      {s:'The internal memory of the new iPhone.',a:[4],e:'APFS: Since 2017, the standard file system for iOS and macOS is SSD-compatible, with encryption and snapshot built in.'},
+      {s:'Burn the graduation night videos to a Blu-ray disc.',a:[6],e:'UDF: the standard file system for DVD and Blu-ray discs (CDs used ISO 9660)'},
+      {s:'Decanat computers share the Commands folder on a single server over a network.',a:[7],e:'SMB (Windows Shared Folders) or NFS (Linux): these are network file systems files on a server, which computers view as disks over the network.'},
+      {s:'Dastur oraliq fayllarni juda tez yozib-o‘qishi kerak; kompyuter o‘chganda ular yo‘qolsa ham mayli.',a:[8],e:'tmpfs: files stored in memory several times faster than disk, but erased when reloaded.'}
+    ];
+    var i=0, score=0, answered=false;
+    var $=function(s){return w.querySelector(s);};
+    function show(){
+      var q=Q[i]; answered=false;
+      $('.m09-num').textContent='Vaziyat '+(i+1)+' / '+Q.length;
+      $('.m09-score').textContent='To‘g‘ri: '+score;
+      $('.m09-prog i').style.width=(i/Q.length*100)+'%';
+      $('.m09-sc').textContent=q.s;
+      var h=''; OP.forEach(function(o,k){ h+='<button type="button" data-k="'+k+'">'+o+'</button>'; });
+      $('.m09-op').innerHTML=h; $('.m09-ex').style.display='none';
+      $('.m09-next').textContent=(i===Q.length-1)?'Natija →':'Keyingi vaziyat →';
+    }
+    $('.m09-op').addEventListener('click',function(e){
+      var b=e.target.closest('button'); if(!b||answered) return; answered=true;
+      var k=+b.getAttribute('data-k'), q=Q[i], ok=q.a.indexOf(k)>=0;
+      if(ok) score++;
+      [].forEach.call(w.querySelectorAll('.m09-op button'),function(x){ var kk=+x.getAttribute('data-k'); if(q.a.indexOf(kk)>=0) x.className='ok'; else if(x===b) x.className='bad'; });
+      var ex=$('.m09-ex'); ex.style.display='block'; ex.innerHTML=(ok?':ik-ok: <b>To‘g‘ri!</b> ':':ik-yoq: <b>Unchalik emas.</b> ')+q.e;
+      $('.m09-score').textContent='To‘g‘ri: '+score;
+    });
+    var done=false;
+    $('.m09-next').addEventListener('click',function(){
+      if(done){ done=false; i=0; score=0; show(); return; }
+      if(!answered){ var ex=$('.m09-ex'); ex.style.display='block'; ex.textContent='Choose an answer first.'; return; }
+      if(i<Q.length-1){ i++; show(); return; }
+      done=true;
+      $('.m09-prog i').style.width='100%';
+      $('.m09-num').textContent='Wrap-up';
+      $('.m09-sc').textContent=Q.length+' ta vaziyatdan '+score+' And you answered the question correctly. '+(score>=8?'You\'re good at distinguishing between file systems!':(score>=5?'Yaxshi natija, 9.6-jadvalni yana bir ko‘rib chiqing.':'9.6-jadvalni qayta o‘qib, yana urinib ko‘ring.'));
+      $('.m09-op').innerHTML=''; $('.m09-ex').style.display='none';
+      $('.m09-next').textContent='Qaytadan boshlash';
+    });
+    show();
+  })();
+  </script>
+
+  <div class="w-quiz" data-title="Quick check: Topic 9.3"><script type="application/json">
+  [{"q":"EFI loading partition in Linux <code>lsblk is</code> what file system is displayed on output?","o":["vfat (FAT32)","ext4","NTFS","tmpfs"],"a":0,"e":"UEFI standarti yuklash bo‘limi uchun FAT fayl tizimini talab qiladi; Linux uni vfat deb ataydi."},
+   {"q":"The flash drive should read and write the same on Windows, macOS, and Linux and store files larger than 4 GB.","o":["exFAT","FAT32","NTFS","ext4"],"a":0,"e":"FAT32 — 4 GB cheklovi; NTFS — macOS yozmaydi; ext4 — Windows o‘qimaydi."},
+   {"q":"Which file systems also calculate checksums for blocks of data?","o":["Btrfs and ZFS","FAT32 and exFAT","NTFS and FAT32","ext2 and ext3"],"a":0,"e":"Btrfs and ZFS store the sum of checks for each block, detecting only a single violation."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Common mistakes" data-sub="Warning">
+  <h2>Common mistakes</h2>
+  <div class="table-wrap"><table><thead><tr><th>Misconception or action</th><th>In fact</th><th>The correct path</th></tr></thead><tbody>
+    <tr><td>There's room in the flash drive, so it can hold any file</td><td>A single file in FAT32 cannot be larger than 4 GB</td><td>Format to exFAT or NTFS for large files (remove old data!)</td></tr>
+    <tr><td>Deleted file disappeared from disk</td><td>Only metadata changes, blocks are marked empty and bytes remain</td><td>Delete confidential data with special tools or encrypt the disk</td></tr>
+    <tr><td>Accelerated formatting cleans the disk</td><td>Quick format writes only new empty file system structure</td><td>Full formatting or overwriting tool for full cleanup</td></tr>
+    <tr><td>Drain the flash drive without safe removal</td><td>Cache entries will not be saved to disk; no log in FAT/exFAT structural failure</td><td>Safe release or <code>unmount</code>/<code>eject</code></td></tr>
+    <tr><td>In the Connected Section <code>fsck is</code> start up</td><td>Repairing the current file system may damage it</td><td>Previously <code>unmount</code>, then <code>fsck is</code> (or from recovery mode)</td></tr>
+    <tr><td>No need to back up if you have a logged FS</td><td>Protects the log structure, not from disk failure or random deletion</td><td>3-2-1 rule: three copies, two different carriers, one elsewhere</td></tr>
+    <tr><td>Large cluster = always good</td><td>If there are too many small files, internal fragmentation will eat up space</td><td>Select the cluster by file type (usually standard 4 KiB is acceptable)</td></tr>
+  </tbody></table></div>
+  <div class="w-py" id="py-2" data-bug data-title="Finding the error: space counter" data-desc="The program should read the bitmap (0 blank, 1 item) and output the number and percentage of blank blocks as Blank: 7 blocks (70.0%) Find and fix 3 errors in the code." data-stdin="0011010000">
+  <script type="text/plain" class="kod">
+b = input().strip()
+bosh = b.count(1)
+foiz = bosh / len(b) * 10
+print(f"Bo‘sh: {bosh} blok ({foiz:.1f})%")
+  </script>
+  <script type="application/json" class="testlar">[{"in":"0011010000","out":"Bo‘sh: 7 blok (70.0%)"},{"in":"111","out":"Bo‘sh: 0 blok (0.0%)","nom":"to‘la disk"},{"in":"000","out":"Bo‘sh: 3 blok (100.0%)","nom":"bo‘sh disk"},{"in":"10","out":"Bo‘sh: 1 blok (50.0%)"}]</script>
+  <script type="text/plain" class="yechim">
+b = input().strip()
+bosh = b.count("0")
+foiz = bosh / len(b) * 100
+print(f"Bo‘sh: {bosh} blok ({foiz:.1f}%)")
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Reinforcement" data-sub="Exercises">
+  <h2>Reinforcement</h2>
+  <div class="minut"><h4>// REMEMBER IN 1 MINUTE</h4><ol>
+    <li>File system file name and byte disk block translator. <b>blocks (clusters) are</b> is divided by .</li>
+    <li>On the disk: superblock/loading sector → space map → metadata (FAT, MFT, inodes) → data.</li>
+    <li>Reserving space: <b>continuous</b> (fast, but fragmented), <b>FAT-chain</b> (flexible, slow random appeal), <b>indexed / inode</b>, <b>extent</b>and so on.</li>
+    <li>FAT32 file is ≤ 4 GiB − 1 B; exFAT for the flash drive; NTFS Windows; ext4 Linux; APFS Apple; Btrfs/ZFS CoW and checksum.</li>
+    <li>It preserves the entire file system structure when a log or CoW goes down, but it doesn't replace the backup.</li>
+  </ol></div>
+  <div class="hayot">
+    <div><span class="e">two-phone:</span><b>Your phone number</b>Android ext4 or F2FS, iPhone APFS. What the apps don't know is that VFS and drivers do all the work.</div>
+    <div><span class="e">: to save:</span><b>Flash drive and camera</b>SD cards and flash drives are in FAT32/exFAT so you can connect them to any computer.</div>
+    <div><span class="e">The two-server:</span><b>The server of the university</b>On HEMIS or site servers, ext4/XFS is used, while on backup servers ZFS/Btrfs with snapshots is used.</div>
+  </div>
+  <div class="w-tf" data-title="True or false?"><script type="application/json">
+  [{"s":"exFAT can store a file larger than 4 GB.","a":true,"e":"exFAT was designed to remove that restriction."},
+   {"s":"NTFS’da bo‘sh joy xaritasi ham MFT’da qayd etilgan maxsus fayl ($Bitmap).","a":true,"e":"NTFS’da barcha xizmat tuzilmalari ($MFT, $Bitmap, $LogFile…) fayl ko‘rinishida saqlanadi."},
+   {"s":"/proc katalogidagi fayllar diskda joy egallaydi.","a":false,"e":"procfs virtual file system: The kernel generates files instantly when read."},
+   {"s":"Journaling ensures that all recorded information is preserved in the event of a power outage.","a":false,"e":"Standart rejimda jurnal tuzilmaning butunligini kafolatlaydi; oxirgi soniyalardagi ma’lumot yo‘qolishi mumkin."},
+   {"s":"In a copy-on-write file system, taking snapshots is cheaper because old blocks are not overwritten.","a":true,"e":"Snapshot simply preserves the old star index, blocks are not copied."},
+   {"s":"Windows ext4 opens the partition in Explorer with your add-in.","a":false,"e":"Windows ext4’ni o‘zi o‘qimaydi; WSL yoki uchinchi tomon dasturi kerak."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Code assignments" data-sub="Practice">
+  <h2>Code assignments</h2>
+  <p class="lead-p">Let's model the internal computations of a file system in Python. <code>input()</code> write it without the invitation text, as in a sample output, and then <b>Check: Checking is</b> and click the button.</p>
+
+  <div class="w-py" id="py-3" data-title="1 . Clusters and Waste" data-desc="Enter the file size (byte) and cluster size (byte). Subtract how many bytes the file will occupy in the last cluster and how many bytes it will waste in the next. A 0-byte file won't occupy a cluster." data-stdin="10000\n4096">
+  <script type="text/plain" class="kod">
+hajm = int(input())
+klaster = int(input())
+# Klasterlar: ...
+# Isrof: ... bayt
+  </script>
+  <script type="application/json" class="testlar">[{"in":"10000\n4096","out":"Klasterlar: 3\nIsrof: 2288 bayt"},{"in":"4096\n4096","out":"Klasterlar: 1\nIsrof: 0 bayt","nom":"aynan 1 klaster"},{"in":"0\n4096","out":"Klasterlar: 0\nIsrof: 0 bayt","nom":"bo‘sh fayl"},{"in":"1\n32768","out":"Klasterlar: 1\nIsrof: 32767 bayt","nom":"1 bayt, katta klaster"},{"in":"5000000\n65536","out":"Klasterlar: 77\nIsrof: 46272 bayt"}]</script>
+  <script type="text/plain" class="yechim">
+hajm = int(input())
+klaster = int(input())
+n = (hajm + klaster - 1) // klaster
+print(f"Klasterlar: {n}")
+print(f"Isrof: {n * klaster - hajm} bayt")
+  </script></div>
+
+  <div class="w-py" id="py-4" data-title="2 . Across the FAT chain" data-desc="In row 1, the FAT table (starting with cluster 0 and probel): -1 end of file (EOF), 0 empty cluster. In row 2, the initial cluster of the file. Print chain as 2 -> 5 -> 3 -> EOF. If the chain goes to an empty cluster, type ERROR at the end; if it ends in a loop, type HALLA." data-stdin="0 0 5 -1 0 3\n2">
+  <script type="text/plain" class="kod">
+fat = list(map(int, input().split()))
+start = int(input())
+# zanjir bo‘ylab yuring
+  </script>
+  <script type="application/json" class="testlar">[{"in":"0 0 5 -1 0 3\n2","out":"2 -> 5 -> 3 -> EOF"},{"in":"0 0 3 4 2\n2","out":"2 -> 3 -> 4 -> HALQA","nom":"halqa"},{"in":"0 0 4 -1 0\n2","out":"2 -> 4 -> XATO","nom":"bo‘sh klasterga ishora"},{"in":"-1\n0","out":"0 -> EOF","nom":"bitta klaster"},{"in":"0 0 7 -1 3 0 0 9 0 4\n2","out":"2 -> 7 -> 9 -> 4 -> 3 -> EOF"}]</script>
+  <script type="text/plain" class="yechim">
+fat = list(map(int, input().split()))
+start = int(input())
+qism = []
+korilgan = set()
+joriy = start
+while True:
+    if joriy in korilgan:
+        qism.append("HALQA")
+        break
+    korilgan.add(joriy)
+    qism.append(str(joriy))
+    keyingi = fat[joriy]
+    if keyingi == -1:
+        qism.append("EOF")
+        break
+    if keyingi == 0:
+        qism.append("XATO")
+        break
+    joriy = keyingi
+print(" -> ".join(qism))
+  </script></div>
+
+  <div class="w-py" id="py-5" data-title="3.Does FAT32 support the flash drive?" data-desc="The number of files is first n, then in n rows subtract num_size_in_bytes. For each file subtract either nom:contained or nom:not-contained (FAT32 limit: 4294967295 bytes), and finally subtract Non-contained: k" data-stdin="3\nkino.mkv 6442450944\nrasm.jpg 2048000\nubuntu.iso 4294967295">
+  <script type="text/plain" class="kod">
+n = int(input())
+CHEGARA = 4 * 1024**3 - 1
+  </script>
+  <script type="application/json" class="testlar">[{"in":"3\nkino.mkv 6442450944\nrasm.jpg 2048000\nubuntu.iso 4294967295","out":"kino.mkv: sig‘maydi\nrasm.jpg: sig‘adi\nubuntu.iso: sig‘adi\nSig‘maydigan: 1"},{"in":"2\na.bin 4294967296\nb.txt 0","out":"a.bin: sig‘maydi\nb.txt: sig‘adi\nSig‘maydigan: 1","nom":"chegaradan 1 bayt ortiq"},{"in":"1\nqoshiq.mp3 7340032","out":"qoshiq.mp3: sig‘adi\nSig‘maydigan: 0"}]</script>
+  <script type="text/plain" class="yechim">
+n = int(input())
+CHEGARA = 4 * 1024**3 - 1
+k = 0
+for _ in range(n):
+    nom, hajm = input().split()
+    if int(hajm) > CHEGARA:
+        print(f"{nom}: sig‘maydi")
+        k += 1
+    else:
+        print(f"{nom}: sig‘adi")
+print(f"Sig‘maydigan: {k}")
+  </script></div>
+
+  <div class="w-py" id="py-6" data-title="4. the maximum file size over inode" data-desc="Enter the block size (byte), index size (byte) and number of direct pointers. there are 1 more single, 1 double, and 1 triple indirect inode. output the maximum number of blocks and volume in bytes." data-stdin="1024\n4\n12">
+  <script type="text/plain" class="kod">
+blok = int(input())
+p = int(input())
+d = int(input())
+# k = blokdagi ko‘rsatkichlar soni
+  </script>
+  <script type="application/json" class="testlar">[{"in":"1024\n4\n12","out":"Bloklar: 16843020\nHajm: 17247252480 bayt"},{"in":"4096\n4\n12","out":"Bloklar: 1074791436\nHajm: 4402345721856 bayt"},{"in":"512\n4\n10","out":"Bloklar: 2113674\nHajm: 1082201088 bayt"},{"in":"4096\n8\n12","out":"Bloklar: 134480396\nHajm: 550831702016 bayt","nom":"64 bitli ko‘rsatkich"}]</script>
+  <script type="text/plain" class="yechim">
+blok = int(input())
+p = int(input())
+d = int(input())
+k = blok // p
+bloklar = d + k + k**2 + k**3
+print(f"Bloklar: {bloklar}")
+print(f"Hajm: {bloklar * blok} bayt")
+  </script></div>
+
+  <div class="boss">
+    <h3>Boss level: First-fit and Best-fit</h3>
+    <p>In a continuous space allocation, the file system chooses the free space with different strategies. <b>First-fit</b> of sufficient length <b>the first</b> the empty interval; <b>Best-fit</b> among sufficient <b>the shortest</b> (equal to the previous one). Enter a bitmap (0 space, 1 item) and k number of blocks required. Subtract the initial block number for both strategies; if no spaces are found <code>-1</code>. <span class="xp">+ 50 of XP</span></p>
+    <div class="w-py" id="py-7" data-title="First-fit and Best-fit" data-stdin="0001000000100\n2" data-rows="14">
+    <script type="text/plain" class="kod">
+b = input().strip()
+k = int(input())
+# 1) bo‘sh oraliqlarni (boshi, uzunligi) ro‘yxatiga yig‘ing
+# 2) First-fit va Best-fit ni toping
+    </script>
+    <script type="application/json" class="testlar">[{"in":"0001000000100\n2","out":"First-fit: 0\nBest-fit: 11","nom":"strategiyalar farq qiladi"},{"in":"0001000000100\n4","out":"First-fit: 4\nBest-fit: 4"},{"in":"0001000000100\n7","out":"First-fit: -1\nBest-fit: -1","nom":"joy yo‘q"},{"in":"1100011100000110001\n3","out":"First-fit: 2\nBest-fit: 2","nom":"teng uzunlik — oldingisi"},{"in":"1111\n1","out":"First-fit: -1\nBest-fit: -1","nom":"to‘la disk"},{"in":"0000\n4","out":"First-fit: 0\nBest-fit: 0"}]</script>
+    <script type="text/plain" class="yechim">
+b = input().strip()
+k = int(input())
+oraliqlar = []
+i = 0
+while i < len(b):
+    if b[i] == "0":
+        j = i
+        while j < len(b) and b[j] == "0":
+            j += 1
+        oraliqlar.append((i, j - i))
+        i = j
+    else:
+        i += 1
+first = -1
+for bosh, uz in oraliqlar:
+    if uz >= k:
+        first = bosh
+        break
+best = -1
+eng = None
+for bosh, uz in oraliqlar:
+    if uz >= k and (eng is None or uz < eng):
+        eng = uz
+        best = bosh
+print(f"First-fit: {first}")
+print(f"Best-fit: {best}")
+    </script></div>
+  </div>
+</section>
+
+<section class="sec" data-toc="Final test" data-sub="Review">
+  <h2>Final test</h2>
+  <div class="w-quiz" data-title="Final test for Lecture 9"><script type="application/json">
+  [{"q":"What's the smallest unit of space that a file system allocates?","o":["Blok (klaster)","Bayt","Sektor","Bo‘lim (partition)"],"a":0,"e":"Sector unit of a device, block/cluster unit of a file system."},
+   {"q":"How much disk space does a Cluster 4 KB 9 KB file take up?","o":["12 KiB","9 KiB","8 KiB","16 KiB"],"a":0,"e":"9/4 = 2,25 → 3 klaster = 12 KiB; 3 KiB — ichki fragmentatsiya."},
+   {"q":"What is the maximum size of a single file in FAT32?","o":["4 GiB − 1 bayt","2 GiB","32 GiB","Cheklov yo‘q"],"a":0,"e":"Fayl hajmi 32 bitli maydonda saqlanadi: 2³² − 1 = 4 294 967 295 bayt."},
+   {"q":"What is NOT stored in the inode on Unix file systems?","o":["Fayl nomi","Fayl hajmi","Ruxsatlar","Blok ko‘rsatkichlari"],"a":0,"e":"The name is stored in the directory record and refers to an inode number."},
+   {"q":"What's the main disadvantage of continuous space allocation?","o":["External fragmentation and difficulty in enlarging the file","Random read rate","Whether each file needs an index block","Chain breaking"],"a":0,"e":"The space is divided into tiny holes, and the file takes up consecutive spaces."},
+   {"q":"The main table in NTFS where records about each file are stored?","o":["MFT (Master File Table) is","FAT","Superblok","inode bitmap"],"a":0,"e":"MFT — NTFS’ning yuragi; har bir fayl uchun odatda 1 KiB lik yozuv."},
+   {"q":"What makes it possible to quickly restore the file system after a power outage without having to scan the entire disk?","o":["Jurnallash (journaling)","Defragmentatsiya","Katta klaster","Tezkor formatlash"],"a":0,"e":"Only the log is read when reloading: confirmed transactions are repeated."},
+   {"q":"A pair of file systems that support copy-on-write and checksum for data?","o":["Btrfs and ZFS","FAT32 and exFAT","ext3 and NTFS","ISO 9660 and UDF"],"a":0,"e":"Btrfs and ZFS CoW, known for snapshots and checksums."},
+   {"q":"A layer in Linux that provides a single open/read/write interface to different file systems?","o":["VFS (virtual file system)","MFT","FUSE","BIOS"],"a":0,"e":"The VFS connects all the FSs via a superblock, inode, dentry and file objects."},
+   {"q":"<code>/proc</code> qanday fayl tizimi?","o":["Displays virtual (pseudo) kernel data as a file","Network file system","FS with log on disk","Optical drive FS"],"a":0,"e":"procfs diskda joy egallamaydi; masalan, /proc/cpuinfo protsessor haqida ma’lumot beradi."}]
+  </script></div>
+</section>
+
+<section class="sec" data-toc="Review questions" data-sub="Q&A">
+  <h2>Review questions</h2>
+  <div class="qa-list">
+    <details class="qa"><summary>What is a file system and what are its functions?</summary><p>The rules and part of the OT that organize data on a disk in the form of named files and directories. Functions: naming and locating, space allocation, storage metadata, protection (permissions), reliability and performance.</p></details>
+    <details class="qa"><summary>What's the difference between a sector, block and cluster?</summary><p>Sector The smallest read/write unit of a disk drive (512 B or 4 KiB). Block (cluster in FAT/NTFS) A file system space allocation unit, consisting of several sectors (usually 4 KiB).</p></details>
+    <details class="qa"><summary>What is internal and external fragmentation?</summary><p>The inner is the unused space in the last block of a file (slack). The outer is broken up into many small spaces, so that no large sequential space can be found (in continuous space allocation).</p></details>
+    <details class="qa"><summary>Compare continuous, linked and indexed space partitioning.</summary><p>Continuous is fast, but has problems with fragmentation and growth. Fat (FAT) uses any free block, but random access is slow and risky to break the chain. Indexed (inode) directly accesses any block, but requires extra space for indexing.</p></details>
+    <details class="qa"><summary>What data is stored in an inode, and why doesn't it have a file name?</summary><p>Type, permissions, owner, size, timestamps, number of links and block indexes (or extensions). The name is stored in the directory record so one file can be given multiple names (hard link).</p></details>
+    <details class="qa"><summary>What's the difference between FAT32 and exFAT?</summary><p>FAT32 file ≤ 4 GB, very wide compatibility (old devices). exFAT supports modern OT for flash and SDXC cards without the 4 GB limit. Neither has logs or permissions.</p></details>
+    <details class="qa"><summary>List the basic capabilities of NTFS.</summary><p>This includes MFT, metadata journaling, ACL permissions, compression and EFS encryption, quotas, hard/symbolic links, large sizes.</p></details>
+    <details class="qa"><summary>How does journaling work, and what does it protect?</summary><p>Changes are first logged, then COMMITed, and then applied to the primary location. Confirmed transactions are replicated after a failure, unfinished ones are discarded. Protects file system structure integrity, no backup is overwritten.</p></details>
+    <details class="qa"><summary>What are the advantages of copy-on-write file systems?</summary><p>The old data is not overwritten, so the structure remains intact in a failure; snapshots and clones are almost free of charge; with checksum it is possible to detect only just breaches (Btrfs, ZFS, APFS).</p></details>
+    <details class="qa"><summary>What is VFS and why do we need it?</summary><p>The abstraction layer in the Linux kernel: provides a single system call interface for all file systems (ext4, exFAT, NFS, procfs...) so that applications can run without knowing which FS is being used.</p></details>
+  </div>
+</section>
+
+<section class="sec" data-toc="Independent work" data-sub="Assignment">
+  <h2>Independent work</h2>
+  <p>The subject of independent education in the science program is: <b>File systems</b> (6 hours) Perform the following and prepare a report:</p>
+  <ol class="num-list">
+    <li>Identify the file system of all partitions on your computer and phone (Windows: Disk Management or <code>fsutil fsinfo volumeinfo C:</code>and Linux: <code>lsblk is</code>, <code>df -T</code>; phone: settings or app information). Write the result on a table.</li>
+    <li>Compare the Size of a small text file on a flash drive and the size on a disk, and explain the difference in cluster size.</li>
+    <li>Perform the task according to your choice (analysis + Python program if needed).</li>
+  </ol>
+  <div class="w-variant" data-title="Individual assignment"><script type="application/json">
+  ["FAT32 va exFAT: tuzilishi, cheklovlari va qo‘llanish sohalarini solishtiring; 5 GB faylni fleshkaga yozish bo‘yicha amaliy tavsiya yozing.",
+   "NTFS ning MFT tuzilmasi va $MFT, $Bitmap, $LogFile xizmat fayllari vazifasini tavsiflang; ACL bilan papka ruxsatlarini sozlash namunasini keltiring.",
+   "Inodes and extensions in ext4: Calculate how an ext2 (block list) and ext4 (extent) represent a 1 GB file on a 4 KiB block.",
+   "Write a FAT table simulator in Python with file creation, enlargement, deletion and chain extraction functions.",
+   "Python’da bitli xarita asosida First-fit, Best-fit va Worst-fit strategiyalarini taqqoslovchi dastur yozing; 20 ta tasodifiy so‘rovda fragmentatsiyani o‘lchang.",
+   "Journal, ordered, writeback modes: in the ext4 example, analyze differences and their impact on reliability and speed.",
+   "Btrfs yoki ZFS: copy-on-write, snapshot va checksum qanday ishlashini sxema bilan tushuntiring; snapshot’dan faylni tiklash bosqichlarini yozing.",
+   "APFS va F2FS: SSD va flesh xotira uchun fayl tizimlarining o‘ziga xosliklari; nega flesh xotiraga «joyida ustidan yozish» zararli?",
+   "Network file systems NFS and SMB: operating principle, security issues, and a plan for use in university computer class.",
+   "Virtual file systems: Learn 10 useful files from /proc and /sys, and write down what each represents.",
+   "Cluster size selection study in Python: Calculate the wasted space in 512 B, 4 KiB, 32 KiB and 64 KiB clusters for a given list of files (100 different sizes).",
+   "Fayl tizimini tiklash vositalari: chkdsk va fsck qanday tekshiruvlar qiladi, qachon ishlatiladi; virtual mashinada fsck ni sinab, natijani tahlil qiling."]
+  </script></div>
+  <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
+  <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
+    <tr><td>The subject is fully and factually correctly covered (figures depend on the source)</td><td>2</td></tr>
+    <tr><td>Schema/table or a running Python program exists</td><td>1</td></tr>
+    <tr><td>Results of practical monitoring on own computer/phone</td><td>1</td></tr>
+    <tr><td>Summary and list of cited publications</td><td>1</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" data-toc="Summary" data-sub="Wrap-up">
+  <h2>Summary</h2>
+  <div class="takeaways">
+    <div><b>The file system</b>A translator and a register that binds names and bytes to disk blocks.</div>
+    <div><b>Block or Cluster</b>A unit of space allocation; small files have internal fragmentation.</div>
+    <div><b>Setting up</b>Superblock → space map → metadata (FAT, MFT, inode) → data. This is a list of the most commonly used block names.</div>
+    <div><b>Allocating space</b>Continuous, FAT-chained, indexed (inode), extent each with its own compromise.</div>
+    <div><b>FAT or exFAT</b>Simple and universal; in FAT32 the file is ≤ 4 GiB − 1 B, exFAT for flashcards.</div>
+    <div><b>NTFS / ext4</b>Logged, authorized heavy systems: the Windows and Linux standard.</div>
+    <div><b>CoW systems</b>Btrfs, ZFS, APFS: snapshot, checksum, and resilience to failure.</div>
+    <div><b>The correct selection</b>The FS is selected based on device, OT compatibility, file size and reliability requirements.</div>
+  </div>
+</section>
+<section class="final" id="natija">
+  <h2>Your lesson results</h2>
+  <p style="color:var(--text-2);margin:0">Your results are saved in this browser. Read all the sections and complete the exercises and assignments.</p>
+  <div class="stats" id="finalStats"></div>
+  <div id="finalList" class="row"></div>
+  <h3>My personal notes</h3>
+  <div class="notes-box"></div>
+  <div class="row" style="margin-top:16px"><button class="btn sm" id="resetBtn" type="button">↻ Clear results</button></div>
+</section>
+<nav class="pager"><a class="prev" href="08_Fayl_va_katalog_tushunchalari.html"><small>← Previous lesson</small><b>Report 8: Concepts of files and catalogues</b></a><a class="next" href="10_I_O_tizimlari_va_qurilmalar_buffering_polling_interruptlar_de.html"><small>Next class →</small><b>I/O systems and devices: buffering, polling, interrupts, device drivers</b></a></nav>
+<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · Based on the science program of Operating Systems (OPT12606) · Andijan State University <a href="../index.html">Course page</a> · <a href="https://eduhakimov.github.io/?lang=en" rel="author">: home: Home page · eduhakimov.github.io</a></footer>
+</main>
+</div>
+<button class="icon-btn to-top" type="button" aria-label="Back to top">↑</button>
+<script>
+/* ===== Dasturlash asoslari — interaktiv dars dvigateli ===== */
+(function(){
+"use strict";
+var META = {};
+try{ META = JSON.parse(document.getElementById('lesson-meta').textContent); }catch(e){}
+var LID = 'ot26:' + (META.id || location.pathname);
+var store = {
+  get:function(k,d){ try{ var v = localStorage.getItem(LID+':'+k); return v===null?d:JSON.parse(v);}catch(e){return d;} },
+  set:function(k,v){ try{ localStorage.setItem(LID+':'+k, JSON.stringify(v)); }catch(e){} }
+};
+window.KG = {store:store, meta:META, toast:toast, shuffle:shuffle, prefix:'ot26:', setScore:function(a,b,c,d){setScore(a,b,c,d);}, refresh:function(){renderFinal();}};
+function $(s,r){return (r||document).querySelector(s);}
+function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
+function el(tag,cls,html){var e=document.createElement(tag); if(cls)e.className=cls; if(html!=null)e.innerHTML=html; return e;}
+function shuffle(a){a=a.slice(); for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t;} return a;}
+function readJSON(w){ var s=w.querySelector('script[type="application/json"]'); if(!s) return null; try{return JSON.parse(s.textContent);}catch(e){ console.error('JSON xato', w, e); return null;} }
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+var tt;
+function toast(msg){ var t=$('.toast'); if(!t){t=el('div','toast');document.body.appendChild(t);} t.innerHTML=msg; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(function(){t.classList.remove('show');},2200); }
+
+/* ---- theme ---- */
+var root=document.documentElement;
+function applyTheme(t){ root.setAttribute('data-theme',t); try{localStorage.setItem('ot26:theme',t);}catch(e){} }
+var savedTheme='dark'; try{savedTheme=localStorage.getItem('ot26:theme')||'dark';}catch(e){}
+applyTheme(savedTheme);
+var tb=$('#themeBtn'); if(tb) tb.addEventListener('click',function(){applyTheme(root.getAttribute('data-theme')==='light'?'dark':'light');});
+
+/* ---- scores registry ---- */
+var SCORES = {}; // id -> {got,total,label}
+function setScore(id,got,total,label){ SCORES[id]={got:got,total:total,label:label}; store.set('score:'+id,SCORES[id]); renderFinal(); }
+
+/* ---- sections & toc ---- */
+var secs=$$('main .sec');
+var tocList=$('#tocList');
+secs.forEach(function(s,i){
+  if(!s.id) s.id='s'+(i+1);
+  var h=s.querySelector('h2');
+  if(h && !s.querySelector('.sec-head')){
+    var head=el('div','sec-head');
+    var no=el('div','sec-no', s.getAttribute('data-no') || String(i+1));
+    var wrap=el('div');
+    if(s.dataset.sub){ wrap.appendChild(el('span','sec-sub',esc(s.dataset.sub))); }
+    h.parentNode.insertBefore(head,h); wrap.appendChild(h); head.appendChild(no); head.appendChild(wrap);
+  }
+  if(tocList){
+    var a=el('a',null,'<span class="dot">✓</span><span>'+esc(s.dataset.toc || (h?h.textContent:'Section'))+'</span>');
+    a.href='#'+s.id; a.dataset.for=s.id; tocList.appendChild(a);
+  }
+});
+var seen=store.get('seen',{}); store.set('secTotal',secs.length);
+function markSeen(id){ if(!seen[id]){ seen[id]=1; store.set('seen',seen); } var a=$('.toc a[data-for="'+id+'"]'); if(a) a.classList.add('seen'); updateTocProg(); }
+function updateTocProg(){ var n=secs.filter(function(s){return seen[s.id];}).length; var p=secs.length?Math.round(n/secs.length*100):0; var b=$('#tocBar'); if(b) b.style.width=p+'%'; var t=$('#tocPct'); if(t) t.textContent=n+' / '+secs.length+' sections'; renderFinal(); }
+Object.keys(seen).forEach(function(id){var a=$('.toc a[data-for="'+id+'"]'); if(a)a.classList.add('seen');});
+if('IntersectionObserver' in window){
+  var io=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ $$('.toc a').forEach(function(a){a.classList.toggle('active',a.dataset.for===e.target.id);}); } }); },{rootMargin:'-30% 0px -60% 0px'});
+  secs.forEach(function(s){io.observe(s);});
+  var io2=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ var s=e.target; s._t=setTimeout(function(){markSeen(s.id);},2500);} else { clearTimeout(e.target._t);} }); },{threshold:.35});
+  secs.forEach(function(s){io2.observe(s);});
+}
+updateTocProg();
+var toc=$('.toc'), scrim=$('.scrim');
+var tg=$('#tocBtn'); if(tg) tg.addEventListener('click',function(){toc.classList.add('open');scrim.classList.add('show');});
+if(scrim) scrim.addEventListener('click',function(){toc.classList.remove('open');scrim.classList.remove('show');});
+$$('.toc a').forEach(function(a){a.addEventListener('click',function(){toc.classList.remove('open');scrim&&scrim.classList.remove('show');});});
+
+/* read progress + to top */
+var rp=$('.read-progress'), top=$('.to-top');
+window.addEventListener('scroll',function(){ var h=document.documentElement; var p=h.scrollTop/(h.scrollHeight-h.clientHeight)*100; if(rp) rp.style.width=p+'%'; if(top) top.classList.toggle('show',h.scrollTop>900); },{passive:true});
+if(top) top.addEventListener('click',function(){window.scrollTo({top:0});});
+
+/* ---- tabs ---- */
+$$('.tabs').forEach(function(t){
+  var tabs=$$(':scope > .tab',t); var list=el('div','tab-list'); list.setAttribute('role','tablist');
+  tabs.forEach(function(tab,i){ var b=el('button','tab-btn',esc(tab.dataset.label||('Tab '+(i+1)))); b.type='button'; b.setAttribute('role','tab');
+    b.addEventListener('click',function(){ tabs.forEach(function(x,j){x.classList.toggle('on',j===i); list.children[j].setAttribute('aria-selected',j===i);}); });
+    list.appendChild(b); });
+  t.insertBefore(list,t.firstChild); if(tabs.length){tabs[0].classList.add('on'); list.children[0].setAttribute('aria-selected','true');}
+});
+/* ---- qa numbering ---- */
+$$('.qa-list').forEach(function(l){ $$('details.qa',l).forEach(function(d,i){ var s=d.querySelector('summary'); if(s) s.setAttribute('data-n',i+1); }); });
+$$('details.qa, details.acc').forEach(function(d){ var s=d.querySelector('summary'); if(!s) return; if(!d.querySelector('.acc-body')){ var b=el('div','acc-body'); while(s.nextSibling) b.appendChild(s.nextSibling); d.appendChild(b);} });
+
+/* ---- widget shell helper ---- */
+var wcount=0;
+function shell(w,badge,defTitle){
+  wcount++; var id=w.id||('w'+wcount); w.id=id; w.classList.add('widget');
+  var head=el('div','w-head','<span class="w-badge">'+esc(badge)+'</span><span class="w-title">'+esc(w.dataset.title||defTitle)+'</span><span class="w-score"></span>');
+  w.insertBefore(head,w.firstChild);
+  if(w.dataset.desc){ head.insertAdjacentElement('afterend',el('p','w-desc',w.dataset.desc)); }
+  return id;
+}
+
+/* ---- QUIZ ---- */
+$$('.w-quiz').forEach(function(w){
+  var data=readJSON(w); if(!data) return; var id=shell(w,'Test','Test your knowledge');
+  var body=el('div'); w.appendChild(body);
+  var L='ABCDEFG'; var answers=[]; var cur=0;
+  var items=data.map(function(q,qi){
+    var it=el('div','q-item'); it.innerHTML='<div class="q-num">Question '+(qi+1)+' / '+data.length+'</div><div class="q-text">'+q.q+'</div>';
+    var opts=el('div','q-opts'); var order=shuffle(q.o.map(function(o,i){return i;}));
+    order.forEach(function(oi,k){ var b=el('button','q-opt','<span class="k">'+L[k]+'</span><span>'+q.o[oi]+'</span>'); b.type='button'; b.dataset.i=oi;
+      b.addEventListener('click',function(){ if(answers[qi]!=null) return; answers[qi]=oi;
+        $$('.q-opt',opts).forEach(function(x){x.disabled=true; if(+x.dataset.i===q.a) x.classList.add('right');});
+        if(oi!==q.a) b.classList.add('wrong');
+        var fb=it.querySelector('.fb'); fb.className='fb show '+(oi===q.a?'ok':'no'); fb.innerHTML=(oi===q.a?'<b>Correct!</b> ':'<b>Incorrect.</b> ')+(q.e||'');
+        dots(); nextBtn.disabled=false; upd(); });
+      opts.appendChild(b); });
+    it.appendChild(opts); it.appendChild(el('div','fb')); body.appendChild(it); return it; });
+  var nav=el('div','q-nav'); var dotsEl=el('div','q-dots'); var prevBtn=el('button','btn sm','← Previous'); var nextBtn=el('button','btn sm primary','Next →');
+  prevBtn.type=nextBtn.type='button';
+  nav.appendChild(prevBtn); nav.appendChild(dotsEl); nav.appendChild(nextBtn); w.appendChild(nav);
+  var res=el('div','q-result'); w.appendChild(res);
+  function dots(){ dotsEl.innerHTML=''; data.forEach(function(q,i){ var d=el('i'); if(answers[i]!=null) d.className=answers[i]===q.a?'ok':'no'; if(i===cur) d.classList.add('cur'); dotsEl.appendChild(d); }); }
+  function show(i){ cur=i; items.forEach(function(x,j){x.classList.toggle('on',j===i);}); prevBtn.disabled=i===0; nextBtn.disabled=answers[i]==null; nextBtn.textContent=i===data.length-1?'Result':'Next →'; dots(); }
+  function upd(){ var got=answers.filter(function(a,i){return a===data[i].a;}).length; var done=answers.filter(function(a){return a!=null;}).length; $('.w-score',w).textContent=got+' / '+data.length; if(done===data.length) setScore(id,got,data.length,w.dataset.title||'Test'); }
+  function finish(){ var got=answers.filter(function(a,i){return a===data[i].a;}).length; var p=Math.round(got/data.length*100);
+    items.forEach(function(x){x.classList.remove('on');}); nav.style.display='none';
+    var msg=p>=86?'Excellent! You have mastered the topic well.':p>=71?'Good result. Review the questions you got wrong.':p>=56?'Satisfactory. Read the topic through once more.':'Reread the topic and take the test again.';
+    res.innerHTML='<div class="q-ring" style="--p:'+p+'"><span>'+p+'%</span></div><h3 style="margin:0">'+got+' correct answers (out of '+data.length+')</h3><p style="color:var(--text-2)">'+msg+'</p><button class="btn" type="button">↻ Try again</button>';
+    res.classList.add('on'); res.querySelector('button').addEventListener('click',reset); }
+  function reset(){ answers=[]; res.classList.remove('on'); nav.style.display=''; items.forEach(function(it){ $$('.q-opt',it).forEach(function(b){b.disabled=false;b.classList.remove('right','wrong');}); var fb=it.querySelector('.fb'); fb.className='fb'; var o=it.querySelector('.q-opts'); shuffle($$('.q-opt',o)).forEach(function(b,k){ b.querySelector('.k').textContent=L[k]; o.appendChild(b);}); }); $('.w-score',w).textContent=''; show(0); }
+  prevBtn.addEventListener('click',function(){ if(cur>0) show(cur-1); });
+  nextBtn.addEventListener('click',function(){ if(cur<data.length-1) show(cur+1); else finish(); });
+  var prev=store.get('score:'+id,null); if(prev){ SCORES[id]=prev; $('.w-score',w).textContent='Previous result: '+prev.got+' / '+prev.total; }
+  show(0);
+});
+
+/* ---- TRUE / FALSE ---- */
+$$('.w-tf').forEach(function(w){
+  var data=readJSON(w); if(!data) return; var id=shell(w,'True / False','Is the statement true?');
+  var got=0, done=0;
+  data.forEach(function(d){ var it=el('div','tf-item','<div class="tf-s">'+d.s+'</div><div class="tf-b"><button class="btn sm" type="button" data-v="1">True</button><button class="btn sm" type="button" data-v="0">False</button></div><div class="tf-e"></div>');
+    $$('button',it).forEach(function(b){ b.addEventListener('click',function(){ if(it.dataset.done) return; it.dataset.done=1; done++; var ok=(b.dataset.v==='1')===!!d.a; if(ok)got++; it.classList.add(ok?'ok':'no'); b.classList.add('primary');
+      $$('button',it).forEach(function(x){x.disabled=true;}); it.querySelector('.tf-e').innerHTML=(ok?'✓ ':'✕ ')+'<b>'+(d.a?'True':'Incorrect')+'.</b> '+(d.e||'');
+      $('.w-score',w).textContent=got+' / '+data.length; if(done===data.length) setScore(id,got,data.length,w.dataset.title||'True/False'); }); });
+    w.appendChild(it); });
+  var r=el('button','btn sm','↻ Again'); r.type='button'; r.style.marginTop='8px'; r.addEventListener('click',function(){ got=0;done=0; $$('.tf-item',w).forEach(function(it){ delete it.dataset.done; it.classList.remove('ok','no'); $$('button',it).forEach(function(x){x.disabled=false;x.classList.remove('primary');}); }); $('.w-score',w).textContent=''; }); w.appendChild(r);
+});
+
+/* ---- MATCH ---- */
+$$('.w-match').forEach(function(w){
+  var data=readJSON(w); if(!data) return; var id=shell(w,'Matching','Find the pair');
+  if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','Click an item in the left column, then the matching item in the right column.'));
+  var cols=el('div','match-cols'); var L=el('div','mc'), R=el('div','mc'); cols.appendChild(L); cols.appendChild(R); w.appendChild(cols);
+  var fb=el('div','fb'); w.appendChild(fb);
+  var sel=null, matched=0, errors=0;
+  function build(){ L.innerHTML='';R.innerHTML=''; sel=null; matched=0; errors=0; fb.className='fb'; $('.w-score',w).textContent='';
+    shuffle(data.map(function(p,i){return i;})).forEach(function(i){ var b=el('button','m-item',data[i][0]); b.type='button'; b.dataset.i=i; b.addEventListener('click',function(){ if(b.disabled)return; $$('.m-item',L).forEach(function(x){x.classList.remove('sel');}); b.classList.add('sel'); sel=b; }); L.appendChild(b); });
+    shuffle(data.map(function(p,i){return i;})).forEach(function(i){ var b=el('button','m-item',data[i][1]); b.type='button'; b.dataset.i=i; b.addEventListener('click',function(){ if(b.disabled)return; if(!sel){ toast('Pick from the left column first'); return; }
+      if(sel.dataset.i===b.dataset.i){ sel.classList.remove('sel'); sel.classList.add('done'); b.classList.add('done'); sel.disabled=b.disabled=true; sel=null; matched++;
+        $('.w-score',w).textContent=matched+' / '+data.length;
+        if(matched===data.length){ var g=Math.max(0,data.length-errors); fb.className='fb show ok'; fb.innerHTML='<b>Well done!</b> Everything is matched. Mistakes: '+errors+'. <button class="btn sm" type="button">↻ Qayta</button>'; fb.querySelector('button').addEventListener('click',build); setScore(id,g,data.length,w.dataset.title||'Matching'); }
+      } else { errors++; b.classList.add('shake'); setTimeout(function(){b.classList.remove('shake');},420); } }); R.appendChild(b); });
+  }
+  build();
+});
+
+/* ---- ORDER ---- */
+$$('.w-order').forEach(function(w){
+  var data=readJSON(w); if(!data) return; var id=shell(w,'Sequence','Put in the correct order');
+  if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','Drag the items or use the ↑ ↓ buttons to put them in the right order, then click “Check”.'));
+  var ul=el('ul','ord-list'); w.appendChild(ul);
+  var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','Check'), rs=el('button','btn sm','↻ Shuffle'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
+  var fb=el('div','fb'); w.appendChild(fb); var dragEl=null;
+  function build(){ ul.innerHTML=''; fb.className='fb'; var idx=shuffle(data.map(function(d,i){return i;})); if(data.length>2 && idx.every(function(v,i){return v===i;})) idx.reverse();
+    idx.forEach(function(i){ var li=el('li',null,'<span class="grip">⋮⋮</span><span class="t">'+data[i]+'</span><span class="mv"><button type="button" aria-label="Yuqoriga">↑</button><button type="button" aria-label="Pastga">↓</button></span>'); li.dataset.i=i; li.draggable=true;
+      var bs=$$('.mv button',li); bs[0].addEventListener('click',function(){ if(li.previousElementSibling) ul.insertBefore(li,li.previousElementSibling); clr(); }); bs[1].addEventListener('click',function(){ if(li.nextElementSibling) ul.insertBefore(li.nextElementSibling,li); clr(); });
+      li.addEventListener('dragstart',function(){dragEl=li;li.classList.add('drag');}); li.addEventListener('dragend',function(){li.classList.remove('drag');dragEl=null;clr();});
+      li.addEventListener('dragover',function(e){ e.preventDefault(); if(!dragEl||dragEl===li) return; var r=li.getBoundingClientRect(); ul.insertBefore(dragEl, (e.clientY-r.top)>r.height/2?li.nextSibling:li); });
+      ul.appendChild(li); }); }
+  function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
+  chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
+    fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>Correct order!</b> Great job.':'<b>'+got+' / '+data.length+'</b> items are in the right place. Rearrange the ones marked in red.';
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'Sequence'); });
+  rs.addEventListener('click',build); build();
+});
+
+/* ---- FLIP CARDS ---- */
+$$('.w-flip').forEach(function(w){
+  var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
+  var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
+  data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
+  var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
+  a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
+  row.appendChild(a);row.appendChild(b);row.appendChild(s); w.appendChild(row);
+});
+
+/* ---- KEYBOARD TRAINER ---- */
+$$('.w-kbd').forEach(function(w){
+  var data=readJSON(w); if(!data||data.length<2) return; var id=shell(w,'Trenajyor','Memorize the keyboard shortcuts');
+  var box=el('div'); w.appendChild(box); var right=0, total=0, streak=0, best=0, pool=[];
+  var stats=el('div','kt-stats'); w.appendChild(stats);
+  var tbl=el('details','acc','<summary>All keyboard shortcuts</summary><div class="acc-body"><div class="table-wrap" style="margin:6px 0"><table><thead><tr><th>Action</th><th>Key</th></tr></thead><tbody>'+data.map(function(d){return '<tr><td>'+d.d+'</td><td>'+d.k.split(' / ').map(function(k){return k.split('+').map(function(x){return '<kbd>'+esc(x)+'</kbd>';}).join('+');}).join(' yoki ')+'</td></tr>';}).join('')+'</tbody></table></div></div>');
+  w.appendChild(tbl);
+  function next(){ if(!pool.length) pool=shuffle(data.map(function(d,i){return i;})); var i=pool.pop(); var d=data[i];
+    var others=shuffle(data.filter(function(x,j){return j!==i && x.k!==d.k;})).slice(0,3).map(function(x){return x.k;}); var opts=shuffle([d.k].concat(others));
+    box.innerHTML='<div class="q-num">Which key?</div><div class="kt-q">'+d.d+'</div>'; var o=el('div','kt-opts'); box.appendChild(o);
+    opts.forEach(function(k){ var b=el('button',null,esc(k)); b.type='button'; b.addEventListener('click',function(){ total++; var ok=k===d.k; if(ok){right++;streak++;best=Math.max(best,streak);} else streak=0;
+      $$('button',o).forEach(function(x){x.disabled=true; if(x.textContent===d.k) x.classList.add('right');}); if(!ok) b.classList.add('wrong');
+      upd(); setTimeout(next, ok?650:1500); }); o.appendChild(b); }); }
+  function upd(){ stats.innerHTML='<span>Correct: <b>'+right+'</b> / '+total+'</span><span>Streak: <b>'+streak+'</b></span><span>Best: <b>'+best+'</b></span>'; $('.w-score',w).textContent=total?Math.round(right/total*100)+'%':''; if(total>=data.length) setScore(id,Math.min(right,data.length),data.length,w.dataset.title||'Keyboard shortcuts'); }
+  upd(); next();
+});
+
+/* ---- HOTSPOT MAP ---- */
+$$('.w-hotspot').forEach(function(w){
+  var data=readJSON(w); if(!data) return; shell(w,'Interface map','Click the dots to explore');
+  var svg=w.querySelector('svg'); var wrap=el('div','hs-wrap'); if(svg){ svg.parentNode.insertBefore(wrap,svg); wrap.appendChild(svg); } else w.appendChild(wrap);
+  var info=el('div','hs-info','<b>Pick a dot</b><p>Click the numbered dots on the image — what each element does will appear here.</p>'); w.appendChild(info);
+  var cnt=0;
+  data.forEach(function(d,i){ var b=el('button','hs-dot',String(i+1)); b.type='button'; b.style.left=d.x+'%'; b.style.top=d.y+'%'; b.title=d.t.replace(/<[^>]+>/g,'');
+    b.addEventListener('click',function(){ $$('.hs-dot',wrap).forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); if(!b.dataset.s){b.dataset.s=1;cnt++;} b.classList.add('seen'); info.innerHTML='<b>'+(i+1)+'. '+d.t+'</b><p>'+d.d+'</p>'; $('.w-score',w).textContent=cnt+' / '+data.length+' learned'; });
+    wrap.appendChild(b); });
+});
+
+/* ---- VARIANT PICKER ---- */
+$$('.w-variant').forEach(function(w){
+  var data=readJSON(w); if(!data) return; shell(w,'Individual assignment','Find your variant');
+  var inp=el('div','vp-in','<label for="'+w.id+'n">Your number in the class register:</label><input id="'+w.id+'n" type="number" min="1" max="99" placeholder="e.g., 7"><button class="btn primary sm" type="button">Show</button>');
+  var out=el('div','vp-out'); var grid=el('div','vp-grid'); w.appendChild(inp); w.appendChild(out); w.appendChild(grid);
+  data.forEach(function(v,i){ grid.appendChild(el('div',null,'<b>'+(i+1)+'</b>'+v)); });
+  function go(){ var n=parseInt(inp.querySelector('input').value,10); if(!n||n<1){toast('Enter a number');return;} var k=(n-1)%data.length; out.innerHTML='<div class="vn">Your variant — '+(k+1)+'</div><div class="vt">'+data[k]+'</div>'+(n>data.length?'<p style="margin:.4em 0 0;color:var(--text-2);font-size:.88rem">'+n+' — as the list repeats, this number matches variant '+(k+1)+'.</p>':''); out.classList.add('on'); $$('div',grid).forEach(function(d,i){d.classList.toggle('hl',i===k);}); store.set('variant',n); }
+  inp.querySelector('button').addEventListener('click',go); inp.querySelector('input').addEventListener('keydown',function(e){if(e.key==='Enter')go();});
+  var sv=store.get('variant',null); if(sv){ inp.querySelector('input').value=sv; go(); }
+});
+
+/* ---- STEPS ---- */
+$$('ol.steps').forEach(function(ol,oi){
+  var key='steps'+oi; var st=store.get(key,{});
+  $$(':scope > li',ol).forEach(function(li,i){ var title=li.querySelector('.st-title'); if(!title) return; var b=el('button','st-check','Done'); b.type='button'; title.appendChild(b);
+    function set(v){ li.classList.toggle('done',v); b.textContent=v?'✓ Done':'Done'; }
+    set(!!st[i]); b.addEventListener('click',function(){ st[i]=!st[i]; store.set(key,st); set(st[i]); renderFinal(); }); });
+});
+
+/* ---- CHECKLIST ---- */
+$$('ul.checklist').forEach(function(ul,ci){
+  var key='cl'+ci; var st=store.get(key,{}); var items=$$(':scope > li',ul); var hasPts=items.some(function(li){return li.dataset.pts;});
+  var sum=el('div','cl-sum','<span class="v"></span><div class="bar"><i></i></div>'); ul.insertAdjacentElement('afterend',sum);
+  function upd(){ var tot=0,got=0,n=0; items.forEach(function(li,i){ var p=+(li.dataset.pts||1); tot+=p; if(st[i]){got+=p;n++;} }); sum.querySelector('.v').textContent=hasPts?(got+' / '+tot+' pts'):(n+' / '+items.length+' done'); sum.querySelector('i').style.width=(tot?got/tot*100:0)+'%'; renderFinal(); }
+  items.forEach(function(li,i){ /* li matnini bitta flex bandga o‘raymiz: ichidagi <code>/<b> alohida flex bo‘lib qolmasin (telefonda toshib ketadi) */
+    var ct=document.createElement('span'); ct.className='ct'; while(li.firstChild) ct.appendChild(li.firstChild); li.appendChild(ct);
+    li.insertAdjacentHTML('afterbegin','<span class="box">✓</span>'); if(li.dataset.pts) li.insertAdjacentHTML('beforeend','<span class="pts">'+li.dataset.pts+' pts</span>'); li.classList.toggle('on',!!st[i]);
+    li.addEventListener('click',function(){ st[i]=!st[i]; store.set(key,st); li.classList.toggle('on',st[i]); upd(); }); });
+  upd();
+});
+
+/* ---- JADVALLAR: .table-wrap siz jadvalni o‘rash (telefonda gorizontal aylantiriladi, sahifa toshmaydi) ---- */
+$$('table').forEach(function(t){ if(t.closest('.table-wrap,.widget,.pyw,pre')) return; var w=el('div','table-wrap',''); t.parentNode.insertBefore(w,t); w.appendChild(t); });
+
+/* ---- TIMER ---- */
+$$('.timer').forEach(function(t){
+  var mins=+(t.dataset.min||10); var left=mins*60, iv=null;
+  t.innerHTML='<span>⏱</span><span class="tv"></span><button class="btn sm" type="button">Start</button><button class="btn sm" type="button">↻</button>'+(t.dataset.label?'<span style="color:var(--text-2);font-size:.88rem">'+esc(t.dataset.label)+'</span>':'');
+  var tv=t.querySelector('.tv'), bs=$$('button',t);
+  function r(){ var m=Math.floor(left/60), s=left%60; tv.textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s; tv.style.color=left<60?'var(--bad)':''; }
+  bs[0].addEventListener('click',function(){ if(iv){clearInterval(iv);iv=null;bs[0].textContent='Continue';return;} bs[0].textContent='Pause'; iv=setInterval(function(){ left--; r(); if(left<=0){clearInterval(iv);iv=null;bs[0].textContent='Start';toast('⏰ Time’s up!');left=0;} },1000); });
+  bs[1].addEventListener('click',function(){ clearInterval(iv); iv=null; left=mins*60; bs[0].textContent='Start'; r(); }); r();
+});
+
+/* ---- NOTES ---- */
+$$('.notes-box').forEach(function(n,i){
+  var key='notes'+i; n.innerHTML='<textarea placeholder="Shu darsdan o\'zingiz uchun eslatmalar, savollar va g\'oyalarni yozing — ular shu brauzerda saqlanib qoladi."></textarea><div class="saved"></div>';
+  var ta=n.querySelector('textarea'), sv=n.querySelector('.saved'); ta.value=store.get(key,''); var to;
+  ta.addEventListener('input',function(){ clearTimeout(to); sv.textContent='Saving…'; to=setTimeout(function(){ store.set(key,ta.value); sv.textContent='✓ Saved'; },500); });
+});
+
+/* ---- FINAL PANEL ---- */
+function renderFinal(){
+  var f=$('#finalStats'); if(!f) return;
+  var ids=Object.keys(SCORES); var got=0,tot=0; ids.forEach(function(k){got+=SCORES[k].got; tot+=SCORES[k].total;});
+  var n=secs.filter(function(s){return seen[s.id];}).length;
+  var stepsDone=0, stepsTot=0; $$('ol.steps > li').forEach(function(li){ if(li.querySelector('.st-check')){stepsTot++; if(li.classList.contains('done'))stepsDone++;} });
+  var widgets=$$('.w-quiz,.w-tf,.w-match,.w-order,.w-kbd').length+$$('.w-py').filter(function(w){return w.querySelector('script.testlar');}).length+$$('.w-sql').filter(function(w){return w.querySelector('script.yechim');}).length+$$('.w-web').filter(function(w){return w.querySelector('script.talablar');}).length;
+  var html='<div class="stat"><b>'+n+' / '+secs.length+'</b><span>sections read</span></div>'+
+    '<div class="stat"><b>'+ids.length+' / '+widgets+'</b><span>exercises completed</span></div>'+
+    '<div class="stat"><b>'+(tot?Math.round(got/tot*100):0)+'%</b><span>overall exercise score</span></div>';
+  if(stepsTot) html+='<div class="stat"><b>'+stepsDone+' / '+stepsTot+'</b><span>practical steps completed</span></div>';
+  f.innerHTML=html;
+  var list=$('#finalList'); if(list){ list.innerHTML=ids.map(function(k){var s=SCORES[k]; return '<span class="chip">'+esc(s.label)+': <b>'+s.got+'/'+s.total+'</b></span>';}).join(' '); }
+}
+$$('.w-quiz,.w-tf,.w-match,.w-order,.w-kbd,.w-py,.w-sql,.w-web').forEach(function(w){ if(!w.id) return; var p=store.get('score:'+w.id,null); if(p) SCORES[w.id]=p; });
+renderFinal();
+var rb=$('#resetBtn'); if(rb) rb.addEventListener('click',function(){ if(!confirm('Delete all results and marks for this lesson?')) return; try{ Object.keys(localStorage).forEach(function(k){ if(k.indexOf(LID+':')===0) localStorage.removeItem(k); }); }catch(e){} location.reload(); });
+var pb=$('#printBtn'); if(pb) pb.addEventListener('click',function(){window.print();});
+})();
+
+/* ---- SINOV ISHLARI (w-trials) — Bashorat → Kuzatish → Izoh ---- */
+(function(){
+var LIDp = (function(){ try{ return document.getElementById('lesson-meta') ? JSON.parse(document.getElementById('lesson-meta').textContent).id : location.pathname; }catch(e){ return location.pathname; } })();
+var PFX = (window.KG && window.KG.prefix) || '';
+function sget(k,d){ try{ var v=localStorage.getItem(PFX+LIDp+':'+k); return v===null?d:JSON.parse(v);}catch(e){return d;} }
+function sset(k,v){ try{ localStorage.setItem(PFX+LIDp+':'+k,JSON.stringify(v)); }catch(e){} }
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+var blocks=document.querySelectorAll('.w-trials');
+Array.prototype.forEach.call(blocks,function(w,wi){
+  var sc=w.querySelector('script[type="application/json"]'); if(!sc) return; var data;
+  try{ data=JSON.parse(sc.textContent); }catch(e){ console.error('w-trials JSON xato',e); return; }
+  var key='trials'+wi, st=sget(key,{});
+  w.classList.add('widget');
+  var head=document.createElement('div'); head.className='w-head';
+  head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
+  w.insertBefore(head,w.firstChild);
+  var desc=document.createElement('p'); desc.className='w-desc';
+  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  head.insertAdjacentElement('afterend',desc);
+  var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
+  var list=document.createElement('div'); list.className='trials'; w.appendChild(list);
+  function upd(){ var d=0,p=0,pr=0; data.forEach(function(x,i){ var s=st[i]||{}; if(s.done)d++; if(x.predict){p++; if(s.pick!=null && s.pick===x.predict.a) pr++;} });
+    sum.querySelector('.v').innerHTML='Done: <b>'+d+' / '+data.length+'</b>'+(p?' · Correct predictions: <b>'+pr+' / '+p+'</b>':'');
+    sum.querySelector('i').style.width=(d/data.length*100)+'%'; head.querySelector('.w-score').textContent=d+' / '+data.length;
+    if(window.KG && window.KG.setScore && p){ var answered=data.filter(function(x,i){return x.predict && (st[i]||{}).pick!=null;}).length; if(answered===p) window.KG.setScore(w.id||('trials'+wi),pr,p,'Experiment predictions'); }
+    if(window.KG && window.KG.refresh) window.KG.refresh(); }
+  sum.querySelector('button').onclick=function(){ var all=list.querySelectorAll('.tr-card'); var anyClosed=Array.prototype.some.call(all,function(c){return !c.classList.contains('open');}); Array.prototype.forEach.call(all,function(c){c.classList.toggle('open',anyClosed);}); this.textContent=anyClosed?'Collapse all':'Expand all'; };
+  data.forEach(function(x,i){
+    var s=st[i]||(st[i]={});
+    var c=document.createElement('div'); c.className='tr-card'+(s.done?' done':'')+(s.shown?' shown':'');
+    var h='<div class="tr-head"><span class="tr-no">'+(i+1)+'</span><div class="tr-ttl"><small>Experiment '+(i+1)+' / '+data.length+(x.time?' · ⏱ '+esc(x.time):'')+'</small>'+x.t+'</div><span class="tr-tog">+</span></div><div class="tr-body">';
+    h+='<div class="tr-part"><div class="tr-lab t1">▶ Task — complete it</div>'+x.task+'</div>';
+    if(x.observe) h+='<div class="tr-part"><div class="tr-lab t2">◉ Observe</div><p>'+x.observe+'</p></div>';
+    if(x.predict){ h+='<div class="tr-part"><div class="tr-lab t3">? Predict first</div><p>'+x.predict.q+'</p><div class="tr-pred">'+x.predict.o.map(function(o,k){return '<button type="button" data-k="'+k+'">'+o+'</button>';}).join('')+'</div></div>'; }
+    h+='<div class="tr-reveal"><div class="tr-part"><div class="tr-lab t4">✓ Result</div><p>'+(x.result||'')+'</p></div><div class="tr-part"><div class="tr-lab t4">💡 Why is that? — explanation</div>'+(/^\s*</.test(x.why||'')?x.why:'<p>'+(x.why||'')+'</p>')+'</div>'+(x.more?'<div class="tr-part"><div class="tr-lab t5">↻ Try again</div><p>'+x.more+'</p></div>':'')+'</div>';
+    h+='<div class="tr-part tr-note"><div class="tr-lab t5">:ik-qalam: My observations and conclusion</div><textarea placeholder="Nimani koʻrdingiz? Bashoratingiz toʻgʻri chiqdimi? Nima uchun?"></textarea></div>';
+    h+='<div class="tr-actions"><button class="btn sm tr-show" type="button">💡 Show result and explanation</button><button class="btn sm primary tr-done" type="button">'+(s.done?'✓ Done':'Done')+'</button></div></div>';
+    c.innerHTML=h; list.appendChild(c);
+    c.querySelector('.tr-head').onclick=function(){ c.classList.toggle('open'); };
+    var ta=c.querySelector('textarea'); ta.value=s.note||''; var to; ta.oninput=function(){ clearTimeout(to); to=setTimeout(function(){ s.note=ta.value; sset(key,st); },400); };
+    function reveal(){ c.classList.add('shown'); s.shown=1; sset(key,st); }
+    c.querySelector('.tr-show').onclick=function(){ if(x.predict && s.pick==null && !confirm('Predicting first makes learning more effective. Open the explanation anyway?')) return; reveal(); };
+    c.querySelector('.tr-done').onclick=function(){ s.done=!s.done; c.classList.toggle('done',!!s.done); this.textContent=s.done?'✓ Done':'Done'; sset(key,st); upd(); };
+    if(x.predict){ var bs=c.querySelectorAll('.tr-pred button');
+      function mark(){ Array.prototype.forEach.call(bs,function(b){ b.disabled=true; var k=+b.dataset.k; if(k===x.predict.a) b.classList.add('right'); else if(k===s.pick) b.classList.add('wrong'); }); }
+      Array.prototype.forEach.call(bs,function(b){ b.onclick=function(){ if(s.pick!=null) return; s.pick=+b.dataset.k; sset(key,st); mark(); reveal(); upd(); }; });
+      if(s.pick!=null) mark(); }
+  });
+  if(list.firstChild) list.firstChild.classList.add('open');
+  upd();
+});
+})();
+
+</script>
+<script src="../py.js?v=080afe63"></script>
+</body>
+</html>
