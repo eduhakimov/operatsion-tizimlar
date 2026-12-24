@@ -662,13 +662,13 @@ code{color:var(--accent)}
   </div>
   <div class="num">07</div>
 </header>
-<section class="sec" data-toc="目标与计划" data-no="★"><h2>课程目标与计划</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">学完本课后，你将…</h4><ul class="clean"><li>您可以区分物理地址和虚拟 （逻辑） 地址，地址空间和MMU.</li><li>能够解释记忆层次结构和内外碎片在连续分布中</li><li>你可以使用一个分段表 （base，limit） 来将逻辑地址转换为物理地址，并告诉你分段失误的原因.</li><li>通过页面表，你可以计算物理位置，分离页号和移动</li><li>能解释 TLB，page fault，swap 和需求页面化是如何工作的</li><li>在FIFO，LRU和Optimal算法中，你可以在Python程序中手动计算页错数.</li><li>您可以使用示例来解释 Belady 异常和 thrashing 事件</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">计划（依据课程大纲）</h4><ol class="plan"><li>物理和虚拟内存的概念</li><li>区分内存</li><li>页面化及其工作原理</li></ol></div></div><div class="pyto"><p>市长的秘密之一：每个程序都认为自己是整个城市的主人 ， <b>虚拟地图</b> 实际上，我们可以在模拟器中进行实验. <b>重新启动</b> 按下它会把所有东西都放回原地.</p></div></section>
-<div class="hook"><b class="q">8GB可以容纳12GB吗？</b><p>打开任务管理器：Chrome 3 GB，游戏 4 GB，Telegram 600 MB，VS Code 1 GB以及其他服务... 它的总容量超过了物理存储空间，但电脑仍在运行. 此外，Chrome 的每个节点都包含一个单独的存储空间. <b>时间： 0x00400000</b> 并且它们不会相互干扰. 这不是一个"魔术"：在处理器内部的MMU和操作系统中，每个程序都具有 <b>单独的虚拟地图</b> 今天，我们将学习如何绘制这个地图.</p></div>
+<section class="sec" data-toc="目标与计划" data-no="★"><h2>课程目标与计划</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">学完本课后，你将…</h4><ul class="clean"><li>您可以区分物理地址和虚拟 （逻辑） 地址，地址空间和MMU.</li><li>能够解释记忆层次结构和内外碎片在连续分布中</li><li>你可以使用一个分段表 （base，limit） 来将逻辑地址转换为物理地址，并告诉你分段失误的原因.</li><li>通过页面表，你可以计算物理位置，分离页号和移动</li><li>能解释 TLB，page fault，swap 和需求页面化是如何工作的</li><li>在FIFO，LRU和Optimal算法中，你可以在Python程序中手动计算页错数.</li><li>您可以使用示例来解释 Belady 异常和 thrashing 事件</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">计划（依据课程大纲）</h4><ol class="plan"><li>物理和虚拟内存的概念</li><li>区分内存</li><li>页面化及其工作原理</li></ol></div></div><div class="pyto"><p>市长的秘密之一是：每个程序都以为自己是整座城市唯一的主人，因为它拿到的是一张<b>虚拟地图</b>。真正的房子（RAM 页框）掌握在市长手里。请在模拟器里放心试验：<b>重新开始</b>按钮会让一切复原。</p></div></section>
+<div class="hook"><b class="q">12 GB 怎么装进 8 GB？</b><p>打开 Task Manager：Chrome 占 3 GB，游戏 4 GB，Telegram 600 MB，VS Code 1 GB，还有几十个服务…… 总和超过了物理内存，电脑却照常运行。不仅如此，Chrome 的每个标签页都可以在自己的内存中使用像 <b>0x00400000</b> 这样相同的地址，彼此却互不干扰。这不是“魔法”：处理器中的一个小部件（MMU）和操作系统为每个程序维护一张<b>独立的虚拟地图</b>，把暂时用不到的部分移到磁盘上。今天我们就学习这张地图是怎样画出来的。</p></div>
 
 <section class="sec" data-toc="关键术语" data-sub="术语表">
   <h2>关键术语</h2>
-  <p class="lead-p">首先，请记住这个词的意思，然后点击查看.</p>
-  <div class="w-flip" data-title="10个基本术语"><script type="application/json">
+  <p class="lead-p">先自己回想这个术语的含义，再点击卡片核对。</p>
+  <div class="w-flip" data-title="10个核心术语"><script type="application/json">
   [
    {"t":"物理内存 （physical memory）","d":"实际操作内存 （RAM） 的微芯片. <b>物理地址</b> 有0到RAM."},
    {"t":"虚拟存储器","d":"每个进程所分配的\"虚拟\"地址空间.由于RAM和磁盘上的交换，它可能比物理内存更大."},
@@ -684,80 +684,80 @@ code{color:var(--accent)}
   </script></div>
 </section>
 
-<section class="sec" data-toc="物理和虚拟存储" data-sub="主题 7.1">
+<section class="sec" data-toc="物理内存与虚拟内存" data-sub="主题 7.1">
   <h2>物理和虚拟内存的概念</h2>
-  <p class="lead-p">处理器只能直接使用操作内存中的数据，但是由于RAM的限制，它需要同时处理多个进程. <b>内存管理器</b> （记忆管理员） 城市的土地分配部门：控制谁能得到多少地块，什么时候可以收回，没有人会进入邻居的院子.</p>
+  <p class="lead-p">处理器只能直接处理内存中的数据。但 RAM 是有限的，许多进程同时争用它。操作系统的<b>内存管理器</b>（memory manager）就像城市的土地分配部门：它决定给谁多大的“地块”、何时收回，并监督任何人都不得闯进邻居的院子。</p>
 
-  <h3>记忆层次结构：从快速和小到缓慢和大</h3>
-  <p>在速度，容量和价格上，计算机存储的种类大不相同. <b>在金字塔上</b> 它们比较快，但更小且成本更高.</p>
+  <h3>存储层次：从快而小到慢而大</h3>
+  <p>计算机中的各类存储器在速度、容量和价格上差别悬殊。因此它们被组织成<b>金字塔</b>结构：层次越高，速度越快，但容量越小、价格越贵。</p>
   <figure class="fig">
-    <svg viewBox="0 0 640 260" role="img" aria-label="记忆层次结构金字塔">
+    <svg viewBox="0 0 640 260" role="img" aria-label="存储层次金字塔">
       <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
         <polygon points="320,14 370,64 270,64" fill="#FB923C" fill-opacity=".85"/>
         <text x="320" y="56" fill="#0F172A" font-weight="700">寄存器</text>
         <polygon points="270,68 370,68 410,108 230,108" fill="#FBBF24" fill-opacity=".8"/>
-        <text x="320" y="94" fill="#0F172A" font-weight="700">缓存 L1/L2/L3</text>
+        <text x="320" y="94" fill="#0F172A" font-weight="700">L1/L2/L3 高速缓存</text>
         <polygon points="230,112 410,112 460,158 180,158" fill="#4ADE80" fill-opacity=".75"/>
-        <text x="320" y="140" fill="#0F172A" font-weight="700">工作内存 （RAM）</text>
+        <text x="320" y="140" fill="#0F172A" font-weight="700">内存（RAM）</text>
         <polygon points="180,162 460,162 510,208 130,208" fill="#60A5FA" fill-opacity=".75"/>
-        <text x="320" y="190" fill="#0F172A" font-weight="700">固态硬盘/硬盘 （交换，文件）</text>
+        <text x="320" y="190" fill="#0F172A" font-weight="700">SSD / HDD（swap、文件）</text>
         <polygon points="130,212 510,212 560,252 80,252" fill="#A78BFA" fill-opacity=".7"/>
-        <text x="320" y="237" fill="#0F172A" font-weight="700">网络，云端和档案</text>
+        <text x="320" y="237" fill="#0F172A" font-weight="700">网络、云、归档</text>
       </g>
       <g font-family="Nunito Sans, sans-serif" font-size="12" fill="#7885A0">
-        <text x="20" y="40">更快</text><text x="20" y="56">更昂贵</text>
+        <text x="20" y="40">更快</text><text x="20" y="56">更贵</text>
         <line x1="40" y1="70" x2="40" y2="230" stroke="#7885A0" stroke-width="2" marker-end="url(#m07ar)"/>
         <text x="20" y="250">更大</text>
-        <text x="575" y="56">~1个小时</text><text x="575" y="96">140 纳秒</text><text x="575" y="140">~ 60100 纳秒</text><text x="580" y="190">0.0210分钟</text>
+        <text x="575" y="56">~1 ns</text><text x="575" y="96">1–40 ns</text><text x="575" y="140">~60–100 ns</text><text x="580" y="190">0.02–10 ms</text>
       </g>
       <defs><marker id="m07ar" viewBox="0 0 10 10" refX="5" refY="9" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,0 L5,10 z" fill="#7885A0"/></marker></defs>
     </svg>
-    <figcaption><b>图7.1 这里</b> 记忆层次结构. 数字表示大致的顺序：RAM比缓存慢几十倍，磁盘速度比RAM慢一千到十万倍.</figcaption>
+    <figcaption><b>图 7.1</b> 存储层次。数字表示大致的数量级：RAM 比高速缓存慢几十倍，而磁盘比 RAM 慢上千到几十万倍。</figcaption>
   </figure>
-  <div class="callout info"><span class="ct">生活比喻</span><p>注册表是你的手提，存储器是你桌上的笔记本，RAM是你房间的书架，磁盘是大学图书馆.从图书馆拿出书籍很远，所以你会把需要的书放在前面的书架上.同样地，OT也可以预先将数据从磁盘传输到RAM中.</p></div>
+  <div class="callout info"><span class="ct">生活中的比喻</span><p>寄存器是你手中的笔，高速缓存是桌上的笔记本，RAM 是房间里的书架，磁盘是大学图书馆。去图书馆取书很费时间，所以你会事先把需要的书放到书架上。操作系统也一样：提前把需要的数据从磁盘调入 RAM。</p></div>
 
-  <h3>逻辑和物理地址</h3>
-  <p>当程序被编译时，它不知道要在哪个物理位置下载.所以软件 <b>逻辑 （虚拟） 地址</b> 在每一次交谈中，他们都会在硬件层面上做出决定. <b>物理地址</b>现在，我们将把它翻译为</p>
-  <div class="callout def"><span class="ct">定义</span><p><strong>逻辑地址</strong> 处理器 （程序） 所创建的地址. <strong>物理位置</strong> 将被发送到内存微晶片的真实地址. 一个进程的所有逻辑地址集合 <strong>逻辑地址域</strong> 这里叫做 （address space） <strong>MMU</strong> 这样做是对的.</p></div>
+  <h3>逻辑地址与物理地址</h3>
+  <p>程序在编译时并不知道自己会被装入哪个物理地址。因此程序使用<b>逻辑（虚拟）地址</b>，每次访问时由硬件把它转换为<b>物理地址</b>。</p>
+  <div class="callout def"><span class="ct">定义</span><p><strong>逻辑地址</strong>是处理器（程序）产生的地址。<strong>物理地址</strong>是送往内存芯片的真实地址。一个进程的全部逻辑地址的集合称为<strong>逻辑地址空间</strong>（address space）；地址转换由 <strong>MMU</strong> 完成。</p></div>
   <figure class="fig">
-    <svg viewBox="0 0 640 150" role="img" aria-label="通过CMU进行地址翻译">
+    <svg viewBox="0 0 640 150" role="img" aria-label="通过 MMU 进行地址转换">
       <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
         <rect x="16" y="45" width="120" height="60" rx="12" fill="#FB923C" fill-opacity=".18" stroke="#FB923C" stroke-width="2"/>
         <text x="76" y="72" fill="#FB923C" font-weight="700">CPU</text><text x="76" y="92" fill="#7885A0" font-size="11">软件</text>
         <line x1="136" y1="75" x2="236" y2="75" stroke="#7885A0" stroke-width="2" marker-end="url(#m07ar2)"/>
-        <text x="186" y="64" fill="#7885A0" font-size="11">逻辑： 346</text>
+        <text x="186" y="64" fill="#7885A0" font-size="11">逻辑地址：346</text>
         <rect x="240" y="30" width="160" height="90" rx="12" fill="#4ADE80" fill-opacity=".16" stroke="#4ADE80" stroke-width="2"/>
         <text x="320" y="58" fill="#16A34A" font-weight="700">MMU</text>
-        <text x="320" y="82" fill="#7885A0" font-size="12">346 &lt; 这是一个极限？</text>
-        <text x="320" y="102" fill="#7885A0" font-size="12">+ 基数 （14000）</text>
+        <text x="320" y="82" fill="#7885A0" font-size="12">346 &lt; limit?</text>
+        <text x="320" y="102" fill="#7885A0" font-size="12">+ base (14000)</text>
         <line x1="400" y1="75" x2="500" y2="75" stroke="#7885A0" stroke-width="2" marker-end="url(#m07ar2)"/>
-        <text x="450" y="64" fill="#7885A0" font-size="11">物理： 14346</text>
+        <text x="450" y="64" fill="#7885A0" font-size="11">物理地址：14346</text>
         <rect x="504" y="30" width="120" height="90" rx="12" fill="#60A5FA" fill-opacity=".16" stroke="#60A5FA" stroke-width="2"/>
         <text x="564" y="80" fill="#2563EB" font-weight="700">RAM</text>
-        <text x="320" y="142" fill="#DC2626" font-size="12">如果没有 → 陷： 地址错误</text>
+        <text x="320" y="142" fill="#DC2626" font-size="12">若否 → 陷入（trap）：“地址错误”</text>
       </g>
       <defs><marker id="m07ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7885A0"/></marker></defs>
     </svg>
-    <figcaption><b>图 7.2 这里</b> 最简单的MMU： <b>基本 （base）</b> 和第 <b>限制 （limit）</b> 每个申请都会被边界标记，并添加到数据库中.</figcaption>
+    <figcaption><b>图 7.2</b> 最简单的 MMU：<b>基址（base）</b>寄存器和<b>界限（limit）</b>寄存器。每次访问都先与界限比较，再与基址相加。</figcaption>
   </figure>
 
-  <h3>连续分发和碎片化</h3>
-  <p>最古老的方法  每个进程只需要 RAM <b>一个不连续的片段</b> 我们有三种选择空间的策略： <b>第一个合适</b> （第一个合适的） <b>最适合的</b> （适合最小的） <b>最坏的合适</b> 随着时间的推移，记忆会被分成几个洞.</p>
-  <div class="table-wrap"><div class="cap">表7.1. 两个类型的碎片</div>
-  <table><thead><tr><th>类型</th><th>会发生什么？</th><th>生活实例</th><th>解决方案</th></tr></thead><tbody>
-    <tr><td><b>外部的</b> （外部）</td><td>有足够的空间，但没有连续的大块碎成小块.</td><td>停车场共有5个空位，但它们都不容纳巴士.</td><td>压缩 ，页面化</td></tr>
-    <tr><td><b>在内</b> （内部）</td><td>分离的部分大于请求，剩余部分是空白的</td><td>提供了一个完整的自行车库</td><td>小块 （选择页面大小）</td></tr>
+  <h3>连续分配与碎片</h3>
+  <p>最古老的方法是给每个进程分配 RAM 中<b>一块连续的区域</b>。选择空闲区有三种策略：<b>First fit</b>（首次适应，第一个够大的）、<b>Best fit</b>（最佳适应，够大的里面最小的）、<b>Worst fit</b>（最坏适应，最大的）。随着进程不断进出，内存被分割成许多“空洞”。</p>
+  <div class="table-wrap"><div class="cap">表 7.1 两类碎片</div>
+  <table><thead><tr><th>类型</th><th>会发生什么？</th><th>生活实例</th><th>解决办法</th></tr></thead><tbody>
+    <tr><td><b>外部碎片</b>（external）</td><td>空闲空间总量够用，但分散成许多小块，没有一块足够大的连续区域</td><td>停车场一共还有 5 个空位，但分散在不同的排里，大巴车停不进去</td><td>紧凑（compaction）、分页</td></tr>
+    <tr><td><b>内部碎片</b>（internal）</td><td>分配的区块大于申请量，多出的部分白白浪费</td><td>给一辆自行车分了一整间车库</td><td>使用更小的块（选择页面大小）</td></tr>
   </tbody></table></div>
 
-  <h3>虚拟内存的想法</h3>
-  <p><b>虚拟内存</b> 是一种技术，可以将过程的逻辑记忆完全从物理记忆中分离出来.它有三大好处：</p>
+  <h3>虚拟内存的思想</h3>
+  <p><b>虚拟内存</b>是把进程的逻辑内存与物理内存完全分开的技术。它有三大好处：</p>
   <div class="grid c3">
-    <div class="feature"><div class="ic">1</div><h4>隔离</h4><p>每个进程都存在于自己的地址区：Chrome程序无法读取Telegram的内存. 访问一个陌生地址即可立即关闭.</p></div>
-    <div class="feature"><div class="ic">2</div><h4>应用程序超过RAM</h4><p>不是所有的程序，只有当前需要的部分存储在RAM中;其余的是磁盘 （swap） 中等待.</p></div>
-    <div class="feature"><div class="ic">3</div><h4>分享</h4><p>一个相同的图书馆 （例如 <code>libc.so</code> 或根据 <code>kernel32.dll</code>） 代码只存在于RAM中一次，并连接到多个进程的地图.</p></div>
+    <div class="feature"><div class="ic">1</div><h4>隔离</h4><p>每个进程生活在自己的地址空间里：Chrome 标签页读不到 Telegram 的内存。访问别人的地址会立即触发中断。</p></div>
+    <div class="feature"><div class="ic">2</div><h4>大于 RAM 的程序</h4><p>不必把整个程序放进 RAM，只放当前需要的部分，其余在磁盘（swap）上等待。</p></div>
+    <div class="feature"><div class="ic">3</div><h4>分享</h4><p>同一个库（例如 <code>libc.so</code> 或 <code>kernel32.dll</code>）的代码在 RAM 中只存一份，却映射到许多进程的地址图中。</p></div>
   </div>
-  <p>虚拟内存的容量取决于处理器级别： 32位地址 2<sup>32</sup> = 4 GB 的空间;在现代的 x86-64 处理器中，虚拟地址通常为 48 位 （256 TiB），而新一代则可达 57 位.物理RAM约为 864 GB，这使得页面和交换之间的差异变化很大.</p>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  在 Ubuntu</span></div><pre>$ free -h
+  <p>虚拟内存的大小取决于处理器的位数：32 位地址提供 2<sup>32</sup> = 4 GiB 的空间；现代 x86-64 处理器的虚拟地址通常为 48 位（256 TiB），新一代可达 57 位。而物理 RAM 只有 8–64 GB 左右，这个差距由分页和 swap 来“填补”。</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — Ubuntu</span></div><pre>$ free -h
                total        used        free      shared  buff/cache   available
 Mem:           7.6Gi       4.1Gi       812Mi       356Mi       2.7Gi       3.1Gi
 Swap:          2.0Gi       512Mi       1.5Gi
@@ -766,7 +766,7 @@ $ getconf PAGESIZE
 $ swapon --show
 NAME      TYPE  SIZE   USED PRIO
 /swap.img file    2G 512.1M   -2</pre></div>
-  <p>在 Windows 中使用相同的数据 <b>任务管理器 → 性能 → 内存</b> 显示： 一行虚拟内存 （RAM + <code>pagefile.sys</code>） 的使用量，而In use表示物理RAM.</p>
+  <p>在 Windows 中，同样的信息可以在 <b>Task Manager → Performance → Memory</b> 窗口看到：“Committed”一行显示已占用的虚拟内存（RAM + <code>pagefile.sys</code>），“In use”显示占用的物理 RAM。</p>
 
   <div class="w-tf" data-title="快速检测：主题 7.1"><script type="application/json">
   [{"s":"应用程序所使用的地址总是与内存芯片上的实际位置相同.","a":false,"e":"Dastur mantiqiy (virtual) manzil bilan ishlaydi; MMU uni fizik manzilga tarjima qiladi."},
@@ -778,18 +778,18 @@ NAME      TYPE  SIZE   USED PRIO
 
 <section class="sec" data-toc="分段" data-sub="主题 7.2">
   <h2>区分内存</h2>
-  <p class="lead-p">程序员不应该把一个程序看成是一串长的字节，而是一个 <b>逻辑部件</b> 区分器可以将内存整合为一个集合，包括源代码，函数，全局变量，堆.</p>
-  <div class="callout def"><span class="ct">定义</span><p><strong>分段化</strong> 将逻辑地址区分为变量长段的方法.逻辑地址由两个部分组成： <code>&lt;segment raqami s, siljish d&gt;</code>. 每个流程的 <strong>分段表</strong>在每一段 <b>base （基础）</b> （在RAM开始） 和 <b>限量</b> （长度） 保存.</p></div>
-  <p>翻译规则很简单：首先 <code>d &lt; limit</code> 经过检查，然后 <code>fizik = base + d</code>如果移动超过了限值，则会导致硬件故障. 在Linux中很常见的 <b>分段错误</b> 成为一个SIGSEGV新闻.</p>
-  <div class="table-wrap"><div class="cap">表7.2 . 模拟的细分表 （基于Silberschatz课本示例）</div>
-  <table><thead><tr><th>客户群</th><th>内容</th><th>基础</th><th>限制值</th></tr></thead><tbody>
+  <p class="lead-p">程序员眼中的程序不是一长串字节，而是一组<b>逻辑部分</b>：主代码、函数、全局变量、栈、堆。分段正是按照这种视角来划分内存。</p>
+  <div class="callout def"><span class="ct">定义</span><p><strong>分段</strong>是把逻辑地址空间划分为长度可变的段的方法。逻辑地址由两部分组成：<code>&lt;段号 s 和段内偏移 d&gt;</code>。每个进程的<strong>段表</strong>为每个段保存 <b>base</b>（在 RAM 中的起始位置）和 <b>limit</b>（长度）。</p></div>
+  <p>转换规则非常简单：先检查 <code>d &lt; limit</code>，然后 <code>fizik = base + d</code>。如果偏移超过界限，硬件就产生中断，在 Linux 中它表现为著名的 <b>Segmentation fault</b>（SIGSEGV）消息。</p>
+  <div class="table-wrap"><div class="cap">表 7.2 段表示例（依据 Silberschatz 教材中的例子）</div>
+  <table><thead><tr><th>客户群</th><th>内容</th><th>Base</th><th>Limit</th></tr></thead><tbody>
     <tr><td>0</td><td>主程序代码</td><td>1400</td><td>1000</td></tr>
-    <tr><td>1</td><td>函数 （sqrt）</td><td>6300</td><td>400</td></tr>
+    <tr><td>1</td><td>函数（sqrt）</td><td>6300</td><td>400</td></tr>
     <tr><td>2</td><td>栈</td><td>4300</td><td>400</td></tr>
     <tr><td>3</td><td>全局变量</td><td>3200</td><td>1100</td></tr>
     <tr><td>4</td><td>heap</td><td>4700</td><td>1000</td></tr>
   </tbody></table></div>
-  <p>举例： <code>&lt;2, 53&gt;</code> → 53 &lt; 400，物理 = 4300 + 53 = <b>4353</b>. <code>&lt;3, 852&gt;</code> → 852 &lt; 1100，物理 = 3200 + 852 = <b>4052</b>. <code>&lt;0, 1222&gt;</code> → 1222 ≥ 1000 → <b>连接中断 （trap）</b>在下面的"边框贴图"模拟器中试试.</p>
+  <p>例如：<code>&lt;2, 53&gt;</code> → 53 &lt; 400，物理地址 = 4300 + 53 = <b>4353</b>。<code>&lt;3, 852&gt;</code> → 852 &lt; 1100，物理地址 = 3200 + 852 = <b>4052</b>。<code>&lt;0, 1222&gt;</code> → 1222 ≥ 1000 → <b>中断（trap）</b>。请在下面的“边界检查站”模拟器中亲自试一试。</p>
 
   <div class="card" id="m07-seg">
     <style>
@@ -810,15 +810,15 @@ NAME      TYPE  SIZE   USED PRIO
     <h4 style="margin-top:0">:ik-qalqon: 边境检查站：段地址转换</h4>
     <div class="m07s-wrap">
       <div>
-        <table><thead><tr><th>s</th><th>内容：</th><th>base</th><th>limit</th></tr></thead><tbody class="m07s-tb"></tbody></table>
+        <table><thead><tr><th>s</th><th>内容</th><th>base</th><th>limit</th></tr></thead><tbody class="m07s-tb"></tbody></table>
         <div class="row" style="margin-top:12px">
           <label>s = 时间 <select class="m07s-s"></select></label>
           <label>d = 时间 <input class="m07s-d" type="number" min="0" value="53"></label>
           <button class="btn sm primary m07s-go" type="button">翻译</button>
           <button class="btn sm m07s-rnd" type="button">随机</button>
         </div>
-        <div class="m07s-out">选择s和d，然后点击"翻译".</div>
-        <p style="margin:.6em 0 0;font-size:.9rem;color:var(--text-2)">正确的翻译： <b class="m07s-ok">0</b> · 错误记录： <b class="m07s-er">0</b></p>
+        <div class="m07s-out">选择 s 和 d，然后按“转换”。</div>
+        <p style="margin:.6em 0 0;font-size:.9rem;color:var(--text-2)">成功转换：<b class="m07s-ok">0</b> · 拦截的错误：<b class="m07s-er">0</b></p>
       </div>
       <div class="m07s-ram" aria-label="RAM 地图"></div>
     </div>
@@ -859,73 +859,73 @@ NAME      TYPE  SIZE   USED PRIO
   })();
   </script>
 
-  <h3>细分的优缺点</h3>
+  <h3>分段的优缺点</h3>
   <div class="grid c2">
     <div class="card"><h4 style="margin-top:0;color:var(--ok)">:ik-ok: 优点</h4><ul>
-      <li>代码，steck 和数据是独立的.</li>
-      <li>每个段的单独访问权限：代码 只读和执行，数据 读/写.</li>
-      <li>在进程之间共享分段 （通用库代码）.</li>
+      <li>符合程序员的视角：代码、栈、数据彼此分开。</li>
+      <li>每个段有单独的访问权限：代码只能读和执行，数据可读可写。</li>
+      <li>便于在进程间共享段（共享库代码）。</li>
     </ul></div>
     <div class="card"><h4 style="margin-top:0;color:var(--bad)">:ik-yoq: 缺点</h4><ul>
-      <li>分段的长度不同 在RAM中 <b>外部碎片化</b> 它们会产生.</li>
-      <li>当一个细分段变大 （steck，heap） 时，我们可能需要将其移动.</li>
-      <li>大段应该是全部的RAM.</li>
+      <li>段的长度各不相同，RAM 中又会出现<b>外部碎片</b>。</li>
+      <li>段增长时（栈、堆），可能需要搬移。</li>
+      <li>大段必须整个放在 RAM 中。</li>
     </ul></div>
   </div>
-  <div class="callout note"><span class="ct">在今天</span><p>英特尔 x86 处理器具有历史的分段寄存器 （CS，DS，SS...） 在 64 位模式下，几乎没有分割 （分段数据库为 0，边界是整个区域），而内存保护则完全 <b>页面化</b> 但这个"细分化"的想法仍然存在：在Linux中， <code>/proc/&lt;pid&gt;/maps</code> 文件中的代码，堆和库都会被看作是单独的区块，这就是"分段故障"这个词.</p></div>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash 进程地图 （缩短）</span></div><pre>$ cat /proc/self/maps
+  <div class="callout note"><span class="ct">如今</span><p>Intel x86 处理器历来设有段寄存器（CS、DS、SS……）。在 64 位模式下分段几乎被关闭（段基址为 0，界限为整个空间），内存保护完全由<b>分页</b>实现。但“段”的思想保留了下来：在 Linux 中，进程的 <code>/proc/&lt;pid&gt;/maps</code> 文件里，代码、堆、栈、库显示为各自独立的“区域”，“Segmentation fault”这个术语也由此而来。</p></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — 进程地址图（节选）</span></div><pre>$ cat /proc/self/maps
 5583c2a00000-5583c2a02000 r--p 00000000 08:02 1048 /usr/bin/cat
 5583c2a02000-5583c2a07000 r-xp 00002000 08:02 1048 /usr/bin/cat
 5583c4b31000-5583c4b52000 rw-p 00000000 00:00 0    [heap]
 7f3a1c400000-7f3a1c428000 r--p 00000000 08:02 2311 /usr/lib/x86_64-linux-gnu/libc.so.6
 7ffd5e8a1000-7ffd5e8c2000 rw-p 00000000 00:00 0    [stack]</pre></div>
-  <p>每行包含权限： <code>r-xp</code> 读取和执行 （代码） <code>rw-p</code> 读写 （heap，stec）.尝试在代码区中写入也会导致安全错误.</p>
+  <p>每一行都带有权限：<code>r-xp</code> 表示读和执行（代码），<code>rw-p</code> 表示读和写（堆、栈）。试图写入代码区同样会引发保护错误。</p>
 
-  <div class="w-quiz" data-title="分段翻译：自行计算"><script type="application/json">
+  <div class="w-quiz" data-title="段地址转换：自己算一算"><script type="application/json">
   [{"q":"7.2-jadval bo‘yicha <code>&lt;4, 999&gt;</code> manzilining fizik manzili qancha?","o":["5699","4700","Segmentation fault","5700"],"a":0,"e":"999 &lt; 1000 — ruxsat. 4700 + 999 = 5699."},
    {"q":"<code>&lt;1, 400&gt;</code> manzili-chi?","o":["断开 （陷）： 400 ≥ limit","6700","6699","6300"],"a":0,"e":"极限为400，偏移可能是0...399."},
    {"q":"细分不能完全解决哪个问题？","o":["Tashqi fragmentatsiya","保护进程之间","标记代码为只读","在进程之间共享代码"],"a":0,"e":"由于分段的长度不同，因此RAM仍会被分割成\"洞\"."}]
   </script></div>
 </section>
 
-<section class="sec" data-toc="页面化" data-sub="主题 7.3">
+<section class="sec" data-toc="分页（Paging）" data-sub="主题 7.3">
   <h2>页面化及其工作原理</h2>
-  <p class="lead-p">如何彻底消除外部碎片化 <b>一样的尺寸</b> 任何一个空的"盒子"都能与其他零件相匹配，就像停车场里有相同尺寸的地方一样.</p>
-  <div class="callout def"><span class="ct">定义</span><p><strong>页面化 （paging）</strong> 将进程的虚拟地址空间等大 <b>页面</b>物理记忆的容量也同样大. <b>一个框</b>如何将页面分成空框. 哪个页面在哪个框中？ <b>页表</b>da yoziladi.</p></div>
+  <p class="lead-p">彻底摆脱外部碎片的办法是把一切都切成<b>大小相同</b>的块。这样任何空闲“格子”都能放下任何一块，就像停车场里尺寸一致的车位。</p>
+  <div class="callout def"><span class="ct">定义</span><p><strong>分页（paging）</strong>是把进程的虚拟地址空间划分为等长的<b>页</b>、把物理内存划分为同样大小的<b>页框</b>，再把页放入任意空闲页框的方法。哪一页在哪个页框，记录在<b>页表</b>中。</p></div>
 
-  <h3>将地址分成两个部分</h3>
-  <p>页面大小总是2的级别 （1KB，4KB，2MiB...）. 这就是为什么它很容易分开一个虚拟地址：小比特 <b>移动 （抵消，d）</b>， 其余的大位 <b>页号 （p）</b>.</p>
-  <div class="table-wrap"><div class="cap">表7.3 地址分区公式</div>
-  <table><thead><tr><th>数量级</th><th>公式</th><th>例如： 页面 4 KiB = 2<sup>12</sup>，地址 20000</th></tr></thead><tbody>
-    <tr><td>删除位</td><td>记录时间<sub>2</sub>（页面大小）</td><td>12 位的</td></tr>
-    <tr><td>页面号 p</td><td><code>manzil // sahifa</code> （或根据 <code>manzil &gt;&gt; 12</code>)</td><td>20000 // 4096 = <b>4</b></td></tr>
-    <tr><td>移动d</td><td><code>地址： 页面 %</code> （或根据 <code>manzil &amp; 0xFFF</code>)</td><td>20000 % 4096 = <b>3616</b></td></tr>
-    <tr><td>物理位置</td><td><code>框 × 页面 + d</code></td><td>如果第4页在第9框： 9 × 4096 + 3616 = <b>40480</b></td></tr>
+  <h3>地址分成两部分</h3>
+  <p>页面大小总是 2 的幂（1 KiB、4 KiB、2 MiB……）。因此拆分虚拟地址非常容易：低位是<b>页内偏移（offset，d）</b>，其余高位是<b>页号（p）</b>。</p>
+  <div class="table-wrap"><div class="cap">表 7.3 地址拆分公式</div>
+  <table><thead><tr><th>数量级</th><th>公式</th><th>示例：页面 4 KiB = 2<sup>12</sup>，地址 20000</th></tr></thead><tbody>
+    <tr><td>偏移位数</td><td>log<sub>2</sub>（页面大小）</td><td>12 位</td></tr>
+    <tr><td>页号 p</td><td><code>manzil // sahifa</code> （或根据 <code>manzil &gt;&gt; 12</code>)</td><td>20000 // 4096 = <b>4</b></td></tr>
+    <tr><td>页内偏移 d</td><td><code>manzil % sahifa</code>（或 <code>manzil &amp; 0xFFF</code>）</td><td>20000 % 4096 = <b>3616</b></td></tr>
+    <tr><td>物理地址</td><td><code>ramka × sahifa + d</code></td><td>若第 4 页位于第 9 页框：9 × 4096 + 3616 = <b>40480</b></td></tr>
   </tbody></table></div>
   <figure class="fig">
-    <svg viewBox="0 0 640 210" role="img" aria-label="通过页表翻译">
+    <svg viewBox="0 0 640 210" role="img" aria-label="通过页表进行地址转换">
       <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
         <text x="110" y="22" fill="#7885A0">虚拟地址</text>
-        <rect x="40" y="32" width="80" height="34" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="80" y="54" fill="#EA580C" font-weight="700">p = 4 在</text>
-        <rect x="120" y="32" width="90" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="165" y="54" fill="#2563EB" font-weight="700">d = 3616 个</text>
+        <rect x="40" y="32" width="80" height="34" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="80" y="54" fill="#EA580C" font-weight="700">p = 4</text>
+        <rect x="120" y="32" width="90" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="165" y="54" fill="#2563EB" font-weight="700">d = 3616</text>
         <path d="M80 66 L80 120 L250 120" fill="none" stroke="#FB923C" stroke-width="2" marker-end="url(#m07ar3)"/>
         <rect x="254" y="40" width="130" height="160" rx="8" fill="none" stroke="#7885A0"/>
         <text x="319" y="34" fill="#7885A0">页表</text>
         <g font-size="12" fill="#7885A0"><text x="282" y="62">0</text><text x="282" y="86">1</text><text x="282" y="110">2</text><text x="282" y="134">3</text><text x="282" y="158">4</text><text x="282" y="182">5</text></g>
-        <g font-size="12"><text x="340" y="62" fill="#16A34A">7</text><text x="340" y="86" fill="#16A34A">2</text><text x="340" y="110" fill="#DC2626">在磁盘上</text><text x="340" y="134" fill="#16A34A">5</text><rect x="300" y="144" width="80" height="20" rx="4" fill="#4ADE80" fill-opacity=".3"/><text x="340" y="158" fill="#16A34A" font-weight="700">9</text><text x="340" y="182" fill="#16A34A">1</text></g>
+        <g font-size="12"><text x="340" y="62" fill="#16A34A">7</text><text x="340" y="86" fill="#16A34A">2</text><text x="340" y="110" fill="#DC2626">—（在磁盘上）</text><text x="340" y="134" fill="#16A34A">5</text><rect x="300" y="144" width="80" height="20" rx="4" fill="#4ADE80" fill-opacity=".3"/><text x="340" y="158" fill="#16A34A" font-weight="700">9</text><text x="340" y="182" fill="#16A34A">1</text></g>
         <path d="M384 154 L440 154 L440 110 L456 110" fill="none" stroke="#16A34A" stroke-width="2" marker-end="url(#m07ar3)"/>
         <path d="M165 66 L165 96 L430 96 L430 120 L534 120" fill="none" stroke="#60A5FA" stroke-width="2" stroke-dasharray="5 4"/>
         <text x="548" y="22" fill="#7885A0">物理地址</text>
-        <rect x="460" y="92" width="74" height="34" rx="6" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="497" y="114" fill="#16A34A" font-weight="700">f = 9 在</text>
-        <rect x="534" y="92" width="90" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="579" y="114" fill="#2563EB" font-weight="700">d = 3616 个</text>
+        <rect x="460" y="92" width="74" height="34" rx="6" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="497" y="114" fill="#16A34A" font-weight="700">f = 9</text>
+        <rect x="534" y="92" width="90" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="579" y="114" fill="#2563EB" font-weight="700">d = 3616</text>
         <text x="542" y="160" fill="#7885A0" font-size="12">9×4096+3616 = 40480</text>
       </g>
       <defs><marker id="m07ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7885A0"/></marker></defs>
     </svg>
-    <figcaption><b>7.3 图</b> 翻译页面：p从页表中查找框号，而d则移动不变.</figcaption>
+    <figcaption><b>图 7.3</b> 分页的地址转换：用 p 在页表中查出页框号，d 原样照搬。</figcaption>
   </figure>
-  <p>在代码中逐步观察相同的计算：</p>
-  <div class="w-trace" data-title="虚拟 → 物理：逐步">
+  <p>一步步观察同样的计算在代码中如何完成：</p>
+  <div class="w-trace" data-title="虚拟地址 → 物理地址：逐步演示">
   <script type="text/plain" class="kod">
 sahifa = 4096
 jadval = {0: 7, 1: 2, 3: 5, 4: 9, 5: 1}   # sahifa -> ramka (2-sahifa diskda)
@@ -937,33 +937,33 @@ fizik = ramka * sahifa + d
 print(p, d, ramka, fizik)
   </script></div>
 
-  <h3>页面表格的内容是什么？</h3>
-  <div class="table-wrap"><div class="cap">表7.4 . 页表 （PTE） 中的主要字段</div>
+  <h3>页表项包含哪些内容？</h3>
+  <div class="table-wrap"><div class="cap">表 7.4 页表项（PTE）的主要字段</div>
   <table><thead><tr><th>字段</th><th>含义</th></tr></thead><tbody>
-    <tr><td>框号：</td><td>页面在哪个物理框中</td></tr>
-    <tr><td>有效 / 当前位</td><td>1 页面存储在内存中; 0 没有存储 （磁盘上或未分离） → 在请求中 <b>页面错误</b></td></tr>
-    <tr><td>已修改的位</td><td>是否已在页面上保存？ 如果是这样，则需要将其存储到磁盘中才能从内存中删除</td></tr>
-    <tr><td>引用 （访问） 比特</td><td>最近访问过吗？ 用的是翻页算法 （LRU的近似形式）</td></tr>
-    <tr><td>保护位</td><td>读/写/执行权限，用户或核心模式</td></tr>
+    <tr><td>页框号</td><td>该页位于哪个物理页框</td></tr>
+    <tr><td>Valid / Present 位</td><td>1：页在 RAM 中；0：不在 RAM 中（在磁盘上或根本未分配）→ 访问时产生 <b>page fault</b></td></tr>
+    <tr><td>Dirty（modified）位</td><td>该页是否被写过？若是，从 RAM 换出前必须先写回磁盘</td></tr>
+    <tr><td>Referenced（accessed）位</td><td>最近是否被访问过？供页面置换算法（LRU 的近似算法）使用</td></tr>
+    <tr><td>保护位</td><td>读 / 写 / 执行权限，用户态或内核态</td></tr>
   </tbody></table></div>
-  <p><b>问题在于：表格太大了.</b> 在32位地址和4个KB页面上，每个进程2<sup>20</sup> 需要大约100万条记录 （4字节4MB）. 因此 ，实际系统 <b>多层次的</b> 使用 （等级） 表格：在x86-64中使用 4 个层次 （新处理器使用 5 个层），不用任何表格来创建未使用的部分.</p>
+  <p><b>问题：页表太大。</b>在 32 位地址、4 KiB 页面的情况下，每个进程需要 2<sup>20</sup> ≈ 100 万个表项（每项 4 字节，共 4 MiB）。因此实际系统使用<b>多级</b>（层次）页表：x86-64 为 4 级（新处理器为 5 级），未使用的部分根本不建表。</p>
 
-  <h3>TLB  翻译缓存</h3>
-  <p>如果我们对每个翻译的 RAM 存储表进行查询，每一个引用 <b>两个</b> 为了加快速度，在MMU内 <b>TLB</b> 有几十到几百个快速切换.因为程序通常连续访问近距离的地址 （<b>地方性原则</b>） 患有阿尔茨海默病的概率非常高，通常在99%.</p>
-  <div class="callout tip"><span class="ct">公式： 有效申请时间 （EAT）</span><p>在TLB中发现的份额 <b>在</b>， RAM 的一个请求 <b>m 在</b> ns，如果 TLB 查找速度太快 （我们不考虑）： <code>EAT = h·m + (1 − h)·2m</code>. 例如，m = 100 ns：EAT = 80 + 40 在 h = 0.80 <b>120 秒的时间</b>在h=0.99时 ， EAT = 99 + 2 = <b>101 个小时</b>这意味着很好的TBL几乎是免费的.</p></div>
+  <h3>TLB：地址转换高速缓存</h3>
+  <p>如果每次转换都去查 RAM 中的页表，那么每次访问都要访问<b>两</b>次内存（先查表，再取数据）。为了加速，MMU 内设有 <b>TLB</b>，即一个有几十到几百个表项的快速缓存。由于程序通常接连访问相邻的地址（<b>局部性原理</b>），TLB 命中率非常高，往往在 99% 左右。</p>
+  <div class="callout tip"><span class="ct">公式：有效访问时间（EAT）</span><p>设 TLB 命中率为 <b>h</b>，访问一次 RAM 需 <b>m</b> ns，TLB 查找极快（忽略不计），则 <code>EAT = h·m + (1 − h)·2m</code>。例如 m = 100 ns：当 h = 0.80 时，EAT = 80 + 40 = <b>120 ns</b>；当 h = 0.99 时，EAT = 99 + 2 = <b>101 ns</b>。也就是说，有了好的 TLB，分页几乎是“免费”的。</p></div>
 
-  <h3>按需翻页和page fault</h3>
-  <p>当现代计算机启动一个应用程序时，它不会将所有页面加载到内存中. 网页只会在内存中显示 <b>首次申请时</b> 上载  这个 <b>按需翻页</b> （demand paging）. 如果访问时没有页面：</p>
+  <h3>请求分页与 page fault</h3>
+  <p>现代操作系统启动程序时并不会把它的所有页都装入 RAM。页只有在<b>第一次被访问</b>时才装入，这就是<b>请求分页</b>（demand paging）。如果访问时页不在内存：</p>
   <ol class="steps">
-    <li><div class="st-title">MMU 看到一个有效位数 = 0</div><p>处理器 <b>页面错误</b> 控制权转移到OT核心.</p></li>
-    <li><div class="st-title">检查OT地址的正确性</div><p>如果地址与进程完全无关，则会导致过程停止 （分段故障）.如果如此，则页面在磁盘上.</p></li>
-    <li><div class="st-title">找到一个空框</div><p>如果没有空框， <b>页面转换算法</b> 受害者会选择页面;如果它是dirty，则首先将其写到磁盘上.</p></li>
-    <li><div class="st-title">从磁盘读取页面</div><p>磁盘操作需要几毫秒 ，然后处理器执行另一个进程 （过程处于"启动状态"）.</p></li>
-    <li><div class="st-title">更新表并重新执行命令</div><p>有效的位数 = 1，输入框号;导致断开的命令重新执行，这次成功.</p></li>
+    <li><div class="st-title">MMU 发现 valid 位 = 0</div><p>处理器产生 <b>page fault</b> 中断，控制权转给操作系统内核。</p></li>
+    <li><div class="st-title">操作系统检查地址是否合法</div><p>如果该地址根本不属于这个进程，进程就被终止（Segmentation fault）；如果属于，说明页在磁盘上。</p></li>
+    <li><div class="st-title">寻找空闲页框</div><p>若没有空闲页框，由<b>页面置换算法</b>挑选一个“牺牲”页；如果它是 dirty 的，要先写回磁盘。</p></li>
+    <li><div class="st-title">从磁盘读取页面</div><p>磁盘操作需要几毫秒，这段时间处理器去运行别的进程（本进程处于“等待”状态）。</p></li>
+    <li><div class="st-title">更新页表并重新执行指令</div><p>写入 valid 位 = 1 和页框号；引发中断的指令从头重新执行，这次顺利完成。</p></li>
   </ol>
 
-  <h3>模拟器： 记忆城镇</h3>
-  <p>下面是8个进程页 （每页大小为1024字节），4个RAM框，2个TLB和一个磁盘. 输入虚拟地址或使用按：观察MMU的运行情况，在TLB中发现 （hit） 和page故障. 如果选定"写作"，页面 <b>这里是</b> 存储在磁盘上，然后将其删除.</p>
+  <h3>模拟器：“内存小镇”</h3>
+  <p>下面有一个进程的 8 个页（页面大小 1024 字节）、RAM 的 4 个页框、一个 2 项的 TLB 和磁盘（swap）。输入一个虚拟地址或使用按钮：观察 MMU 如何工作，以及 TLB 命中（hit）和 page fault。勾选“写入”后，该页变为 <b>dirty</b>，换出时会保存到磁盘。</p>
   <div class="card" id="m07-pg">
     <style>
       #m07-pg .m07p-g{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
@@ -986,23 +986,23 @@ print(p, d, ramka, fizik)
     </style>
     <h4 style="margin-top:0">:ik-xarita: 内存小镇：MMU、TLB与缺页中断</h4>
     <div class="row">
-      <label>虚拟地址 （08191）： <input class="m07p-va" type="number" min="0" max="8191" value="2100"></label>
+      <label>虚拟地址（0–8191）： <input class="m07p-va" type="number" min="0" max="8191" value="2100"></label>
       <label><input class="m07p-wr" type="checkbox"> 写入</label>
-      <label>替换： <select class="m07p-alg"><option value="fifo">FIFO</option><option value="lru">LRU</option></select></label>
+      <label>置换算法： <select class="m07p-alg"><option value="fifo">FIFO</option><option value="lru">LRU</option></select></label>
       <button class="btn sm primary m07p-go" type="button">:ik-ijro: 访问</button>
       <button class="btn sm m07p-rnd" type="button">随机地址</button>
-      <button class="btn sm m07p-seq" type="button">连续6个</button>
+      <button class="btn sm m07p-seq" type="button">连续 6 次</button>
       <button class="btn sm m07p-rs" type="button">:ik-takror: 重新开始</button>
     </div>
     <div class="m07p-bits">—</div>
     <div class="m07p-g">
-      <div class="m07p-box"><h5>TLB （2 条记录）</h5><div class="m07p-tlb"></div></div>
-      <div class="m07p-box"><h5>页面表</h5><div class="m07p-pt"></div></div>
-      <div class="m07p-box"><h5>存储器 （四个框）</h5><div class="m07p-ram"></div></div>
-      <div class="m07p-box"><h5>盘 （交换）</h5><div class="m07p-dsk"></div></div>
+      <div class="m07p-box"><h5>TLB（2 项）</h5><div class="m07p-tlb"></div></div>
+      <div class="m07p-box"><h5>页表</h5><div class="m07p-pt"></div></div>
+      <div class="m07p-box"><h5>RAM（4 个页框）</h5><div class="m07p-ram"></div></div>
+      <div class="m07p-box"><h5>磁盘（swap）</h5><div class="m07p-dsk"></div></div>
     </div>
-    <div class="m07p-log">输入地址，然后点击"联系".</div>
-    <div class="m07p-st"><span>联系方式： <b class="m07p-n">0</b></span><span>TLB 的成功： <b class="m07p-th">0</b></span><span>页面错误： <b class="m07p-pf">0</b></span><span>写入磁盘： <b class="m07p-wb">0</b></span><span>热门次数： <b class="m07p-hr">—</b></span></div>
+    <div class="m07p-log">输入地址，然后按“访问”按钮。</div>
+    <div class="m07p-st"><span>访问次数：<b class="m07p-n">0</b></span><span>TLB hit：<b class="m07p-th">0</b></span><span>Page fault：<b class="m07p-pf">0</b></span><span>写回磁盘：<b class="m07p-wb">0</b></span><span>命中率：<b class="m07p-hr">—</b></span></div>
   </div>
   <script>
   (function(){
@@ -1110,21 +1110,21 @@ print(p, d, ramka, fizik)
     reset();
   })();
   </script>
-  <div class="w-trials" data-title="请在模拟器中预测"><script type="application/json">
+  <div class="w-trials" data-title="在模拟器中先做预测"><script type="application/json">
   [{"t":"Sahifa qayerda?","task":"<p>重启模拟器并使用 <code>2100</code> 请输入地址</p>","predict":{"q":"会发生什么？","o":["TLB hit","错过了TLB，但可以在表中找到页面","页错： 将第 2 页载入空的 f2","Segmentation fault"],"a":1},"result":"p = 2100 // 1024 = 2, d = 52. TLB’da 2-sahifa yo‘q, lekin jadvalda valid = 1 → f3. Fizik manzil = 3 × 1024 + 52 = <b>3124</b>.","why":"在初始状态下，页面0，2和7都在RAM中. 首先计算页面号码，然后查看TLB，然后查看表格. 这就是MMU的运作方式.","more":"现在再输入相同的地址，这次是TLB."},
    {"t":"Lokallik tamoyili","task":"<p>顺序表示 <code>100</code>, <code>200</code>, <code>900</code> 输入他们的地址.</p>","predict":{"q":"有多少个TLB？","o":["0","1","2","3"],"a":2},"result":"第一个是\"TLB小姐\"，下两个是\"TLB热门\".","why":"这三个地址都在第0页 （0...1023）. 一页中的近距离链接使得 TLB 非常有效 <b>空间局部性</b>."},
    {"t":"Dirty sahifa","task":"<p>重启 （FIFO）. 选择\"写入 \" <code>7500</code> 然后拿起标记，然后继续 <code>3500</code>, <code>4200</code>, <code>5300</code>, <code>6300</code> 输入一个</p>","predict":{"q":"在最后一次呼吁 （6300） 发生了什么？","o":["找到空框，没有任何内容","Qurbon — 7-sahifa; u dirty, shuning uchun avval diskka yoziladi","牺牲者是第0页，他只是被扔掉了.","Segmentation fault"],"a":1},"result":"3500占据空的f2，4200和5300在FIFO中输出p0和p2，而6300则是最古老的一页. <b>p7 没有</b>由于它是dirty的，所以它被写到磁盘上. 所以计时器增加了1.","why":"新的页面副本只存在于内存中. 如果不将其保存到磁盘上，则会丢失数据. 清洁 （未经修改） 的页面则可以直接丢弃，因为它已在磁盘上有副本."}]
   </script></div>
 
-  <h3>翻页算法</h3>
-  <p>当RAM充满时，在新页面上取出哪个页面？ 这种选择直接影响了系统的速度：错误地选择的页面很快就会再次被需要，并导致新的页面故障. 算法 <b>申请列表</b> （引用字符串）  在页数序列上进行对比.</p>
-  <div class="table-wrap"><div class="cap">表7.5. 三个经典的算法</div>
-  <table><thead><tr><th>算法</th><th>它会显示哪个页面？</th><th>优势</th><th>缺点</th></tr></thead><tbody>
-    <tr><td><b>FIFO</b> （第一入，第一出）</td><td>最少的RAM <b>之前的</b> 页面</td><td>很简单：排队就足够了</td><td>常用的旧页面也会被删除; <b>灾难异常</b></td></tr>
-    <tr><td><b>LRU</b> （最近使用过的）</td><td>最多的 <b>长期未使用</b> 页面</td><td>接近最佳;没有异常</td><td>监测每次访问的时间是昂贵的;实际上，使用的是近似形式 （Clock，第二种选择）</td></tr>
-    <tr><td><b>最好的</b> 这就是Belady算法.</td><td>在未来 <b>最长时间不需要</b> 页面</td><td>最少的页面故障 理论上的最小</td><td>需要预知未来 ，但不能在现实系统中实现;仅供比较</td></tr>
+  <h3>页面置换算法</h3>
+  <p>当 RAM 已满时，为装入新页应换出哪一页？这个选择直接影响系统速度：选错的页很快又会被用到，引发新的 page fault。各算法在<b>页面访问串</b>（reference string，即页号序列）上进行比较。</p>
+  <div class="table-wrap"><div class="cap">表 7.5 三种经典算法</div>
+  <table><thead><tr><th>算法</th><th>换出哪一页？</th><th>优势</th><th>缺点</th></tr></thead><tbody>
+    <tr><td><b>FIFO</b>（First-In, First-Out）</td><td><b>最早装入</b> RAM 的页</td><td>非常简单：一个队列就够了</td><td>常用的老页也会被换出；存在 <b>Belady 异常</b></td></tr>
+    <tr><td><b>LRU</b>（Least Recently Used）</td><td><b>最长时间未被使用</b>的页</td><td>结果接近最优；没有异常</td><td>记录每次访问的时间开销大；实际中使用近似算法（Clock、第二次机会）</td></tr>
+    <tr><td><b>Optimal</b>（OPT，Belady 算法）</td><td>将来<b>最长时间不会用到</b>的页</td><td>page fault 最少，是理论下限</td><td>需要预知未来，实际系统无法实现；仅作为比较的基准</td></tr>
   </tbody></table></div>
-  <div class="callout info"><span class="ct">经典结果</span><p>在Silberschatz课本中的行 <code>7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1</code> 和 3 框： FIFO <b>15</b>， 劳动力保险 <b>12</b>， 最佳 <b>9</b> 下面的图中，你可以自己查看.</p></div>
+  <div class="callout info"><span class="ct">经典结论</span><p>对 Silberschatz 教材中的访问串 <code>7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1</code> 和 3 个页框：FIFO 产生 <b>15</b> 次、LRU <b>12</b> 次、Optimal <b>9</b> 次 page fault。请在下面的“赛跑”中亲自验证。</p></div>
 
   <div class="card" id="m07-pr">
     <style>
@@ -1148,19 +1148,19 @@ print(p, d, ramka, fizik)
     </style>
     <h4 style="margin-top:0">:ik-kubok: 算法竞赛：FIFO、LRU、Optimal</h4>
     <div class="m07r-ctl">
-      <input type="text" class="m07r-ref" value="7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1" aria-label="查询链接">
-      <label>框子： <select class="m07r-n"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+      <input type="text" class="m07r-ref" value="7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1" aria-label="页面访问串">
+      <label>页框数： <select class="m07r-n"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
     </div>
     <div class="m07r-ctl" style="margin-top:8px">
       <button class="btn sm primary m07r-step" type="button">:ik-oldinga: 步骤</button>
-      <button class="btn sm m07r-all" type="button">直到结束</button>
+      <button class="btn sm m07r-all" type="button">执行到底</button>
       <button class="btn sm m07r-play" type="button">:ik-ijro: 自动</button>
       <button class="btn sm m07r-rs" type="button">:ik-takror: 从头开始</button>
-      <button class="btn sm m07r-cl" type="button">经典行</button>
-      <button class="btn sm m07r-bel" type="button">危险行</button>
+      <button class="btn sm m07r-cl" type="button">经典访问串</button>
+      <button class="btn sm m07r-bel" type="button">Belady 访问串</button>
     </div>
     <div class="m07r-out"></div>
-    <div class="m07r-msg">按下"步骤"，观察三种算法在每一个请求中如何做出决定.红色的F是页面故障，绿色的✓是在RAM中发现的页面.</div>
+    <div class="m07r-msg">按“单步”，观察三种算法在每次访问时如何决策。红色 F 表示 page fault，绿色 ✓ 表示页已在 RAM 中找到。</div>
   </div>
   <script>
   (function(){
@@ -1242,9 +1242,9 @@ print(p, d, ramka, fizik)
   })();
   </script>
 
-  <h3>灾难异常和冲击</h3>
-  <p>逻辑上，越多的框就会减少页面故障.但在1969年，L. Belady为FIFO证明了相反： <code>1 2 3 4 1 2 5 1 2 3 4 5</code> 标有 3 框的 <b>9</b> 只有四个框. <b>10</b> 每个页面都会出现故障. <b>灾难异常</b> LRU 和 Optimal 都没有这个缺陷.</p>
-  <div class="callout warn"><span class="ct">冲击 （页面）</span><p>如果进程正在使用的页面 （<b>工作套件</b>如果工作集 （working set） 的总和大于RAM，则系统将花费大部分时间在磁盘上打开页面并返回：磁盘指示器会不断燃烧，处理器几乎空白，计算机丧. 解决方案是减少同时运行的程序或增加 RAM. 这就是你在旧笔记本电脑上打开40个Chrome标签时的感觉.</p></div>
+  <h3>Belady 异常与 thrashing</h3>
+  <p>按常理，页框增多，page fault 应当减少。但 1969 年 L. Belady 证明 FIFO 会出现相反的情况：对访问串 <code>1 2 3 4 1 2 5 1 2 3 4 5</code>，3 个页框时有 <b>9</b> 次 page fault，4 个页框时反而有 <b>10</b> 次。这叫做 <b>Belady 异常</b>。LRU 和 Optimal 没有这个缺陷（属于“栈式算法”）。</p>
+  <div class="callout warn"><span class="ct">Thrashing（页面“风暴”，即抖动）</span><p>如果各进程正在频繁使用的页（<b>工作集</b>，working set）总和超过了 RAM，系统的大部分时间就耗在把页换出到磁盘再换回上：磁盘指示灯一直亮着，处理器几乎空闲，电脑“卡死”。解决办法是减少同时运行的程序或增加 RAM。在旧笔记本上打开 40 个 Chrome 标签页时，你感受到的正是这种状况。</p></div>
   <div class="w-match" data-title="概念及其含义"><script type="application/json">
   [["TLB","存储最新翻译的快速缓冲"],["Page fault","页面在RAM中缺失的关闭"],["Dirty bit","在页面上写入，需要在删除之前保存"],["Belady anomaliyasi","在 FIFO 中添加框时是否会增加故障"],["Thrashing","系统主要在翻页"],["Optimal algoritm","打开最近需要的页面"]]
   </script></div>
@@ -1253,15 +1253,15 @@ print(p, d, ramka, fizik)
 <section class="sec" data-toc="常见错误" data-sub="注意">
   <h2>常见错误</h2>
   <div class="table-wrap"><table><thead><tr><th>错误观念</th><th>实际上</th></tr></thead><tbody>
-    <tr><td>页面和框是一样的东西</td><td>页面是虚拟内存，框是物理RAM.尺寸相同，但一个在地图上，另一个在实体空间中.</td></tr>
-    <tr><td>移动 （d） 也可以通过表变化</td><td>表只会将页号替换为框号; d 移动不变.</td></tr>
-    <tr><td>物理位置 = 框 + d</td><td>框号乘以页面大小： <code>f × 页面 + d</code>.</td></tr>
-    <tr><td>页面故障 程序错误</td><td>页面故障 （Page fault） 是一个简单的，可预期的事件.它只会发生在地址与进程无关或权限被侵犯时.</td></tr>
-    <tr><td>页面没有碎片化</td><td>没有外部碎片，但 <b>在内</b> 最后一页可能不够.</td></tr>
-    <tr><td>在 LRU 中删除最少使用的页面</td><td>没有， <b>在很久以前</b> 另一个算法，LFU.</td></tr>
-    <tr><td>可以在OT上设置最佳算法</td><td>它需要知道未来的应用程序，只是为了比较.</td></tr>
+    <tr><td>“页和页框是一回事”</td><td>页是虚拟内存的一块，页框是物理 RAM 的一块。两者大小相同，但一个在地图上，另一个是真实的“土地”。</td></tr>
+    <tr><td>偏移量（d）也要通过页表转换</td><td>页表只把页号换成页框号；d 原样照搬。</td></tr>
+    <tr><td>物理地址 = 页框号 + d</td><td>页框号要乘以页面大小：<code>f × sahifa + d</code>。</td></tr>
+    <tr><td>page fault 是程序错误</td><td>page fault 是正常的、预料之中的事件（demand paging）。只有当地址不属于该进程或违反了权限时才是错误。</td></tr>
+    <tr><td>分页没有任何碎片</td><td>没有外部碎片，但有<b>内部</b>碎片：最后一页可能装不满。</td></tr>
+    <tr><td>LRU 换出“使用次数最少”的页</td><td>不对，是“<b>最久以前</b>使用过”的页。按使用次数统计的是 LFU，那是另一种算法。</td></tr>
+    <tr><td>可以在操作系统中实现 Optimal 算法</td><td>它要求知道将来的访问，只能作为比较基准。</td></tr>
   </tbody></table></div>
-  <div class="w-py" id="py-1" data-bug data-title="： FIFO计算器" data-desc="应用程序应该读取数和引用列，然后生成FIFO page fault数. 这有两个逻辑错误：它会分别输出不正确的页面，并且当该页面在RAM中被发现时也会被认为是故障. 附加要求：将页面号码转换为int" data-stdin="3\n1 2 3 4 1 2 5 1 2 3 4 5">
+  <div class="w-py" id="py-1" data-bug data-title="Bug hunt：FIFO 计数器" data-desc="程序应读入页框数和页面访问串，输出 FIFO 的 page fault 次数。其中有 2 个逻辑错误：从队列中移除了错误的页；页已在 RAM 中找到时仍计为 fault。附加要求：把页号转换为 int" data-stdin="3\n1 2 3 4 1 2 5 1 2 3 4 5">
   <script type="text/plain" class="kod">
 n = int(input())
 qator = input().split()
@@ -1294,12 +1294,12 @@ print("FIFO:", fault, "ta page fault")
 <section class="sec" data-toc="巩固" data-sub="练习">
   <h2>巩固</h2>
   <div class="minut"><h4>// 1 分钟记住</h4><ol>
-    <li>应用程序 <b>没有逻辑</b> 它可以使用地址，MMU <b>物理</b> 转换为一个地址，并检查权限.</li>
-    <li>分区： <code>&lt;s, d&gt;</code>， 之前 <code>d &lt; limit</code>，然后 <code>base + d</code>问题是外部的碎片化.</li>
-    <li>页面： <code>p = manzil // sahifa</code>, <code>d = manzil % sahifa</code>, <code>物理 = f × 页面 + d</code>.</li>
-    <li>TLB 翻译缓存; page fault 页面没有在内存中，OT 将从磁盘上加载.</li>
-    <li>FIFO会输出最古老的，LRU会输出使用时间最长的，Optimal会输出需要用到的.</li>
-    <li>只有在像FIFO这样的算法中出现了Belady异常;当工作包无法容纳RAM时， thrashing就会发生.</li>
+    <li>程序使用<b>逻辑</b>地址，MMU 把它转换为<b>物理</b>地址并检查权限。</li>
+    <li>分段：<code>&lt;s, d&gt;</code>，先判断 <code>d &lt; limit</code>，再算 <code>base + d</code>；问题是外部碎片。</li>
+    <li>分页：<code>p = manzil // sahifa</code>，<code>d = manzil % sahifa</code>，<code>fizik = f × sahifa + d</code>。</li>
+    <li>TLB 是地址转换缓存；page fault 表示页不在 RAM 中，操作系统从磁盘装入。</li>
+    <li>FIFO 换出最老的页，LRU 换出最久未用的页，Optimal 换出最晚才需要的页。</li>
+    <li>Belady 异常只出现在 FIFO 这类算法中；当工作集装不进 RAM 时发生 thrashing。</li>
   </ol></div>
   <div class="hayot">
     <div><span class="e">:ik-telefon:</span><b>Android和iPhone</b>内存紧张时，操作系统会关闭或压缩后台应用——所以回到Instagram时它有时会“从头”加载。</div>
@@ -1315,10 +1315,10 @@ print("FIFO:", fault, "ta page fault")
   </script></div>
 </section>
 
-<section class="sec" data-toc="代码任务" data-sub="实践">
-  <h2>代码任务</h2>
+<section class="sec" data-toc="编程题" data-sub="实践">
+  <h2>编程题</h2>
   <p class="lead-p">完成每个任务并点击<b>:ik-tekshir: 检查</b>按钮。使用<code>input()</code>时不要带提示文字，输出要与示例一致（包括空格和符号）。</p>
-  <div class="w-py" id="py-2" data-title="1. 拆分地址" data-desc="第一个行是页面大小 （字节， 2 的次数），第二个是虚拟地址 （十进制）. Page：p和Slide：d分为两行." data-stdin="4096\n20000">
+  <div class="w-py" id="py-2" data-title="1. 拆分地址" data-desc="第一行是页面大小（字节，2 的幂），第二行是虚拟地址（十进制数）。分两行输出 «Sahifa: p» 和 «Siljish: d»。" data-stdin="4096\n20000">
   <script type="text/plain" class="kod">
 sahifa = int(input())
 manzil = int(input())
@@ -1332,7 +1332,7 @@ print("Sahifa:", manzil // sahifa)
 print("Siljish:", manzil % sahifa)
   </script></div>
 
-  <div class="w-py" id="py-3" data-title="2 ， MMU： 虚拟 → 物理" data-desc="1行：页面大小. 2行：页表 每个页面的框号， -1 没有页面在RAM中. 3行：虚拟地址. 如果页数不在图表中，则是  Segmentation fault;如果框为 -1，则是  Page fault： page p;否则是 物理地址： X." data-stdin="1024\n5 2 -1 7\n1500">
+  <div class="w-py" id="py-3" data-title="2. MMU：虚拟地址 → 物理地址" data-desc="第 1 行：页面大小。第 2 行：页表，即每页对应的页框号，-1 表示该页不在 RAM 中。第 3 行：虚拟地址。若页号超出页表范围，输出 «Segmentation fault»；若页框为 -1，输出 «Page fault: sahifa p»；否则输出 «Fizik manzil: X»。" data-stdin="1024\n5 2 -1 7\n1500">
   <script type="text/plain" class="kod">
 sahifa = int(input())
 jadval = [int(x) for x in input().split()]
@@ -1353,7 +1353,7 @@ else:
     print("Fizik manzil:", jadval[p] * sahifa + d)
   </script></div>
 
-  <div class="w-py" id="py-4" data-title="3. 分段表" data-desc="第1行：分段数k. 下一行k为基极限. 最后一行是s d. 如果没有分段或d ≥极限，则分段故障，否则物理地址：X." data-stdin="5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n2 53">
+  <div class="w-py" id="py-4" data-title="3. 段表" data-desc="第 1 行：段数 k。接下来 k 行为 «base limit»。最后一行为 «s d»。若段不存在或 d ≥ limit，输出 «Segmentation fault»，否则输出 «Fizik manzil: X»。" data-stdin="5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n2 53">
   <script type="text/plain" class="kod">
 k = int(input())
   </script>
@@ -1371,7 +1371,7 @@ else:
     print("Fizik manzil:", jadval[s][0] + d)
   </script></div>
 
-  <div class="w-py" id="py-5" data-title="4 ， LRU 页面故障" data-desc="第1行：框数，第2行：引用列. 输出 LRU 的 page fault 数以 LRU：k个 page fault的形式." data-stdin="3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1">
+  <div class="w-py" id="py-5" data-title="4. LRU 的 page fault" data-desc="第 1 行：页框数；第 2 行：页面访问串。按 «LRU: k ta page fault» 的格式输出 LRU 的 page fault 次数。" data-stdin="3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1">
   <script type="text/plain" class="kod">
 n = int(input())
 qator = [int(x) for x in input().split()]
@@ -1394,7 +1394,7 @@ for p in qator:
 print("LRU:", fault, "ta page fault")
   </script></div>
 
-  <div class="w-py" id="py-6" data-title="5 ，最佳算法" data-desc="输入是正确的.根据最优 （OPT） 算法，以&quot;OPT：k个页面错误&quot;形式计算页面失败数量.受害者是被访问迟或不被访问的页面." data-stdin="3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1">
+  <div class="w-py" id="py-6" data-title="5. Optimal 算法" data-desc="输入同前。按 «OPT: k ta page fault» 的格式输出 Optimal（OPT）算法的 page fault 次数。牺牲页是将来最晚被访问或根本不再被访问的页。" data-stdin="3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1">
   <script type="text/plain" class="kod">
 n = int(input())
 qator = [int(x) for x in input().split()]
@@ -1427,7 +1427,7 @@ for i, p in enumerate(qator):
 print("OPT:", fault, "ta page fault")
   </script></div>
 
-  <div class="w-py" id="py-7" data-title="6 ， 全球劳动力市场" data-desc="输入的是： RAM访问时间 m （ns，整） 和 TLB发现率的百分比h （整）. 以公式EAT = h·m + （1 − h） ·2m计算有效时间以EAT = X ns为单位." data-stdin="100\n80">
+  <div class="w-py" id="py-7" data-title="6. TLB 效率" data-desc="输入：访问 RAM 的时间 m（ns，整数）和 TLB 命中率百分数 h（整数）。按公式 EAT = h·m + (1 − h)·2m 计算有效时间，保留一位小数，按 «EAT = X ns» 的格式输出。" data-stdin="100\n80">
   <script type="text/plain" class="kod">
 m = int(input())
 h = int(input()) / 100
@@ -1441,9 +1441,9 @@ print(f"EAT = {eat:.1f} ns")
   </script></div>
 
   <div class="boss">
-    <h3>主级： 问题异常检测器</h3>
-    <p>字符串和最大框数 <b>M</b> 输入 . 在每一个1到M的框数中 ，请按FIFO page fault <code>n=1: 12</code> 在最后的框中，你会看到错误增加了. <code>Belady: 3-&gt;4</code> （如果有几个，用直角和空格） 或 <code>Belady: yo‘q</code> 这里是我的房间. <span class="xp">+ 50 XP 的时间</span></p>
-    <div class="w-py" id="py-8" data-title="危险检测器" data-stdin="1 2 3 4 1 2 5 1 2 3 4 5\n5" data-rows="16">
+    <h3>Boss level：Belady 异常检测器</h3>
+    <p>输入页面访问串和最大页框数 <b>M</b>。对从 1 到 M 的每个页框数，按 <code>n=1: 12</code> 的格式输出 FIFO 的 page fault 次数。最后按 <code>Belady: 3-&gt;4</code> 的格式输出增加页框后 fault 反而增多的情况（若有多个，用逗号加空格分隔），否则输出 <code>Belady: yo‘q</code>。<span class="xp">+50 XP</span></p>
+    <div class="w-py" id="py-8" data-title="Belady 检测器" data-stdin="1 2 3 4 1 2 5 1 2 3 4 5\n5" data-rows="16">
     <script type="text/plain" class="kod">
 qator = [int(x) for x in input().split()]
 M = int(input())
@@ -1501,26 +1501,26 @@ else:
 <section class="sec" data-toc="复习题" data-sub="问答">
   <h2>复习题</h2>
   <div class="qa-list">
-    <details class="qa"><summary>物理地址和虚拟地址有什么区别？</summary><p>逻辑地址是由程序 （处理器） 所生成的;物理地址是 RAM 芯片所访问的实际地址. MMU 在每个请求中将它们连接起来.</p></details>
-    <details class="qa"><summary>记忆层次结构是为了什么？</summary><p>快速存储器是昂贵而又小，大容量存储器是缓慢而便宜的. 层次结构可以将最常用的数据保持在一个更快的位置上，从而减少平均访问时间.</p></details>
-    <details class="qa"><summary>举例说明内部和外部的分裂.</summary><p>外面的空间总量足够，但被分成块 （连续分布，细分）. 内部的区块大于所要求的 （页面上最后一页的空白部分）.</p></details>
-    <details class="qa"><summary>如何在分段中翻译地址？</summary><p>地址： <code>&lt;s, d&gt;</code>. 从细分表中取出s-写入的基础和限度; &lt; 如果限制是物理 = 基数 + d，否则分段断裂.</p></details>
-    <details class="qa"><summary>页面和框是什么？为什么它们有相同的尺寸？</summary><p>页面是虚拟地址区块，框是一个RAM区块.由于尺寸相同，任何页面可以容纳任意的空格子，并且不会有外部碎片化.</p></details>
-    <details class="qa"><summary>页表中包含了多少位？</summary><p>框号，有效 （present），脏 （modified），引用 （accessed） 和保护 （读/写/执行，用户/核心） 的位.</p></details>
-    <details class="qa"><summary>那么，LBT是如何运作的呢？它对有效的治疗时间有什么影响呢？</summary><p>TLB保留了最后的"页面 → 框"对. 如果找到 （击中），则不会进入表格. EAT = h·m + （1−h） ·2m：如果h高，EAT几乎等于m.</p></details>
-    <details class="qa"><summary>Page fault 是如何处理的？</summary><p>断开 → OT检查位置 → 找到空框或删除牺牲 （如果是脏的，将其写到磁盘上） → 从磁盘上加载页面 → 更新表格 → 再执行命令</p></details>
-    <details class="qa"><summary>比较FIFO，LRU和Optimal的算法.</summary><p>FIFO 是最早到达的，很简单，但有 Belady 的异常. LRU 是使用时间最长的，效果更好，实施成本更高.</p></details>
-    <details class="qa"><summary>什么是，我们如何摆脱它？</summary><p>当工作包容量过多时，系统只能转换页面. 解决方案：减少同时处理的进程数量，增加 RAM，以工作组模型为基础进行管理.</p></details>
+    <details class="qa"><summary>物理地址和逻辑（虚拟）地址有什么区别？</summary><p>逻辑地址由程序（处理器）产生；物理地址是送到 RAM 芯片的真实地址。MMU 在每次访问时把两者对应起来。</p></details>
+    <details class="qa"><summary>为什么需要存储层次？</summary><p>快速存储器昂贵而容量小，大容量存储器缓慢而便宜。层次结构把常用数据放在快速层，从而降低平均访问时间。</p></details>
+    <details class="qa"><summary>举例说明内部碎片和外部碎片。</summary><p>外部碎片：空闲空间总量够用，但分散成小块（连续分配、分段）。内部碎片：分配的块大于申请量（分页中最后一页的空余部分）。</p></details>
+    <details class="qa"><summary>分段中地址如何转换？</summary><p>地址为 <code>&lt;s, d&gt;</code>。从段表中取出第 s 项的 base 和 limit；若 d &lt; limit，则物理地址 = base + d，否则产生中断（Segmentation fault）。</p></details>
+    <details class="qa"><summary>什么是页和页框？为什么它们大小相同？</summary><p>页是虚拟地址空间中的一块，页框是 RAM 中的一块。由于两者大小相同，任何页都能放进任何空闲页框，因此不会产生外部碎片。</p></details>
+    <details class="qa"><summary>页表项中有哪些位？</summary><p>页框号，以及有效位（valid/present）、脏位（dirty/modified）、访问位（referenced/accessed）和保护位（读/写/执行，用户/内核）。</p></details>
+    <details class="qa"><summary>TLB 是如何工作的？它对有效访问时间有什么影响？</summary><p>TLB 保存最近使用的“页 → 页框”对应关系。命中（hit）时无需访问页表。EAT = h·m + (1−h)·2m：当 h 很高时，EAT 几乎等于 m。</p></details>
+    <details class="qa"><summary>Page fault 是如何处理的？</summary><p>中断 → 操作系统检查地址 → 找到空闲页框或换出一个牺牲页（如果是脏页则写回磁盘） → 从磁盘装入页面 → 更新页表 → 重新执行指令。</p></details>
+    <details class="qa"><summary>比较 FIFO、LRU 和 Optimal 算法。</summary><p>FIFO 换出最早装入的页，简单，但存在 Belady 异常。LRU 换出最长时间未使用的页，效果好，但实现代价较高。Optimal 换出将来最晚才会用到的页，缺页最少，但在实际系统中无法实现。</p></details>
+    <details class="qa"><summary>什么是抖动（thrashing）？如何摆脱它？</summary><p>当各进程的工作集无法全部放入 RAM 时，系统大部分时间都忙于页面置换。解决办法：减少同时运行的进程数、增加 RAM、按工作集模型进行管理。</p></details>
   </div>
 </section>
 
 <section class="sec" data-toc="自主学习" data-sub="任务">
   <h2>自主学习</h2>
-  <p>科目课程中的独立教育主题： <b>内存管理的基本原理</b> （6小时）. 准备一个简短的论文 （23页），并根据您的选择进行计算和Python模型.</p>
+  <p>课程大纲中的自主学习主题：<b>“内存管理基础”</b>（6 学时）。请就该主题撰写一篇简短的报告（2–3 页），并按你的题号完成计算和 Python 模型。</p>
   <ol class="num-list">
-    <li>查看您的计算机上的RAM和swap状态：在Windows中的任务管理器 （性能 → 内存），在Linux中 <code>free -h</code>, <code>swapon --show</code>, <code>getconf PAGESIZE</code>评论这些截图.</li>
-    <li>首先手动 （绘制图表），然后用Python程序解决你的问题，并比较结果.</li>
-    <li>在结论中，请根据4×5的句子来解释为什么某种算法/方法更好.</li>
+    <li>查看你自己电脑上 RAM 和 swap 的使用情况：Windows 上使用 Task Manager（Performance → Memory），Linux 上使用 <code>free -h</code>、<code>swapon --show</code>、<code>getconf PAGESIZE</code>。对屏幕截图加以说明。</li>
+    <li>先手工（画表）解答你的题目，再用 Python 程序解答，并比较两者的结果。</li>
+    <li>在结论中用 4–5 句话论证哪种算法或方法更好以及原因。</li>
   </ol>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
   ["找出FIFO，LRU，最佳故障数在框3和4中的1 2 3 4 2 1 5 6 2 1 2 3 7 6 3 2 1 2 3 6的方法列.",
@@ -1537,25 +1537,25 @@ else:
    "Windows’da pagefile.sys sozlamalarini (System Properties → Advanced → Performance → Virtual memory) o‘rganing va avtomatik/qo‘lda rejimlar farqini tavsiflang."]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
-  <table><thead><tr><th>标准</th><th>分数</th></tr></thead><tbody>
-    <tr><td>手动计算 （表格/图表） 准确且易于理解</td><td>2</td></tr>
-    <tr><td>运行Python模型并手动验证结果</td><td>1</td></tr>
-    <tr><td>通过您的计算机内存状态监控和屏幕截图</td><td>1</td></tr>
-    <tr><td>结论是有根据的，术语使用正确</td><td>1</td></tr>
+  <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
+    <tr><td>手工计算（表格/示意图）正确、清晰</td><td>2</td></tr>
+    <tr><td>Python 模型运行正常，并验证了手工计算的结果</td><td>1</td></tr>
+    <tr><td>对你电脑内存状态的观察记录和屏幕截图</td><td>1</td></tr>
+    <tr><td>结论有理有据，术语使用正确</td><td>1</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="小结" data-sub="总结">
   <h2>小结</h2>
   <div class="takeaways">
-    <div><b>两个不同的地址</b>应用程序看到逻辑位置，RAM看到物理位置;它们被MMU连接和保护.</div>
-    <div><b>层次结构</b>注册表 → 缓存 → RAM → 磁盘：上面是快速和小，下面是慢的和大.</div>
-    <div><b>碎片化</b>外是漏洞;内是区块内的浪费.</div>
-    <div><b>分段化</b>&lt;s, d&gt;，第十四条 &lt; 极限检查，base+d;符合逻辑部分，但有外部碎片.</div>
-    <div><b>页面化</b>p = 地址 // 页面，d = 地址 % 页面，物理= f × 页面 + d.</div>
-    <div><b>TLB 和 page fault</b>加快 TLB 的翻译速度; page fault 是从磁盘上加载页面的正常时间.</div>
-    <div><b>替换一个</b>FIFO是简单的，LRU是实用的，Optimal是理论上的最小值;FIFO有贝拉迪异常.</div>
-    <div><b>在线播放</b>如果工作包不能容纳RAM，系统将会掉 减少进程或增加RAM.</div>
+    <div><b>两种地址</b>程序看到的是逻辑地址，RAM 使用的是物理地址；MMU 负责二者的映射并提供保护。</div>
+    <div><b>层次结构</b>寄存器 → 高速缓存 → RAM → 磁盘：越靠上越快、越小，越靠下越慢、越大。</div>
+    <div><b>碎片</b>外部碎片是零散分布的空洞；内部碎片是块内部的浪费。</div>
+    <div><b>分段</b>&lt;s, d&gt;，检查 d &lt; limit，base + d；与程序的逻辑部分相对应，但存在外部碎片。</div>
+    <div><b>分页</b>p = 地址 // 页大小，d = 地址 % 页大小，物理地址 = f × 页大小 + d。</div>
+    <div><b>TLB 与缺页</b>TLB 加快地址转换；缺页（page fault）是为从磁盘装入页面而产生的正常中断。</div>
+    <div><b>页面置换</b>FIFO 简单，LRU 实用，Optimal 是理论下限；FIFO 存在 Belady 异常。</div>
+    <div><b>抖动</b>如果工作集放不进 RAM，系统就会“卡死”：请减少进程数或增加 RAM。</div>
   </div>
 </section>
 <section class="final" id="natija">

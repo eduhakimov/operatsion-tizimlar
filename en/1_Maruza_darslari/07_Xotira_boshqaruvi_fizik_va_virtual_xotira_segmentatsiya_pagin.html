@@ -662,12 +662,12 @@ code{color:var(--accent)}
   </div>
   <div class="num">07</div>
 </header>
-<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>you can distinguish between physical and virtual (logical) addresses, address space and MMU</li><li>You can explain the hierarchy of memory and internal and external fragmentation in a continuous distribution</li><li>You can use a base, limit and segment table to convert the logical location into a physical location and tell us what caused the segmentation fault.</li><li>You can calculate the physical location through a page table by separating the page number and scroll</li><li>Can you explain how TLB, page fault, swap and demand paging work?</li><li>You can calculate the number of page faults in FIFO, LRU and Optimal algorithms manually or with Python</li><li>You can give examples of Belady anomalies and thrashing events</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Understanding physical and virtual memory</li><li>Segmenting memory</li><li>Paging and its operation</li></ol></div></div><div class="pyto"><p>One of the secrets to being a mayor is that every app thinks it owns an entire city . <b>the virtual map</b> The real houses (RAM frames) are in the hands of the mayor. <b>Restart the system</b> And when you press the button, it puts everything back in place.</p></div></section>
-<div class="hook"><b class="q">How does 8 GB fit into 12 GB?</b><p>Open the Task Manager: Chrome 3 GB, game 4 GB, Telegram 600 MB, VS Code 1 GB, and dozens of other services... The total is larger than physical memory, but the computer works. <b>0x00400000 is</b> It's not a "secret": there is a small device inside the processor (MMU) and an operating system for each application. <b>separate virtual map</b> Today, we're going to learn how to draw this map.</p></div>
+<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>you can distinguish between physical and virtual (logical) addresses, address space and MMU</li><li>You can explain the hierarchy of memory and internal and external fragmentation in a continuous distribution</li><li>You can use a base, limit and segment table to convert the logical location into a physical location and tell us what caused the segmentation fault.</li><li>You can calculate the physical location through a page table by separating the page number and scroll</li><li>Can you explain how TLB, page fault, swap and demand paging work?</li><li>You can calculate the number of page faults in FIFO, LRU and Optimal algorithms manually or with Python</li><li>You can give examples of Belady anomalies and thrashing events</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Understanding physical and virtual memory</li><li>Segmenting memory</li><li>Paging and its operation</li></ol></div></div><div class="pyto"><p>Here is one of the city mayor’s secrets: every program thinks it is the sole owner of the whole city, because it has been given a <b>virtual map</b>. The real houses (RAM frames) are in the mayor’s hands. Experiment freely in the simulators: the <b>Restart</b> button puts everything back.</p></div></section>
+<div class="hook"><b class="q">How do 12 GB fit into 8 GB?</b><p>Open Task Manager: Chrome 3 GB, a game 4 GB, Telegram 600 MB, VS Code 1 GB, plus dozens of services… The total exceeds physical memory, yet the computer keeps working. What is more, every Chrome tab can use the same addresses, such as <b>0x00400000</b>, in its own memory, and they do not get in each other’s way. This is not “magic”: a small device inside the processor (the MMU) and the operating system keep a <b>separate virtual map</b> for every program and temporarily move the parts that are not needed out to disk. Today we learn how this map is drawn.</p></div>
 
 <section class="sec" data-toc="Key terms" data-sub="Glossary">
   <h2>Key terms</h2>
-  <p class="lead-p">First, try to memorize the meaning of a term and then click on it to check.</p>
+  <p class="lead-p">First try to recall the meaning of the term yourself, then click the card to check.</p>
   <div class="w-flip" data-title="10 key terms"><script type="application/json">
   [
    {"t":"Physical memory","d":"A microchip of real RAM, where each byte represents the number of bits in memory. <b>physical address</b> There are: 0 to the amount of RAM."},
@@ -686,41 +686,41 @@ code{color:var(--accent)}
 
 <section class="sec" data-toc="Physical and virtual memory" data-sub="Topic 7.1">
   <h2>Understanding physical and virtual memory</h2>
-  <p class="lead-p">The processor can only work directly with data in the RAM, but it has limited RAM and requires a lot of processing at once. <b>memory manager</b> (memory manager) The city's land allocation department: it controls who gets how many lots, when they get them back and that no one breaks into their neighbor's yard.</p>
+  <p class="lead-p">The processor can work directly only with data in main memory. But RAM is limited, and many processes compete for it at once. The operating system’s <b>memory manager</b> is like the city’s land allocation office: it controls who gets how large a “plot”, when to take it back, and that nobody strays into a neighbour’s yard.</p>
 
-  <h3>Memory hierarchy: from fast and small to slow and large</h3>
-  <p>The types of memory in computers vary dramatically in speed, capacity and cost. <b>the pyramid</b> It's faster, but smaller and more expensive.</p>
+  <h3>The memory hierarchy: from fast and small to slow and large</h3>
+  <p>The kinds of memory in a computer differ sharply in speed, capacity and price. So they are organized as a <b>pyramid</b>: the higher the level, the faster it is, but also the smaller and more expensive.</p>
   <figure class="fig">
-    <svg viewBox="0 0 640 260" role="img" aria-label="The pyramid of memory hierarchy">
+    <svg viewBox="0 0 640 260" role="img" aria-label="The memory hierarchy pyramid">
       <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
         <polygon points="320,14 370,64 270,64" fill="#FB923C" fill-opacity=".85"/>
         <text x="320" y="56" fill="#0F172A" font-weight="700">Register</text>
         <polygon points="270,68 370,68 410,108 230,108" fill="#FBBF24" fill-opacity=".8"/>
-        <text x="320" y="94" fill="#0F172A" font-weight="700">L1 / L2 / L3 cache</text>
+        <text x="320" y="94" fill="#0F172A" font-weight="700">L1/L2/L3 cache</text>
         <polygon points="230,112 410,112 460,158 180,158" fill="#4ADE80" fill-opacity=".75"/>
-        <text x="320" y="140" fill="#0F172A" font-weight="700">RAM (Radioactive Memory) is</text>
+        <text x="320" y="140" fill="#0F172A" font-weight="700">Main memory (RAM)</text>
         <polygon points="180,162 460,162 510,208 130,208" fill="#60A5FA" fill-opacity=".75"/>
         <text x="320" y="190" fill="#0F172A" font-weight="700">SSD / HDD (swap, files)</text>
         <polygon points="130,212 510,212 560,252 80,252" fill="#A78BFA" fill-opacity=".7"/>
-        <text x="320" y="237" fill="#0F172A" font-weight="700">The network, the cloud, the archive</text>
+        <text x="320" y="237" fill="#0F172A" font-weight="700">Network, cloud, archive</text>
       </g>
       <g font-family="Nunito Sans, sans-serif" font-size="12" fill="#7885A0">
         <text x="20" y="40">faster</text><text x="20" y="56">more expensive</text>
         <line x1="40" y1="70" x2="40" y2="230" stroke="#7885A0" stroke-width="2" marker-end="url(#m07ar)"/>
         <text x="20" y="250">larger</text>
-        <text x="575" y="56">~ 1 ns</text><text x="575" y="96">1 40 ns</text><text x="575" y="140">~ 60 100 ns</text><text x="580" y="190">0,0210 ms is</text>
+        <text x="575" y="56">~1 ns</text><text x="575" y="96">1–40 ns</text><text x="575" y="140">~60–100 ns</text><text x="580" y="190">0.02–10 ms</text>
       </g>
       <defs><marker id="m07ar" viewBox="0 0 10 10" refX="5" refY="9" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,0 L5,10 z" fill="#7885A0"/></marker></defs>
     </svg>
-    <figcaption><b>Figure 7.1 is shown below.</b> The memory hierarchy. The numbers represent an approximate order: RAM is tens of times slower than cache, and disk drives are a thousand to one hundred thousand times slower than RAM.</figcaption>
+    <figcaption><b>Figure 7.1.</b> The memory hierarchy. The figures give rough orders of magnitude: RAM is tens of times slower than cache, and a disk is thousands to hundreds of thousands of times slower than RAM.</figcaption>
   </figure>
-  <div class="callout info"><span class="ct">Life comparison</span><p>The register is the bookshelf in your hand, the cache is the notebook on the desk, RAM is the shelf in your room, and the disk is the university library.</p></div>
+  <div class="callout info"><span class="ct">An everyday analogy</span><p>A register is the pen in your hand, the cache is the notebook on your desk, RAM is the bookshelf in your room, and the disk is the university library. Fetching a book from the library takes a long time, so you put the books you need on the shelf beforehand. The OS does the same: it brings the needed data from disk into RAM in advance.</p></div>
 
-  <h3>Logical and physical address</h3>
-  <p>When the program is compiled, it doesn't know which physical location to download from. <b>logical (virtual) addresses</b> And they're going to do this at the hardware level in each call. <b>physical location</b>It is translated into English.</p>
-  <div class="callout def"><span class="ct">Definition</span><p><strong>Logical Location</strong> The address that the processor (software) generates. <strong>Physical Location</strong> The actual address to be sent to the memory chip. The set of all logical addresses in a process <strong>logical address field</strong> (address space); translate <strong>MMU</strong> He does.</p></div>
+  <h3>Logical and physical addresses</h3>
+  <p>When a program is compiled, it does not know at which physical address it will be loaded. So a program works with <b>logical (virtual) addresses</b>, which the hardware translates into a <b>physical address</b> on every access.</p>
+  <div class="callout def"><span class="ct">Definition</span><p>A <strong>logical address</strong> is the address generated by the processor (program). A <strong>physical address</strong> is the real address sent to the memory chip. The set of all logical addresses of a process is called its <strong>logical address space</strong>; the translation is done by the <strong>MMU</strong>.</p></div>
   <figure class="fig">
-    <svg viewBox="0 0 640 150" role="img" aria-label="Translate addresses through MTU">
+    <svg viewBox="0 0 640 150" role="img" aria-label="Address translation through the MMU">
       <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
         <rect x="16" y="45" width="120" height="60" rx="12" fill="#FB923C" fill-opacity=".18" stroke="#FB923C" stroke-width="2"/>
         <text x="76" y="72" fill="#FB923C" font-weight="700">CPU</text><text x="76" y="92" fill="#7885A0" font-size="11">software</text>
@@ -728,36 +728,36 @@ code{color:var(--accent)}
         <text x="186" y="64" fill="#7885A0" font-size="11">logical: 346</text>
         <rect x="240" y="30" width="160" height="90" rx="12" fill="#4ADE80" fill-opacity=".16" stroke="#4ADE80" stroke-width="2"/>
         <text x="320" y="58" fill="#16A34A" font-weight="700">MMU</text>
-        <text x="320" y="82" fill="#7885A0" font-size="12">346 &lt; What's the limit?</text>
+        <text x="320" y="82" fill="#7885A0" font-size="12">346 &lt; limit?</text>
         <text x="320" y="102" fill="#7885A0" font-size="12">+ base (14000)</text>
         <line x1="400" y1="75" x2="500" y2="75" stroke="#7885A0" stroke-width="2" marker-end="url(#m07ar2)"/>
-        <text x="450" y="64" fill="#7885A0" font-size="11">physics: 14346</text>
+        <text x="450" y="64" fill="#7885A0" font-size="11">physical: 14346</text>
         <rect x="504" y="30" width="120" height="90" rx="12" fill="#60A5FA" fill-opacity=".16" stroke="#60A5FA" stroke-width="2"/>
         <text x="564" y="80" fill="#2563EB" font-weight="700">RAM</text>
-        <text x="320" y="142" fill="#DC2626" font-size="12">if not → trap: address error</text>
+        <text x="320" y="142" fill="#DC2626" font-size="12">if not → trap: “addressing error”</text>
       </g>
       <defs><marker id="m07ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7885A0"/></marker></defs>
     </svg>
-    <figcaption><b>Figure 7.2 is shown below.</b> The simplest MMU is: <b>basic (base)</b> and <b>the limit</b> Each reference is matched with a border and added to the database.</figcaption>
+    <figcaption><b>Figure 7.2.</b> The simplest MMU: the <b>base</b> and <b>limit</b> registers. Every access is compared with the limit and added to the base.</figcaption>
   </figure>
 
-  <h3>Continuous distribution and fragmentation</h3>
-  <p>The oldest method from RAM to each process <b>one continuous piece</b> There are three strategies for choosing space: <b>First fit</b> (first matched), <b>Best fit</b> (whichever is the smallest), <b>Worst fit</b> And as the process proceeds, it splits into smaller portions of memory.</p>
-  <div class="table-wrap"><div class="cap">Table 7.1 Two types of fragmentation</div>
+  <h3>Contiguous allocation and fragmentation</h3>
+  <p>The oldest method is to give each process <b>one contiguous block</b> of RAM. There are three strategies for choosing a free space: <b>First fit</b> (the first one that fits), <b>Best fit</b> (the smallest that fits) and <b>Worst fit</b> (the largest). As processes come and go, memory breaks up into “holes”.</p>
+  <div class="table-wrap"><div class="cap">Table 7.1. Two kinds of fragmentation</div>
   <table><thead><tr><th>Type</th><th>What will happen?</th><th>Real-life example</th><th>Solution</th></tr></thead><tbody>
-    <tr><td><b>Externally</b> (externally)</td><td>There's plenty of room, but it doesn't have continuous large chunks spread out in tiny pieces</td><td>There are 5 spaces in the parking lot, but not all of them can accommodate buses in different rows</td><td>Compaction , Pagination</td></tr>
-    <tr><td><b>In-house</b> (internally)</td><td>The allocated portion is larger than the requested, and the excess portion is wasted</td><td>An entire garage was provided for bicycles</td><td>Smaller blocks (select page size)</td></tr>
+    <tr><td><b>External</b></td><td>There is enough free space, but it is scattered in small pieces: there is no large contiguous block</td><td>A car park has 5 free spaces in total, but they are all in different rows, so a bus cannot fit</td><td>Compaction, paging</td></tr>
+    <tr><td><b>Internal</b></td><td>The allocated block is larger than what was requested, and the extra part goes to waste</td><td>A whole garage is given to a bicycle</td><td>Smaller blocks (choosing the page size)</td></tr>
   </tbody></table></div>
 
   <h3>The idea of virtual memory</h3>
-  <p><b>Virtual memory</b> A technique for completely separating the logical memory of a process from its physical memory, with three major benefits:</p>
+  <p><b>Virtual memory</b> is a technique that completely separates a process’s logical memory from physical memory. It has three great benefits:</p>
   <div class="grid c3">
-    <div class="feature"><div class="ic">1</div><h4>Isolation</h4><p>Each process lives in its own address space: the Chrome tab cannot read Telegram's memory.</p></div>
-    <div class="feature"><div class="ic">2</div><h4>Programs with more than RAM</h4><p>Not all of the program, but only what you need right now is in RAM; the rest waits on disk (swap).</p></div>
-    <div class="feature"><div class="ic">3</div><h4>Sharing</h4><p>The same library (for example, <code>libc.so</code> or <code>kernel32.dll</code>) code resides in RAM once and is mapped to multiple processes.</p></div>
+    <div class="feature"><div class="ic">1</div><h4>Isolation</h4><p>Each process lives in its own address space: a Chrome tab cannot read Telegram’s memory. Access to someone else’s address triggers an immediate interrupt.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Programs larger than RAM</h4><p>Not the whole program, only the part needed right now is in RAM; the rest waits on disk (swap).</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Sharing</h4><p>The code of one and the same library (for example, <code>libc.so</code> or <code>kernel32.dll</code>) sits in RAM once and is mapped into the maps of many processes.</p></div>
   </div>
-  <p>The amount of virtual memory depends on the processor size: 32-bit address 2<sup>32</sup> = 4 GB of space; in modern x86-64 processors, the virtual address is typically 48 bits (256 TiB), up to 57 bits in newer generations.</p>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>This is Ubuntu</span></div><pre>$ free -h
+  <p>The size of virtual memory depends on the processor’s word length: a 32-bit address gives a space of 2<sup>32</sup> = 4 GiB; on modern x86-64 processors a virtual address is usually 48 bits (256 TiB), and up to 57 bits on newer generations. Physical RAM, however, is around 8–64 GB: paging and swap “cover” the gap.</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — Ubuntu</span></div><pre>$ free -h
                total        used        free      shared  buff/cache   available
 Mem:           7.6Gi       4.1Gi       812Mi       356Mi       2.7Gi       3.1Gi
 Swap:          2.0Gi       512Mi       1.5Gi
@@ -766,7 +766,7 @@ $ getconf PAGESIZE
 $ swapon --show
 NAME      TYPE  SIZE   USED PRIO
 /swap.img file    2G 512.1M   -2</pre></div>
-  <p>In Windows , the same information is <b>Task Manager → Performance and Memory</b> you will see: Committed row virtual memory (RAM + <code>pagefile.sys</code>In use indicates the amount of physical RAM.</p>
+  <p>On Windows you can see the same information in <b>Task Manager → Performance → Memory</b>: the “Committed” line shows how much virtual memory (RAM + <code>pagefile.sys</code>) is in use, and “In use” shows physical RAM.</p>
 
   <div class="w-tf" data-title="Quick check: Topic 7.1"><script type="application/json">
   [{"s":"The address the application uses is always the same as its actual location on the RAM chip.","a":false,"e":"Dastur mantiqiy (virtual) manzil bilan ishlaydi; MMU uni fizik manzilga tarjima qiladi."},
@@ -778,18 +778,18 @@ NAME      TYPE  SIZE   USED PRIO
 
 <section class="sec" data-toc="Segmentation" data-sub="Topic 7.2">
   <h2>Segmenting memory</h2>
-  <p class="lead-p">The programmer doesn't write the program as a single long string of bytes, but rather <b>logical parts</b> Segmentation allows you to customize the memory in exactly this way, so that it's a collection of things like source code, functions, global variables, stack, heap.</p>
-  <div class="callout def"><span class="ct">Definition</span><p><strong>Segmentation is</strong> A method of dividing a logical address space into segments of variable length. A logical address consists of two parts: <code>&lt;segment raqami s, siljish d&gt;</code>. Each process has <strong>segment table</strong>for each segment <b>the base</b> (start in RAM) and <b>the limit</b> (length) is stored.</p></div>
-  <p>The translation rule is simple: first <code>d &lt; limit</code> is checked, then <code>fizik = base + d</code>If the shift is greater than the limit, it will cause a hardware failure. <b>Segmentation fault</b> It's called a SIGSEGV report.</p>
-  <div class="table-wrap"><div class="cap">Table 7.2 - A sample segment table (based on the example of a Silverschatz textbook)</div>
-  <table><thead><tr><th>Segment</th><th>Description</th><th>Base</th><th>The limit</th></tr></thead><tbody>
+  <p class="lead-p">A programmer sees a program not as one long string of bytes but as a set of <b>logical parts</b>: main code, functions, global variables, stack and heap. Segmentation divides memory to match exactly this view.</p>
+  <div class="callout def"><span class="ct">Definition</span><p><strong>Segmentation</strong> is a method of dividing the logical address space into segments of variable length. A logical address has two parts: <code>&lt;segment number s, offset d&gt;</code>. Each process has a <strong>segment table</strong> that stores, for every segment, its <b>base</b> (where it starts in RAM) and <b>limit</b> (its length).</p></div>
+  <p>The translation rule is very simple: first check that <code>d &lt; limit</code>, then <code>fizik = base + d</code>. If the offset exceeds the limit, the hardware raises an interrupt, which on Linux becomes the well-known <b>Segmentation fault</b> (SIGSEGV) message.</p>
+  <div class="table-wrap"><div class="cap">Table 7.2. A sample segment table (based on the example in the Silberschatz textbook)</div>
+  <table><thead><tr><th>Segment</th><th>Contents</th><th>Base</th><th>Limit</th></tr></thead><tbody>
     <tr><td>0</td><td>main program code</td><td>1400</td><td>1000</td></tr>
     <tr><td>1</td><td>function (sqrt)</td><td>6300</td><td>400</td></tr>
     <tr><td>2</td><td>stack</td><td>4300</td><td>400</td></tr>
     <tr><td>3</td><td>global variables</td><td>3200</td><td>1100</td></tr>
     <tr><td>4</td><td>heap</td><td>4700</td><td>1000</td></tr>
   </tbody></table></div>
-  <p>Examples: <code>&lt;2, 53&gt;</code> → 53 &lt; 400, physics is 4300 + 53 = <b>4353</b>. <code>&lt;3, 852&gt;</code> → 852 &lt; 1100, physical is 3200 + 852 = <b>4052</b>. <code>&lt;0, 1222&gt;</code> → 1222 ≥ 1000 → <b>Trap release</b>Try it yourself in the border post simulator below.</p>
+  <p>Examples: <code>&lt;2, 53&gt;</code> → 53 &lt; 400, physical = 4300 + 53 = <b>4353</b>. <code>&lt;3, 852&gt;</code> → 852 &lt; 1100, physical = 3200 + 852 = <b>4052</b>. <code>&lt;0, 1222&gt;</code> → 1222 ≥ 1000 → <b>interrupt (trap)</b>. Try it yourself in the “checkpoint” simulator below.</p>
 
   <div class="card" id="m07-seg">
     <style>
@@ -810,17 +810,17 @@ NAME      TYPE  SIZE   USED PRIO
     <h4 style="margin-top:0">:ik-qalqon: Border post: segment translation</h4>
     <div class="m07s-wrap">
       <div>
-        <table><thead><tr><th>s</th><th>The content ...</th><th>base</th><th>limit</th></tr></thead><tbody class="m07s-tb"></tbody></table>
+        <table><thead><tr><th>s</th><th>Contents</th><th>base</th><th>limit</th></tr></thead><tbody class="m07s-tb"></tbody></table>
         <div class="row" style="margin-top:12px">
           <label>s is <select class="m07s-s"></select></label>
           <label>d is <input class="m07s-d" type="number" min="0" value="53"></label>
           <button class="btn sm primary m07s-go" type="button">Translate</button>
           <button class="btn sm m07s-rnd" type="button">Random</button>
         </div>
-        <div class="m07s-out">Select s and d, then click Translate.</div>
-        <p style="margin:.6em 0 0;font-size:.9rem;color:var(--text-2)">Correct translations: <b class="m07s-ok">0</b> · Caught errors: <b class="m07s-er">0</b></p>
+        <div class="m07s-out">Choose s and d and press “Translate”.</div>
+        <p style="margin:.6em 0 0;font-size:.9rem;color:var(--text-2)">Correct translations: <b class="m07s-ok">0</b> · Errors caught: <b class="m07s-er">0</b></p>
       </div>
-      <div class="m07s-ram" aria-label="Map of the RAM"></div>
+      <div class="m07s-ram" aria-label="RAM map"></div>
     </div>
   </div>
   <script>
@@ -862,24 +862,24 @@ NAME      TYPE  SIZE   USED PRIO
   <h3>Strengths and weaknesses of segmentation</h3>
   <div class="grid c2">
     <div class="card"><h4 style="margin-top:0;color:var(--ok)">:ik-ok: Advantages</h4><ul>
-      <li>The developer's vision: the code, the stack, the data separately.</li>
-      <li>Separate permissions for each segment: code read and execute only, data read/write.</li>
-      <li>It is convenient to share the segment between processes (general library code).</li>
+      <li>Matches the programmer’s view: code, stack and data are separate.</li>
+      <li>Separate permissions for each segment: code is read and execute only, data is read/write.</li>
+      <li>Convenient for sharing a segment between processes (shared library code).</li>
     </ul></div>
     <div class="card"><h4 style="margin-top:0;color:var(--bad)">:ik-yoq: Drawbacks</h4><ul>
-      <li>Segments are different lengths in RAM <b>the external fragmentation</b> paydo bo‘ladi.</li>
-      <li>When a segment grows (steck, heap) it may need to be moved.</li>
-      <li>A large segment should be in full RAM.</li>
+      <li>Segments differ in length, so <b>external fragmentation</b> appears in RAM again.</li>
+      <li>When a segment grows (stack, heap), it may have to be moved.</li>
+      <li>A large segment has to be in RAM in its entirety.</li>
     </ul></div>
   </div>
-  <div class="callout note"><span class="ct">Today</span><p>Intel x86 processors have historically had segment registers (CS, DS, SS...) In 64-bit mode, segmentation is virtually eliminated (segment base 0, boundary whole area), and memory protection is full <b>Paging</b> But the idea of "segmentation" has survived: in Linux, you can create a process that is segmented. <code>/proc/&lt;pid&gt;/maps</code> In a file, code, heap, stack, libraries appear as separate segments, hence the term Segmentation fault.</p></div>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash process map (reduced)</span></div><pre>$ cat /proc/self/maps
+  <div class="callout note"><span class="ct">Today</span><p>Intel x86 processors have historically had segment registers (CS, DS, SS…). In 64-bit mode segmentation is almost switched off (the segment base is 0 and the limit is the whole space), and memory protection is done entirely through <b>paging</b>. But the idea of a “segment” lives on: in a Linux process’s <code>/proc/&lt;pid&gt;/maps</code> file, code, heap, stack and libraries appear as separate “regions”, and the term “Segmentation fault” comes from there too.</p></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — process map (abridged)</span></div><pre>$ cat /proc/self/maps
 5583c2a00000-5583c2a02000 r--p 00000000 08:02 1048 /usr/bin/cat
 5583c2a02000-5583c2a07000 r-xp 00002000 08:02 1048 /usr/bin/cat
 5583c4b31000-5583c4b52000 rw-p 00000000 00:00 0    [heap]
 7f3a1c400000-7f3a1c428000 r--p 00000000 08:02 2311 /usr/lib/x86_64-linux-gnu/libc.so.6
 7ffd5e8a1000-7ffd5e8c2000 rw-p 00000000 00:00 0    [stack]</pre></div>
-  <p>Each row contains the following permissions: <code>r-xp</code> read and execute (code), <code>rw-p</code> read and write (heap, stek). Attempting to write to the code area will also result in a security error.</p>
+  <p>Each line shows permissions: <code>r-xp</code> is read and execute (code), <code>rw-p</code> is read and write (heap, stack). Trying to write to a code region also causes a protection fault.</p>
 
   <div class="w-quiz" data-title="Segment translation: calculate it yourself"><script type="application/json">
   [{"q":"7.2-jadval bo‘yicha <code>&lt;4, 999&gt;</code> manzilining fizik manzili qancha?","o":["5699","4700","Segmentation fault","5700"],"a":0,"e":"999 &lt; 1000 — ruxsat. 4700 + 999 = 5699."},
@@ -890,41 +890,41 @@ NAME      TYPE  SIZE   USED PRIO
 
 <section class="sec" data-toc="Paging" data-sub="Topic 7.3">
   <h2>Paging and its operation</h2>
-  <p class="lead-p">How to get rid of external fragmentation entirely Everything <b>of the same size</b> So any empty box will fit into any piece, just like the same-sized spaces in a parking lot.</p>
-  <div class="callout def"><span class="ct">Definition</span><p><strong>Paging</strong> The virtual address space of the process is equal in size <b>page</b>And the physical memory is about the same size. <b>Boxed</b>This is a way to place pages in any of the available boxes. <b>page table</b>It says, "I'm going to be a doctor".</p></div>
+  <p class="lead-p">The way to get rid of external fragmentation completely is to cut everything into pieces of <b>the same size</b>. Then any free “cell” fits any piece, just like the equal-sized spaces in a car park.</p>
+  <div class="callout def"><span class="ct">Definition</span><p><strong>Paging</strong> is a method that divides a process’s virtual address space into equal-sized <b>pages</b> and physical memory into <b>frames</b> of the same size, and places pages into any free frames. Which page sits in which frame is recorded in the <b>page table</b>.</p></div>
 
-  <h3>Split the address into two parts</h3>
-  <p>The page size is always a power of 2 (1 KiB, 4 KiB, 2 MiB...). So it's very easy to divide the virtual address: small bits <b>shift (offset, d)</b>, remaining larger bits <b>page number (p)</b>.</p>
-  <div class="table-wrap"><div class="cap">Table 7.3 - Distribution of addresses</div>
+  <h3>An address is split into two parts</h3>
+  <p>The page size is always a power of 2 (1 KiB, 4 KiB, 2 MiB…). So splitting a virtual address is very easy: the low bits are the <b>offset (d)</b> and the remaining high bits are the <b>page number (p)</b>.</p>
+  <div class="table-wrap"><div class="cap">Table 7.3. Formulas for splitting an address</div>
   <table><thead><tr><th>Quantity</th><th>Formula</th><th>Example: page 4 KiB = 2<sup>12</sup>, address 20000</th></tr></thead><tbody>
-    <tr><td>Bits to be erased</td><td>the log<sub>2</sub>(page size)</td><td>12 bits</td></tr>
+    <tr><td>Offset bits</td><td>log<sub>2</sub>(page size)</td><td>12 bits</td></tr>
     <tr><td>Page number p</td><td><code>manzil // sahifa</code> (or <code>manzil &gt;&gt; 12</code>)</td><td>20000 // 4096 = <b>4</b></td></tr>
-    <tr><td>Moving d</td><td><code>address % page</code> (or <code>manzil &amp; 0xFFF</code>)</td><td>20000 % 4096 = <b>3616</b></td></tr>
-    <tr><td>Physical Location</td><td><code>frame × page + d</code></td><td>if page 4 is in box 9: 9 × 4096 + 3616 = <b>40480</b></td></tr>
+    <tr><td>Offset d</td><td><code>manzil % sahifa</code> (or <code>manzil &amp; 0xFFF</code>)</td><td>20000 % 4096 = <b>3616</b></td></tr>
+    <tr><td>Physical address</td><td><code>ramka × sahifa + d</code></td><td>if page 4 is in frame 9: 9 × 4096 + 3616 = <b>40480</b></td></tr>
   </tbody></table></div>
   <figure class="fig">
-    <svg viewBox="0 0 640 210" role="img" aria-label="Translate through the page table">
+    <svg viewBox="0 0 640 210" role="img" aria-label="Translation through the page table">
       <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
-        <text x="110" y="22" fill="#7885A0">virtual location</text>
+        <text x="110" y="22" fill="#7885A0">virtual address</text>
         <rect x="40" y="32" width="80" height="34" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="80" y="54" fill="#EA580C" font-weight="700">p = 4</text>
         <rect x="120" y="32" width="90" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="165" y="54" fill="#2563EB" font-weight="700">d = 3616</text>
         <path d="M80 66 L80 120 L250 120" fill="none" stroke="#FB923C" stroke-width="2" marker-end="url(#m07ar3)"/>
         <rect x="254" y="40" width="130" height="160" rx="8" fill="none" stroke="#7885A0"/>
         <text x="319" y="34" fill="#7885A0">page table</text>
         <g font-size="12" fill="#7885A0"><text x="282" y="62">0</text><text x="282" y="86">1</text><text x="282" y="110">2</text><text x="282" y="134">3</text><text x="282" y="158">4</text><text x="282" y="182">5</text></g>
-        <g font-size="12"><text x="340" y="62" fill="#16A34A">7</text><text x="340" y="86" fill="#16A34A">2</text><text x="340" y="110" fill="#DC2626">(on the disk)</text><text x="340" y="134" fill="#16A34A">5</text><rect x="300" y="144" width="80" height="20" rx="4" fill="#4ADE80" fill-opacity=".3"/><text x="340" y="158" fill="#16A34A" font-weight="700">9</text><text x="340" y="182" fill="#16A34A">1</text></g>
+        <g font-size="12"><text x="340" y="62" fill="#16A34A">7</text><text x="340" y="86" fill="#16A34A">2</text><text x="340" y="110" fill="#DC2626">— (on disk)</text><text x="340" y="134" fill="#16A34A">5</text><rect x="300" y="144" width="80" height="20" rx="4" fill="#4ADE80" fill-opacity=".3"/><text x="340" y="158" fill="#16A34A" font-weight="700">9</text><text x="340" y="182" fill="#16A34A">1</text></g>
         <path d="M384 154 L440 154 L440 110 L456 110" fill="none" stroke="#16A34A" stroke-width="2" marker-end="url(#m07ar3)"/>
         <path d="M165 66 L165 96 L430 96 L430 120 L534 120" fill="none" stroke="#60A5FA" stroke-width="2" stroke-dasharray="5 4"/>
-        <text x="548" y="22" fill="#7885A0">physical location</text>
+        <text x="548" y="22" fill="#7885A0">physical address</text>
         <rect x="460" y="92" width="74" height="34" rx="6" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="497" y="114" fill="#16A34A" font-weight="700">f = 9</text>
         <rect x="534" y="92" width="90" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="579" y="114" fill="#2563EB" font-weight="700">d = 3616</text>
         <text x="542" y="160" fill="#7885A0" font-size="12">9×4096+3616 = 40480</text>
       </g>
       <defs><marker id="m07ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7885A0"/></marker></defs>
     </svg>
-    <figcaption><b>Figure 7.3 is shown below.</b> Pagination translation: p finds the frame number from the page table, and d is moved unchanged.</figcaption>
+    <figcaption><b>Figure 7.3.</b> Translation in paging: p looks up the frame number in the page table, while d is copied unchanged.</figcaption>
   </figure>
-  <p>Follow the same calculation step by step in code:</p>
+  <p>Follow step by step how the same calculation is done in code:</p>
   <div class="w-trace" data-title="Virtual → physical: step by step">
   <script type="text/plain" class="kod">
 sahifa = 4096
@@ -937,33 +937,33 @@ fizik = ramka * sahifa + d
 print(p, d, ramka, fizik)
   </script></div>
 
-  <h3>What is a page table entry?</h3>
-  <div class="table-wrap"><div class="cap">Table 7.4 - The main areas of a page table entry (PTE)</div>
+  <h3>What does a page table entry consist of?</h3>
+  <div class="table-wrap"><div class="cap">Table 7.4. Main fields of a page table entry (PTE)</div>
   <table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
-    <tr><td>Box number</td><td>Which physical frame the page is in</td></tr>
-    <tr><td>Valid / Present bit</td><td>1 page in RAM; 0 not in RAM (on disk or not allocated at all) → in the query <b>page fault</b></td></tr>
-    <tr><td>Dirty (modified) bit</td><td>Is it on the page? If yes, you must save to disk before removing it from RAM</td></tr>
-    <tr><td>Referenced (accessed) bit</td><td>Recently visited? page turn algorithms (approximate forms of URLs) use</td></tr>
-    <tr><td>Protected bits</td><td>Read / write / execute permissions, user or kernel mode</td></tr>
+    <tr><td>Frame number</td><td>The physical frame in which the page sits</td></tr>
+    <tr><td>Valid / Present bit</td><td>1: the page is in RAM; 0: it is not in RAM (on disk or not allocated at all) → an access causes a <b>page fault</b></td></tr>
+    <tr><td>Dirty (modified) bit</td><td>Has the page been written to? If so, it must be saved to disk before being removed from RAM</td></tr>
+    <tr><td>Referenced (accessed) bit</td><td>Has it been accessed recently? Used by page replacement algorithms (approximations of LRU)</td></tr>
+    <tr><td>Protection bits</td><td>Read / write / execute permission, user or kernel mode</td></tr>
   </tbody></table></div>
-  <p><b>The problem: the table is too big.</b> 2 for each 32-bit address and 4 KiB pages<sup>20</sup> ≈ 1 million records (4 bytes to 4 MB) are needed . <b>multilevel</b> uses (hierarchical) tables: 4 levels in x86-64 (5 on newer processors), so no table is created for parts that are not being used.</p>
+  <p><b>The problem: the table is very large.</b> With 32-bit addresses and 4 KiB pages, each process needs 2<sup>20</sup> ≈ 1 million entries (at 4 bytes each, that is 4 MiB). So real systems use <b>multilevel</b> (hierarchical) tables: 4 levels on x86-64 (5 on newer processors), and no table is created at all for unused parts.</p>
 
-  <h3>TLB translation cache</h3>
-  <p>If you go to the table in RAM for each translation, every reference <b>two</b> To speed up this, we need to run the MMU inside of a computer. <b>TLB</b> There is a cache of tens to hundreds of records.<b>principle of locality</b>) The probability of being diagnosed with ALS is very high often around 99%.</p>
-  <div class="callout tip"><span class="ct">Formula: Effective appeal time (EAT)</span><p>Share of occurrence in TLB <b>and h</b>, one reference to RAM <b>and m</b> ns, if the TLB lookup is too fast (we don't count): <code>EAT = h·m + (1 − h)·2m</code>. For example, m = 100 ns: EAT = 80 + 40 at h = 0.80 = <b>120 seconds</b>; EAT = 99 + 2 at h = 0.99 = <b>101 seconds</b>That's almost free to browse with good TLB.</p></div>
+  <h3>TLB: the translation cache</h3>
+  <p>If every translation went to the table in RAM, each access would need <b>two</b> trips to memory (first the table, then the data). To speed this up, the MMU contains a <b>TLB</b>, a fast cache with a few dozen to a few hundred entries. Since programs usually access nearby addresses one after another (the <b>principle of locality</b>), the chance of a TLB hit is very high, often around 99%.</p>
+  <div class="callout tip"><span class="ct">Formula: effective access time (EAT)</span><p>If the TLB hit ratio is <b>h</b>, one RAM access takes <b>m</b> ns, and the TLB lookup is very fast (we ignore it): <code>EAT = h·m + (1 − h)·2m</code>. For example, with m = 100 ns: at h = 0.80, EAT = 80 + 40 = <b>120 ns</b>; at h = 0.99, EAT = 99 + 2 = <b>101 ns</b>. In other words, with a good TLB paging is almost “free”.</p></div>
 
-  <h3>Paging on demand and page fault</h3>
-  <p>When a modern computer program starts , it doesn ' t load all of its pages into RAM. the page is only sent to <b>first time application</b> loaded this <b>Paging on demand</b> (demand paging). If there is no page at the time of access:</p>
+  <h3>Demand paging and page faults</h3>
+  <p>When a modern OS starts a program, it does not load all its pages into RAM. A page is loaded only when it is <b>accessed for the first time</b>; this is <b>demand paging</b>. If the page is missing at the moment of access:</p>
   <ol class="steps">
-    <li><div class="st-title">The MMU sees a valid bit = 0</div><p>The processor <b>page fault</b> This is the part of the brain that controls the process.</p></li>
-    <li><div class="st-title">Verify the correctness of OT address</div><p>A segmentation fault occurs when the address is not part of a process at all, and if it is, the page is on disk.</p></li>
-    <li><div class="st-title">Finds a blank box</div><p>If there is no blank frame, <b>page switching algorithm</b> victim selects the page; if it is dirty, it writes to disk first.</p></li>
-    <li><div class="st-title">The page is read from disk</div><p>A disk operation takes milliseconds while the processor executes another process (the process is in a state of booting).</p></li>
-    <li><div class="st-title">The table is updated and the command executed again</div><p>Valid bit = 1, the frame number is written; the command that caused the interrupt is executed again, this time successfully.</p></li>
+    <li><div class="st-title">The MMU sees valid bit = 0</div><p>The processor raises a <b>page fault</b> interrupt and control passes to the OS kernel.</p></li>
+    <li><div class="st-title">The OS checks that the address is valid</div><p>If the address does not belong to the process at all, the process is stopped (Segmentation fault). If it does, the page is on disk.</p></li>
+    <li><div class="st-title">A free frame is found</div><p>If there is no free frame, a <b>page replacement algorithm</b> picks a “victim” page; if it is dirty, it is first written to disk.</p></li>
+    <li><div class="st-title">The page is read from disk</div><p>A disk operation takes milliseconds; meanwhile the processor runs another process (this one is in the “waiting” state).</p></li>
+    <li><div class="st-title">The table is updated and the instruction is run again</div><p>Valid bit = 1 and the frame number are written; the instruction that caused the interrupt is executed again from the start, and this time it succeeds.</p></li>
   </ol>
 
-  <h3>Simulator: City of Memories</h3>
-  <p>Below are 8 pages of the process (page size 1024 bytes), 4 frames of RAM, 2 TLBs and a disk. Enter a virtual address or use buttons: monitor how MMU works, hits in TLB, and page failures. If Writing is selected, the page <b>dirty name</b> and saved to disk when it is removed.</p>
+  <h3>Simulator: “Memory Town”</h3>
+  <p>Below are a process’s 8 pages (page size 1024 bytes), 4 RAM frames, a 2-entry TLB and a disk (swap). Enter a virtual address or use the buttons: watch how the MMU works, and look for TLB hits and page faults. If “Write” is ticked, the page becomes <b>dirty</b> and is saved to disk when evicted.</p>
   <div class="card" id="m07-pg">
     <style>
       #m07-pg .m07p-g{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
@@ -986,23 +986,23 @@ print(p, d, ramka, fizik)
     </style>
     <h4 style="margin-top:0">:ik-xarita: Memory town: MMU, TLB and page faults</h4>
     <div class="row">
-      <label>Virtual address (08191): <input class="m07p-va" type="number" min="0" max="8191" value="2100"></label>
+      <label>Virtual address (0–8191): <input class="m07p-va" type="number" min="0" max="8191" value="2100"></label>
       <label><input class="m07p-wr" type="checkbox"> write</label>
-      <label>Replace with: <select class="m07p-alg"><option value="fifo">FIFO</option><option value="lru">LRU</option></select></label>
+      <label>Replacement: <select class="m07p-alg"><option value="fifo">FIFO</option><option value="lru">LRU</option></select></label>
       <button class="btn sm primary m07p-go" type="button">:ik-ijro: Access</button>
-      <button class="btn sm m07p-rnd" type="button">Random location</button>
+      <button class="btn sm m07p-rnd" type="button">Random address</button>
       <button class="btn sm m07p-seq" type="button">6 in a row</button>
       <button class="btn sm m07p-rs" type="button">:ik-takror: Restart</button>
     </div>
     <div class="m07p-bits">—</div>
     <div class="m07p-g">
-      <div class="m07p-box"><h5>TLB (2 records)</h5><div class="m07p-tlb"></div></div>
-      <div class="m07p-box"><h5>Table of pages</h5><div class="m07p-pt"></div></div>
-      <div class="m07p-box"><h5>RAM (4 boxes)</h5><div class="m07p-ram"></div></div>
-      <div class="m07p-box"><h5>Swap the disk</h5><div class="m07p-dsk"></div></div>
+      <div class="m07p-box"><h5>TLB (2 entries)</h5><div class="m07p-tlb"></div></div>
+      <div class="m07p-box"><h5>Page table</h5><div class="m07p-pt"></div></div>
+      <div class="m07p-box"><h5>RAM (4 frames)</h5><div class="m07p-ram"></div></div>
+      <div class="m07p-box"><h5>Disk (swap)</h5><div class="m07p-dsk"></div></div>
     </div>
-    <div class="m07p-log">Enter the address and click Contact.</div>
-    <div class="m07p-st"><span>Addresses: <b class="m07p-n">0</b></span><span>TLB hit: <b class="m07p-th">0</b></span><span>Page fault: <b class="m07p-pf">0</b></span><span>Written to disk: <b class="m07p-wb">0</b></span><span>Share of hits: <b class="m07p-hr">—</b></span></div>
+    <div class="m07p-log">Enter an address and press the “Access” button.</div>
+    <div class="m07p-st"><span>Accesses: <b class="m07p-n">0</b></span><span>TLB hit: <b class="m07p-th">0</b></span><span>Page fault: <b class="m07p-pf">0</b></span><span>Written to disk: <b class="m07p-wb">0</b></span><span>Hit ratio: <b class="m07p-hr">—</b></span></div>
   </div>
   <script>
   (function(){
@@ -1110,21 +1110,21 @@ print(p, d, ramka, fizik)
     reset();
   })();
   </script>
-  <div class="w-trials" data-title="Predict in the simulator"><script type="application/json">
+  <div class="w-trials" data-title="Make a prediction in the simulator"><script type="application/json">
   [{"t":"Sahifa qayerda?","task":"<p>Restart the simulator and <code>2100</code> enter the address.</p>","predict":{"q":"What will happen?","o":["TLB hit","TLB miss, but page is found in the table no page fault","Page fault: page 2 is loaded on a blank f2","Segmentation fault"],"a":1},"result":"p = 2100 // 1024 = 2, d = 52. TLB’da 2-sahifa yo‘q, lekin jadvalda valid = 1 → f3. Fizik manzil = 3 × 1024 + 52 = <b>3124</b>.","why":"In the initial state, pages 0, 2, and 7 are in RAM. First calculate the page number, then look at the TLB, then the table This is how MMU works.","more":"Now enter the same location again for a TLB hit."},
    {"t":"Lokallik tamoyili","task":"<p>Sequentially <code>100</code>, <code>200</code>, <code>900</code> enter their addresses.</p>","predict":{"q":"How many TLB hits are there?","o":["0","1","2","3"],"a":2},"result":"The first one is TLB miss, the next two are TLB hit.","why":"All three addresses are on page 0 (0...1023). Close references within a single page make TLB very effective <b>spatial locality</b>."},
    {"t":"Dirty sahifa","task":"<p>Restart (FIFO). Select recording <code>7500</code> And then you take the sign, and you go -- <code>3500</code>, <code>4200</code>, <code>5300</code>, <code>6300</code> Enter the number.</p>","predict":{"q":"What happens in the final call (6300)?","o":["Finds empty box, nothing is extracted","Qurbon — 7-sahifa; u dirty, shuning uchun avval diskka yoziladi","Sacrifice Page 0, it's just thrown away","Segmentation fault"],"a":1},"result":"3500 takes up the empty f2, 4200 and 5300 produce p0 and p2 in FIFO, while 6300 is the next oldest page <b>p7 is</b>Because it's dirty, the Disk is written to counter increases by 1.","why":"The new copy of the modified page is only in RAM. Deleting it without saving it to disk would result in data loss. A clean (unmodified) page can simply be discarded there's a copy on disk."}]
   </script></div>
 
-  <h3>Algorithms for page switching</h3>
-  <p>Which page should be fetched for the new page when RAM is full? This selection directly affects system speed: an incorrectly selected page will soon become needed again, causing a new page fault. Algorithms <b>number of appeals</b> (reference string) over the sequence of page numbers.</p>
-  <div class="table-wrap"><div class="cap">Table 7.5: The three classical algorithms</div>
-  <table><thead><tr><th>Algorithm</th><th>Which page does it produce?</th><th>Advantage</th><th>Drawback</th></tr></thead><tbody>
-    <tr><td><b>FIFO</b> (First-In, first-out)</td><td>Minimum amount of RAM <b>previously arrived</b> page</td><td>It ' s very simple: the queue is enough</td><td>Remove the old page , which is often used; <b>Anomaly of distress</b></td></tr>
-    <tr><td><b>LRU</b> (Least Recently Used)</td><td>Maximum of <b>not used for long</b> page</td><td>Close to optimal; no anomaly</td><td>It is expensive to keep track of the time of each call; in practice, approximate forms (Clock, second option) are used</td></tr>
-    <tr><td><b>Optimally</b> This is called the Belady algorithm.</td><td>In the future <b>the longest time you don ' t need</b> page</td><td>Minimum page fault theoretical minimum</td><td>Needs to know the future can ' t be done in a real system; only a reference for comparison</td></tr>
+  <h3>Page replacement algorithms</h3>
+  <p>When RAM is full, which page should be removed to make room for a new one? This choice directly affects system speed: a badly chosen page is soon needed again and causes another page fault. Algorithms are compared on a <b>reference string</b>, a sequence of page numbers.</p>
+  <div class="table-wrap"><div class="cap">Table 7.5. Three classic algorithms</div>
+  <table><thead><tr><th>Algorithm</th><th>Which page does it evict?</th><th>Advantage</th><th>Drawback</th></tr></thead><tbody>
+    <tr><td><b>FIFO</b> (First-In, First-Out)</td><td>The page that <b>came into RAM first</b></td><td>Very simple: a queue is enough</td><td>Also evicts old pages that are used often; <b>Belady’s anomaly</b></td></tr>
+    <tr><td><b>LRU</b> (Least Recently Used)</td><td>The page that has <b>not been used for the longest time</b></td><td>Close to optimal; no anomaly</td><td>Tracking the time of every access is expensive; in practice approximations are used (Clock, second chance)</td></tr>
+    <tr><td><b>Optimal</b> (OPT, Belady’s algorithm)</td><td>The page that will <b>not be needed for the longest time</b> in the future</td><td>The fewest page faults: the theoretical minimum</td><td>Requires knowing the future, so it cannot be implemented in a real system; only a benchmark for comparison</td></tr>
   </tbody></table></div>
-  <div class="callout info"><span class="ct">The classic result</span><p>Row in the Silberschatz textbook <code>7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1</code> and for 3 frames: FIFO <b>15</b>, LRU <b>12</b>, Optimal <b>9</b> Check it out for yourself in the box at the bottom.</p></div>
+  <div class="callout info"><span class="ct">A classic result</span><p>For the string <code>7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1</code> from the Silberschatz textbook and 3 frames: FIFO gives <b>15</b> page faults, LRU <b>12</b> and Optimal <b>9</b>. Check this yourself in the “race” below.</p></div>
 
   <div class="card" id="m07-pr">
     <style>
@@ -1148,19 +1148,19 @@ print(p, d, ramka, fizik)
     </style>
     <h4 style="margin-top:0">:ik-kubok: Algorithm race: FIFO, LRU, Optimal</h4>
     <div class="m07r-ctl">
-      <input type="text" class="m07r-ref" value="7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1" aria-label="Line of Addresses">
-      <label>The boxes: <select class="m07r-n"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+      <input type="text" class="m07r-ref" value="7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1" aria-label="Reference string">
+      <label>Frames: <select class="m07r-n"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
     </div>
     <div class="m07r-ctl" style="margin-top:8px">
       <button class="btn sm primary m07r-step" type="button">:ik-oldinga: Step</button>
-      <button class="btn sm m07r-all" type="button">To the end</button>
+      <button class="btn sm m07r-all" type="button">Run to end</button>
       <button class="btn sm m07r-play" type="button">:ik-ijro: Automatic</button>
       <button class="btn sm m07r-rs" type="button">:ik-takror: From the start</button>
-      <button class="btn sm m07r-cl" type="button">Classic row</button>
-      <button class="btn sm m07r-bel" type="button">Trouble row</button>
+      <button class="btn sm m07r-cl" type="button">Classic string</button>
+      <button class="btn sm m07r-bel" type="button">Belady string</button>
     </div>
     <div class="m07r-out"></div>
-    <div class="m07r-msg">Click Step to see how the three algorithms decide on each request. red F page fault, green ✓ page found in RAM.</div>
+    <div class="m07r-msg">Press “Step” and watch the decision each of the three algorithms makes at every access. A red F is a page fault; a green ✓ means the page was found in RAM.</div>
   </div>
   <script>
   (function(){
@@ -1242,9 +1242,9 @@ print(p, d, ramka, fizik)
   })();
   </script>
 
-  <h3>Trouble anomaly and thrashing</h3>
-  <p>Logically, more frames should lead to fewer page faults, but in 1969, L. Belady proved the opposite for FIFA: <code>1 2 3 4 1 2 5 1 2 3 4 5</code> with 3 boxes <b>9</b> and 4 frames <b>10</b> It's called a page fault. <b>Anomaly of distress</b> LRU and Optimal are free of this flaw (stek algorithms).</p>
-  <div class="callout warn"><span class="ct">Thrashing (page border)</span><p>If the pages that processes are actively using (<b>working set</b>If the total number of files (e.g., working set) is greater than RAM, most of the system time will be spent on page load and return: disk indicator burns continuously, processor almost empty, computer loses. That's what you feel when you open 40 Chrome tabs on an old laptop.</p></div>
+  <h3>Belady’s anomaly and thrashing</h3>
+  <p>Logically, more frames should mean fewer page faults. But in 1969 L. Belady showed the opposite for FIFO: on the string <code>1 2 3 4 1 2 5 1 2 3 4 5</code> there are <b>9</b> page faults with 3 frames but <b>10</b> with 4 frames. This is called <b>Belady’s anomaly</b>. LRU and Optimal are free of this flaw (“stack algorithms”).</p>
+  <div class="callout warn"><span class="ct">Thrashing (a page “storm”)</span><p>If the pages the processes are actively using (the <b>working set</b>) add up to more than RAM, the system spends most of its time moving pages out to disk and back: the disk light stays on non-stop, the processor is almost idle and the computer “freezes”. The solution is to run fewer programs at once or add RAM. This is exactly what you feel when you open 40 Chrome tabs on an old laptop.</p></div>
   <div class="w-match" data-title="Concept and its meaning"><script type="application/json">
   [["TLB","Quick cache where recent translations are stored"],["Page fault","Disconnect when page is out of RAM"],["Dirty bit","Written to page, must be saved before printing"],["Belady anomaliyasi","Increase in fault even if a frame is added to FIFO"],["Thrashing","The system is mostly busy flipping pages"],["Optimal algoritm","Retrieves the latest page needed in the future"]]
   </script></div>
@@ -1253,15 +1253,15 @@ print(p, d, ramka, fizik)
 <section class="sec" data-toc="Common mistakes" data-sub="Warning">
   <h2>Common mistakes</h2>
   <div class="table-wrap"><table><thead><tr><th>Misconception</th><th>In fact</th></tr></thead><tbody>
-    <tr><td>Page and frame Same thing</td><td>A page is a virtual memory unit, and a frame is a physical RAM unit. It's the same size, but one on the map and one in real space.</td></tr>
-    <tr><td>Shift (d) also changes through the table</td><td>The table only replaces the page number with a frame number; d is moved unchanged.</td></tr>
-    <tr><td>Physical location = frame + d</td><td>The frame number is multiplied by the page size: <code>f × page + d</code>.</td></tr>
-    <tr><td>Page fault program error</td><td>Page fault is a simple, expected event (demand paging) that occurs only when the address does not belong to the process or permission has been violated.</td></tr>
-    <tr><td>Paging is not fragmented</td><td>There is no external fragmentation, but <b>the internal</b> There is: the last page may not be completely filled.</td></tr>
-    <tr><td>The least used page in the LRU is removed</td><td>No, not eng <b>a long time ago</b> LFU, another algorithm that counts how many/few times it's been used.</td></tr>
-    <tr><td>Optimal algorithm can be set to OT</td><td>It requires knowing future references just a reference for comparison.</td></tr>
+    <tr><td>“A page and a frame are the same thing”</td><td>A page is a piece of virtual memory, a frame a piece of physical RAM. They are equal in size, but one is on the map and the other on real “land”.</td></tr>
+    <tr><td>The offset (d) is also changed through the table</td><td>The table only replaces the page number with a frame number; d is copied unchanged.</td></tr>
+    <tr><td>Physical address = frame + d</td><td>The frame number is multiplied by the page size: <code>f × sahifa + d</code>.</td></tr>
+    <tr><td>A page fault is a program error</td><td>A page fault is an ordinary, expected event (demand paging). It is an error only when the address does not belong to the process or permissions are violated.</td></tr>
+    <tr><td>Paging has no fragmentation at all</td><td>There is no external fragmentation, but there is <b>internal</b>: the last page may not be completely filled.</td></tr>
+    <tr><td>LRU evicts the “least used” page</td><td>No, the one “used <b>longest ago</b>”. Counting how many times a page was used is what LFU does, a different algorithm.</td></tr>
+    <tr><td>The Optimal algorithm can be built into an OS</td><td>It requires knowing future accesses; it is only a benchmark for comparison.</td></tr>
   </tbody></table></div>
-  <div class="w-py" id="py-1" data-bug data-title="Bug hunt: the FIFO counter" data-desc="The program should read the number of frames and reference lines, then output a FIFO page fault number. It has 2 logical errors: it produces an incorrect page in turn, and is considered to be faulty even when the page is found in RAM. Additional requirement: convert page numbers to int" data-stdin="3\n1 2 3 4 1 2 5 1 2 3 4 5">
+  <div class="w-py" id="py-1" data-bug data-title="Bug hunt: the FIFO counter" data-desc="The program should read the number of frames and a reference string and print the number of FIFO page faults. It has 2 logical errors: the wrong page is removed from the queue, and a fault is counted even when the page is found in RAM. Extra requirement: convert the page numbers to int" data-stdin="3\n1 2 3 4 1 2 5 1 2 3 4 5">
   <script type="text/plain" class="kod">
 n = int(input())
 qator = input().split()
@@ -1294,12 +1294,12 @@ print("FIFO:", fault, "ta page fault")
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="minut"><h4>// REMEMBER IN 1 MINUTE</h4><ol>
-    <li>The program <b>logical</b> address, and the MMU can <b>physical</b> to a destination and checks permission.</li>
-    <li>Segmented by: <code>&lt;s, d&gt;</code>, first <code>d &lt; limit</code>, then <code>base + d</code>The problem is external fragmentation.</li>
-    <li>Paging: <code>p = manzil // sahifa</code>, <code>d = manzil % sahifa</code>, <code>physical = f × page + d</code>.</li>
-    <li>TLB translation cache; page fault The page is not in RAM, the OT loads it from disk.</li>
-    <li>FIFO returns the oldest, LRU the longest unused, and Optimal the latest.</li>
-    <li>Trouble anomaly only in algorithms like FIFO; thrashing when the working set does not contain RAM.</li>
+    <li>A program works with a <b>logical</b> address; the MMU turns it into a <b>physical</b> address and checks permissions.</li>
+    <li>Segmentation: <code>&lt;s, d&gt;</code>, first <code>d &lt; limit</code>, then <code>base + d</code>; the problem is external fragmentation.</li>
+    <li>Paging: <code>p = manzil // sahifa</code>, <code>d = manzil % sahifa</code>, <code>fizik = f × sahifa + d</code>.</li>
+    <li>The TLB is a translation cache; a page fault means the page is not in RAM and the OS loads it from disk.</li>
+    <li>FIFO evicts the oldest, LRU the one unused for longest, Optimal the one needed latest.</li>
+    <li>Belady’s anomaly occurs only in algorithms like FIFO; thrashing occurs when the working set does not fit in RAM.</li>
   </ol></div>
   <div class="hayot">
     <div><span class="e">:ik-telefon:</span><b>Android and iPhone</b>When memory is short, the OS closes or compresses background apps — that is why Instagram sometimes loads “from scratch” when you return to it.</div>
@@ -1315,10 +1315,10 @@ print("FIFO:", fault, "ta page fault")
   </script></div>
 </section>
 
-<section class="sec" data-toc="Code assignments" data-sub="Practice">
-  <h2>Code assignments</h2>
+<section class="sec" data-toc="Coding tasks" data-sub="Practice">
+  <h2>Coding tasks</h2>
   <p class="lead-p">Write each task and click the <b>:ik-tekshir: Check</b> button. Use <code>input()</code> without a prompt, and make the output match the sample (including spaces and symbols).</p>
-  <div class="w-py" id="py-2" data-title="1. Splitting the address" data-desc="The first row is the page size (byte, power of 2), the second is the virtual address (decimal). Page: p and Slide: d in two rows." data-stdin="4096\n20000">
+  <div class="w-py" id="py-2" data-title="1. Splitting the address" data-desc="The first line holds the page size (bytes, a power of 2), the second a virtual address (a decimal number). Print «Sahifa: p» and «Siljish: d» on two lines." data-stdin="4096\n20000">
   <script type="text/plain" class="kod">
 sahifa = int(input())
 manzil = int(input())
@@ -1332,7 +1332,7 @@ print("Sahifa:", manzil // sahifa)
 print("Siljish:", manzil % sahifa)
   </script></div>
 
-  <div class="w-py" id="py-3" data-title="2 . MMU: virtual → physical" data-desc="Row 1: Page size. Row 2: Page table Frame number for each page, -1 The page is not in RAM. Row 3: Virtual address. If the page number is outside of the table Segmentation fault; if the frame is -1, Page fault: page p; otherwise Physical address: X" data-stdin="1024\n5 2 -1 7\n1500">
+  <div class="w-py" id="py-3" data-title="2. MMU: virtual → physical" data-desc="Line 1: the page size. Line 2: the page table, a frame number for each page, where -1 means the page is not in RAM. Line 3: a virtual address. If the page number is outside the table, print «Segmentation fault»; if the frame is -1, «Page fault: sahifa p»; otherwise «Fizik manzil: X»." data-stdin="1024\n5 2 -1 7\n1500">
   <script type="text/plain" class="kod">
 sahifa = int(input())
 jadval = [int(x) for x in input().split()]
@@ -1353,7 +1353,7 @@ else:
     print("Fizik manzil:", jadval[p] * sahifa + d)
   </script></div>
 
-  <div class="w-py" id="py-4" data-title="3 . Table of segments" data-desc="Row 1: Number of segments k. The next row k is base limit. The last row is s d. If no segment exists or d ≥ the limit, then Segmentation fault, otherwise Physical location: X." data-stdin="5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n2 53">
+  <div class="w-py" id="py-4" data-title="3. Segment table" data-desc="Line 1: the number of segments k. The next k lines: «base limit». The last line: «s d». If the segment does not exist or d ≥ limit, print «Segmentation fault», otherwise «Fizik manzil: X»." data-stdin="5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n2 53">
   <script type="text/plain" class="kod">
 k = int(input())
   </script>
@@ -1371,7 +1371,7 @@ else:
     print("Fizik manzil:", jadval[s][0] + d)
   </script></div>
 
-  <div class="w-py" id="py-5" data-title="4 . LRU page fault" data-desc="Row 1: Number of frames, row 2: References. Extract the number of page faults per LRU as LRU: k each page fault" data-stdin="3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1">
+  <div class="w-py" id="py-5" data-title="4. LRU page faults" data-desc="Line 1: the number of frames; line 2: the reference string. Print the number of page faults under LRU in the form «LRU: k ta page fault»." data-stdin="3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1">
   <script type="text/plain" class="kod">
 n = int(input())
 qator = [int(x) for x in input().split()]
@@ -1394,7 +1394,7 @@ for p in qator:
 print("LRU:", fault, "ta page fault")
   </script></div>
 
-  <div class="w-py" id="py-6" data-title="The optimal algorithm" data-desc="The input is the same as before. extract the number of page faults according to the Optimal (OPT) algorithm in the form OPT: k ta page fault. victim is the page that will be accessed last or not at all in the future." data-stdin="3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1">
+  <div class="w-py" id="py-6" data-title="5. Optimal algorithm" data-desc="The input is as before. Print the number of page faults under the Optimal (OPT) algorithm in the form «OPT: k ta page fault». The victim is the page that will be referenced latest in the future or never again." data-stdin="3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1">
   <script type="text/plain" class="kod">
 n = int(input())
 qator = [int(x) for x in input().split()]
@@ -1427,7 +1427,7 @@ for i, p in enumerate(qator):
 print("OPT:", fault, "ta page fault")
   </script></div>
 
-  <div class="w-py" id="py-7" data-title="6 . Efficiency of the TLB" data-desc="Enter: time to RAM m (ns, integer) and percentage of detection in TLB h (whole). Subtract the effective time from the formula EAT = h·m + (1 − h) ·2m by a one-digit fraction EAT = X ns." data-stdin="100\n80">
+  <div class="w-py" id="py-7" data-title="6. TLB efficiency" data-desc="The input is the RAM access time m (ns, an integer) and the TLB hit ratio h in percent (an integer). Using the formula EAT = h·m + (1 − h)·2m, print the effective time with one decimal place in the form «EAT = X ns»." data-stdin="100\n80">
   <script type="text/plain" class="kod">
 m = int(input())
 h = int(input()) / 100
@@ -1441,9 +1441,9 @@ print(f"EAT = {eat:.1f} ns")
   </script></div>
 
   <div class="boss">
-    <h3>Boss level: Trouble detector for anomalies</h3>
-    <p>Number of rows and maximum number of frames <b>M</b> FIFO page fault number for each frame count from 1 to M <code>n=1: 12</code> Finally, when you add a frame to it, you can see that there are many instances of fault. <code>Belady: 3-&gt;4</code> (with a comma and space if there are several) or <code>Belady: yo‘q</code> You can see that. <span class="xp">+ 50 of XP</span></p>
-    <div class="w-py" id="py-8" data-title="Trouble detector" data-stdin="1 2 3 4 1 2 5 1 2 3 4 5\n5" data-rows="16">
+    <h3>Boss level: a Belady anomaly detector</h3>
+    <p>The input is a reference string and the maximum number of frames <b>M</b>. For each number of frames from 1 to M, print the number of FIFO page faults in the form <code>n=1: 12</code>. At the end, print the cases where adding a frame increased the faults in the form <code>Belady: 3-&gt;4</code> (if there are several, separated by a comma and a space), or <code>Belady: yo‘q</code>. <span class="xp">+50 XP</span></p>
+    <div class="w-py" id="py-8" data-title="Belady detector" data-stdin="1 2 3 4 1 2 5 1 2 3 4 5\n5" data-rows="16">
     <script type="text/plain" class="kod">
 qator = [int(x) for x in input().split()]
 M = int(input())
@@ -1501,26 +1501,26 @@ else:
 <section class="sec" data-toc="Review questions" data-sub="Q&A">
   <h2>Review questions</h2>
   <div class="qa-list">
-    <details class="qa"><summary>What's the difference between a physical and virtual address?</summary><p>The logical address is generated by the application (processor); the physical address is the actual address that goes to the RAM chip.</p></details>
-    <details class="qa"><summary>Why is there a hierarchy of memories?</summary><p>RAM is expensive and small, while large memory is slow and inexpensive. Hierarchy keeps the most frequently used data at a fast pace, reducing average access time.</p></details>
-    <details class="qa"><summary>Explain the internal and external fragmentation by example.</summary><p>The outer space is sufficient in total, but fragmented (continuous distribution, segmentation). The inner block allocated is larger than the requested one (the blank portion of the last page on a page).</p></details>
-    <details class="qa"><summary>How does segmentation translate an address?</summary><p>Location <code>&lt;s, d&gt;</code>. Base and limit of s-write are taken from the segment table; d &lt; The physical limit is base + d, otherwise it's a segmentation fault.</p></details>
-    <details class="qa"><summary>What is a page and what is a frame? Why do they have the same size?</summary><p>Page is a virtual address space partition, frame is a RAM partition. Since the size is the same, any page can fit into any empty frame and there will be no external fragmentation.</p></details>
-    <details class="qa"><summary>How many bits are in the page table entry?</summary><p>The frame number, the valid (present), dirty (modified), referenced (accessed) and protected (read/write/perform, user/core) bits.</p></details>
-    <details class="qa"><summary>How does TLB work and how does it affect effective addressing time?</summary><p>TLB retains the last page → frame pairs. If found (hit), it does not go to the table. EAT = h·m + (1−h) ·2m: if h is high, the EAT is almost m.</p></details>
-    <details class="qa"><summary>How is a page fault handled?</summary><p>Disconnect → OT checks the location → finds an empty box or removes a victim (writes to disk if dirty) → loads page from disk → refreshes table → executes command again</p></details>
-    <details class="qa"><summary>Compare the algorithms of FIFO, LRU and Optimal.</summary><p>FIFO is the earliest arrival, simple, but there's a Belady anomaly. LRU is the longest unused, better performance, more expensive to implement. Optimal is the latest needed, least faulty, but impossible in a real system.</p></details>
-    <details class="qa"><summary>What is thrashing, and how can it be avoided?</summary><p>When workbooks run out of RAM, the system is mostly busy switching pages. Solution: reduce concurrent processes, add more RAM, manage based on a workbook model.</p></details>
+    <details class="qa"><summary>What is the difference between a physical and a logical (virtual) address?</summary><p>A logical address is generated by the program (processor); a physical address is the real address that goes to the RAM chip. The MMU links them on every access.</p></details>
+    <details class="qa"><summary>Why is a memory hierarchy needed?</summary><p>Fast memory is expensive and small; large memory is slow and cheap. A hierarchy keeps frequently used data at a fast level and so reduces the average access time.</p></details>
+    <details class="qa"><summary>Explain internal and external fragmentation with examples.</summary><p>External: there is enough free space in total, but it is scattered in pieces (contiguous allocation, segmentation). Internal: the allocated block is larger than requested (the empty part of the last page in paging).</p></details>
+    <details class="qa"><summary>How is an address translated in segmentation?</summary><p>The address is <code>&lt;s, d&gt;</code>. The base and limit of entry s are taken from the segment table; if d &lt; limit, physical = base + d, otherwise an interrupt occurs (Segmentation fault).</p></details>
+    <details class="qa"><summary>What are a page and a frame? Why are they the same size?</summary><p>A page is a block of the virtual address space, and a frame is a block of RAM. Because the sizes match, any page fits into any free frame, and there is no external fragmentation.</p></details>
+    <details class="qa"><summary>What bits does a page table entry contain?</summary><p>The frame number, plus the valid (present), dirty (modified), referenced (accessed) and protection bits (read/write/execute, user/kernel).</p></details>
+    <details class="qa"><summary>How does the TLB work, and how does it affect the effective access time?</summary><p>The TLB stores the most recent “page → frame” pairs. On a hit, the page table is not accessed. EAT = h·m + (1−h)·2m: when h is high, EAT is almost equal to m.</p></details>
+    <details class="qa"><summary>How is a page fault handled?</summary><p>Interrupt → the OS checks the address → finds a free frame or evicts a victim (writing it to disk if dirty) → loads the page from disk → updates the table → re-executes the instruction.</p></details>
+    <details class="qa"><summary>Compare the FIFO, LRU and Optimal algorithms.</summary><p>FIFO evicts the page that arrived first; it is simple but suffers from Belady’s anomaly. LRU evicts the page unused for the longest time; it gives good results but is more costly to implement. Optimal evicts the page that will be needed furthest in the future; it has the fewest faults but is impossible in a real system.</p></details>
+    <details class="qa"><summary>What is thrashing, and how can you get out of it?</summary><p>When the working sets do not fit into RAM, the system is mostly busy swapping pages. The remedy: run fewer processes at once, add RAM, and manage memory using the working-set model.</p></details>
   </div>
 </section>
 
 <section class="sec" data-toc="Independent work" data-sub="Assignment">
   <h2>Independent work</h2>
-  <p>The subject of independent education in the science program is: <b>Basics of memory management</b> (6 hours). Prepare a short paper (2×3 pages) on the topic and perform calculations and Python models of your choice.</p>
+  <p>Independent-work topic from the course syllabus: <b>“Fundamentals of memory management”</b> (6 hours). Prepare a short report (2–3 pages) on the topic and complete the calculation and the Python model for your variant.</p>
   <ol class="num-list">
-    <li>Check the state of RAM and swap on your computer: Task Manager (Performance → Memory) in Windows , Task Manager (Performance→ Memory) in Linux <code>free -h</code>, <code>swapon --show</code>, <code>getconf PAGESIZE</code>Comment on the screenshots.</li>
-    <li>Solve your variant problem first by hand (by drawing a table), then in Python and compare the results.</li>
-    <li>In your conclusion, base the reason for which algorithm/method is better on 4×5 sentences.</li>
+    <li>Examine the RAM and swap usage on your computer: Task Manager (Performance → Memory) on Windows; <code>free -h</code>, <code>swapon --show</code> and <code>getconf PAGESIZE</code> on Linux. Annotate your screenshots.</li>
+    <li>Solve the problem for your variant by hand first (draw a table), then with a Python program, and compare the results.</li>
+    <li>In your conclusion, explain in 4–5 sentences which algorithm or method is better and why.</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
   ["Find the FIFO, LRU, Optimal fault numbers in boxes 3 and 4 for a row of addresses 1 2 3 4 2 1 2 3 7 6 3 2 1 2 3 6.",
@@ -1538,24 +1538,24 @@ else:
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
-    <tr><td>Manual calculation (table/schema) is accurate and understandable</td><td>2</td></tr>
-    <tr><td>The Python model runs and verifies the result manually</td><td>1</td></tr>
-    <tr><td>Monitoring and screenshots of memory status on your computer</td><td>1</td></tr>
-    <tr><td>Conclusion-based, terms used correctly</td><td>1</td></tr>
+    <tr><td>The manual calculation (table/diagram) is correct and clear</td><td>2</td></tr>
+    <tr><td>The Python model works and confirms the result obtained by hand</td><td>1</td></tr>
+    <tr><td>Observations and screenshots of the memory usage on your computer</td><td>1</td></tr>
+    <tr><td>The conclusion is well argued and the terms are used correctly</td><td>1</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Summary" data-sub="Wrap-up">
   <h2>Summary</h2>
   <div class="takeaways">
-    <div><b>Two different addresses</b>The application sees the logical location, RAM sees the physical location; they are linked and protected by MMU.</div>
-    <div><b>The hierarchy</b>Register → cache → RAM → disk: fast and small at the top, slow and large at the bottom.</div>
-    <div><b>Fragmented</b>Outer spatter holes; inner waste within the block.</div>
-    <div><b>Segmentation is</b>&lt;s, d&gt;and d &lt; limit checking, base + d; consistent with the logical parts but there is external fragmentation.</div>
-    <div><b>Paging</b>p = address // page, d = address % of the page, physical = f × page + d.</div>
-    <div><b>TLB and page fault</b>TLB speeds up translation; page fault is the normal delay for loading a page from disk.</div>
-    <div><b>Replacing</b>FIFO is simple, LRU is practical, Optimal theoretical minimum; FIFO has a Belady anomaly.</div>
-    <div><b>Thrashing</b>If the workbook doesn't have enough RAM, you will lose system Reduce processes or add more RAM.</div>
+    <div><b>Two kinds of address</b>The program sees the logical address, RAM sees the physical one; the MMU links them and provides protection.</div>
+    <div><b>Hierarchy</b>Registers → cache → RAM → disk: the top is fast and small, the bottom slow and large.</div>
+    <div><b>Fragmentation</b>External means scattered holes; internal means waste inside a block.</div>
+    <div><b>Segmentation</b>&lt;s, d&gt;, a d &lt; limit check, base + d; it matches the logical parts of a program but suffers from external fragmentation.</div>
+    <div><b>Paging</b>p = address // page size, d = address % page size, physical = f × page size + d.</div>
+    <div><b>TLB and page fault</b>The TLB speeds up address translation; a page fault is a normal interrupt used to load a page from disk.</div>
+    <div><b>Replacement</b>FIFO is simple, LRU is practical, Optimal is the theoretical minimum; FIFO suffers from Belady’s anomaly.</div>
+    <div><b>Thrashing</b>If the working set does not fit into RAM, the system “freezes”: run fewer processes or add RAM.</div>
   </div>
 </section>
 <section class="final" id="natija">

@@ -662,8 +662,8 @@ code{color:var(--accent)}
   </div>
   <div class="num">20</div>
 </header>
-<section class="sec" data-toc="Цели и план" data-no="★"><h2>Цели и план урока</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">К концу урока вы…</h4><ul class="clean"><li>вы сможете сравнивать ядра Linux/Android, RTOS (FreeRTOS) и Xv6 по архитектуре, планированию и области применения</li><li>вы сможете собрать и запустить Xv6 в QEMU и найти основные файлы в его исходном коде</li><li>вы сможете объяснить путь системного вызова (usys.S → ecall → trampoline → usertrap → syscall → sys_*) на уровне регистров</li><li>вы будете знать, какие файлы нужно изменить, чтобы добавить в Xv6 новый системный вызов</li><li>вы сможете оценивать планирование с фиксированными приоритетами (RM), EDF и Round Robin с точки зрения сроков (deadline)</li><li>вы сможете анализировать через adb версию ядра Android и его особые компоненты, такие как Binder и lmkd</li><li>вы сможете написать на Python таблицу syscall, анализ времени отклика RTOS и диспетчер мини-ядра</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">План (по рабочей программе)</h4><ol class="plan"><li>Анализ ядра Android, RTOS или Xv6</li></ol></div></div><div class="pyto"><p>В этой лаборатории есть одна замечательная идея: <b>любое ядро ОТ эти таблицы и очереди</b>. Таблица системных вызовов в Xv6, список готовых задач по приоритету в RTOS, очередность процессов oom_score_adj в Android. Если вы найдете таблицу, то получите ядро.</p></div></section>
-<div class="hook"><b class="q">Что общего между вашим телефоном, тормозным блоком в вашей машине и обучающимся компьютером из MIT?</b><p>У всех троих есть ядро, и все три отвечают на вопрос: "Кто сейчас работает?" Ядро Linux в Android стремится быть "справедливым для всех", RTOS в автомобиле говорит, что задача торможения всегда должна выполняться в течение 2 мильсекунд и дисплей должен ждать, а Xv6 пишет все ядро на нескольких тысячах строк так, чтобы его можно было прочитать за неделю.</p></div>
+<section class="sec" data-toc="Цели и план" data-no="★"><h2>Цели и план урока</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">К концу урока вы…</h4><ul class="clean"><li>вы сможете сравнивать ядра Linux/Android, RTOS (FreeRTOS) и Xv6 по архитектуре, планированию и области применения</li><li>вы сможете собрать и запустить Xv6 в QEMU и найти основные файлы в его исходном коде</li><li>вы сможете объяснить путь системного вызова (usys.S → ecall → trampoline → usertrap → syscall → sys_*) на уровне регистров</li><li>вы будете знать, какие файлы нужно изменить, чтобы добавить в Xv6 новый системный вызов</li><li>вы сможете оценивать планирование с фиксированными приоритетами (RM), EDF и Round Robin с точки зрения сроков (deadline)</li><li>вы сможете анализировать через adb версию ядра Android и его особые компоненты, такие как Binder и lmkd</li><li>вы сможете написать на Python таблицу syscall, анализ времени отклика RTOS и диспетчер мини-ядра</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">План (по рабочей программе)</h4><ol class="plan"><li>Анализ ядра Android, RTOS или Xv6</li></ol></div></div><div class="pyto"><p>В этой лабораторной работе ухватите одну золотую мысль: <b>ядро любой ОС — это таблицы и очереди</b>. В Xv6 это таблица системных вызовов, в RTOS — список готовых задач по приоритетам, в Android — очередь процессов по oom_score_adj. Нашли таблицу — поняли ядро.</p></div></section>
+<div class="hook"><b class="q">Что общего у вашего телефона, блока тормозов автомобиля и учебной ОС, которую изучают студенты MIT?</b><p>Во всех трёх есть ядро, все три ставят процессы (задачи) в очередь и отвечают на вопрос «кто работает сейчас?». Но ответы у них разные: ядро Linux в Android старается быть «справедливым ко всем», RTOS в автомобиле говорит: «задача тормозов всегда должна выполняться за 2 мс, а дисплей подождёт», а Xv6 умещает всё ядро в несколько тысяч строк, так что его можно целиком прочитать за неделю. Сегодня мы вскроем все три.</p></div>
 
 <section class="sec" data-toc="Ключевые понятия" data-sub="Глоссарий">
   <h2>Ключевые понятия</h2>
@@ -683,55 +683,55 @@ code{color:var(--accent)}
   </script></div>
 </section>
 
-<section class="sec" data-toc="Порядок работы" data-sub="Лаборатория">
+<section class="sec" data-toc="Порядок работы" data-sub="Лабораторная">
   <h2>О лабораторной работе</h2>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Цель работы</h4><p style="margin:0">Практический анализ трёх различных типов ОТ-ядра обучение Xv6, RTOS в реальном времени (FreeRTOS) и мобильный Android (Linux): сборка и запуск Xv6, изучение графика системных вызовов и пути вызова, знание порядка добавления нового syscall; оценка планирования RTOS по срокам; Проверка ядра Android через adb.</p></div>
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Оборудование и программы</h4><p style="margin:0">в лаборатории No 4 <b>Убунту</b> VM (или WSL 2): <code>git</code>, <code>build-essential</code>, <code>qemu-system-misc</code>, <code>gcc-riscv64-linux-gnu</code>Смартфон Android и USB-кабель, на компьютере <b>Платформа- инструменты SDK для Android</b> (adb). для RTOS: симулятор на этой странице, опциональный Проект ESP32 в Wokwi. Python 3.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Цель работы</h4><p style="margin:0">Практический анализ ядер ОС трёх разных типов — учебного Xv6, RTOS реального времени (FreeRTOS) и мобильного Android (Linux): сборка и запуск Xv6, изучение таблицы системных вызовов и пути вызова, знание порядка добавления нового syscall; оценка планирования RTOS по дедлайнам; проверка ядра Android-устройства через adb.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Оборудование и программы</h4><p style="margin:0">ВМ <b>Ubuntu</b> из лабораторной работы 4 (или WSL 2): <code>git</code>, <code>build-essential</code>, <code>qemu-system-misc</code>, <code>gcc-riscv64-linux-gnu</code>. Android-смартфон и USB-кабель, на компьютере <b>Android SDK Platform-Tools</b> (adb). Для RTOS: симулятор на этой странице, по желанию — проект ESP32 (FreeRTOS) в Wokwi. Python 3.</p></div>
   </div>
   <h3>Порядок выполнения</h3>
   <ol class="num-list">
-    <li>Зачитай теоретическую заметку: Таблица сравнения трех ядер (10 минут).</li>
-    <li>Загрузите Xv6, смонтируйте, запустите в QEMU; <code>ls</code>, <code>echo</code>Смотрите список процессов с помощью Ctrl-p (20 минут).</li>
-    <li>Проследите как минимум 4 вызова до конца в визуализаторе Syscall path; выполните упражнение по добавлению нового сискалла.</li>
-    <li>Сравните три алгоритма в симуляторе RTOS и найдите нарушения сроков (15 минут).</li>
-    <li>Проверьте состояние ядра, устройств Binder и памяти на телефоне Android с помощью adb (15 минут).</li>
-    <li>Выполните самостоятельные задания в Python и диспетчер Boss level mini-Xv6; отправьте отчет на учебное заведение Discord.</li>
+    <li>Прочитайте теоретическую справку: сравнительная таблица трёх ядер (10 минут).</li>
+    <li>Скачайте Xv6, соберите и запустите в QEMU; посмотрите <code>ls</code>, <code>echo</code>, список процессов по Ctrl-p (20 минут).</li>
+    <li>В визуализаторе «Путь syscall» проследите до конца не менее 4 вызовов; в упражнении составьте порядок добавления нового syscall.</li>
+    <li>В симуляторе RTOS сравните три алгоритма и найдите нарушения дедлайнов (15 минут).</li>
+    <li>На Android-телефоне через adb проверьте версию ядра, устройства Binder и состояние памяти (15 минут).</li>
+    <li>Выполните самостоятельные задания на Python и Boss level — мини-диспетчер Xv6; отчёт отправьте в пост занятия в Discord.</li>
   </ol>
   <h3>Форма отчёта</h3>
   <ul class="checklist">
-    <li data-pts="1">Титул; работающий в КЭМУ Xv6 (<code>ls</code> результат и список процессов Ctrl-p)</li>
-    <li data-pts="1"><code>kernel/syscall.h</code> таблицы syscall , полученной из <code>write</code> схема пути вызова своими словами</li>
-    <li data-pts="1">Симулятор RTOS: таблица результатов RM, EDF и RR (U, нарушения сроков) для не менее 2 комплектов</li>
-    <li data-pts="1">Android: <code>uname -r</code>Версия для Android <code>/dev/binder*</code> перечень <code>/proc/meminfo</code> 3 строки (экранный снимок)</li>
-    <li data-pts="1">Резюме: различие трех ядер и какая функция соответствует каждому из них (раздел 57)</li>
+    <li data-pts="1">Титульный лист; скриншот работающего в QEMU Xv6 (результат <code>ls</code> и список процессов по Ctrl-p)</li>
+    <li data-pts="1">Таблица syscall из <code>kernel/syscall.h</code> и своими словами составленная схема пути вызова <code>write</code></li>
+    <li data-pts="1">Симулятор RTOS: таблица результатов RM, EDF и RR не менее чем для 2 наборов (U, нарушения дедлайнов)</li>
+    <li data-pts="1">Android: <code>uname -r</code>, версия Android, список <code>/dev/binder*</code>, 3 строки из <code>/proc/meminfo</code> (скриншот)</li>
+    <li data-pts="1">Выводы: различия трёх ядер и для каких задач подходит каждое (5–7 предложений)</li>
   </ul>
 </section>
 
 <section class="sec" data-toc="Теоретическая справка" data-sub="Повторение">
   <h2>Теоретическая справка</h2>
-  <p>В лекции 4 мы рассмотрели строение ОС — монолитное ядро, микроядро, гибридное, а в лекции 5 — алгоритмы планирования. Три сегодняшних «героя» — живые примеры этих понятий.</p>
-  <div class="table-wrap"><div class="cap">Таблица 20.1 . Ядра Android (Linux), RTOS и Xv6</div>
-  <table><thead><tr><th>Критерий</th><th>Android (ядра Linux)</th><th>RTOS (FreeRTOS, Zephyr)</th><th>Xv6 (RISC-V)</th></tr></thead><tbody>
-    <tr><td>Цель</td><td>смартфон, планшет, телевизор: много приложений, энергосбережение</td><td>микроконтроллер: гарантированное время отклика</td><td>обучение: полное понимание ядра</td></tr>
-    <tr><td>Архитектура</td><td>монолитное ядро + загрузочные модули</td><td>библиотека-маленькое ядро , с приложением в одном файле</td><td>небольшое монолитное ядро</td></tr>
-    <tr><td>Объём</td><td>десятки миллионов строк кода</td><td>несколько десятков тысяч строк, несколько Кбайт ROM</td><td>несколько тысяч строк</td></tr>
-    <tr><td>Планирование</td><td>справедливый планировщик (CFS/EEVDF) + классы реального времени</td><td>строго приоритетное , превентивное; равняющееся приоритету время</td><td>простой Round Robin: yield при каждом отключении таймера</td></tr>
-    <tr><td>Выделение пользователя / ядра</td><td>есть (МВУ, страничная виртуальная память)</td><td>нечасто (не имеется MMU; если есть MPU , то частично)</td><td>есть (Странировка RISC-V Sv39)</td></tr>
-    <tr><td>IPC</td><td>Binder, socket, pipe, shared memory (привязка к сокету, труба, общая память)</td><td>очередь, semafor, mutex, группа событий</td><td>pipe</td></tr>
-    <tr><td>Типичный процесс</td><td>приложение = отдельный процесс Linux (с собственным UID)</td><td>задача = функция + стек + приоритет</td><td>struct proc (всего NPROC = 64 шт .)</td></tr>
+  <p>В 4-й лекции мы рассматривали строение ОС — монолитное ядро, микроядро, гибридное, — а в 5-й лекции алгоритмы планирования. Три сегодняшних «героя» — живые примеры этих понятий.</p>
+  <div class="table-wrap"><div class="cap">Таблица 20.1. Ядра Android (Linux), RTOS и Xv6</div>
+  <table><thead><tr><th>Критерий</th><th>Android (ядро Linux)</th><th>RTOS (FreeRTOS, Zephyr)</th><th>Xv6 (RISC-V)</th></tr></thead><tbody>
+    <tr><td>Цель</td><td>смартфон, планшет, TV: много приложений, экономия энергии</td><td>микроконтроллер: гарантированное время отклика</td><td>обучение: полное понимание ядра</td></tr>
+    <tr><td>Архитектура</td><td>монолитное ядро + загружаемые модули</td><td>небольшое ядро-библиотека, собирается с приложением в один файл</td><td>небольшое монолитное ядро</td></tr>
+    <tr><td>Объём</td><td>десятки миллионов строк кода</td><td>несколько десятков тысяч строк, несколько КБ ROM</td><td>несколько тысяч строк</td></tr>
+    <tr><td>Планирование</td><td>справедливый планировщик (CFS/EEVDF) + классы реального времени</td><td>строгие приоритеты, вытесняющий; при равных приоритетах — квант времени</td><td>простой Round Robin: yield при каждом прерывании таймера</td></tr>
+    <tr><td>Разделение пользователя и ядра</td><td>есть (MMU, страничная виртуальная память)</td><td>часто нет (нет MMU; при наличии MPU — частично)</td><td>есть (страничная адресация RISC-V Sv39)</td></tr>
+    <tr><td>IPC</td><td>Binder, socket, pipe, shared memory</td><td>очереди (queue), семафоры, мьютексы, event group</td><td>pipe</td></tr>
+    <tr><td>Типичный «процесс»</td><td>приложение = отдельный процесс Linux (со своим UID)</td><td>задача (task) = функция + стек + приоритет</td><td>struct proc (всего NPROC = 64)</td></tr>
   </tbody></table></div>
   <figure class="fig">
-    <svg viewBox="0 0 760 230" role="img" aria-label="Путь системного вызова xv6">
+    <svg viewBox="0 0 760 230" role="img" aria-label="Путь системного вызова в Xv6">
       <defs><marker id="a20ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#EA580C"/></marker></defs>
       <g font-family="Ubuntu Mono, monospace" font-size="12.5" text-anchor="middle">
         <rect x="10" y="14" width="740" height="64" rx="10" fill="rgba(96,165,250,.10)" stroke="#60A5FA"/><text x="60" y="34" fill="#2563EB" text-anchor="start" font-size="12">U-режим (пользователь)</text>
-        <rect x="10" y="150" width="740" height="66" rx="10" fill="rgba(251,146,60,.10)" stroke="#FB923C"/><text x="60" y="210" fill="#EA580C" text-anchor="start" font-size="12">Режим С (ядровый)</text>
-        <rect x="30" y="38" width="120" height="30" rx="6" fill="#fff" stroke="#60A5FA"/><text x="90" y="58" fill="#1E3A8A">write ((1, буф,6))</text>
-        <rect x="180" y="38" width="150" height="30" rx="6" fill="#fff" stroke="#60A5FA"/><text x="255" y="58" fill="#1E3A8A">usys. S: ли а7,16</text>
+        <rect x="10" y="150" width="740" height="66" rx="10" fill="rgba(251,146,60,.10)" stroke="#FB923C"/><text x="60" y="210" fill="#EA580C" text-anchor="start" font-size="12">S-режим (ядро)</text>
+        <rect x="30" y="38" width="120" height="30" rx="6" fill="#fff" stroke="#60A5FA"/><text x="90" y="58" fill="#1E3A8A">write(1,buf,6)</text>
+        <rect x="180" y="38" width="150" height="30" rx="6" fill="#fff" stroke="#60A5FA"/><text x="255" y="58" fill="#1E3A8A">usys.S: li a7,16</text>
         <rect x="360" y="38" width="70" height="30" rx="6" fill="#fff" stroke="#60A5FA"/><text x="395" y="58" fill="#1E3A8A">ecall</text>
         <rect x="560" y="38" width="170" height="30" rx="6" fill="#fff" stroke="#60A5FA"/><text x="645" y="58" fill="#1E3A8A">return a0 = 6</text>
-        <rect x="350" y="98" width="190" height="34" rx="6" fill="rgba(167,139,250,.18)" stroke="#A78BFA"/><text x="445" y="120" fill="#6D28D9">трамплин: uservec / userret</text>
+        <rect x="350" y="98" width="190" height="34" rx="6" fill="rgba(167,139,250,.18)" stroke="#A78BFA"/><text x="445" y="120" fill="#6D28D9">trampoline: uservec / userret</text>
         <rect x="30" y="162" width="150" height="30" rx="6" fill="#fff" stroke="#FB923C"/><text x="105" y="182" fill="#9A3412">usertrap()</text>
         <rect x="210" y="162" width="200" height="30" rx="6" fill="#fff" stroke="#FB923C"/><text x="310" y="182" fill="#9A3412">syscall(): syscalls[a7]</text>
         <rect x="440" y="162" width="150" height="30" rx="6" fill="#fff" stroke="#FB923C"/><text x="515" y="182" fill="#9A3412">sys_write()</text>
@@ -739,7 +739,7 @@ code{color:var(--accent)}
         <path d="M150 53H176M330 53H356M430 60L440 96M350 118L120 160M180 177H206M410 177H436M590 177H606M670 162L540 130M540 106L640 70" stroke="#EA580C" stroke-width="1.6" fill="none" marker-end="url(#a20ar)"/>
       </g>
     </svg>
-    <figcaption><b>Рисунок 20.1 .</b> На XV6 <code>write</code> путь системного вызова: число возвращается в a7, аргументы - в a0a2, результат - в a0</figcaption>
+    <figcaption><b>Рис. 20.1.</b> Путь системного вызова <code>write</code> в Xv6: номер в a7, аргументы в a0–a2, результат возвращается в a0</figcaption>
   </figure>
   <div class="w-tf" data-title="Разминка: 5 утверждений"><script type="application/json">
   [{"s":"Android ilovasi Linux yadrosida alohida jarayon sifatida, o‘zining UID’i bilan ishlaydi.","a":true,"e":"Android har bir ilovaga alohida Linux foydalanuvchi identifikatori (UID) beradi — ilovalar bir-birining fayllarini ko‘rmaydi (12- va 18-laboratoriyalardagi huquqlar mavzusi)."},
@@ -750,18 +750,18 @@ code{color:var(--accent)}
   </script></div>
 </section>
 
-<section class="sec" data-toc="Ядерный анализ" data-sub="Тема 20.1">
+<section class="sec" data-toc="Анализ ядер" data-sub="Тема 20.1">
   <h2>Анализ ядра Android, RTOS или Xv6</h2>
-  <p class="lead-p">Тема в научной программе перечисляет три ядра. мы анализируем все три: основной прикладный проект Xv6 (с полным исходным кодом), затем планирование RTOS и ядро Android. по согласованию с преподавателем, вы можете углубиться в один из них в отчете.</p>
+  <p class="lead-p">Тема программы дисциплины перечисляет три ядра. Мы разберём все три: основная практическая работа — Xv6 (с полным исходным кодом), затем планирование в RTOS и ядро Android. По согласованию с преподавателем одно из них можно раскрыть в отчёте подробнее.</p>
 
-  <h3>Типовое задание 1 . Сборка и запуск Xv6</h3>
+  <h3>Примерное задание 1. Сборка и запуск Xv6</h3>
   <ol class="steps">
     <li><div class="st-title">Установка инструментов</div><p>Компилятор RISC-V и QEMU в Ubuntu: <code>sudo apt install git build-essential gdb-multiarch qemu-system-misc gcc-riscv64-linux-gnu binutils-riscv64-linux-gnu</code>.</p></li>
-    <li><div class="st-title">Получить исходный код</div><p><code>git clone https://github.com/mit-pdos/xv6-riscv.git</code>. Два основных каталога: <code>kernel/</code> (ядро) и <code>user/</code> (пользовательские программы: sh, ls, cat, echo ...).</p></li>
-    <li><div class="st-title">Сборка и запуск</div><p><code>make qemu</code> ядра и изображения файловой системы (<code>fs.img</code>) и запускает его в КЭМУ. <code>$</code> символ Шелл Xv6.</p></li>
-    <li><div class="st-title">Наблюдение</div><p><code>ls</code> файлы (README и приложения); <b>Ctrl-p:</b> выводит список процессов ядра (procdump); выход: <b>Ctrl-a</b>, затем <b>х -</b>.</p></li>
+    <li><div class="st-title">Получение исходного кода</div><p><code>git clone https://github.com/mit-pdos/xv6-riscv.git</code>. Два основных каталога: <code>kernel/</code> (ядро) и <code>user/</code> (пользовательские программы: sh, ls, cat, echo …).</p></li>
+    <li><div class="st-title">Сборка и запуск</div><p><code>make qemu</code> собирает ядро и образ файловой системы (<code>fs.img</code>) и запускает в QEMU. Знак <code>$</code> — это shell Xv6.</p></li>
+    <li><div class="st-title">Наблюдение</div><p><code>ls</code> — файлы (README и программы); <b>Ctrl-p</b> — ядро выводит список процессов (procdump); выход: <b>Ctrl-a</b>, затем <b>x</b>.</p></li>
   </ol>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash xv6-riscv</span></div><pre>talaba@ubuntu:~$ git clone https://github.com/mit-pdos/xv6-riscv.git
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — xv6-riscv</span></div><pre>talaba@ubuntu:~$ git clone https://github.com/mit-pdos/xv6-riscv.git
 talaba@ubuntu:~$ cd xv6-riscv &amp;&amp; make qemu
 ...
 xv6 kernel is booting
@@ -776,19 +776,19 @@ salom xv6
 $                         &lt;- Ctrl-p bosildi
 1 sleep  init
 2 sleep  sh</pre></div>
-  <div class="table-wrap"><div class="cap">Таблица 20.2 . Основные файлы в исходном коде Xv6</div>
+  <div class="table-wrap"><div class="cap">Таблица 20.2. Основные файлы исходного кода Xv6</div>
   <table><thead><tr><th>Файл</th><th>Назначение</th><th>Тема курса</th></tr></thead><tbody>
-    <tr><td><code>kernel/proc.c</code>, <code>proc.h</code></td><td>struct proc, состояния (UNUSED, USED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE), fork, exit, wait, scheduler ((()</td><td>Лекции 3 и 5; лаб. 15</td></tr>
-    <tr><td><code>kernel/trap.c</code>, <code>trampoline.S</code></td><td>ловушки, сбои, переход пользователя к ядру</td><td>Лекция 10</td></tr>
-    <tr><td><code>kernel/syscall.c</code>, <code>syscall.h</code></td><td>график системных вызовов и диспетчер</td><td>Лекция 4</td></tr>
-    <tr><td><code>kernel/vm.c</code>, <code>kalloc.c</code></td><td>страничные таблицы, физические разделы страниц</td><td>Лекция 7; лаб. 17</td></tr>
-    <tr><td><code>kernel/fs.c</code>, <code>bio.c</code>, <code>log.c</code></td><td>журналы, каталоги, буферный кеш</td><td>Лекции 8–9; лаб. 13</td></tr>
+    <tr><td><code>kernel/proc.c</code>, <code>proc.h</code></td><td>struct proc, состояния (UNUSED, USED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE), fork, exit, wait, scheduler()</td><td>Лекции 3 и 5; лаб. 15</td></tr>
+    <tr><td><code>kernel/trap.c</code>, <code>trampoline.S</code></td><td>ловушки, прерывания, переход пользователь ↔ ядро</td><td>Лекция 10</td></tr>
+    <tr><td><code>kernel/syscall.c</code>, <code>syscall.h</code></td><td>таблица системных вызовов и диспетчер</td><td>Лекция 4</td></tr>
+    <tr><td><code>kernel/vm.c</code>, <code>kalloc.c</code></td><td>таблицы страниц, выделение физических страниц</td><td>Лекция 7; лаб. 17</td></tr>
+    <tr><td><code>kernel/fs.c</code>, <code>bio.c</code>, <code>log.c</code></td><td>inode, каталоги, буферный кеш, журнал</td><td>Лекции 8–9; лаб. 13</td></tr>
     <tr><td><code>kernel/spinlock.c</code>, <code>sleeplock.c</code></td><td>блокировки и синхронизация</td><td>Лекция 6</td></tr>
-    <tr><td><code>kernel/uart.c</code>, <code>virtio_disk.c</code></td><td>консоль и дисковые драйверы</td><td>Лекция 11</td></tr>
+    <tr><td><code>kernel/uart.c</code>, <code>virtio_disk.c</code></td><td>драйверы консоли и диска</td><td>Лекция 11</td></tr>
   </tbody></table></div>
 
-  <h3>Типовое задание 2 . График системных вызовов</h3>
-  <p><code>kernel/syscall.h</code> номер каждого вызова в файле, <code>kernel/syscall.c</code> а у нас есть массив , связывающий число с функцией:</p>
+  <h3>Примерное задание 2. Таблица системных вызовов</h3>
+  <p>В файле <code>kernel/syscall.h</code> заданы номера вызовов, а в <code>kernel/syscall.c</code> есть массив, связывающий номер с функцией:</p>
   <pre class="code"><span class="code-cap">kernel/syscall.c (сокращённо)</span><span class="tk">static</span> uint64 (*syscalls[])(<span class="tk">void</span>) = {
 [SYS_fork]    sys_fork,     <span class="tc">//  1</span>
 [SYS_exit]    sys_exit,     <span class="tc">//  2</span>
@@ -813,7 +813,7 @@ $                         &lt;- Ctrl-p bosildi
 }</pre>
 
   <h3>Визуализатор: путь системного вызова</h3>
-  <p>Выберите вызов и нажмите кнопку Следующий шаг. Каждый шаг показывает режим процессора (U или C), регистры и работающий код. <code>a7 = 22</code> вариант отсутствует в таблице: смотрите, что делает ядро.</p>
+  <p>Выберите вызов и нажмите кнопку «Следующий шаг». На каждом шаге видны режим процессора (U или S), регистры и выполняемый код. Вариант <code>a7 = 22</code> — номер, которого нет в таблице: проследите, что сделает ядро.</p>
   <div class="card" id="a20-sc">
     <style>
       #a20-sc .a20-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
@@ -836,16 +836,16 @@ $                         &lt;- Ctrl-p bosildi
     </style>
     <h4 style="margin-top:0">:ik-kod: Xv6: визуализатор пути syscall</h4>
     <div class="a20-top">
-      <select aria-label="Вызов системы"></select>
+      <select aria-label="Системный вызов"></select>
       <button class="btn sm primary a20-next" type="button">Следующий шаг →</button>
       <button class="btn sm a20-auto" type="button">:ik-ijro: Автоматически</button>
-      <button class="btn sm a20-reset" type="button">↻ Сначала</button>
+      <button class="btn sm a20-reset" type="button">↻ Заново</button>
       <span>Режим: <span class="a20-mode">U</span></span>
     </div>
     <div class="a20-lanes">
-      <div class="a20-lane" style="background:rgba(96,165,250,.06)"><h5>Пользователь (режим U)</h5><div class="a20-box" data-k="0">программа: вызов C</div><div class="a20-box" data-k="1">Стуб user/usys. S</div><div class="a20-box" data-k="8">возвращается: a0</div></div>
-      <div class="a20-lane" style="background:rgba(167,139,250,.06)"><h5>Страница батута</h5><div class="a20-box" data-k="2">ecall → stvec</div><div class="a20-box" data-k="3">uservec: сохранение регистров</div><div class="a20-box" data-k="7">userret + sret</div></div>
-      <div class="a20-lane" style="background:rgba(251,146,60,.06)"><h5>Ядро (режим S)</h5><div class="a20-box" data-k="4">trap.c: usertrap ((()</div><div class="a20-box" data-k="5">syscall.c: syscall (()</div><div class="a20-box" data-k="6">sys_* оператор</div></div>
+      <div class="a20-lane" style="background:rgba(96,165,250,.06)"><h5>Пользователь (U-режим)</h5><div class="a20-box" data-k="0">программа: вызов на C</div><div class="a20-box" data-k="1">заглушка user/usys.S</div><div class="a20-box" data-k="8">возврат: результат в a0</div></div>
+      <div class="a20-lane" style="background:rgba(167,139,250,.06)"><h5>Трамплинная страница</h5><div class="a20-box" data-k="2">ecall → stvec</div><div class="a20-box" data-k="3">uservec: сохранение регистров</div><div class="a20-box" data-k="7">userret + sret</div></div>
+      <div class="a20-lane" style="background:rgba(251,146,60,.06)"><h5>Ядро (S-режим)</h5><div class="a20-box" data-k="4">trap.c: usertrap()</div><div class="a20-box" data-k="5">syscall.c: syscall()</div><div class="a20-box" data-k="6">обработчик sys_*</div></div>
     </div>
     <div class="a20-info">
       <div class="a20-desc"><b class="a20-st">Выберите вызов</b><div class="a20-tx"></div><pre class="a20-code"></pre></div>
@@ -900,8 +900,8 @@ $                         &lt;- Ctrl-p bosildi
   })();
   </script>
 
-  <h3>Типовое задание 3 . Добавление нового системного вызова к Xv6</h3>
-  <p><b>Условие:</b> <code>hello()</code> вызывающего: он должен написать на ядре консоль "Привет, ядро!" и вернуть текущий PID. <code>user/hello.c</code> Напишите программу.</p>
+  <h3>Примерное задание 3. Добавление нового системного вызова в Xv6</h3>
+  <p><b>Условие:</b> добавьте вызов <code>hello()</code>: он должен выводить в консоль ядра «salom, yadro!» и возвращать текущий PID. Напишите программу <code>user/hello.c</code>, которая его вызывает.</p>
   <pre class="code"><span class="code-cap">изменения (в виде diff)</span><span class="tc">// kernel/syscall.h</span>
 <span class="tk">#define</span> SYS_hello  <span class="tn">22</span>
 <span class="tc">// kernel/syscall.c</span>
@@ -932,8 +932,8 @@ entry(<span class="ts">"hello"</span>);
    "make qemu → Xv6 shell’ida hello buyrug‘ini ishga tushirib tekshirish"]
   </script></div>
 
-  <h3>Типовое задание 4 . СРП: планирование и сроки</h3>
-  <p>Блок управления автомобилем имеет три периодических задания: <b>тормозной датчик</b> (работа 1 мс на каждые 2 мс), <b>управление двигателем</b> и <b>дисплей</b>В RTOS задача записывается так (FreeRTOS):</p>
+  <h3>Примерное задание 4. RTOS: планирование и дедлайны</h3>
+  <p>В блоке управления автомобиля три периодические задачи: <b>датчик тормозов</b> (1 мс работы каждые 2 мс), <b>управление двигателем</b> и <b>дисплей</b>. В RTOS задача пишется так (FreeRTOS):</p>
   <pre class="code"><span class="code-cap">FreeRTOS (C)</span><span class="tk">void</span> <span class="tb">vTormoz</span>(<span class="tk">void</span> *p) {
   TickType_t oxirgi = xTaskGetTickCount();
   <span class="tk">for</span> (;;) {
@@ -945,11 +945,11 @@ xTaskCreate(vTormoz,  <span class="ts">"tormoz"</span>,  <span class="tn">256</s
 xTaskCreate(vDvigatel,<span class="ts">"dvigatel"</span>,<span class="tn">512</span>, NULL, <span class="tn">2</span>, NULL);
 xTaskCreate(vDispley, <span class="ts">"displey"</span>, <span class="tn">512</span>, NULL, <span class="tn">1</span>, NULL);
 vTaskStartScheduler();</pre>
-  <p>Следующий симулятор выполняет три периодических задания на одном процессоре <b>гиперцикл</b> С время выполнения, Т период (срок = начало следующего периода).</p>
+  <p>Симулятор ниже выполняет три периодические задачи на одном процессоре в течение <b>гиперпериода</b> (НОК периодов). C — время выполнения, T — период (дедлайн = начало следующего периода). Сравните три алгоритма:</p>
   <ul>
-    <li><b>RM</b> строгое приоритетность (как в FreeRTOS): короткий период задачи преобладает и преимущественно останавливает другие;</li>
-    <li><b>EDF</b> ближайший столбец задач со сроком выполнения (динамический приоритет, оптимальный при U ≤ 1);</li>
-    <li><b>RR</b> Round Robin, 1 tick quant (Идея систем XV6 и долой): все по очереди.</li>
+    <li><b>RM</b> — фиксированный приоритет (как в FreeRTOS): задача с коротким периодом главнее и вытесняет (preempt) остальные;</li>
+    <li><b>EDF</b> — главнее задача с самым ближайшим дедлайном (динамический приоритет, оптимален при U ≤ 1);</li>
+    <li><b>RR</b> — Round Robin с квантом 1 тик (идея Xv6 и «справедливых» систем): все по очереди.</li>
   </ul>
   <div class="card" id="a20-rt">
     <style>
@@ -969,13 +969,13 @@ vTaskStartScheduler();</pre>
     </style>
     <h4 style="margin-top:0">:ik-soat: Симулятор планирования RTOS</h4>
     <div class="a20-ctl">
-      <label>Пакет: <select class="a20-pre"><option value="0">Автомобильный блок</option><option value="1">Дрон (U = 0.971)</option><option value="2">Умные часы</option><option value="3">Перегрузка (U &gt; 1)</option></select></label>
-      <label>Алгоритм: <select class="a20-alg"><option value="rm">РМ категорический приоритет</option><option value="edf">EDF ближайший срок</option><option value="rr">RR Раунд Робин</option></select></label>
+      <label>Набор: <select class="a20-pre"><option value="0">Блок автомобиля</option><option value="1">Дрон (U = 0.971)</option><option value="2">Умные часы</option><option value="3">Перегрузка (U &gt; 1)</option></select></label>
+      <label>Алгоритм: <select class="a20-alg"><option value="rm">RM — фиксированный приоритет</option><option value="edf">EDF — ближайший дедлайн</option><option value="rr">RR — Round Robin</option></select></label>
       <button class="btn sm primary a20-go" type="button">:ik-ijro: Симуляция</button>
     </div>
     <div class="a20-tk"></div>
     <div class="a20-g"></div>
-    <div class="a20-sum">Выберите набор и алгоритм, затем щелкните Симуляция. Красная ячейка Срок выполнения нарушен; вертикальная линия Новый период (задание готово).</div>
+    <div class="a20-sum">Выберите набор и алгоритм и нажмите «Симуляция». Красная клетка — дедлайн нарушен; вертикальная черта — новый период (задача стала готовой).</div>
   </div>
   <script>
   (function(){
@@ -1017,17 +1017,17 @@ vTaskStartScheduler();</pre>
     load(0); sim();
   })();
   </script>
-  <div class="callout note"><span class="ct">Вывод из симулятора</span><p>В наборе Автоблоки RR нарушает срок выполнения тормозной задачи Предоставление всех задач справедливого времени опасно для реального времени. А в наборе Дронов RM также падает (больше предела U = 0,971) и EDF справляется с этим. Поэтому выбор приоритетов на РТОС и анализ времени ответа являются обязательной частью этапа проекта.</p></div>
-  <div class="callout warn"><span class="ct">Реальный случай: Mars Pathfinder (1997)</span><p>Марсоход Pathfinder работал в РТОС VxWorks и периодически перезагружался. <b>инверсия приоритета</b>Задача с низким приоритетом - метеорология, удерживающая общий ресурсный контент; задача с высоким приоритетом - передача данных, ожидающая его; и задача со средним приоритетом - связь, занимающая процессор. <b>наследование приоритета</b>В FreeRTOS есть <code>xSemaphoreCreateMutex()</code> У него есть механизм, а у обычного бинарного светофора его нет.</p></div>
+  <div class="callout note"><span class="ct">Вывод из симулятора</span><p>В наборе «Блок автомобиля» RR нарушает дедлайн задачи тормозов — давать всем задачам «справедливое» время в системе реального времени опасно. А в наборе «Дрон» не справляется и RM (U = 0.971 выше границы), тогда как EDF справляется. Поэтому в RTOS выбор приоритетов и анализ времени отклика — обязательная часть этапа проектирования.</p></div>
+  <div class="callout warn"><span class="ct">Реальный случай: Mars Pathfinder (1997)</span><p>Аппарат Pathfinder, севший на Марс, работал под RTOS VxWorks и время от времени сам перезагружался. Причина — <b>инверсия приоритетов</b>: низкоприоритетная метеозадача удерживала мьютекс общего ресурса, высокоприоритетная задача шины данных ждала его, а задача связи со средним приоритетом захватывала процессор. Инженеры с Земли включили для мьютекса <b>наследование приоритетов</b>. Во FreeRTOS <code>xSemaphoreCreateMutex()</code> имеет этот механизм, а обычный бинарный семафор — нет.</p></div>
 
-  <h3>Типовое задание 5 . Анализ ядра Android с помощью adb</h3>
+  <h3>Примерное задание 5. Анализ ядра Android через adb</h3>
   <ol class="steps">
-    <li><div class="st-title">Режим программиста</div><p>По телефону <i>Настройки → О телефоне → Номер модели</i> нажмите 7 раз, затем <i>Для разработчиков</i> в разделе <b>Ремонт через USB</b>Откройте Платформу-инструменты на компьютере и <code>adb devices</code> подтвердить подключение к Интернету (вызовет разрешение по телефону).</p></li>
-    <li><div class="st-title">Версия ядра</div><p><code>adb shell uname -r</code> и <code>adb shell cat /proc/version</code>. В результате может появиться версия ядра Linux (например, 5.10, 5.15, 6.1 ...) и знак GKI типа android12-..., android14-....</p></li>
-    <li><div class="st-title">Части для Android</div><p><code>adb shell ls -l /dev/binder /dev/hwbinder /dev/vndbinder</code> Биндерные устройства IPC. <code>adb shell getprop ro.build.version.release</code> Версия для Android.</p></li>
-    <li><div class="st-title">Процессы и память</div><p><code>adb shell ps -A</code> все процессы (PID 1 <code>init</code>, далее <code>zygote</code>, <code>system_server</code>…). <code>adb shell cat /proc/meminfo</code> MemTotal, MemAvailable. Откройте и закройте приложение, чтобы увидеть изменения в MemAvailable.</p></li>
+    <li><div class="st-title">Режим разработчика</div><p>На телефоне 7 раз нажмите <i>Настройки → О телефоне → Номер сборки</i>, затем в разделе <i>Для разработчиков</i> включите <b>Отладку по USB</b>. На компьютере откройте Platform-Tools и подтвердите соединение командой <code>adb devices</code> (на телефоне появится запрос разрешения).</p></li>
+    <li><div class="st-title">Версия ядра</div><p><code>adb shell uname -r</code> и <code>adb shell cat /proc/version</code>. В результате могут быть видны версия ядра Linux (например, 5.10, 5.15, 6.1 …) и метка GKI вроде «android12-…», «android14-…».</p></li>
+    <li><div class="st-title">Специфичные для Android части</div><p><code>adb shell ls -l /dev/binder /dev/hwbinder /dev/vndbinder</code> — устройства Binder IPC. <code>adb shell getprop ro.build.version.release</code> — версия Android.</p></li>
+    <li><div class="st-title">Процессы и память</div><p><code>adb shell ps -A</code> — все процессы (PID 1 — <code>init</code>, затем <code>zygote</code>, <code>system_server</code>…). <code>adb shell cat /proc/meminfo</code> — MemTotal, MemAvailable. Открывая и закрывая приложение, понаблюдайте, как меняется MemAvailable.</p></li>
   </ol>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd adb (результаты различаются в зависимости от установки)</span></div><pre>C:\platform-tools&gt; adb devices
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd — adb (результаты зависят от устройства)</span></div><pre>C:\platform-tools&gt; adb devices
 List of devices attached
 R58N12ABCDE     device
 C:\platform-tools&gt; adb shell uname -r
@@ -1038,7 +1038,7 @@ C:\platform-tools&gt; adb shell ps -A | findstr /i "init zygote system_server"
 root        1     0 ...  init
 root      712     1 ...  zygote64
 system   1504   712 ...  system_server</pre></div>
-  <div class="w-match" data-title="Архитектура Android: компоненты и функции"><script type="application/json">
+  <div class="w-match" data-title="Архитектура Android: часть и задача"><script type="application/json">
   [["Linux yadrosi (GKI)","jarayonlar, xotira, drayverlar — barcha qurilmalar uchun umumiy yadro obrazi"],
    ["Binder","ilova va tizim xizmatlari o‘rtasidagi IPC (yadro drayveri /dev/binder)"],
    ["lmkd","xotira kam qolganda oom_score_adj yuqori bo‘lgan fon jarayonlarini yopadi"],
@@ -1046,7 +1046,7 @@ system   1504   712 ...  system_server</pre></div>
    ["HAL","kamera, sensor kabi qurilmalarga yagona interfeys beruvchi qatlam"],
    ["ART","Android Runtime: ilova bayt-kodini bajaruvchi muhit"]]
   </script></div>
-  <div class="callout info"><span class="ct">Знаете ли вы?</span><p>модель зиготы в лаборатории No 15 <code>fork()</code> Самым популярным применением Zygote является то, что каждое новое приложение для Android загружается не с нуля, а из процесса zygote, где библиотеки уже были загружены. <b>форк (fork)</b> Это позволяет сэкономить память, используя копирование-написание.</p></div>
+  <div class="callout info"><span class="ct">Знаете ли вы?</span><p>Модель zygote — самое известное применение <code>fork()</code> из лабораторной работы 15: каждое новое Android-приложение не загружается с нуля, а получается через <b>fork</b> из процесса zygote, где библиотеки уже загружены; благодаря copy-on-write экономится память (7-я лекция, paging).</p></div>
 
   <h3>Эксперименты: сначала прогноз, затем проверка</h3>
   <div class="w-trials" data-title="Предскажите результат заранее"><script type="application/json">
@@ -1060,9 +1060,9 @@ system   1504   712 ...  system_server</pre></div>
 
 <section class="sec" data-toc="Самостоятельные задания" data-sub="Практика">
   <h2>Самостоятельные задания</h2>
-  <p class="lead-p">Теперь мы смоделируем таблицы ядра в Python. <code>END</code> пункта 4 дополнить абзацем следующим: <code>input()</code> без текста приглашения.</p>
+  <p class="lead-p">Теперь смоделируем таблицы ядра на Python. Многострочный ввод заканчивается строкой <code>END</code>; <code>input()</code> — без текста приглашения.</p>
 
-  <div class="w-py" id="py-1" data-title="1. таблица syscall Xv6: имя номер" data-desc="Таблица xv6: fork 1, exit 2, wait 3, pipe 4, read 5, kill 6, exec 7, fstat 8, chdir 9, dup 10, getpid 11, sbrk 12, sleep 13, uptime 14, open 15, write 16, mknod 17, unlink 18, link 19, mkdir 20, close 21. В каждом ряду имя или номер (до END). Имя → write -> 16, число → 16 -> write. Не найдено: неизвестно: X." data-stdin="write\n11\nfork\n22\nprintf\nEND">
+  <div class="w-py" id="py-1" data-title="1. Таблица syscall в Xv6: имя ↔ номер" data-desc="Таблица Xv6: fork 1, exit 2, wait 3, pipe 4, read 5, kill 6, exec 7, fstat 8, chdir 9, dup 10, getpid 11, sbrk 12, sleep 13, uptime 14, open 15, write 16, mknod 17, unlink 18, link 19, mkdir 20, close 21. В каждой строке имя или номер (до END). Имя → «write -> 16», номер → «16 -> write». Если не найдено: «noma’lum: X»." data-stdin="write\n11\nfork\n22\nprintf\nEND">
   <script type="text/plain" class="kod">
 nomlar = ["fork", "exit", "wait", "pipe", "read", "kill", "exec", "fstat",
           "chdir", "dup", "getpid", "sbrk", "sleep", "uptime", "open",
@@ -1087,7 +1087,7 @@ while True:
         print("noma’lum:", s)
   </script></div>
 
-  <div class="w-py" id="py-2" data-title="2 . Анализ журнала стресса" data-desc="В каждом ряду pid name ((аргументы) = результат (до END). Вычислите в порядке убывания количество случаев появления каждого имени вызова (если оно равно , то алфавит по имени) в виде number: number. Наконец Errors: Number of calls resulting in K-1" data-stdin="3 open(README, 0) = 3\n3 read(3, buf, 512) = 512\n3 read(3, buf, 512) = 210\n3 write(1, buf, 512) = 512\n3 open(yoq.txt, 0) = -1\n3 close(3) = 0\nEND">
+  <div class="w-py" id="py-2" data-title="2. Анализ журнала strace" data-desc="В каждой строке «pid имя(аргументы) = результат» (до END). Выведите, сколько раз встретилось каждое имя вызова, в порядке убывания (при равенстве — по алфавиту имён) в виде «имя: количество». В конце «Xatolar: K» — число вызовов с результатом -1." data-stdin="3 open(README, 0) = 3\n3 read(3, buf, 512) = 512\n3 read(3, buf, 512) = 210\n3 write(1, buf, 512) = 512\n3 open(yoq.txt, 0) = -1\n3 close(3) = 0\nEND">
   <script type="text/plain" class="kod">
 while True:
     s = input()
@@ -1114,7 +1114,7 @@ for nom in sorted(son, key=lambda n: (-son[n], n)):
 print("Xatolar:", xato)
   </script></div>
 
-  <div class="w-py" id="py-3" data-title="Планировщик xv6: Round Robin" data-desc="В каждом ряду nom burst (в тиках, до END). Все в очереди по порядку включения при t = 0. Квант как Xv6 = 1 tick: процесс в начальной очереди будет работать 1 tick, если не закончен - то к концу очереди. В окончательной очереди nom: время завершения и в конце Среднее время вращения: X.XX." data-stdin="sh 3\nls 1\ncat 2\nEND">
+  <div class="w-py" id="py-3" data-title="3. Планировщик Xv6: Round Robin" data-desc="В каждой строке «имя burst» (в тиках, до END). Все стоят в очереди с t = 0 в порядке ввода. Как в Xv6, квант = 1 тик: процесс в начале очереди работает 1 тик и, если не закончил, уходит в конец очереди. Выведите «nom: tugash_vaqti» в порядке завершения и в конце «O‘rtacha aylanish vaqti: X.XX»." data-stdin="sh 3\nls 1\ncat 2\nEND">
   <script type="text/plain" class="kod">
 from collections import deque
 navbat = deque()
@@ -1150,7 +1150,7 @@ while navbat:
 print(f"O‘rtacha aylanish vaqti: {jami / n:.2f}")
   </script></div>
 
-  <div class="w-py" id="py-4" data-title="4 . Тест планировки RM (LiuLeyland)" data-desc="В каждом ряду задача C T (до END). U = Σ C/T, предел = n(2^(1/n) − 1). Вывод: U = 0.833, Предел = 0.780 (3 комната), и вывод: U ≤ предел Гарантированный (RM); предел &lt; U ≤ 1 Необходим четкий анализ; U &gt; 1 Невыполнимо." data-stdin="1 4\n2 6\n3 12\nEND">
+  <div class="w-py" id="py-4" data-title="4. Тест планируемости RM (Лю — Лейленда)" data-desc="В каждой строке задача «C T» (до END). U = Σ C/T, граница = n(2^(1/n) − 1). Выведите: «U = 0.833», «Chegara = 0.780» (3 знака) и вывод: U ≤ граница — «Kafolatlangan (RM)»; граница &lt; U ≤ 1 — «Aniq tahlil kerak»; U &gt; 1 — «Bajarib bo‘lmaydi»." data-stdin="1 4\n2 6\n3 12\nEND">
   <script type="text/plain" class="kod">
 vazifalar = []
 while True:
@@ -1182,7 +1182,7 @@ else:
     print("Bajarib bo‘lmaydi")
   </script></div>
 
-  <div class="w-py" id="py-5" data-title="5 . Анализ времени ответа (RTA)" data-desc="Задачи в порядке убывания приоритета: nom C T (до END). Повторяйте, начиная с R = C_i для i-задачи: R_new = C_i + Σ(j выше) ceil ((R/T_j)·C_j, пока R не останется неизменным или превысит T_i. Выход: nom: R = X (OK) или nom: KECHIKADI (R > T)." data-stdin="Motor 2 5\nKamera 4 7\nEND">
+  <div class="w-py" id="py-5" data-title="5. Анализ времени отклика (RTA)" data-desc="Задачи в порядке убывания приоритета: «имя C T» (до END). Для i-й задачи, начиная с R = C_i, повторяйте: R_нов = C_i + Σ(j выше по приоритету) ceil(R/T_j)·C_j, пока R не перестанет меняться или не превысит T_i. Вывод: «nom: R = X (OK)» или «nom: KECHIKADI (R > T)»." data-stdin="Motor 2 5\nKamera 4 7\nEND">
   <script type="text/plain" class="kod">
 import math
 v = []
@@ -1219,7 +1219,7 @@ for i, (nom, c, t) in enumerate(v):
         print(f"{nom}: R = {R} (OK)")
   </script></div>
 
-  <div class="w-py" id="py-6" data-title="6. симулятор lmkd для Android" data-desc="Первая строка: void_MB boundary_MB. Затем nom oom_score_adj rss_MB (до END). Поскольку свободная память меньше границы, adj &gt; Закройте самую большую из 0 процессов (которая равна rss): Закрыто: имя (+rss MB) . Затем Пустое: X MB. Если никто не закрывается, то сначала Никто не был закрыт. Остается только один процесс для закрытия, но все равно он не достигает предела в конце Недостаточно: X &lt; границы." data-stdin="300 800\nsystem_server -900 400\ntelegram 0 350\ninstagram 900 420\noyin 950 600\nkamera 905 150\nEND">
+  <div class="w-py" id="py-6" data-title="6. Симулятор lmkd в Android" data-desc="1-я строка: «свободно_МБ порог_МБ». Далее «имя oom_score_adj rss_МБ» (до END). Пока свободной памяти меньше порога, закрывайте среди процессов с adj &gt; 0 тот, у которого adj наибольший (при равенстве — с большим rss): «yopildi: nom (+rss MB)». Затем «Bo‘sh: X MB». Если никто не закрыт, сначала «Hech kim yopilmadi». Если закрывать больше некого, а порог так и не достигнут, — в конце «Yetarli emas: X &lt; chegara»." data-stdin="300 800\nsystem_server -900 400\ntelegram 0 350\ninstagram 900 420\noyin 950 600\nkamera 905 150\nEND">
   <script type="text/plain" class="kod">
 bosh, chegara = map(int, input().split())
 jarayonlar = []
@@ -1257,7 +1257,7 @@ else:
         print(f"Yetarli emas: {bosh} < {chegara}")
   </script></div>
 
-  <div class="w-py" id="py-7" data-title="7 . Генератор кода для новых цискал" data-desc="1-я строка: последний номер в таблице (в Xv6 — 21). Затем имена новых вызовов (до END). Выведите три блока: (1) для каждого «#define SYS_имя N» (N — по порядку); (2) пустая строка и строки «[SYS_имя] sys_имя,»; (3) пустая строка и строки «entry(&quot;имя&quot;);» для usys.pl." data-stdin="21\nhello\ngetppid\nEND">
+  <div class="w-py" id="py-7" data-title="7. Генератор кода для новых syscall" data-desc="1-я строка: последний номер в таблице (в Xv6 — 21). Затем имена новых вызовов (до END). Выведите три блока: (1) для каждого «#define SYS_имя N» (N — по порядку); (2) пустая строка и строки «[SYS_имя] sys_имя,»; (3) пустая строка и строки «entry(&quot;имя&quot;);» для usys.pl." data-stdin="21\nhello\ngetppid\nEND">
   <script type="text/plain" class="kod">
 oxirgi = int(input())
 yangi = []
@@ -1290,15 +1290,15 @@ for n in yangi:
 <section class="sec" data-toc="Частые ошибки" data-sub="Предупреждение">
   <h2>Частые ошибки</h2>
   <div class="table-wrap"><table><thead><tr><th>Ошибка</th><th>Последствие</th><th>Правильный ответ</th></tr></thead><tbody>
-    <tr><td>Простой для Xv6 <code>gcc</code> попытка соединения</td><td>unrecognized option, код x86</td><td>Кросс-компилятор RISC-V: <code>gcc-riscv64-linux-gnu</code></td></tr>
-    <tr><td>Использовать только новый syscall <code>syscall.h</code> добавить в</td><td>unknown sys call 22 или ошибка ссылки</td><td>Всего 7 мест: syscall.h/.c, sysproc.c, usys.pl, user.h, приложение, Makefile</td></tr>
-    <tr><td>Недоступное приложение для UPROGS в макет- файле</td><td>На XV6 <code>exec hello failed</code></td><td><code>$U/_hello\</code> строка</td></tr>
-    <tr><td>Попытка выхода из Ctrl-C</td><td>сигнал идет в Xv6</td><td>Ctrl-a, затем x</td></tr>
-    <tr><td>Приоритизация в РТОС не по важности, а случайно</td><td>нарушает срок краткосрочной задачи</td><td>RM: чем короче период , тем выше приоритет; анализируйте время ответа</td></tr>
-    <tr><td>Бинарный светофор для общего ресурса</td><td>инверсия приоритета</td><td>mutex с приоритетным наследованием</td></tr>
-    <tr><td>adb unauthorized</td><td>команды не выполняются</td><td>подтвердить разрешение на исправление USB в телефоне</td></tr>
+    <tr><td>Пытаться собрать Xv6 обычным <code>gcc</code></td><td>«unrecognized option», код для x86</td><td>Кросс-компилятор RISC-V: <code>gcc-riscv64-linux-gnu</code></td></tr>
+    <tr><td>Добавить новый syscall только в <code>syscall.h</code></td><td>«unknown sys call 22» или ошибка компоновки (link)</td><td>Все 7 мест: syscall.h/.c, sysproc.c, usys.pl, user.h, программа, Makefile</td></tr>
+    <tr><td>Программа не добавлена в UPROGS в Makefile</td><td>В Xv6 <code>exec hello failed</code></td><td>Строка <code>$U/_hello\</code></td></tr>
+    <tr><td>Пытаться выйти из QEMU по Ctrl-C</td><td>сигнал уходит внутрь Xv6</td><td>Ctrl-a, затем x</td></tr>
+    <tr><td>Назначать приоритеты в RTOS случайно, а не по «важности»</td><td>задача с коротким периодом срывает дедлайн</td><td>RM: чем короче период, тем выше приоритет; проанализируйте время отклика</td></tr>
+    <tr><td>Бинарный семафор для общего ресурса</td><td>инверсия приоритетов</td><td>мьютекс с priority inheritance</td></tr>
+    <tr><td>adb «unauthorized»</td><td>команды не выполняются</td><td>подтвердите на телефоне разрешение на отладку по USB</td></tr>
   </tbody></table></div>
-  <div class="w-py" id="py-8" data-bug data-title="Буг хант: предел RM" data-desc="Число функций n и U (десятичная величина). Лиу считает, что предел Лейланда - n ((2^(1/n) − 1) и выводит его как Гарантированный , если он меньше или равен 1, в противном случае Нет гарантии." data-stdin="3\n0.75">
+  <div class="w-py" id="py-8" data-bug data-title="Bug hunt: граница RM" data-desc="Вводятся число задач n и U (десятичное число). Нужно вычислить границу Лю — Лейленда n(2^(1/n) − 1) и, если U меньше или равно ей, вывести «Kafolatlangan», иначе «Kafolat yo‘q». В программе 3 ошибки." data-stdin="3\n0.75">
   <script type="text/plain" class="kod">
 n = input()
 U = float(input())
@@ -1323,16 +1323,16 @@ else:
 <section class="sec" data-toc="Boss level" data-sub="Проект">
   <h2>Boss level</h2>
   <div class="boss">
-    <h3>Диспетчер syscall мини-Хv6</h3>
-    <p>Xv6’ning <code>syscall()</code> Моделируйте функцию в Python: число → с помощью словаря (таблицы) функции, таблицы процессов и флага завершенный. <span class="xp">+ 70 ОК</span></p>
+    <h3>Boss level: мини-диспетчер syscall Xv6</h3>
+    <p>Смоделируйте на Python функцию Xv6 <code>syscall()</code>: словарь «номер → функция» (таблица), таблица процессов и флаг «убит». <span class="xp">+70 XP</span></p>
     <ul>
-      <li>Начальные процессы: PID 1 <code>init</code> (sz = 12288), PID 2 <code>sh</code> (sz = 16384) Следующий PID 3. <code>ticks = 0</code>.</li>
-      <li>В каждом ряду <code>pid raqam [argument]</code> После обработки каждой строки <code>ticks</code> Увеличивается на 1.</li>
-      <li>Если в таблице нет PID: <code>pid P: отсутствует процесс</code>. Если процесс убит (killed), он выходит из ловушки: <code>pid P: убит, вышел</code> (удаление из таблицы, вызов не будет выполнен).</li>
-      <li>1 <b>форк (fork)</b>: скопируется новый PID, имя и sz → a0 = новый PID. 2 <b>выйти</b>: процесс отключается → <code>pid P: exit</code>. 6 <b>уничтожить</b>(pid): если killed = True, а0 = 0, в противном случае -1. 11 <b>getpid</b> → С. 12 <b>сбрк</b>(n): a0 = старый sz, sz += n; если sz + n &lt; Если 0 a0 = −1, то sz остается неизменным. <b>время работы</b> → тики.</li>
-      <li>Успешный выход вызова: <code>pid P: nom -> a0 = V</code>Число , отсутствующее в таблице: первое <code>P nom_jarayon: unknown sys call N</code>, затем <code>pid P: ? -> a0 = -1</code>.</li>
+      <li>Начальные процессы: PID 1 <code>init</code> (sz = 12288), PID 2 <code>sh</code> (sz = 16384). Следующий PID — 3. <code>ticks = 0</code>.</li>
+      <li>В каждой строке <code>pid raqam [argument]</code> (до END). После обработки каждой строки <code>ticks</code> увеличивается на 1.</li>
+      <li>Если PID нет в таблице: <code>pid P: jarayon yo‘q</code>. Если процесс убит (killed), он завершается, попав в ловушку: <code>pid P: o‘ldirilgan, chiqdi</code> (удаляется из таблицы, вызов не выполняется).</li>
+      <li>1 <b>fork</b>: новый PID, имя и sz копируются → a0 = новый PID. 2 <b>exit</b>: процесс удаляется → <code>pid P: exit</code>. 6 <b>kill</b>(pid): если есть — killed = True, a0 = 0, иначе −1. 11 <b>getpid</b> → P. 12 <b>sbrk</b>(n): a0 = старый sz, sz += n; если sz + n &lt; 0 — a0 = −1, sz не меняется. 14 <b>uptime</b> → ticks.</li>
+      <li>Вывод успешного вызова: <code>pid P: nom -> a0 = V</code>. Номер, которого нет в таблице: сначала <code>P nom_jarayon: unknown sys call N</code>, затем <code>pid P: ? -> a0 = -1</code>.</li>
     </ul>
-    <div class="w-py" id="py-9" data-title="диспетчер mini-Xv6" data-rows="24" data-stdin="2 11\n2 1\n3 12 4096\n3 12 -1000\n2 14\n2 6 3\n3 11\n3 11\n2 99\nEND">
+    <div class="w-py" id="py-9" data-title="Мини-диспетчер Xv6" data-rows="24" data-stdin="2 11\n2 1\n3 12 4096\n3 12 -1000\n2 14\n2 6 3\n3 11\n3 11\n2 99\nEND">
     <script type="text/plain" class="kod">
 proc = {1: {"nom": "init", "sz": 12288, "killed": False},
         2: {"nom": "sh", "sz": 16384, "killed": False}}
@@ -1416,21 +1416,21 @@ while True:
 <section class="sec" data-toc="Контрольные вопросы" data-sub="Вопросы и ответы">
   <h2>Контрольные вопросы</h2>
   <div class="qa-list">
-    <details class="qa"><summary>Что такое Xv6, и для чего он создан?</summary><p>MIT Training Unit: небольшое ядро, переписавшее идеи Unix V6 в современном C для RISC-V (ранее x86), чтобы прочитать весь исходный код ядра и изучить процессы, память, файловую систему и ловушки в реальном коде.</p></details>
-    <details class="qa"><summary>Какие этапы проходит системный вызов в XV6?</summary><p>Функция C → usys. S stub (<code>li a7, N</code>; <code>ecall</code>) → uservec на батуте (сохранение регистров в trapframe) → usertrap() (scause = 8, epc += 4) → syscall() (<code>syscalls[a7]()</code>) → sys_* → результат a0 ga → usertrapret/userret → sret.</p></details>
-    <details class="qa"><summary>Как ядро читает аргументы пользователя?</summary><p>argint, argaddr, argstr, argfd из регистров a0a5 в трапфрейм; если адрес copyin/copyinstr с помощью памяти пользователя.</p></details>
-    <details class="qa"><summary>Какие файлы будут изменены для добавления новых системных вызовов в xv6?</summary><p>kernel/syscall.h, kernel/syscal.c, kernel/sYSproc.c (или sysfile.c), user/usys.pl, user/user.h, новый пользовательский код и Makefile (UPROGS).</p></details>
-    <details class="qa"><summary>Чем RM, EDF и Round Robin отличаются в реальном времени?</summary><p>RM является статическим приоритетом (короткий период преобладает), гарантируя до ЛиуЛейландского предела. EDF динамический, наиболее близкий срок преобладает, оптимальный, если U ≤ 1. RR справедливый, но не учитывает сроки, поэтому не соответствует строгому реальному времени.</p></details>
-    <details class="qa"><summary>Что такое инверсия приоритета и как она решается?</summary><p>Задача с более высоким приоритетом ожидает ресурса, который занимает задача с меньшим приоритетом, а задача со средним приоритетом - процессор.</p></details>
-    <details class="qa"><summary>Чем ядро Android отличается от обычного ядра Linux?</summary><p>Основная часть Linux LTS kernel; дополнительные возможности, характерные для Android (Binder, функции управления памятью и питанием) и модель GKI: общий образец ядра + модули разработчика. lmkd закрывает фоновые процессы по oom_score_adj в случае недостатка памяти.</p></details>
-    <details class="qa"><summary>Почему в FreeRTOS часто не разделяют пользовательский и ядерный режимы?</summary><p>Большинство микроконтроллеров не имеют MMU; RTOS собирается в одну программу с приложением и жертвует защитными границами для минимальной задержки.</p></details>
-    <details class="qa"><summary>Как получить информацию о ядре Android через adb?</summary><p><code>uname -r</code>, <code>/proc/version</code> версия ядра; <code>getprop</code> Версия Android <code>ps -A</code> процессы; <code>/proc/meminfo</code> память; <code>/dev/binder*</code> Устройства IPC.</p></details>
+    <details class="qa"><summary>Что такое Xv6 и зачем она создана?</summary><p>Учебная ОС MIT: небольшое ядро, переписывающее идеи Unix V6 на современном C для RISC-V (ранее x86). Нужна, чтобы прочитать весь исходный код ядра и изучить процессы, память, файловую систему и ловушки на реальном коде.</p></details>
+    <details class="qa"><summary>Какие этапы проходит системный вызов в Xv6?</summary><p>Функция C → заглушка usys.S (<code>li a7, N</code>; <code>ecall</code>) → uservec в трамплине (сохранение регистров в trapframe) → usertrap() (scause = 8, epc += 4) → syscall() (<code>syscalls[a7]()</code>) → sys_* → результат в a0 → usertrapret/userret → sret.</p></details>
+    <details class="qa"><summary>Как ядро читает аргументы пользователя?</summary><p>Через функции argint, argaddr, argstr, argfd из регистров a0–a5 в trapframe; если это адрес — copyin/copyinstr с проверкой копирует данные из памяти пользователя.</p></details>
+    <details class="qa"><summary>Какие файлы меняются при добавлении нового системного вызова в Xv6?</summary><p>kernel/syscall.h, kernel/syscall.c, kernel/sysproc.c (или sysfile.c), user/usys.pl, user/user.h, новая пользовательская программа и Makefile (UPROGS).</p></details>
+    <details class="qa"><summary>Чем различаются RM, EDF и Round Robin с точки зрения реального времени?</summary><p>RM — статический приоритет (главнее короткий период), гарантирует до границы Лю — Лейленда. EDF — динамический, главнее ближайший дедлайн, оптимален при U ≤ 1. RR — справедлив, но не учитывает дедлайны, поэтому не подходит для жёсткого реального времени.</p></details>
+    <details class="qa"><summary>Что такое инверсия приоритетов и как её устраняют?</summary><p>Высокоприоритетная задача ждёт ресурс, удерживаемый низкоприоритетной, а задача со средним приоритетом занимает процессор. Решение — priority inheritance (наследование) или протокол priority ceiling.</p></details>
+    <details class="qa"><summary>Чем ядро Android отличается от обычного ядра Linux?</summary><p>Основа — LTS-ядро Linux; поверх него — специфичные для Android дополнения (Binder, особенности управления памятью и энергией) и модель GKI: общий образ ядра + модули производителя. При нехватке памяти lmkd закрывает фоновые процессы по oom_score_adj.</p></details>
+    <details class="qa"><summary>Почему в FreeRTOS часто не разделяют режимы пользователя и ядра?</summary><p>Во многих микроконтроллерах нет MMU; RTOS собирается с приложением в одну программу, и ради минимальной задержки граница защиты приносится в жертву. Если есть MPU, применяется частичная защита.</p></details>
+    <details class="qa"><summary>Какую информацию о ядре Android можно получить через adb?</summary><p><code>uname -r</code>, <code>/proc/version</code> — версия ядра; <code>getprop</code> — версия Android; <code>ps -A</code> — процессы; <code>/proc/meminfo</code> — память; <code>/dev/binder*</code> — устройства IPC.</p></details>
   </div>
 </section>
 
 <section class="sec" data-toc="Самостоятельная работа" data-sub="Задание">
   <h2>Самостоятельная работа</h2>
-  <p>Темы самостоятельного образования в программе предмета: <b>Современные примеры ОТ</b> (6 часов) и <b>Вызовы системы (System calls)</b> (6 часов). Выполните задание по вашему варианту и подготовьте отчет на 3-5 страниц: цель, измененные файлы или настройки, результат (экран-шоты), заключение.</p>
+  <p>Темы самостоятельной работы по программе дисциплины: <b>«Примеры современных ОС»</b> (6 часов) и <b>«Системные вызовы (System calls)»</b> (6 часов). Выполните задание своего варианта и подготовьте отчёт на 3–5 страниц: цель, изменённые файлы или настройки, результат (скриншоты), выводы.</p>
   <div class="w-variant" data-title="Индивидуальное задание"><script type="application/json">
   ["Xv6: getppid() tizim chaqirig‘ini qo‘shing (ota jarayon PID’ini qaytarsin) va uni sinovchi dastur yozing.",
    "Xv6: har bir jarayon necha marta syscall qilganini sanovchi maydon qo‘shib, Ctrl-p (procdump) chiqishiga qo‘shing.",
@@ -1447,24 +1447,24 @@ while True:
   </script></div>
   <div class="table-wrap"><div class="cap">Критерии оценивания (индивидуальное задание)</div>
   <table><thead><tr><th>Критерий</th><th>Баллы</th></tr></thead><tbody>
-    <tr><td>Задача выполняется: сбор кода / получен результат сбора (экранные снимки)</td><td>2</td></tr>
-    <tr><td>Измененные файлы или команды и их назначение четко описаны</td><td>1</td></tr>
+    <tr><td>Задание работает: код собирается / получен результат с устройства (скриншоты)</td><td>2</td></tr>
+    <tr><td>Чётко объяснены изменённые файлы или команды и их назначение</td><td>1</td></tr>
     <tr><td>Результат связан с теорией курса (syscall, планирование, память)</td><td>1</td></tr>
-    <tr><td>Качество заключения и отчета</td><td>1</td></tr>
+    <tr><td>Качество выводов и отчёта</td><td>1</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Итоги" data-sub="Завершение">
   <h2>Итоги</h2>
   <div class="takeaways">
-    <div><b>Три ядра три цели</b>Android/Linux много приложений и справедливости, RTOS гарантированный срок службы, Xv6 понятность.</div>
-    <div><b>Syscall таблица</b>a7 = число, a0a5 = аргументы, a0 = результат; <code>syscalls[num]()</code>.</div>
-    <div><b>Путь ловушки</b>usys. S → ecall → uservec → usertrap → syscall → sys_* → userret → sret .</div>
-    <div><b>Новый syscall</b>7 местоположений: syscall.h/.c, sysproc.c, usys.pl, user.h, приложение, Makefile.</div>
-    <div><b>Реальное время</b>RM: кратковременный столбец; U ≤ n(2<sup>1 / н</sup> − 1) гарантия анализ времени ответа. EDF U до ≤ 1.</div>
-    <div><b>Инверсия</b>Мутекс с приоритетным наследием для общего ресурса.</div>
-    <div><b>Система Android</b>Linux kernel + Binder + GKI; при нехватке памяти lmkd закрывается по oom_score_adj.</div>
-    <div><b>Следующий шаг</b>В лаборатории 21 мы планируем перенести старую систему в новую ОТ, и завершим курс.</div>
+    <div><b>Три ядра — три цели</b>Android/Linux — много приложений и справедливость, RTOS — гарантированные дедлайны, Xv6 — понятность.</div>
+    <div><b>Syscall — это таблица</b>a7 = номер, a0–a5 = аргументы, a0 = результат; <code>syscalls[num]()</code>.</div>
+    <div><b>Путь ловушки</b>usys.S → ecall → uservec → usertrap → syscall → sys_* → userret → sret.</div>
+    <div><b>Новый syscall</b>7 мест: syscall.h/.c, sysproc.c, usys.pl, user.h, программа, Makefile.</div>
+    <div><b>Реальное время</b>RM: главнее короткий период; U ≤ n(2<sup>1/n</sup> − 1) — гарантия; иначе анализ времени отклика. EDF — до U ≤ 1.</div>
+    <div><b>Инверсия</b>Для общего ресурса — мьютекс с priority inheritance.</div>
+    <div><b>Android</b>Ядро Linux + Binder + GKI; при нехватке памяти lmkd закрывает процессы по oom_score_adj.</div>
+    <div><b>Следующий шаг</b>В лабораторной работе 21 завершим курс, спланировав перенос старой системы на новую ОС.</div>
   </div>
 </section>
 <section class="final" id="natija">

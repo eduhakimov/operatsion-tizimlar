@@ -662,12 +662,12 @@ code{color:var(--accent)}
   </div>
   <div class="num">06</div>
 </header>
-<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can define deadlock and differentiate it from starvation or livelock.</li><li>You can list the four necessary conditions for a deadlock to occur (Coffman's conditions) and show them in an example</li><li>You can draw a resource allocation graph (RAG) and find the cycle.</li><li>You can distinguish between prevention and avoidance methods</li><li>You can calculate a safe state and a safe sequence with the Banker algorithm</li><li>You can use deadlock detection and exit methods (stop the process, withdraw a resource)</li><li>You can program the banker algorithm and loop lookup in Python</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>The concept of deadlock and its causes</li><li>Methods to detect and prevent deadlock</li><li>Methods to Resolve a Deadlock</li></ol></div></div><div class="pyto"><p>Four conditions for deadlock <b>simultaneously</b> So if you break one of these, there's no deadlock!</p></div></section>
-<div class="hook"><b class="q">Why would two friends send money to each other and the app get lost?</b><p>The bank system for the first transaction locks Aziz's account and then Bobur's, and the second one - first Bobur's, then Aziz's. <b>eternally waiting</b>No one made a mistake, but the system crashed. This is actually happening in databases and they detect it with some mechanism that we're going to explore today.</p></div>
+<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can define deadlock and differentiate it from starvation or livelock.</li><li>You can list the four necessary conditions for a deadlock to occur (Coffman's conditions) and show them in an example</li><li>You can draw a resource allocation graph (RAG) and find the cycle.</li><li>You can distinguish between prevention and avoidance methods</li><li>You can calculate a safe state and a safe sequence with the Banker algorithm</li><li>You can use deadlock detection and exit methods (stop the process, withdraw a resource)</li><li>You can program the banker algorithm and loop lookup in Python</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>The concept of deadlock and its causes</li><li>Methods to detect and prevent deadlock</li><li>Methods to Resolve a Deadlock</li></ol></div></div><div class="pyto"><p>All four conditions for deadlock must hold <b>at the same time</b>. So if you break just one of them, there can be no deadlock! All the methods in this lesson actually rest on this simple idea.</p></div></section>
+<div class="hook"><b class="q">Why can an app “freeze” when two friends send money to each other?</b><p>Aziz is sending money to Bobur, and in that same second Bobur is sending money to Aziz. For the first transaction the bank system first “locks” Aziz’s account, then Bobur’s. For the second one it locks Bobur’s first, then Aziz’s. As a result each has locked one account and is <b>waiting forever</b> for the other. Nobody made a mistake, yet the system has stopped. This really happens in databases, and they detect it with a special mechanism. Today we study such mechanisms.</p></div>
 
 <section class="sec" data-toc="Key terms" data-sub="Glossary">
   <h2>Key terms</h2>
-  <p class="lead-p">First, try to memorize the meaning of a term and then click on it to check.</p>
+  <p class="lead-p">First try to recall the meaning of the term yourself, then click the card to check.</p>
   <div class="w-flip" data-title="10 key terms"><script type="application/json">
   [
    {"t":"Deadlock (mutually locked)","d":"A state in which each of a set of processes is waiting for an event (a resource release) that can only be performed by another process in the same set."},
@@ -684,12 +684,12 @@ code{color:var(--accent)}
   </script></div>
 </section>
 
-<section class="sec" data-toc="Deadlock and causes" data-sub="Topic 6.1">
+<section class="sec" data-toc="Deadlock and its causes" data-sub="Topic 6.1">
   <h2>The concept of deadlock and its causes</h2>
-  <p class="lead-p">In a computer city, the processes are machines, resources sections of road at an intersection. Each machine occupies one section and waits for the next, and when the waiting chain is closed the city stops.</p>
+  <p class="lead-p">In the computer city, processes are cars and resources are sections of road at an intersection. If each car occupies one section while waiting for the next and the chain of waiting closes on itself, the city grinds to a halt.</p>
 
   <figure class="fig">
-    <svg viewBox="0 0 680 260" role="img" aria-label="Deadlock in the path">
+    <svg viewBox="0 0 680 260" role="img" aria-label="Deadlock at an intersection">
       <defs><marker id="m06ar1" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#FB7185"/></marker></defs>
       <g font-family="Nunito Sans, sans-serif" font-size="13">
         <rect x="180" y="0" width="140" height="260" fill="#7885A0" opacity=".18"/><rect x="0" y="60" width="500" height="140" fill="#7885A0" opacity=".18"/>
@@ -703,32 +703,32 @@ code{color:var(--accent)}
         <path d="M280 130 L280 148" stroke="#FB7185" stroke-width="3" marker-end="url(#m06ar1)"/>
         <path d="M250 172 L240 172" stroke="#FB7185" stroke-width="3" marker-end="url(#m06ar1)"/>
         <path d="M218 120 L218 110" stroke="#FB7185" stroke-width="3" marker-end="url(#m06ar1)"/>
-        <text x="520" y="80" fill="currentColor">Waiting for A → B</text>
-        <text x="520" y="105" fill="currentColor">Waiting for B → C</text>
-        <text x="520" y="130" fill="currentColor">Waiting for C → D</text>
-        <text x="520" y="155" fill="currentColor">Waiting for D → A</text>
-        <text x="520" y="190" fill="#FB7185" font-weight="700">Loop closed = deadlock</text>
+        <text x="520" y="80" fill="currentColor">A waits for B</text>
+        <text x="520" y="105" fill="currentColor">B waits for C</text>
+        <text x="520" y="130" fill="currentColor">C waits for D</text>
+        <text x="520" y="155" fill="currentColor">D waits for A</text>
+        <text x="520" y="190" fill="#FB7185" font-weight="700">Cycle closed = deadlock</text>
       </g>
     </svg>
-    <figcaption><b>Figure 6.1 is shown below.</b> Gridlock Deadlock at the intersection: each car waits for the next to enter</figcaption>
+    <figcaption><b>Figure 6.1.</b> “Gridlock”, a deadlock at an intersection: each car waits for the space occupied by the next one</figcaption>
   </figure>
 
-  <div class="callout def"><span class="ct">Definition</span><p><strong>Deadlocked</strong> A state of a set of processes in which each process is the only one in that set. <b>Other</b> The process waits for an event (usually a resource leak) to occur, and there's no way out of it without external intervention.</p></div>
+  <div class="callout def"><span class="ct">Definition</span><p><strong>Deadlock</strong> (mutual blocking) is a state of a set of processes in which every process is waiting for an event (usually the release of a resource) that only <b>another</b> process in the set can cause. It is impossible to get out of this state without outside intervention.</p></div>
 
-  <h3>The procedure for using resources</h3>
-  <p>A process uses any resource in three steps: <b>the query</b> (requested) → <b>use of</b> (use) → <b>release</b> (release). If the resource is busy, the process will wait at the request stage. There are two types of resources: <b>recycled</b> (returns after using printer, mutex, file ) and <b>consumed</b> Deadlock can be either of these.</p>
+  <h3>The order of using resources</h3>
+  <p>A process uses any resource in three stages: <b>request</b> → <b>use</b> → <b>release</b>. If the resource is busy, the process waits at the request stage. There are two kinds of resources: <b>reusable</b> (a printer, mutex or file, which is returned after use) and <b>consumable</b> (messages and signals, which disappear after use). Deadlock can occur with both.</p>
 
-  <h3>The four imperatives (the Kaufman conditions)</h3>
-  <p>In 1971, E. Koffman and co-authors proposed that the deadlock only applies to the following four conditions: <b>simultaneously</b> the following shall be indicated:</p>
+  <h3>The four necessary conditions (Coffman conditions)</h3>
+  <p>In 1971 E. Coffman and his co-authors showed that deadlock occurs only when the following four conditions hold <b>at the same time</b>:</p>
   <div class="grid c2">
-    <div class="feature"><div class="ic">1</div><h4>Mutual exclusion</h4><p>Resource unallocated: only one process at a time.</p></div>
-    <div class="feature"><div class="ic">2</div><h4>Hold and wait</h4><p>Instead of putting what's in hand, the process waits for a new one.</p></div>
-    <div class="feature"><div class="ic">3</div><h4>Tortib olinmaslik</h4><p>You can't force a resource to go.</p></div>
-    <div class="feature"><div class="ic">4</div><h4>Circular wait</h4><p>The waiting chain forms a closed loop: A → B → C → D → A.</p></div>
+    <div class="feature"><div class="ic">1</div><h4>Mutual exclusion</h4><p>The resource cannot be shared: only one process at a time. One spot at the intersection fits only one car.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Hold and wait</h4><p>A process waits for a new resource without letting go of what it already has. The car pushes forward without leaving the space it occupies.</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Tortib olinmaslik</h4><p>A resource cannot be taken away by force. You cannot just haul the car off with a tow truck.</p></div>
+    <div class="feature"><div class="ic">4</div><h4>Circular wait</h4><p>The chain of waiting forms a closed loop: A → B → C → D → A.</p></div>
   </div>
 
-  <h3>How code causes deadlock</h3>
-  <p>Most common Two threads two locks <b>in reverse order</b> The following Python code generally runs fine, but if the threads are changed at a bad time, they will stay stuck forever:</p>
+  <h3>How deadlock arises in code</h3>
+  <p>The most common case is two threads taking two locks in <b>opposite order</b>. The Python code below usually runs without problems, but if the threads switch at an “unlucky” moment, it freezes forever:</p>
   <pre class="code"><span class="code-cap">Python (threading) — unsafe code</span><span class="tk">import</span> threading
 aziz_hisobi = threading.Lock()
 bobur_hisobi = threading.Lock()
@@ -745,12 +745,12 @@ bobur_hisobi = threading.Lock()
 
 threading.Thread(target=aziz_dan_bobur_ga).start()
 threading.Thread(target=bobur_dan_aziz_ga).start()</pre>
-  <p>This code satisfies four conditions: the lock cannot be split (1), each stream holds one lock and waits for another (2), the lock can't be pulled (3), the waiting loop is closed (4). <b>take the locks in the same order everywhere</b> This would violate the fourth condition.</p>
+  <p>This code meets all four conditions: a lock cannot be shared (1), each thread holds one lock and waits for the other (2), a lock cannot be taken away (3), and the waiting loop is closed (4). The simplest cure is to <b>acquire locks in the same order everywhere</b> (for example, starting from the lower account number). This breaks condition 4.</p>
 
-  <h3>Graph of resource allocation (RAG)</h3>
-  <p>A graph is drawn to show the deadlock: <b>processes</b> circles, <b>and resources</b> rectangles (points inside number of copies). <b>The query path</b> P → R (P is waiting for resource R), <b>place of release</b> R → P (one copy of R in P).</p>
+  <h3>Resource allocation graph (RAG)</h3>
+  <p>To see a deadlock, we draw a graph: <b>processes</b> are circles and <b>resources</b> are rectangles (the dots inside show the number of instances). A <b>request edge</b> P → R means “P is waiting for resource R”; an <b>assignment edge</b> R → P means “one instance of R is held by P”.</p>
   <figure class="fig">
-    <svg viewBox="0 0 680 220" role="img" aria-label="Graph of resource allocation">
+    <svg viewBox="0 0 680 220" role="img" aria-label="Resource allocation graph">
       <defs><marker id="m06ar2" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#60A5FA"/></marker><marker id="m06ar3" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#FB7185"/></marker></defs>
       <g font-family="Ubuntu Mono, monospace" font-size="14">
         <text x="170" y="18" text-anchor="middle" fill="currentColor" font-weight="700">a) There is a deadlock</text>
@@ -762,9 +762,9 @@ threading.Thread(target=bobur_dan_aziz_ga).start()</pre>
         <path d="M90 152 L246 78" stroke="#FB7185" stroke-width="2" marker-end="url(#m06ar3)"/>
         <path d="M270 84 L270 142" stroke="#60A5FA" stroke-width="2" marker-end="url(#m06ar2)"/>
         <path d="M250 152 L94 78" stroke="#FB7185" stroke-width="2" marker-end="url(#m06ar3)"/>
-        <text x="510" y="18" text-anchor="middle" fill="currentColor" font-weight="700">b) There is a cycle, but no deadlock</text>
-        <rect x="380" y="40" width="70" height="44" rx="6" fill="none" stroke="#FB923C" stroke-width="2"/><circle cx="403" cy="62" r="5" fill="#FB923C"/><circle cx="427" cy="62" r="5" fill="#FB923C"/><text x="415" y="104" text-anchor="middle" fill="currentColor">R1 (2 items)</text>
-        <rect x="570" y="40" width="70" height="44" rx="6" fill="none" stroke="#FB923C" stroke-width="2"/><circle cx="593" cy="62" r="5" fill="#FB923C"/><circle cx="617" cy="62" r="5" fill="#FB923C"/><text x="605" y="104" text-anchor="middle" fill="currentColor">R2 (two)</text>
+        <text x="510" y="18" text-anchor="middle" fill="currentColor" font-weight="700">b) There is a cycle but no deadlock</text>
+        <rect x="380" y="40" width="70" height="44" rx="6" fill="none" stroke="#FB923C" stroke-width="2"/><circle cx="403" cy="62" r="5" fill="#FB923C"/><circle cx="427" cy="62" r="5" fill="#FB923C"/><text x="415" y="104" text-anchor="middle" fill="currentColor">R1 (2 instances)</text>
+        <rect x="570" y="40" width="70" height="44" rx="6" fill="none" stroke="#FB923C" stroke-width="2"/><circle cx="593" cy="62" r="5" fill="#FB923C"/><circle cx="617" cy="62" r="5" fill="#FB923C"/><text x="605" y="104" text-anchor="middle" fill="currentColor">R2 (2 instances)</text>
         <circle cx="415" cy="170" r="24" fill="none" stroke="#4ADE80" stroke-width="2"/><text x="415" y="175" text-anchor="middle" fill="currentColor">P1</text>
         <circle cx="605" cy="170" r="24" fill="none" stroke="#4ADE80" stroke-width="2"/><text x="605" y="175" text-anchor="middle" fill="currentColor">P2</text>
         <circle cx="510" cy="200" r="16" fill="none" stroke="#4ADE80" stroke-width="2"/><text x="510" y="205" text-anchor="middle" fill="currentColor" font-size="12">P3</text>
@@ -775,12 +775,12 @@ threading.Thread(target=bobur_dan_aziz_ga).start()</pre>
         <path d="M430 84 L500 186" stroke="#60A5FA" stroke-width="2" marker-end="url(#m06ar2)"/>
       </g>
     </svg>
-    <figcaption><b>Figure 6.2 is shown below.</b> a) Each resource has one copy and a cycle deadlock. b) The second copy of R1 is in P3; when P3 ends, it releases P1, which continues there is a cycle but no deadlock</figcaption>
+    <figcaption><b>Figure 6.2.</b> a) Each resource has one instance and there is a cycle: deadlock. b) The second instance of R1 is held by P3; once P3 finishes and releases it, P1 continues: there is a cycle but no deadlock</figcaption>
   </figure>
-  <div class="callout tip"><span class="ct">Rule</span><p>deadlock if the graph has no cycle <b>not available</b>. If cycled: if each resource has one copy deadlock <b>have</b>; if there are multiple copies of the resource deadlock <b>may be</b> (needs to be checked).</p></div>
+  <div class="callout tip"><span class="ct">Rule</span><p>If the graph has no cycle, there is <b>no</b> deadlock. If there is a cycle: with a single instance of each resource there <b>is</b> a deadlock; with multiple instances there <b>may be</b> a deadlock (it has to be checked).</p></div>
 
-  <h3>Laboratory: the afternoon of philosophers</h3>
-  <p>The classic problem that Dijkstra proposes is this: there are five students sitting around a round table, and in the middle of them are five forks. <b>both</b> You need a fork on the side, so if you take a left fork first and then a right fork, everyone can simultaneously take a left fork and wait for the right one forever. <b>Performed</b> or <b>Forcing a deadlock</b> Click on the wait list and follow the waiting lists in the graph.</p>
+  <h3>Lab: the dining philosophers</h3>
+  <p>A classic problem posed by Dijkstra: 5 students (philosophers in the original) sit around a round table with 5 forks between them. To eat, you need <b>both</b> neighbouring forks. If everyone takes the left fork first and then the right one, all of them may grab the left fork at once and wait forever for the right one. Choose a strategy, press <b>Run</b> or <b>Force a deadlock</b>, and watch the waiting edges in the graph.</p>
   <div class="card" id="m06-phil">
     <style>
       #m06-phil .p-wrap{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:14px;align-items:start}
@@ -797,10 +797,10 @@ threading.Thread(target=bobur_dan_aziz_ga).start()</pre>
     </style>
     <h4 style="margin-top:0">:ik-odamlar: The dining philosophers — deadlock simulator</h4>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
-      <label>The strategy is to: <select class="p-str">
-        <option value="naive">1) Simple: first left, then right</option>
-        <option value="order">2) Arranged: first small numbered fillet</option>
-        <option value="waiter">3) Officiant: no more than 4 people at a time</option>
+      <label>Strategy: <select class="p-str">
+        <option value="naive">1) Naive: left first, then right</option>
+        <option value="order">2) Ordered: the lower-numbered fork first</option>
+        <option value="waiter">3) Waiter: at most 4 people at the table at a time</option>
       </select></label>
     </div>
     <div class="row" style="gap:6px;flex-wrap:wrap">
@@ -812,8 +812,8 @@ threading.Thread(target=bobur_dan_aziz_ga).start()</pre>
     <div class="p-wrap" style="margin-top:10px">
       <svg class="p-svg" viewBox="0 0 360 360" role="img" aria-label="Round table"></svg>
       <div>
-        <table class="p-tab"><thead><tr><th>Student</th><th>Status</th><th>In the Hand</th><th>Feeding</th></tr></thead><tbody class="p-tb"></tbody></table>
-        <div class="p-st"><span>Step by step: <b class="p-t">0</b></span><span>Total meals: <b class="p-m">0</b></span><span>Deadlocks are: <b class="p-d">0</b></span></div>
+        <table class="p-tab"><thead><tr><th>Student</th><th>Status</th><th>Holding</th><th>Meals eaten</th></tr></thead><tbody class="p-tb"></tbody></table>
+        <div class="p-st"><span>Step: <b class="p-t">0</b></span><span>Total meals: <b class="p-m">0</b></span><span>Deadlocks: <b class="p-d">0</b></span></div>
         <div class="p-ban"></div>
       </div>
     </div>
@@ -894,46 +894,46 @@ threading.Thread(target=bobur_dan_aziz_ga).start()</pre>
   })();
   </script>
 
-  <div class="table-wrap"><div class="cap">Table 6.1 Deadlock, starvation and the livelock</div>
+  <div class="table-wrap"><div class="cap">Table 6.1. Deadlock, starvation and livelock</div>
   <table><thead><tr><th>Status</th><th>What happens</th><th>Real-life example</th></tr></thead><tbody>
-    <tr><td><b>Deadlocked</b></td><td>No process in the group is moving forward, it's all waiting.</td><td>Gridlock in the path</td></tr>
-    <tr><td><b>Hungry people</b></td><td>Others work, and one process is in an infinite queue.</td><td>A person who is waiting because of people passing by</td></tr>
-    <tr><td><b>The level lock</b></td><td>Processes are active (changing state), but no useful work is done</td><td>On a narrow path, two people give way to each other and step in the same direction over and over again</td></tr>
+    <tr><td><b>Deadlock</b></td><td>No process in the group makes progress; all of them wait</td><td>Gridlock at an intersection</td></tr>
+    <tr><td><b>Starvation</b></td><td>Others are working, but one process waits for its turn indefinitely</td><td>A person kept waiting by those who keep cutting in line</td></tr>
+    <tr><td><b>Livelock</b></td><td>The processes are active (they keep changing state), but no useful work gets done</td><td>Two people in a narrow corridor keep giving way to each other, stepping to the same side again and again</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Detection and prevention" data-sub="Topic 6.2">
   <h2>Methods to detect and prevent deadlock</h2>
-  <p class="lead-p">There are four strategies for dealing with a deadlock: <b>prevention of</b> (disabling one of the conditions), <b>bypass</b> (check every request and avoid a dangerous situation), <b>detection and recovery</b> (allowing to happen, then finding) and <b>to ignore</b>.</p>
+  <p class="lead-p">There are four strategies for dealing with deadlock: <b>prevention</b> (making one of the conditions impossible), <b>avoidance</b> (checking every request and never allowing an unsafe state), <b>detection and recovery</b> (letting it happen and then finding it) and <b>ignoring it</b>.</p>
 
-  <h3>Prevent: violation of one of the conditions</h3>
-  <div class="table-wrap"><div class="cap">Table 6.2: Methods of breaking the Coffman conditions</div>
-  <table><thead><tr><th>Condition</th><th>How it breaks</th><th>Price</th></tr></thead><tbody>
-    <tr><td>Mutual exclusion</td><td>Split the resource: read-only files; for printer <b>spooling</b> (documents are written in queue, the printer is only controlled by spooler)</td><td>Many resources are not naturally partitioned (mutex, write lock)</td></tr>
-    <tr><td>Hold and wait</td><td>All resources are <b>one path at the beginning</b> to ask for or release the existing one before requesting a new one</td><td>Inefficient use of resources, the risk of famine</td></tr>
-    <tr><td>Tortib olinmaslik</td><td>Forced release (later re-requests) when the process requests an unavailable resource</td><td>Only for resources whose state can be stored (CPU registers, memory)</td></tr>
-    <tr><td>Circular wait</td><td>All resources are <b>numbered</b>, ask only in ascending order</td><td>The most practical method; the procedure should be known by all programmers</td></tr>
+  <h3>Prevention: breaking one of the conditions</h3>
+  <div class="table-wrap"><div class="cap">Table 6.2. Ways to break the Coffman conditions</div>
+  <table><thead><tr><th>Condition</th><th>How it is broken</th><th>Price</th></tr></thead><tbody>
+    <tr><td>Mutual exclusion</td><td>Make the resource shareable: read-only files; <b>spooling</b> for a printer (documents are written to a queue and only the spooler controls the printer)</td><td>Many resources are non-shareable by nature (mutex, write lock)</td></tr>
+    <tr><td>Hold and wait</td><td>Request all resources <b>at once at the start</b>, or release what you hold before requesting more</td><td>Inefficient use of resources, risk of starvation</td></tr>
+    <tr><td>Tortib olinmaslik</td><td>If a process requests a resource it cannot get, force it to release what it holds (it requests them again later)</td><td>Only for resources whose state can be saved (CPU registers, memory)</td></tr>
+    <tr><td>Circular wait</td><td><b>Number</b> all resources and request them only in increasing order</td><td>The most practical method; all programmers must know the order</td></tr>
   </tbody></table></div>
-  <p>Strategy 2 in the Philosophers' Simulator breaks this loop: everyone takes a small number of wires first, so that Sardor (between 4 and 0 wires) will try to get to 0-wires first and the ring won't close.</p>
+  <p>Strategy 2 in the philosophers simulator breaks precisely the circular wait: everyone takes the lower-numbered fork first, so Sardor (between forks 4 and 0) reaches for fork 0 first and the loop never closes. Strategy 3 (the waiter) removes the link “needed” to complete the loop by seating at most 4 people at the table at a time.</p>
 
-  <h3>Avoidance: safe state and Banker algorithm</h3>
-  <p>Each process in the bypass has to pre-select from each resource type <b>not more than</b> And before each request, the OT says: If I give you this resource, <b>in a safe state</b> A safe state is one in which all the processes are done in a certain order.<b>safe sequence</b>This idea was pioneered by Dykstra. <b>Banker algorithm is</b> This is what I call the bank-to-customer ratio, where a bank makes sure that it's going to be able to service all of its customers before it lends.</p>
-  <div class="table-wrap"><div class="cap">Table 6.3 Banker algorithm data (n processes, m types of resources) is used to calculate</div>
+  <h3>Avoidance: the safe state and the Banker’s algorithm</h3>
+  <p>In avoidance, each process declares in advance the <b>maximum</b> number of resources of each type it may need. Before granting any request the OS checks: “if I give out this resource, will the system remain in a <b>safe state</b>?” A safe state is one in which all processes can be run to completion in some order (a <b>safe sequence</b>). Dijkstra called this idea the <b>Banker’s algorithm</b>: before lending, a bank makes sure that it can still serve all its customers to the end.</p>
+  <div class="table-wrap"><div class="cap">Table 6.3. Data of the Banker’s algorithm (n processes, m resource types)</div>
   <table><thead><tr><th>Structure</th><th>Meaning</th></tr></thead><tbody>
-    <tr><td><code>Available[m]</code></td><td>Number of currently free copies per type</td></tr>
-    <tr><td><code>Max[n][m]</code></td><td>Maximum amount needed for each process</td></tr>
-    <tr><td><code>Allocation[n][m]</code></td><td>The amount currently assigned to each process</td></tr>
-    <tr><td><code>Need[n][m] = Max − Allocation</code></td><td>How much more is needed for each process</td></tr>
+    <tr><td><code>Available[m]</code></td><td>The number of instances of each type currently free</td></tr>
+    <tr><td><code>Max[n][m]</code></td><td>The maximum amount each process may need</td></tr>
+    <tr><td><code>Allocation[n][m]</code></td><td>The amount currently allocated to each process</td></tr>
+    <tr><td><code>Need[n][m] = Max − Allocation</code></td><td>How much more each process needs</td></tr>
   </tbody></table></div>
   <ol class="steps">
-    <li><div class="st-title">Start</div><p><code>Work = Available</code>, for all processes <code>Finish = False</code>.</p></li>
-    <li><div class="st-title">Finding what can be done</div><p><code>Finish[i] = False</code> and <code>Need[i] ≤ Work</code> (for each type) <code>i</code> If it's not there, go to step 4.</p></li>
-    <li><div class="st-title">Calculate it as completed</div><p><code>Work = Work + Allocation[i]</code> (the process ends and returns the resources), <code>Finish[i] = True</code>, <code>i</code> Add n to the sequence and go back to step 2.</p></li>
-    <li><div class="st-title">Summary</div><p>All of them <code>Finish = True</code> if state <b>safe</b>, otherwise <b>dangerous</b> (safe)</p></li>
+    <li><div class="st-title">Start</div><p><code>Work = Available</code>, and <code>Finish = False</code> for all processes.</p></li>
+    <li><div class="st-title">Find a process that can be run</div><p>Look for a process <code>i</code> with <code>Finish[i] = False</code> and <code>Need[i] ≤ Work</code> (for every resource type). If there is none, go to step 4.</p></li>
+    <li><div class="st-title">Assume it finishes</div><p><code>Work = Work + Allocation[i]</code> (the process finishes and returns its resources), <code>Finish[i] = True</code>; add <code>i</code> to the sequence and go back to step 2.</p></li>
+    <li><div class="st-title">Summary</div><p>If <code>Finish = True</code> for all, the state is <b>safe</b>; otherwise it is <b>unsafe</b>.</p></li>
   </ol>
-  <div class="callout warn"><span class="ct">Dangerous ≠ deadlock</span><p>The critical state is not deadlocked yet it ' s only deadlocked <b>may be</b>The banker's algorithm is cautious: it never puts the system at risk.</p></div>
+  <div class="callout warn"><span class="ct">Unsafe ≠ deadlock</span><p>An unsafe state is not yet a deadlock: it only means that a deadlock <b>may occur</b> (if the processes really do request their maximum). The Banker’s algorithm is cautious: it never lets the system enter an unsafe state.</p></div>
 
-  <p>The classic example in the following widget (Silberschatz tutorial): 5 processes, 3 resource types A (10 total), B (5), C (7). <b>Step by step</b> button executes the security algorithm in a single step. Agreement: list each step <b>from the beginning</b> Then try requesting a resource in the query box below.</p>
+  <p>The widget below shows the classic example from the Silberschatz textbook: 5 processes and 3 resource types, A (10 in total), B (5) and C (7). The <b>Step</b> button runs the safety algorithm one step at a time. Convention: at each step the list is scanned <b>from the beginning</b>. Then try requesting resources in the request field below.</p>
   <div class="card" id="m06-bank">
     <style>
       #m06-bank table{font:13px var(--f-mono)}
@@ -949,20 +949,20 @@ threading.Thread(target=bobur_dan_aziz_ga).start()</pre>
       #m06-bank .seq{font:700 14px var(--f-mono);margin-top:6px}
     </style>
     <h4 style="margin-top:0">:ik-pul: Banker's algorithm — step by step</h4>
-    <div class="table-wrap"><table><thead><tr><th>Process</th><th>Allocation<br>A B C</th><th>Max of<br>A B C</th><th>The Need<br>A B C</th><th>Finish</th></tr></thead><tbody class="b-tb"></tbody></table></div>
-    <div class="bw">Available = <b class="b-av"></b> &nbsp; work = <b class="b-wk"></b></div>
+    <div class="table-wrap"><table><thead><tr><th>Process</th><th>Allocation<br>A B C</th><th>Max<br>A B C</th><th>Need<br>A B C</th><th>Finish</th></tr></thead><tbody class="b-tb"></tbody></table></div>
+    <div class="bw">Available = <b class="b-av"></b> &nbsp; Work = <b class="b-wk"></b></div>
     <div class="seq">Sequence: <span class="b-seq">—</span></div>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
       <button class="btn sm primary b-step" type="button">Step</button>
-      <button class="btn sm b-run" type="button">To the end</button>
+      <button class="btn sm b-run" type="button">Run to end</button>
       <button class="btn sm b-reset" type="button">Initial state</button>
     </div>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center">
-      <span>The query:</span><select class="b-p"></select>
+      <span>Request:</span><select class="b-p"></select>
       <span>A</span><input class="b-r0" type="number" min="0" value="1"><span>B</span><input class="b-r1" type="number" min="0" value="0"><span>C</span><input class="b-r2" type="number" min="0" value="2">
-      <button class="btn sm b-req" type="button">Verify the query</button>
+      <button class="btn sm b-req" type="button">Check request</button>
     </div>
-    <div class="blog">Click Step: The algorithm looks for the first process where Need ≤ Work.</div>
+    <div class="blog">Press “Step”: the algorithm looks for the first process with Need ≤ Work.</div>
   </div>
   <script>
   (function(){
@@ -1018,13 +1018,13 @@ threading.Thread(target=bobur_dan_aziz_ga).start()</pre>
   </script></div>
 
   <h3>Detection</h3>
-  <p>If the system doesn't support avoidance or bypass, it will allow for deadlock, but occasionally <b>algorithm of detection</b>will start:</p>
+  <p>If a system uses neither prevention nor avoidance, it allows deadlocks to occur, but from time to time runs a <b>detection algorithm</b>:</p>
   <ul class="checklist">
-    <li><b>If each resource is a single copy</b> from RAG <b>waiting graph</b> A wait-for graph is created: the resource nodes are removed, leaving P1 waiting for P2 paths. If there's a loop in the graph, then there's a deadlock. The loop can be found by depth finding (DFS).</li>
-    <li><b>When resources are duplicated</b> An algorithm similar to the Banker algorithm is used, except <code>Need</code> instead of the current <code>Request</code> And then we'll subtract the amount that is currently pending. <code>Finish = False</code> The remaining processes are deadlocked.</li>
-    <li><b>When should you launch it?</b> Each request costs .Usually within a certain time frame or when CPU performance drops sharply (this could be a sign of a deadlock).</li>
+    <li><b>If each resource has a single instance</b>, a <b>wait-for graph</b> is built from the RAG: the resource nodes are removed, leaving edges “P1 waits for P2”. If the graph has a cycle, there is a deadlock. The cycle can be found by depth-first search (DFS).</li>
+    <li><b>If resources have multiple instances</b>, an algorithm similar to the Banker’s is used, except that the current <code>Request</code> (what the process is waiting for right now) replaces <code>Need</code>. The processes left with <code>Finish = False</code> at the end are the deadlocked ones.</li>
+    <li><b>When should it be run?</b> Running it on every request is expensive. It is usually run at set intervals, or when CPU utilization drops sharply (which may be a sign of deadlock).</li>
   </ul>
-  <div class="w-quiz" data-title="Determine the strategy"><script type="application/json">
+  <div class="w-quiz" data-title="Identify the strategy"><script type="application/json">
   [{"q":"What condition would be violated by numbering all resources and only asking in ascending order?","o":["Circular wait","Mutual exclusion","Tortib olinmaslik","Hold and wait"],"a":0,"e":"Order doesn't create a circle."},
    {"q":"A process takes all of its resources one way before it starts.","o":["Hold and wait","Circular wait","Mutual exclusion","Tortib olinmaslik"],"a":0,"e":"A process doesn't sit back and wait for something to happen."},
    {"q":"What strategy does the banker's algorithm use?","o":["Avoidance is","Preventing from happening","Detection","E’tiborsiz qoldirish"],"a":0,"e":"Checks the safe state for each request."},
@@ -1032,41 +1032,41 @@ threading.Thread(target=bobur_dan_aziz_ga).start()</pre>
   </script></div>
 </section>
 
-<section class="sec" data-toc="Solution methods" data-sub="Topic 6.3">
+<section class="sec" data-toc="Ways to resolve it" data-sub="Topic 6.3">
   <h2>Methods to Resolve a Deadlock</h2>
-  <p class="lead-p">Deadlock detected What to do next? In the urban context, in order to spread a disturbance you either have to evacuate one car or send someone back.</p>
+  <p class="lead-p">A deadlock has been detected. What now? In the city: to clear the jam, you either tow one car away or make someone back up. An OS also has two main ways.</p>
 
-  <h3>1 . Stop the process (termination)</h3>
+  <h3>1. Process termination</h3>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0">Stop all</h4><p style="margin:0">Simple and reliable, but expensive: all the calculations they've done are gone.</p></div>
-    <div class="card"><h4 style="margin-top:0">Stop at once</h4><p style="margin:0">Each time a victim is stopped, the detection algorithm must be restarted.</p></div>
+    <div class="card"><h4 style="margin-top:0">Terminate all</h4><p style="margin:0">All deadlocked processes are terminated. Simple and reliable, but expensive: all the computation they have done is lost.</p></div>
+    <div class="card"><h4 style="margin-top:0">Terminate one at a time</h4><p style="margin:0">One “victim” is terminated at a time until the cycle disappears. The detection algorithm has to be run again each time.</p></div>
   </div>
-  <p><b>Criteria for selecting a victim:</b> The priority of the process; how long it's been running and how much time is left to finish; how many resources are being held and what kind; how many more resources are needed for completion; whether it's interactive or bundled.</p>
-  <div class="callout warn"><span class="ct">Dangerous area</span><p>Stopping the process abruptly can leave data in an inconsistent state: for example, a file is half-written or the printer has printed out half of the page. Therefore systems (databases) that support transactions perform this procedure more safely they can undo changes completely.</p></div>
+  <p><b>Criteria for choosing a victim:</b> the process priority; how long it has run and how much is left; how many and which resources it holds; how many more it needs to finish; whether it is interactive or batch. The goal is to pick the “cheapest” process.</p>
+  <div class="callout warn"><span class="ct">A danger spot</span><p>Stopping a process abruptly can leave data in an inconsistent state: for example, a file half written or a page half printed. That is why systems that support transactions (databases) do this more safely: they can roll the changes back completely.</p></div>
 
-  <h3>2 , Resource preemption is the process of</h3>
-  <p>Resources are being taken from some processes and given to others.</p>
+  <h3>2. Resource preemption</h3>
+  <p>Resources are taken from some processes and given to others. Three issues have to be settled:</p>
   <ol class="num-list">
-    <li><b>Select the victim</b> Which process is cheaper to extract from which resource.</li>
-    <li><b>Go back to the beginning</b> the process from which a resource was obtained cannot continue; it is returned to safe state last <b>control point</b>You have to go back to the checkpoint, or you can go all the way back.</li>
-    <li><b>Prevention of hunger and malnutrition</b> The number of iterations is also added to the price so that one process isn't sacrificed each time.</li>
+    <li><b>Choosing a victim</b>: which resource to take from which process most cheaply.</li>
+    <li><b>Rollback</b>: a process whose resource was taken cannot continue; it has to be returned to a safe state, either its last <b>checkpoint</b> or the very beginning.</li>
+    <li><b>Preventing starvation</b>: so that the same process is not made the victim every time, the number of rollbacks is also added to the cost.</li>
   </ol>
 
-  <h3>3. Ignore the sleeping algorithm</h3>
-  <p>Fun fact: You can disable the deadlock in Windows, Linux and macOS user programs <b>does not prevent at all</b>This is called the ostrich algorithm sticking your head in the sand. The reason: deadlocks are rare, and it's always expensive to prevent (losing speed and convenience). <code>kill</code> It's actually a manual process of stopping the process.</p>
+  <h3>3. The “ostrich algorithm”: ignoring the problem</h3>
+  <p>An interesting fact: Windows, Linux and macOS <b>do not prevent deadlocks in user programs at all</b>. This is called the “ostrich algorithm”: burying your head in the sand. The reason: deadlock is rare, while preventing it costs something all the time (speed and convenience are lost). The responsibility falls on the programmer: if your program hangs, the user stops it in Task Manager or with <code>kill</code>, which is really manual “process termination”.</p>
 
-  <h3>How does it work in real systems ?</h3>
-  <div class="table-wrap"><div class="cap">Table 6.4: Practical examples</div>
+  <h3>How it works in real systems</h3>
+  <div class="table-wrap"><div class="cap">Table 6.4. Practical examples</div>
   <table><thead><tr><th>System</th><th>Approach</th></tr></thead><tbody>
-    <tr><td>It is also possible to create a database (MySQL InnoDB, PostgreSQL, SQL Server)</td><td><b>Detect and recover</b>: if a loop is found in the wait graph, one transaction will be sacrificed and reversed. MySQL returns an error message to user Deadlock found when trying to get lock; try restarting transaction, and the application executes the transaction again</td></tr>
-    <tr><td>The Linux kernel is</td><td>Locks inside the core are obtained strictly; for developers <code>lockdep</code> device warns of lockdown violations (prevention)</td></tr>
-    <tr><td>The user program (Windows, Linux and macOS)</td><td>Rabbit Algorithm: OT does not interfere, does not respond is blocked by the user through a window</td></tr>
-    <tr><td>Bank payment systems (traditional approach)</td><td>Always lock accounts in the same order (e.g., by ID), timeout, and try a transaction again</td></tr>
+    <tr><td>Databases (MySQL InnoDB, PostgreSQL, SQL Server)</td><td><b>Detection + recovery</b>: when a cycle is found in the wait-for graph, one transaction is made the “victim” and rolled back. MySQL returns the error «Deadlock found when trying to get lock; try restarting transaction» to the user, and the application runs the transaction again</td></tr>
+    <tr><td>Linux kernel</td><td>Inside the kernel, locks are taken in a strict order; for developers, the <code>lockdep</code> tool warns about lock order violations in advance (prevention)</td></tr>
+    <tr><td>User programs (Windows, Linux, macOS)</td><td>The ostrich algorithm: the OS does not intervene; the user ends the program through the “not responding” window</td></tr>
+    <tr><td>Bank payment systems (typical approach)</td><td>Always lock accounts in the same order (for example, by ID), limit the waiting time (timeout) and retry the transaction</td></tr>
   </tbody></table></div>
 
-  <div class="callout tip"><span class="ct">4 golden rules for the developer</span><p>(1) Locks everywhere <b>in the same order</b> (2) The lock <b>as short as possible</b> hold. (3) Do not call an external service inside the lock (network, user input). (4) If possible, <b>time bounded</b> use try: in Python <code>lock.acquire(timeout=2)</code> If it doesn't, you release what you have and try again later.</p></div>
+  <div class="callout tip"><span class="ct">4 golden rules for programmers</span><p>(1) Take locks <b>in the same order</b> everywhere. (2) Hold a lock <b>as briefly as possible</b>. (3) Do not call an external service while holding a lock (network, user input). (4) Where possible, use attempts with a <b>time limit</b>: in Python, <code>lock.acquire(timeout=2)</code>; if you do not get the lock, release what you hold and try again later.</p></div>
 
-  <div class="w-order" data-title="How to detect and restore a deadlock" data-desc="Order how the database resolves a deadlock."><script type="application/json">
+  <div class="w-order" data-title="The order of detecting and recovering from deadlock" data-desc="Put the way a database resolves a deadlock into the correct order."><script type="application/json">
   ["Two transactions lock rows in reverse order and wait for each other","Detection mechanism builds a wait graph","Looks for a cycle in the graph","The cheapest transaction is selected as the victim","The victim transaction is rollbacked , unlocked","The second transaction proceeds, and the application executes the victim again."]
   </script></div>
 </section>
@@ -1074,20 +1074,20 @@ threading.Thread(target=bobur_dan_aziz_ga).start()</pre>
 <section class="sec" data-toc="Common mistakes" data-sub="Warning">
   <h2>Common mistakes</h2>
   <div class="table-wrap"><table><thead><tr><th>Misconception</th><th>Correct answer</th></tr></thead><tbody>
-    <tr><td>RAG has a cycle so it's definitely deadlock</td><td>Only if each resource has a single copy. In multi-copy resources, the cycle is only probability.</td></tr>
-    <tr><td>Dangerous state = deadlock</td><td>A dangerous situation can lead to a deadlock, but it's not a deadlock yet.</td></tr>
-    <tr><td>Two conditions are sufficient for deadlock</td><td>All four Koffman conditions must be satisfied simultaneously.</td></tr>
-    <tr><td>Confusing Max with Need in Banker</td><td>Need = Max − Allocation; the check is strictly on Need ≤ Work.</td></tr>
-    <tr><td>Add Need to Work when the process is finished</td><td>The finished process returns the current resources: Work += <b>Allocation</b>.</td></tr>
-    <tr><td>Deadlock and hunger one thing</td><td>In starvation, others work; in deadlock, no one in the group moves forward.</td></tr>
+    <tr><td>“There is a cycle in the RAG, so there must be a deadlock”</td><td>Only if each resource has a single instance. With multiple instances, a cycle means only a possibility.</td></tr>
+    <tr><td>“Unsafe state = deadlock”</td><td>An unsafe state can lead to deadlock, but it is not yet a deadlock.</td></tr>
+    <tr><td>“Two conditions are enough for deadlock”</td><td>All four Coffman conditions must hold at the same time.</td></tr>
+    <tr><td>Confusing Max with Need in the Banker’s algorithm</td><td>Need = Max − Allocation; the check is precisely Need ≤ Work.</td></tr>
+    <tr><td>Adding Need to Work when a process finishes</td><td>A finished process returns the resources it holds: Work += <b>Allocation</b>.</td></tr>
+    <tr><td>“Deadlock and starvation are the same thing”</td><td>In starvation others keep working; in deadlock nobody in the group makes progress.</td></tr>
   </tbody></table></div>
 </section>
 
-<section class="sec" data-toc="Code assignments" data-sub="Practice">
-  <h2>Code assignments</h2>
-  <p class="lead-p">You write the banker algorithm and cycle lookup. <code>input()</code> write the invitation without the text, <b>Checking out</b> You can click on it.</p>
+<section class="sec" data-toc="Coding tasks" data-sub="Practice">
+  <h2>Coding tasks</h2>
+  <p class="lead-p">You will write the Banker’s algorithm and cycle search yourself. Call <code>input()</code> without a prompt string and press <b>Check</b>.</p>
 
-  <div class="w-py" id="py-1" data-title="1. need matrix" data-desc="In the first row, we have n m. Then we have n rows of Allocation and then n rows of Max (m numbers in each row)." data-stdin="2 3\n0 1 0\n2 0 0\n7 5 3\n3 2 2">
+  <div class="w-py" id="py-1" data-title="1. The Need matrix" data-desc="The first line holds n m. Then come n lines of Allocation, followed by n lines of Max (m numbers per line). Print the matrix Need = Max − Allocation on n lines, with numbers separated by spaces." data-stdin="2 3\n0 1 0\n2 0 0\n7 5 3\n3 2 2">
   <script type="text/plain" class="kod">
 n, m = map(int, input().split())
 alloc = [list(map(int, input().split())) for _ in range(n)]
@@ -1102,7 +1102,7 @@ for i in range(n):
     print(" ".join(str(maks[i][j] - alloc[i][j]) for j in range(m)))
   </script></div>
 
-  <div class="w-py" id="py-2" data-title="Banker: a safe sequence" data-desc="Run the security algorithm: each time you look at the list from the top, select the first unfinished process where Need ≤ Work. SAFE if safe: P1 P3 P0 P2 P4 (processes are numbered from 0), otherwise UNSAFE" data-stdin="5 3\n3 3 2\n0 1 0\n2 0 0\n3 0 2\n2 1 1\n0 0 2\n7 5 3\n3 2 2\n9 0 2\n2 2 2\n4 3 3">
+  <div class="w-py" id="py-2" data-title="2. Banker: the safe sequence" data-desc="The first line holds n m, the second Available, followed by n lines of Allocation and n lines of Max. Run the safety algorithm: each time, scan the list from the BEGINNING and choose the first unfinished process with Need ≤ Work. If the state is safe, print «SAFE: P1 P3 P0 P2 P4» (processes are numbered from 0), otherwise «UNSAFE»." data-stdin="5 3\n3 3 2\n0 1 0\n2 0 0\n3 0 2\n2 1 1\n0 0 2\n7 5 3\n3 2 2\n9 0 2\n2 2 2\n4 3 3">
   <script type="text/plain" class="kod">
 n, m = map(int, input().split())
 available = list(map(int, input().split()))
@@ -1136,7 +1136,7 @@ else:
     print("UNSAFE")
   </script></div>
 
-  <div class="w-py" id="py-3" data-title="3 . Search for deadlock in the waiting graph" data-desc="In the first row, there are k number of rows, followed by k A B (process A is waiting for process B). List all processes in a given cycle alphabetically as DEADLOCK: P1 P2 P3; if no cycle exists then DEADLOCK. Tip: Process lies in a cycle you can exit it and return to it again." data-stdin="4\nP1 P2\nP2 P3\nP3 P1\nP4 P1">
+  <div class="w-py" id="py-3" data-title="3. Finding a deadlock in a wait-for graph" data-desc="The first line holds k, the number of edges, followed by k lines «A B» (process A waits for B). Print all processes that take part in any cycle, in alphabetical order, as «DEADLOCK: P1 P2 P3»; if there is no cycle, print «NO DEADLOCK». Hint: a process lies on a cycle ↔ you can leave it and get back to it." data-stdin="4\nP1 P2\nP2 P3\nP3 P1\nP4 P1">
   <script type="text/plain" class="kod">
 k = int(input())
 graf = {}
@@ -1173,9 +1173,9 @@ else:
   </script></div>
 
   <div class="boss">
-    <h3>Boss level: algorithm to satisfy the query</h3>
-    <p>The input is the same as in task 2, with one more line at the end: <code>i r1 r2 … rm</code> Pi process request. output: if the query is larger than Need <code>ERROR</code>; If greater than Available <code>WAIT</code>; if the situation is safe after temporary surrender <code>GRANTED: P1 P3 P0 P2 P4</code> (new safe sequence), if it is dangerous <code>DENIED</code>. <span class="xp">+ 60 XP</span></p>
-    <div class="w-py" id="py-4" data-title="Verify the query" data-stdin="5 3\n3 3 2\n0 1 0\n2 0 0\n3 0 2\n2 1 1\n0 0 2\n7 5 3\n3 2 2\n9 0 2\n2 2 2\n4 3 3\n1 1 0 2" data-rows="18">
+    <h3>Boss level: the resource-request algorithm</h3>
+    <p>The input is as in task 2, with one more line at the end: <code>i r1 r2 … rm</code>, the request of process Pi. Print: <code>ERROR</code> if the request exceeds Need; <code>WAIT</code> if it exceeds Available; if the state is safe after granting it provisionally, <code>GRANTED: P1 P3 P0 P2 P4</code> (the new safe sequence), and if unsafe, <code>DENIED</code>. <span class="xp">+60 XP</span></p>
+    <div class="w-py" id="py-4" data-title="Check request" data-stdin="5 3\n3 3 2\n0 1 0\n2 0 0\n3 0 2\n2 1 1\n0 0 2\n7 5 3\n3 2 2\n9 0 2\n2 2 2\n4 3 3\n1 1 0 2" data-rows="18">
     <script type="text/plain" class="kod">
 n, m = map(int, input().split())
 available = list(map(int, input().split()))
@@ -1231,12 +1231,12 @@ else:
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="minut"><h4>// REMEMBER IN 1 MINUTE</h4><ol>
-    <li>Deadlock Each process in the group waits forever for a resource held by another.</li>
-    <li>The four conditions together: mutual exclusion, wait and hold, don't get pulled away, wait in a circle.</li>
-    <li>RAG: no cycle no deadlock; on a single copy of the resource, cycle = deadlock</li>
-    <li>Preemption Breaking the condition (most practical: getting resources in an orderly fashion).</li>
-    <li>Allocation Banker's algorithm: Need ≤ Work → Work += Allocation is the number of jobs that need to be allocated.</li>
-    <li>Restore Stop the process or pull a resource + rollback.</li>
+    <li>Deadlock: every process in a group waits forever for a resource held by another.</li>
+    <li>4 conditions together: mutual exclusion, hold and wait, no preemption, circular wait.</li>
+    <li>RAG: no cycle, no deadlock; with single-instance resources a cycle = deadlock.</li>
+    <li>Prevention: break a condition (most practical: acquire resources in order).</li>
+    <li>Avoidance: the Banker’s algorithm, Need ≤ Work → Work += Allocation.</li>
+    <li>Recovery: terminate a process, or preempt a resource + rollback.</li>
   </ol></div>
   <div class="hayot">
     <div><span class="e">:ik-mashina:</span><b>Crossroads</b>Gridlock is a real deadlock. In many cities the rule “do not enter a junction unless the exit is clear” forbids “hold and wait”.</div>
@@ -1267,34 +1267,34 @@ else:
 <section class="sec" data-toc="Review questions" data-sub="Q&A">
   <h2>Review questions</h2>
   <div class="qa-list">
-    <details class="qa"><summary>What is a deadlock?</summary><p>A situation in which a group of processes, each waiting for the resource held by the other, cannot be released without external intervention. Example: gridlock at an intersection, two bank accounts locked in reverse order.</p></details>
-    <details class="qa"><summary>Explain the four essential conditions of a deadlock.</summary><p>Mutual exclusion (no resource allocation), hold waiting, no pulling and rotational waiting. Deadlock only occurs when all four are executed simultaneously.</p></details>
-    <details class="qa"><summary>HOW is the RAG drawn, and what does it suggest?</summary><p>Processes are circles, resources are rectangles (points are copies). P → R query, R → P allocation. Without a cycle, there is no deadlock; with single-copy resources, the cycle is deadlock; with multiple-copy resources, it's probability.</p></details>
-    <details class="qa"><summary>What's the difference between getting ahead and avoiding?</summary><p>Bypassing makes one of the conditions impossible at a system level. bypass leaves the condition but does not check every request and put the system in a vulnerable state (Banker algorithm).</p></details>
-    <details class="qa"><summary>What is a safe state and what is a safe sequence?</summary><p>A safe state is a state in which all the processes can be completed in some order, called a safe sequence.</p></details>
-    <details class="qa"><summary>Describe the security part of a banker's algorithm step by step.</summary><p>Work = Available; Find an unfinished process with Need[i] ≤ Work; Work += Allocation[i], Finish[i] = True; Repeat until found; When all is done Safe.</p></details>
-    <details class="qa"><summary>How is a deadlock defined?</summary><p>In single-copy resources, is cycled in the wait graph. In multiple copies, is a Banker-like algorithm with a Request matrix; Finish = False remainders are deadlocked.</p></details>
-    <details class="qa"><summary>What are the ways to break out of deadlock?</summary><p>Stopping processes (all or some of them) and withdrawing resources (victim selection, rollback, starvation prevention).</p></details>
-    <details class="qa"><summary>What is the sleep algorithm, and why do we use it?</summary><p>Ignoring a deadlock. Deadlocks are rare, and avoidance is always at the expense of speed and convenience; so public OT leaves this responsibility to developers.</p></details>
+    <details class="qa"><summary>What is deadlock? Give a real-life example.</summary><p>A state in which each process of a group is waiting for a resource held by another, and which cannot be left without outside intervention. Examples: gridlock at an intersection; two bank accounts locked in opposite order.</p></details>
+    <details class="qa"><summary>Explain the four necessary conditions for deadlock.</summary><p>Mutual exclusion (the resource cannot be shared), hold and wait, no preemption and circular wait. Deadlock occurs only when all four hold at the same time.</p></details>
+    <details class="qa"><summary>How is a RAG drawn, and what can be concluded from it?</summary><p>Processes are circles, resources are rectangles (dots are instances). P → R is a request, R → P an assignment. No cycle means no deadlock; with single instances a cycle means deadlock; with multiple instances, a possibility.</p></details>
+    <details class="qa"><summary>What is the difference between prevention and avoidance?</summary><p>Prevention makes one of the conditions impossible at system level. Avoidance leaves the conditions in place but checks every request and never lets the system enter an unsafe state (the Banker’s algorithm).</p></details>
+    <details class="qa"><summary>What are a safe state and a safe sequence?</summary><p>A safe state is one in which all processes can be run to completion in some order. That order is called a safe sequence.</p></details>
+    <details class="qa"><summary>Describe the safety part of the Banker’s algorithm step by step.</summary><p>Work = Available; find an unfinished process with Need[i] ≤ Work; Work += Allocation[i], Finish[i] = True; repeat until none is found; if all have finished, the state is safe.</p></details>
+    <details class="qa"><summary>How is deadlock detected?</summary><p>With single-instance resources, look for a cycle in the wait-for graph. With multiple instances, use a Banker-like algorithm with the Request matrix; processes left with Finish = False are deadlocked.</p></details>
+    <details class="qa"><summary>What ways are there of getting out of a deadlock?</summary><p>Terminating processes (all of them or one at a time) and preempting resources (choosing a victim, rollback, preventing starvation).</p></details>
+    <details class="qa"><summary>What is the “ostrich algorithm” and why is it used?</summary><p>Ignoring deadlock. Deadlock is rare, while preventing it always costs speed and convenience, so mainstream operating systems leave that responsibility to programmers.</p></details>
   </div>
 </section>
 
 <section class="sec" data-toc="Independent work" data-sub="Assignment">
   <h2>Independent work</h2>
-  <p>The subject of independent education in the science program is: <b>Interprovincial Dialogue (IPC) was held in</b> This is where the deadlock occurs when processes communicate over shared resources (locks, message queues, shared memory), so in this task you're analyzing IPC and deadlock together.</p>
+  <p>Independent work topic from the course syllabus: <b>“Interprocess communication (IPC)”</b> (6 hours). Deadlock arises exactly when processes communicate through shared resources (locks, message queues, shared memory), so in this work you will analyze IPC and deadlock together.</p>
   <ol class="num-list">
-    <li>Plot the resource allocation graph for your variant state and see if it has a deadlock.</li>
-    <li>If there is a deadlock, write down which of the Koffmann conditions can be circumvented; indicate which IPC mechanism (lock, traffic light, message queue) is involved.</li>
-    <li>Check the state of the variant with Bankir's algorithm (you specify resource copies) and validate the result with your Python program in class.</li>
+    <li>Draw the resource allocation graph for the situation in your variant and determine whether it contains a cycle (deadlock).</li>
+    <li>If there is a deadlock, state which Coffman condition could be broken to prevent it, and show which IPC mechanism (lock, semaphore, message queue) is involved.</li>
+    <li>Check the situation in your variant with the Banker’s algorithm (choose the numbers of resource instances yourself) and confirm the result with your Python program from the lesson.</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
   ["Simultaneous reverse transfers (through Payment) between two bank accounts: locks and transactions","Two students in the library, one with a textbook and another with a set of questions, each waiting for the second book.","Uch jarayon va uch printer/skaner: P1 printerda, skanerni kutadi; P2 skanerda, plotterni; P3 plotterda, printerni","Telegram bot: two streams receive database and log file locks in reverse order","Rail: simultaneous train entrance from both sides of a single-lane bridge","Uzum Market warehouse: two orders occupy two commodity stocks in reverse order","Operating room: two surgeons ask for two instruments (A, B) in different order","Two processes in a pipe: each expects the other to read, neither writes.","The five philosophical questions: Analyze the waitress strategy","Parking lot: queue of cars for the exit and payment terminal","Database: three transactions T1→T2→T3→T1 waiting cycle","Mixing of single-copy and double-copy resources: 4 processes, 3 resource types (build the data for Banker's algorithm yourself)"]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
-    <tr><td>RAG correctly drawn and correct conclusion about deadlock</td><td>2</td></tr>
-    <tr><td>The method of overtaking and the IPC mechanism are based on</td><td>1</td></tr>
-    <tr><td>Banker algorithm calculations are correct, verified with Python</td><td>1</td></tr>
+    <tr><td>The RAG is drawn correctly and the conclusion about deadlock is correct</td><td>2</td></tr>
+    <tr><td>The prevention method and the IPC mechanism are justified</td><td>1</td></tr>
+    <tr><td>The Banker’s algorithm calculations are correct and confirmed with Python</td><td>1</td></tr>
     <tr><td>Formatting and conclusion</td><td>1</td></tr>
   </tbody></table></div>
 </section>
@@ -1302,14 +1302,14 @@ else:
 <section class="sec" data-toc="Summary" data-sub="Wrap-up">
   <h2>Summary</h2>
   <div class="takeaways">
-    <div><b>Deadlocked</b>Each process waits forever for a resource that someone else in the group has captured.</div>
-    <div><b>condition 4</b>Mutual exclusion, holding and waiting, not being pulled away, rotating and waiting all together.</div>
-    <div><b>RAG</b>No cycle no deadlock; a single copy of the resource has a cycle deadlock.</div>
-    <div><b>Get ahead</b>Breaking one condition: the most practical is to take resources in a strict order.</div>
-    <div><b>Going by</b>Banker algorithm: the resource is only released if the system remains in a safe state.</div>
-    <div><b>Determine the</b>An algorithm similar to Banker with a cycle or Request in the Wait graph.</div>
-    <div><b>Restore the</b>Pause the process or withdraw a resource and rollback.</div>
-    <div><b>Operating</b>Databases detect and restore; public OT mostly ignores.</div>
+    <div><b>Deadlock</b>Every process waits forever for a resource held by another in the group.</div>
+    <div><b>4 conditions</b>Mutual exclusion, hold and wait, no preemption, circular wait, all together.</div>
+    <div><b>RAG</b>No cycle, no deadlock; with single-instance resources a cycle means deadlock.</div>
+    <div><b>Prevention</b>Break one condition: most practical is acquiring resources in a strict order.</div>
+    <div><b>Avoidance</b>The Banker’s algorithm: a resource is granted only if the system stays in a safe state.</div>
+    <div><b>Detection</b>A cycle in the wait-for graph, or a Banker-like algorithm with Request.</div>
+    <div><b>Recovery</b>Terminating a process, or preempting a resource and rolling back.</div>
+    <div><b>Practice</b>Databases detect and recover; mainstream operating systems mostly ignore it.</div>
   </div>
 </section>
 <section class="final" id="natija">

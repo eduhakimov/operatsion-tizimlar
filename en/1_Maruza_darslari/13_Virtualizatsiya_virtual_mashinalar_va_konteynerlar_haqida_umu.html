@@ -662,12 +662,12 @@ code{color:var(--accent)}
   </div>
   <div class="num">13</div>
 </header>
-<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>Explain the concept of virtualization, its types and Popek's Goldberg requirements.</li><li>You can distinguish between bare-metal type 1 and hosted type 2 hypervisors, giving real examples of each.</li><li>You can explain the difference between trap-and-emulate, binary translation, paravirtualization and hardware-based virtualization (VT-x, AMD-V)</li><li>Explain how to virtualize the processor, memory (EPT/NPT), and I/O in a virtual machine</li><li>You know that containers are built based on namespaces, cgroups and layered characters</li><li>You can compare VMs and containers in terms of insulation, speed, density, and security to choose the technology that best fits your situation.</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>The concept of virtualization</li><li>Virtual machines and their operating principles</li><li>Containers and their advantages</li></ol></div></div><div class="pyto"><p>In the language of the city: <b>the server</b> large building, <b>the hypervisor</b> building manager, <b>virtual machine</b> a separate apartment with its own kitchen, bathroom and door, <b>container</b> And that's the idea that we want to keep in mind throughout this talk.</p></div></section>
-<div class="hook"><b class="q">How does one server become 100 computers?</b><p>A single physical server in a data center in Tashkent might be using the bank's payment service this morning, a university remote test system that afternoon, and a game server that evening. But the fact is that they all live on the same iron. <b>and virtualization</b>Today, we're going to take a step-by-step look at how it works.</p></div>
+<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>Explain the concept of virtualization, its types and Popek's Goldberg requirements.</li><li>You can distinguish between bare-metal type 1 and hosted type 2 hypervisors, giving real examples of each.</li><li>You can explain the difference between trap-and-emulate, binary translation, paravirtualization and hardware-based virtualization (VT-x, AMD-V)</li><li>Explain how to virtualize the processor, memory (EPT/NPT), and I/O in a virtual machine</li><li>You know that containers are built based on namespaces, cgroups and layered characters</li><li>You can compare VMs and containers in terms of insulation, speed, density, and security to choose the technology that best fits your situation.</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>The concept of virtualization</li><li>Virtual machines and their operating principles</li><li>Containers and their advantages</li></ol></div></div><div class="pyto"><p>In city terms: a <b>server</b> is a large building, the <b>hypervisor</b> is the building manager, a <b>virtual machine</b> is a separate apartment with its own kitchen, bathroom and door, while a <b>container</b> is a separate lockable room that shares a common kitchen. Keep this picture in mind throughout the lecture.</p></div></section>
+<div class="hook"><b class="q">How does one server turn into 100 “computers”?</b><p>A single physical server in a data center in Tashkent may be running a bank's payment service this morning, a university's remote exam system this afternoon and a game server this evening. Each customer believes they “own a separate computer”: their own operating system, their own IP address, their own disk. In fact they all live on one piece of “hardware”. This is not magic: it is <b>virtualization</b>. Today we will uncover how it works, layer by layer.</p></div>
 
 <section class="sec" data-toc="Key terms" data-sub="Glossary">
   <h2>Key terms</h2>
-  <p class="lead-p">First, try to remember what the term means for yourself, and then click on it to check.</p>
+  <p class="lead-p">First recall the meaning of the term yourself, then click the card to check.</p>
   <div class="w-flip" data-title="10 key terms"><script type="application/json">
   [
    {"t":"Virtualizatsiya (virtualization)","d":"Dividing a physical resource (processor, memory, disk, network) into multiple logical, isolated copies programmatically or representing multiple resources as a single logical resource."},
@@ -686,55 +686,55 @@ code{color:var(--accent)}
 
 <section class="sec" data-toc="The concept of virtualization" data-sub="Topic 13.1">
   <h2>The concept of virtualization</h2>
-  <p class="lead-p">In the previous lectures , you saw that AI is a " virtualizer ": it creates its own interface to each process . <b>the virtual processor</b> (through planning) and <b>the virtual memory</b> Virtualization takes this idea one step further: now the entire web is a virtual machine. <b>to the operating system</b> You're given your own computer.</p>
+  <p class="lead-p">In earlier lectures you saw that the OS is itself a “virtualizer”: it gives each process its own <b>virtual processor</b> (through scheduling) and <b>virtual memory</b> (through paging). Virtualization takes this idea one step higher: now a whole <b>operating system</b> is given “its own computer”.</p>
 
-  <div class="callout def"><span class="ct">Definition</span><p><strong>Virtualized</strong> The technology of separating computing resources from their physical implementation and presenting them to the user (or application) as a logical, isolated resource. <b>virtual machine</b> It's like, you know, every single one of them feels like they're the sole owner.</p></div>
+  <div class="callout def"><span class="ct">Definition</span><p><strong>Virtualization</strong> is a technology that separates computing resources from their physical implementation and presents them to a user (or program) as logical, isolated resources. As a result, several independent <b>virtual machines</b> run on one physical computer, and each feels it is the sole owner.</p></div>
 
-  <h3>Why is that? Five main reasons.</h3>
+  <h3>Why is it needed? Five main reasons</h3>
   <div class="grid c3">
-    <div class="feature"><div class="ic">1</div><h4>Consolidated</h4><p>Many servers use a fraction of their power. lumping 10 half-empty servers into 2 fully loaded ones big savings in electricity, space and cooling.</p></div>
-    <div class="feature"><div class="ic">2</div><h4>Isolation</h4><p>A bug, virus or outage in one VM doesn't affect a neighboring VM the same way that a firewall can block an apartment.</p></div>
-    <div class="feature"><div class="ic">3</div><h4>Snapshot and backup</h4><p>You save the pre-experiment state; if something breaks, you're back in a matter of seconds.</p></div>
-    <div class="feature"><div class="ic">4</div><h4>Mobility</h4><p>VM is multiple files. <b>in working condition</b> live migration is possible.</p></div>
-    <div class="feature"><div class="ic">5</div><h4>Testing and training</h4><p>Does the old program only work on Windows XP? Do you need to scan a malicious file securely? Want to study multiple OT's on one laptop? VM.</p></div>
-    <div class="feature"><div class="ic">6</div><h4>The cloud</h4><p>AWS, Azure, Google Cloud and other on-premises cloud providers are all built around virtualization: you rent a server, which is essentially a VM or container.</p></div>
+    <div class="feature"><div class="ic">1</div><h4>Consolidation</h4><p>Many servers use only a small part of their capacity. Gathering 10 half-empty servers onto 2 fully loaded ones saves a great deal of power, space and cooling.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Isolation</h4><p>A bug, virus or “freeze” in one VM does not affect the neighboring VM, just as a fire in one apartment is stopped by the wall.</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Snapshots and backups</h4><p>You save the state before an experiment; if something breaks, you go back in a few seconds. You tried this when installing Ubuntu in the lab.</p></div>
+    <div class="feature"><div class="ic">4</div><h4>Portability</h4><p>A VM is just a few files. It can be moved to another server, even <b>while it is running</b> (live migration).</p></div>
+    <div class="feature"><div class="ic">5</div><h4>Testing and teaching</h4><p>Does an old program run only on Windows XP? Need to examine a malicious file safely? Want to study several OSes on one laptop? Use a VM.</p></div>
+    <div class="feature"><div class="ic">6</div><h4>Cloud</h4><p>AWS, Azure, Google Cloud and local cloud providers are built precisely on virtualization: you “rent a server”, which is in fact a VM or a container.</p></div>
   </div>
 
-  <h3>A brief history: from the 1960s to cloud computing</h3>
-  <div class="table-wrap"><div class="cap">Table 13.1: Main stages of the development of virtualization</div>
+  <h3>A short history: from the 1960s to the cloud</h3>
+  <div class="table-wrap"><div class="cap">Table 13.1. The main stages in the development of virtualization</div>
   <table><thead><tr><th>Period</th><th>Event</th><th>Significance</th></tr></thead><tbody>
-    <tr><td>mid-1960s</td><td>IBM CP-40 and CP-67 systems</td><td>The idea of dividing the mainframe into separate machines for multiple users was born</td></tr>
-    <tr><td>1972</td><td>IBM VM/370 is</td><td>Commercial virtual machine system; virtualization on mainframes has become commonplace</td></tr>
-    <tr><td>1974</td><td>Popek and Goldberg article</td><td>Official terms for when the architecture can be virtualized</td></tr>
-    <tr><td>1979</td><td>In Unix <code>chroot</code></td><td>Containers chapter: Replacing the file system root for a process</td></tr>
-    <tr><td>1998–1999</td><td>VMware workstation</td><td>and x86 <b>binary translation</b> Virtualization started the era of VMs on personal computers</td></tr>
-    <tr><td>2003</td><td>Xen is</td><td>Open-source hypervisor, which <b>and virtualization</b> idea; the basis of early clouds</td></tr>
-    <tr><td>2005–2006</td><td>Intel VT-x or AMD-V</td><td>Added hardware support for virtualization of the processor</td></tr>
-    <tr><td>2007</td><td>KVM has been added to the Linux kernel</td><td>The Linux kernel itself can now become a hypervisor</td></tr>
-    <tr><td>2008</td><td>cgroups in the kernel, LXC</td><td>Linux container foundation is ready</td></tr>
-    <tr><td>2013–2015</td><td>Docker, Kubernetes and OCI standard</td><td>Containers have become public; management (orchestration) and standardization</td></tr>
+    <tr><td>mid-1960s</td><td>IBM CP-40 / CP-67 systems</td><td>The idea was born of splitting a mainframe into “separate machines” for several users</td></tr>
+    <tr><td>1972</td><td>IBM VM/370</td><td>A commercial virtual machine system; virtualization became routine on mainframes</td></tr>
+    <tr><td>1974</td><td>The Popek and Goldberg paper</td><td>Formal conditions for when an architecture can be virtualized</td></tr>
+    <tr><td>1979</td><td><code>chroot</code> in Unix</td><td>The “grandfather” of containers: changing the file system root for a process</td></tr>
+    <tr><td>1998–1999</td><td>VMware, VMware Workstation</td><td>Virtualizing x86 by means of <b>binary translation</b>: the era of VMs on personal computers began</td></tr>
+    <tr><td>2003</td><td>Xen is</td><td>An open-source hypervisor, the idea of <b>paravirtualization</b>; the basis of the early clouds</td></tr>
+    <tr><td>2005–2006</td><td>Intel VT-x, AMD-V</td><td>Hardware support for virtualization was added to processors</td></tr>
+    <tr><td>2007</td><td>KVM was added to the Linux kernel</td><td>The Linux kernel itself became able to act as a hypervisor</td></tr>
+    <tr><td>2008</td><td>cgroups in the kernel, LXC</td><td>The foundation for Linux containers was ready</td></tr>
+    <tr><td>2013–2015</td><td>Docker, Kubernetes, the OCI standard</td><td>Containers became widespread; their management (orchestration) and standardization followed</td></tr>
   </tbody></table></div>
 
-  <h3>Popek's Goldberg claims: What is a good MMR?</h3>
-  <p>In 1974, Gerald Popek and Robert Goldberg showed that a virtual machine monitor should have three properties:</p>
-  <div class="table-wrap"><div class="cap">Table 13.2 . The three requirements of the MMF</div>
-  <table><thead><tr><th>Requirement</th><th>Meaning</th><th>In the local language</th></tr></thead><tbody>
-    <tr><td><b>Equivalence with</b> (equivalence)</td><td>The application in the VM will run as if it were a real machine (without time)</td><td>Everything inside the apartment is as if it were a separate house .</td></tr>
-    <tr><td><b>Control of the resource</b> (source control) is</td><td>The VMM has full control over all resources; the guest cannot access any unallocated resource</td><td>The apartment owner can ' t connect to the electricity meter of a neighbor</td></tr>
-    <tr><td><b>Efficiency</b> (efficiency)</td><td>Most instructions are executed directly in the processor, without VMM intervention</td><td>The administrator does not control every light</td></tr>
+  <h3>The Popek–Goldberg requirements: what makes a “good” VMM?</h3>
+  <p>In 1974 Gerald Popek and Robert Goldberg showed that a virtual machine monitor must have three properties:</p>
+  <div class="table-wrap"><div class="cap">Table 13.2. The three requirements for a VMM</div>
+  <table><thead><tr><th>Requirement</th><th>Meaning</th><th>In city terms</th></tr></thead><tbody>
+    <tr><td><b>Equivalence</b> (equivalence)</td><td>A program inside a VM behaves as on a real machine (apart from timing)</td><td>Inside the apartment everything is just as in a detached house</td></tr>
+    <tr><td><b>Resource control</b> (resource control)</td><td>Complete control over all resources is in the hands of the VMM; a guest cannot touch a resource not allocated to it</td><td>An apartment owner cannot hook into the neighbor's electricity meter</td></tr>
+    <tr><td><b>Efficiency</b> (efficiency)</td><td>Most instructions execute directly on the processor, without VMM intervention</td><td>The manager does not sit supervising every time a light is switched on</td></tr>
   </tbody></table></div>
-  <p>These requirements <b>trap- and - emulate</b> This is the case when a guest OS kernel is launched with low privilege, and simple instructions (adding, moving) are executed directly. <b>Preferred</b> The processor creates a trap when the instruction (eliminating interrupts, changing page layout, working with ports) is not executed at the lowest level. <b>virtual state of the guest</b> It's like they're trying to mimic something.</p>
-  <div class="callout warn"><span class="ct">The problem: old x86</span><p>The theorem states that all <b>sensitive</b> (sensitive instructions that affect or depend on the system state) <b>with preferential</b> with classic x86: researchers (Robin and Irvine, 2000) have listed 17 unprivileged but sensitive attributes on Pentium. <code>POPF</code> It's not a trap, and it's not an error. So we invented looping for x86.</p></div>
+  <p>These requirements lead to the <b>trap-and-emulate</b> method: the guest OS kernel is run at a low privilege level. Ordinary instructions (add, move) execute directly. A <b>privileged</b> instruction (disabling interrupts, switching the page table, working with ports) does not execute at the low level; the processor raises a “trap”, control passes to the VMM, and the VMM emulates the operation on the <b>guest's virtual state</b>.</p>
+  <div class="callout warn"><span class="ct">The problem: old x86</span><p>According to the condition of the theorem, all <b>sensitive</b> instructions (sensitive: affecting or depending on system state) must be <b>privileged</b>, that is, they must trap. Classic x86 was not like this: researchers (Robin and Irvine, 2000) counted 17 instructions on the Pentium that are unprivileged yet sensitive. For example, when <code>POPF</code> executes at low privilege, it silently ignores the interrupt flag: no trap and no error. So workarounds were devised for x86.</p></div>
 
-  <div class="table-wrap"><div class="cap">Table 13.3 - The three ways to virtualize x86</div>
+  <div class="table-wrap"><div class="cap">Table 13.3. Three ways to virtualize x86</div>
   <table><thead><tr><th>Method</th><th>Idea</th><th>Example</th><th>Drawback</th></tr></thead><tbody>
-    <tr><td><b>Binary translation</b> (binary translation)</td><td>VMM will review the guest kernel code before executing it and replace dangerous instructions with a safe sequence</td><td>VMware Workstation/ESX from the original</td><td>Complex, time-consuming to translate</td></tr>
-    <tr><td><b>Paravirtualization</b></td><td>The guest ' s OT kernel is changed: instead of privileged actions , it calls the hypervisor directly (<i>hypercall</i>)</td><td>Xen (early versions); virtio drivers</td><td>Needs to change guest OT (difficult with closed-source OT)</td></tr>
-    <tr><td><b>Device help</b> (hardware-assisted)</td><td>A new mode in the processor: the guest kernel runs on its own 0-ring, with the processor itself running when needed <b>VM exit</b> is</td><td>Intel VT-x, AMD-V (including KVM, Hyper-V, modern VMware and VirtualBox)</td><td>VM exit is expensive should be reduced</td></tr>
+    <tr><td><b>Binary translation</b> (binary translation)</td><td>Before running it, the VMM “looks over” the guest kernel code and replaces dangerous instructions with safe sequences</td><td>Early VMware Workstation/ESX</td><td>Complex; translation takes time</td></tr>
+    <tr><td><b>Paravirtualization</b></td><td>The guest OS kernel is modified: instead of privileged operations it calls the hypervisor directly (<i>hypercall</i>)</td><td>Xen (early versions); virtio drivers</td><td>The guest OS must be modified (hard with closed-source OSes)</td></tr>
+    <tr><td><b>Hardware assistance</b> (hardware-assisted)</td><td>A new processor mode: the guest kernel runs in its own “ring 0”, and in the necessary cases the processor itself performs a <b>VM exit</b></td><td>Intel VT-x, AMD-V (KVM, Hyper-V, modern VMware, VirtualBox)</td><td>A VM exit is expensive, so their number must be reduced</td></tr>
   </tbody></table></div>
 
-  <h3>Laboratory: trap-and-emulate simulator , including</h3>
-  <p>Below are 8 commands from the guest OS kernel. Select a mode and press Step to see where each instruction is executed. <b>Soft trap and emulate</b> in the <code>POPF</code> Then run the same code in VT-x mode.</p>
+  <h3>Lab: trap-and-emulate simulator</h3>
+  <p>Below are 8 instructions from a guest OS kernel. Choose a mode, press the “Step” button and watch where each instruction executes. First, in <b>“Pure trap-and-emulate”</b> mode, pay attention to <code>POPF</code>; then run the same code in VT-x mode.</p>
   <div class="card" id="m13-tr">
     <style>
       #m13-tr .m13-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
@@ -751,17 +751,17 @@ code{color:var(--accent)}
     </style>
     <h4 style="margin-top:0">:ik-sozlama: Where are the guest kernel's instructions executed?</h4>
     <div class="m13-bar">
-      <button class="btn sm on" type="button" data-m="te">Pure trap-and-emulate (formerly x86)</button>
+      <button class="btn sm on" type="button" data-m="te">Pure trap-and-emulate (old x86)</button>
       <button class="btn sm" type="button" data-m="bt">Binar tarjima</button>
       <button class="btn sm" type="button" data-m="hw">VT-x + EPT</button>
     </div>
-    <div class="table-wrap" style="margin:0"><table><thead><tr><th>#</th><th>Guidance</th><th>Type</th><th>What ' s wrong ?</th></tr></thead><tbody class="m13-tb"></tbody></table></div>
+    <div class="table-wrap" style="margin:0"><table><thead><tr><th>#</th><th>Instruction</th><th>Type</th><th>What happened</th></tr></thead><tbody class="m13-tb"></tbody></table></div>
     <div class="m13-bar" style="margin-top:10px">
       <button class="btn sm primary m13-q" type="button">▶ Step</button>
-      <button class="btn sm m13-all" type="button">Run all of them</button>
+      <button class="btn sm m13-all" type="button">Execute all</button>
       <button class="btn sm m13-rs" type="button">↺ Again</button>
     </div>
-    <div class="m13-sum">Select the mode and click Step.</div>
+    <div class="m13-sum">Choose a mode and press the “Step” button.</div>
   </div>
   <script>
   (function(){
@@ -808,8 +808,8 @@ code{color:var(--accent)}
   })();
   </script>
 
-  <p>Let's write the same idea in Python as a small toy VMM. The guest code is a list of instructions; privileged ones are trapped and the VMMs can be used by guests to send messages back to their host. <b>the virtual</b> And it's going to do that.</p>
-  <div class="w-py" id="py-1" data-title="The toy MMV: trap-and-emulate" data-desc="Run it. Then add one more CLI and one OUT to the list How does the VM exit number change?">
+  <p>Let us write the same idea in Python as a small “toy VMM”. The guest code is a list of instructions; the privileged ones “fall into a trap”, and the VMM executes them on the guest's <b>virtual</b> state.</p>
+  <div class="w-py" id="py-1" data-title="A toy VMM: trap-and-emulate" data-desc="Run it. Then add one more CLI and one more OUT to the list: how does the number of VM exits change?">
   <script type="text/plain" class="kod">
 mehmon_kodi = [("MOV", "ax=5"), ("ADD", "ax+=3"), ("CLI", None),
                ("OUT", "0x3F8 'A'"), ("MOV_CR3", "0x9000"),
@@ -839,8 +839,8 @@ print("Mehmonning virtual holati:", virtual)
   </script></div>
 
   <h3>Types of virtualization</h3>
-  <p>The term "virtualization" does not only apply to virtual machines, but virtualizes almost every resource in a data center:</p>
-  <div class="w-match" data-title="Type and example"><script type="application/json">
+  <p>The word “virtualization” does not apply only to VMs. In a data center almost every resource is virtualized:</p>
+  <div class="w-match" data-title="Type and its example"><script type="application/json">
   [["Server virtualizatsiyasi","Dozens of VMs (VMware ESXi, Hyper-V, KVM) on a single physical server"],["Virtualization of the desktop (VDI)","An employee's Windows desktop runs on a server that connects via a browser or thin client"],["Tarmoq virtualizatsiyasi","Multiple VLANs, software switches and virtual network cards on a single physical switch"],["Virtualization of memory devices","Multiple disks as a single logical volume (LVM, SAN) or one disk as multiple virtual disks"],["Virtualization at the level of OT","Hundreds of isolated containers (Docker, LXC) on a single Linux kernel"],["Ilova virtualizatsiyasi","The application runs in its own isolated environment (e.g., Java virtual machine, sandbox packets) without being installed on the OT"]]
   </script></div>
 
@@ -854,17 +854,17 @@ print("Mehmonning virtual holati:", virtual)
 
 <section class="sec" data-toc="Virtual machines" data-sub="Topic 13.2">
   <h2>Virtual machines and their operating principles</h2>
-  <p class="lead-p">In the Lab, when you install Ubuntu on VirtualBox, it creates a "new computer" in Windows. Now let's look behind the scenes: where is the hypervisor and how does the guest OS interact with processor, memory, and disk?</p>
+  <p class="lead-p">When you installed Ubuntu in VirtualBox during the lab work, “another computer” appeared inside Windows. Now we will look behind the curtain: where does the hypervisor sit, and how does the guest OS work with the processor, memory and disk?</p>
 
-  <h3>The two types of hyperspace</h3>
+  <h3>The two types of hypervisor</h3>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">Type 1: bare-metal (on the bare iron)</h4><p>The hypervisor is on the device <b>the first</b> There's no ordinary operating system underneath it.</p><ul><li>VMware ESXi, Microsoft Hyper-V, Xen, KVM (Linux kernel is going to become a hypervisor)</li><li>Data centers, the cloud, and corporate servers</li><li>Faster, more reliable, safer: fewer layers</li></ul></div>
-    <div class="card"><h4 style="margin-top:0;color:var(--accent-2)">Type 2: hosted (within the host OT)</h4><p>A hypervisor is an application within a normal OT (Windows, macOS, Linux) that communicates with the device via host OT.</p><ul><li>Oracle VirtualBox, VMware Workstation, Parallels Desktop</li><li>Student notebook, programmer computer, testing and training</li><li>Easy to install, but will include host OT downloads</li></ul></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">Type 1: bare-metal (on the “bare hardware”)</h4><p>The hypervisor is loaded <b>first</b>, on top of the hardware, and manages the resources itself. There is no “ordinary” OS underneath it.</p><ul><li>VMware ESXi, Microsoft Hyper-V, Xen, KVM (the Linux kernel becomes a hypervisor)</li><li>Data centers, cloud, corporate servers</li><li>Faster, more reliable, more secure: fewer layers</li></ul></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent-2)">Type 2: hosted (inside a host OS)</h4><p>The hypervisor is an application inside an ordinary OS (Windows, macOS, Linux). It accesses the hardware through the host OS.</p><ul><li>Oracle VirtualBox, VMware Workstation, Parallels Desktop</li><li>A student's laptop, a developer's computer, testing and teaching</li><li>Easy to install, but the host OS adds its own load</li></ul></div>
   </div>
-  <div class="callout info"><span class="ct">Did you know?</span><p>In Windows 10/11 with Hyper-V enabled , Windows itself is actually a hypervisor <b>on</b>Hyper-V is a type 1 hypervisor, and WSL2 (Linux within Windows) uses the actual Linux kernel in a lightweight VM on top of that same hypervisor.</p></div>
+  <div class="callout info"><span class="ct">Did you know?</span><p>On Windows 10/11 with Hyper-V enabled, Windows itself actually runs <b>on top of</b> the hypervisor, in a special “parent” partition (root partition). That is why Hyper-V counts as a type 1 hypervisor. WSL2 (Linux inside Windows) also runs a real Linux kernel in a lightweight VM on this same hypervisor.</p></div>
 
-  <h3>Laboratory: layers builder</h3>
-  <p>Try switching between the three architectures, and click on each layer -- what it does is described below.</p>
+  <h3>Lab: layer builder</h3>
+  <p>Switch between three different architectures and try them out. Click each layer to see below what it does. Keep an eye on the indicators underneath, too.</p>
   <div class="card" id="m13-st">
     <style>
       #m13-st .m13-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
@@ -892,7 +892,7 @@ print("Mehmonning virtual holati:", virtual)
       <button class="btn sm" type="button" data-a="ct">Containers</button>
     </div>
     <div class="m13-stk"></div>
-    <div class="m13-info">Click on the layer.</div>
+    <div class="m13-info">Click a layer.</div>
     <div class="m13-met"></div>
   </div>
   <script>
@@ -909,9 +909,9 @@ print("Mehmonning virtual holati:", virtual)
       app:['k-app','Ilova','The application you are trying to run: a web server, a Telegram bot, a database.']
     };
     var A={
-      t1:{rows:['hw','hv1',['VM 1','VM 2','VM 3']],vm:['gos','lib','app'],m:[['Start-up','10–60 s',2],['Obraz hajmi','GB lar',1],['Izolyatsiya','juda kuchli',5],['Zichlik (1 serverda)','o‘nlab',2]]},
-      t2:{rows:['hw','host','hv2',['VM 1','VM 2']],vm:['gos','lib','app'],m:[['Start-up','20–90 s',1],['Obraz hajmi','GB lar',1],['Izolyatsiya','kuchli',4],['Zichlik (1 kompyuterda)','bir nechta',1]]},
-      ct:{rows:['hw','host','eng',['Konteyner 1','Konteyner 2','Konteyner 3','Konteyner 4']],vm:['lib','app'],m:[['Start-up','< 1 s',5],['Obraz hajmi','MB lar',5],['Izolyatsiya','average (nuclear overall)',3],['Zichlik (1 serverda)','yuzlab',5]]}
+      t1:{rows:['hw','hv1',['VM 1','VM 2','VM 3']],vm:['gos','lib','app'],m:[['Startup','10–60 s',2],['Obraz hajmi','GB lar',1],['Izolyatsiya','juda kuchli',5],['Zichlik (1 serverda)','o‘nlab',2]]},
+      t2:{rows:['hw','host','hv2',['VM 1','VM 2']],vm:['gos','lib','app'],m:[['Startup','20–90 s',1],['Obraz hajmi','GB lar',1],['Izolyatsiya','kuchli',4],['Zichlik (1 kompyuterda)','bir nechta',1]]},
+      ct:{rows:['hw','host','eng',['Konteyner 1','Konteyner 2','Konteyner 3','Konteyner 4']],vm:['lib','app'],m:[['Startup','< 1 s',5],['Obraz hajmi','MB lar',5],['Izolyatsiya','average (nuclear overall)',3],['Zichlik (1 serverda)','yuzlab',5]]}
     };
     var stk=w.querySelector('.m13-stk'), inf=w.querySelector('.m13-info'), met=w.querySelector('.m13-met');
     function L(k){ var d=D[k]; return '<div class="m13-l '+d[0]+'" data-k="'+k+'">'+d[1]+'</div>'; }
@@ -933,56 +933,56 @@ print("Mehmonning virtual holati:", virtual)
   })();
   </script>
 
-  <h3>Processor virtualization: root and non-root modes</h3>
-  <p>Privilege levels in an x86 processor <b>rings</b> (rings) are called: 0-ring core, 3-ring user applications. Intel VT-x (AMD-V/SVM on AMD) adds another dimension to this:</p>
+  <h3>CPU virtualization: root and non-root modes</h3>
+  <p>On x86 processors, privilege levels are called <b>rings</b>: ring 0 is the kernel, ring 3 is user applications. Intel VT-x (AMD-V/SVM on AMD) adds one more “dimension” to this:</p>
   <ul>
-    <li><b>VMX root</b> mode operating mode of the hypervisor (full control).</li>
-    <li><b>VMX not root</b> mode Guest mode, where the guest kernel runs in its own 0-ring but when certain events (I/O port, HLT, some special registers...) occur, the processor automatically <b>VM exit</b> He does.</li>
-    <li>The hypervisor re-processes the event and <b>VM entry</b> The state of each VM is stored in a special structure (in Intel, VMCS).</li>
+    <li><b>VMX root</b> mode is the mode the hypervisor runs in (full control).</li>
+    <li><b>VMX non-root</b> mode is the mode the guest runs in. The guest kernel runs freely here in its own ring 0, but when certain events occur (I/O port access, HLT, some special registers…), the processor automatically performs a <b>VM exit</b>.</li>
+    <li>The hypervisor handles the event and returns control to the guest with a <b>VM entry</b>. The state of each VM is stored in a special structure (the VMCS on Intel).</li>
   </ul>
-  <p>Each virtual processor (vCPU) is assigned by the host <b>simple flow</b> This is why a total of 20 vCPU VMs can be overcommitted on an 8-core server, but if they are all fully loaded at the same time, they will queue.</p>
+  <p>The host sees each virtual processor (vCPU) as an <b>ordinary thread</b>, and the ordinary scheduler (Lecture 5) distributes these threads across the physical cores. That is why an 8-core server can run VMs with 20 vCPUs in total (overcommit), but if all of them are fully loaded at once, they will have to wait their turn.</p>
 
-  <h3>Virtualization of memory: two-step translation</h3>
-  <p>In lesson 7, you saw that the virtual address of a process is converted into its physical location by means of a page table, and inside a VM, physical memory is also actually virtual! <b>twice</b> is translated as:</p>
+  <h3>Memory virtualization: two-level translation</h3>
+  <p>In Lecture 7 you saw how a process’s virtual address is turned into a physical address through the page table. Inside a VM, however, even the “physical” memory is actually virtual! So the address is translated <b>twice</b>:</p>
   <figure class="fig">
-    <svg viewBox="0 0 680 190" role="img" aria-label="Two-step address translation">
+    <svg viewBox="0 0 680 190" role="img" aria-label="Two-level address translation">
       <defs><marker id="m13ar" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#EA580C"/></marker></defs>
       <g font-family="Ubuntu Mono, monospace" font-size="14" text-anchor="middle">
         <rect x="10" y="40" width="170" height="70" rx="12" fill="#2563EB" fill-opacity=".15" stroke="#2563EB" stroke-width="2"/>
-        <text x="95" y="70" style="fill:var(--text)">Virtual guest</text><text x="95" y="92" style="fill:var(--text)">address (GVA)</text>
+        <text x="95" y="70" style="fill:var(--text)">Guest virtual</text><text x="95" y="92" style="fill:var(--text)">address (GVA)</text>
         <rect x="255" y="40" width="170" height="70" rx="12" fill="#0D9488" fill-opacity=".15" stroke="#0D9488" stroke-width="2"/>
-        <text x="340" y="70" style="fill:var(--text)">Guest physicist</text><text x="340" y="92" style="fill:var(--text)">address (GPA)</text>
+        <text x="340" y="70" style="fill:var(--text)">Guest “physical”</text><text x="340" y="92" style="fill:var(--text)">address (GPA)</text>
         <rect x="500" y="40" width="170" height="70" rx="12" fill="#16A34A" fill-opacity=".15" stroke="#16A34A" stroke-width="2"/>
-        <text x="585" y="70" style="fill:var(--text)">Host physics</text><text x="585" y="92" style="fill:var(--text)">address (HPA)</text>
+        <text x="585" y="70" style="fill:var(--text)">Host physical</text><text x="585" y="92" style="fill:var(--text)">address (HPA)</text>
         <line x1="182" y1="75" x2="250" y2="75" stroke="#EA580C" stroke-width="2.5" marker-end="url(#m13ar)"/>
         <line x1="427" y1="75" x2="495" y2="75" stroke="#EA580C" stroke-width="2.5" marker-end="url(#m13ar)"/>
-        <text x="216" y="140" font-size="12" style="fill:var(--text-2)">of the guest OT</text><text x="216" y="156" font-size="12" style="fill:var(--text-2)">page table</text>
-        <text x="461" y="140" font-size="12" style="fill:var(--text-2)">gipervizorning</text><text x="461" y="156" font-size="12" style="fill:var(--text-2)">Table of EPT / NPT</text>
+        <text x="216" y="140" font-size="12" style="fill:var(--text-2)">guest OS</text><text x="216" y="156" font-size="12" style="fill:var(--text-2)">page table</text>
+        <text x="461" y="140" font-size="12" style="fill:var(--text-2)">gipervizorning</text><text x="461" y="156" font-size="12" style="fill:var(--text-2)">EPT / NPT table</text>
       </g>
     </svg>
-    <figcaption><b>Figure 13.1 is shown below.</b> The memory address in the VM is GVA → GPA (guest table) → HPA (hypervisor table). Both steps are performed by the CPU's MMU.</figcaption>
+    <figcaption><b>Figure 13.1.</b> A memory access inside a VM: GVA → GPA (guest table) → HPA (hypervisor table). The processor’s MMU performs both stages.</figcaption>
   </figure>
-  <div class="table-wrap"><div class="cap">Table 13.4 . Methods of implementation of the second stage</div>
+  <div class="table-wrap"><div class="cap">Table 13.4. Ways of implementing the second stage</div>
   <table><thead><tr><th>Method</th><th>How it works</th><th>Price</th></tr></thead><tbody>
-    <tr><td><b>Shadow page tables</b> (shadow page tables)</td><td>The hypervisor maintains a soya table that directly displays GVA → HPA and updates it whenever the visitor changes their schedule</td><td>Multiple VM exits, complex software</td></tr>
-    <tr><td><b>Device two-step translation</b>It is available in: Intel EPT, AMD NPT</td><td>MMU automatically rotates both tables; the guest is free to change his or her schedule</td><td>TLB error is more expensive (more memory usage), but VM exits decrease dramatically</td></tr>
+    <tr><td><b>Shadow page tables</b></td><td>The hypervisor maintains a “shadow” table that maps GVA → HPA directly, and updates it every time the guest changes its own table</td><td>Many VM exits, complex software</td></tr>
+    <tr><td><b>Hardware two-level translation</b>: Intel EPT, AMD NPT</td><td>The MMU walks both tables on its own; the guest changes its table freely</td><td>A TLB miss is more expensive (more memory accesses), but the number of VM exits drops sharply</td></tr>
   </tbody></table></div>
-  <p>Hypervisors also use memory-saving tricks: merge the same pages (in Linux, KSM stores pages with the same content in a single copy), balon driver (occupies internal memory by puflab and releases it to the hypervisor) and overcommit (promising VMs more than total physical memory).</p>
+  <p>Hypervisors also use tricks to save memory: merging identical pages (KSM in Linux — pages with identical contents are kept as a single copy), the “balloon” driver (it “inflates” inside the guest, claims memory and hands it back to the hypervisor) and overcommit (promising the VMs more memory in total than physically exists).</p>
 
-  <h3>Virtualization of input and output</h3>
-  <div class="table-wrap"><div class="cap">Table 13.5: How does the VM see devices?</div>
-  <table><thead><tr><th>Method</th><th>What the visitor sees</th><th>Speed</th><th>Example</th></tr></thead><tbody>
-    <tr><td>Full emulsion</td><td>An exact replica of the actual old device; the hypervisor software simulates each port address</td><td>Slowly</td><td>Emulated Intel e1000 network card, IDE disc</td></tr>
-    <tr><td>Paravirtual drivers</td><td>A special device that recognizes I am not a virtual construct; the information is shared via ring buffers</td><td>Fast</td><td>Virtio-net, virtio-blk (KVM), VMware Tools, Hyper-V integration services are also included.</td></tr>
-    <tr><td>Pass through</td><td>The real physical device is fully delivered to the VM (with IOMMU protection)</td><td>Almost like bare iron</td><td>Giving the GPU to a VM, SR-IOV network cards</td></tr>
+  <h3>I/O virtualization</h3>
+  <div class="table-wrap"><div class="cap">Table 13.5. How does a VM see devices?</div>
+  <table><thead><tr><th>Method</th><th>What the guest sees</th><th>Speed</th><th>Example</th></tr></thead><tbody>
+    <tr><td>Full emulation</td><td>An exact copy of a real older device; the hypervisor imitates every port access in software</td><td>Slow</td><td>An emulated Intel e1000 network card, IDE disk</td></tr>
+    <tr><td>Paravirtual drivers</td><td>A special device that knows “I am a virtual device”; data passes through shared queues (ring buffers)</td><td>Fast</td><td>virtio-net, virtio-blk (KVM), VMware Tools, Hyper-V integration services</td></tr>
+    <tr><td>Direct assignment (passthrough)</td><td>A real physical device is given entirely to the VM (protected by the IOMMU)</td><td>Almost like “bare metal”</td><td>Giving a GPU to a VM, SR-IOV network cards</td></tr>
   </tbody></table></div>
 
-  <h3>VM is a set of files</h3>
+  <h3>A VM is a set of files</h3>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0">:ik-papka: What a VM consists of</h4><ul><li><b>Configuration of</b> number of vCPUs, RAM, and devices (<code>.vbox</code>, <code>.vmx</code>and XML)</li><li><b>The virtual disk</b> — <code>.vdi</code> (VirtualBox), which <code>.vmdk</code> (VMware), and <code>.vhdx</code> (Hyper-V), which <code>.qcow2</code> (QEMU/KVM)</li><li><b>Snapshot of</b> files difference disks and memory state</li><li>Journals (logs) are</li></ul></div>
-    <div class="card"><h4 style="margin-top:0">:ik-takror: The VM life cycle</h4><ul><li>Create → Install the OT → Launch</li><li>Suspend and resume</li><li>Capture / return to the snapshot</li><li>Clone and create from a template</li><li><b>Live migration</b>: memory pages are moved to another server over the network, with a short (usually milliseconds) pause at the end before the VM resumes in its new location</li></ul></div>
+    <div class="card"><h4 style="margin-top:0">:ik-papka: What a VM consists of</h4><ul><li><b>Configuration</b> — number of vCPUs, RAM, devices (<code>.vbox</code>, <code>.vmx</code>, XML)</li><li><b>Virtual disk</b> — <code>.vdi</code> (VirtualBox), <code>.vmdk</code> (VMware), <code>.vhdx</code> (Hyper-V), <code>.qcow2</code> (QEMU/KVM)</li><li><b>Snapshot</b> files — difference disks and memory state</li><li>Logs</li></ul></div>
+    <div class="card"><h4 style="margin-top:0">:ik-takror: The VM life cycle</h4><ul><li>Create → install the OS → start</li><li>Suspend and resume</li><li>Taking a snapshot / reverting to it</li><li>Cloning and creating from a template</li><li><b>Live migration</b>: memory pages are copied over the network to another server, and after a brief final pause (usually milliseconds) the VM carries on in its new place</li></ul></div>
   </div>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash VirtualBox command line (VBoxManage) is used</span></div><pre>$ VBoxManage list vms
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — the VirtualBox command line (VBoxManage)</span></div><pre>$ VBoxManage list vms
 "Ubuntu-24.04" {3f1c9a2e-7b41-4c0e-9d5a-2a6f1e0b8c11}
 "Win11-test"   {8a2d44b0-1c7e-4f3a-b2e9-5d0c7a9e3f42}
 $ VBoxManage snapshot "Ubuntu-24.04" take "toza-ornatish"
@@ -992,7 +992,7 @@ $ VBoxManage startvm "Ubuntu-24.04" --type headless
 Waiting for VM "Ubuntu-24.04" to power on...
 VM "Ubuntu-24.04" has been successfully started.</pre></div>
 
-  <div class="w-quiz" data-title="Determine the type of hypervisor"><script type="application/json">
+  <div class="w-quiz" data-title="Identify the hypervisor type"><script type="application/json">
   [{"q":"A student is running Kali Linux on a Windows 11 laptop with VirtualBox installed.","o":["Type 2 (hosted) hypervisor","Hypervisor of the 1st type (bare-metal)","Konteyner","A virtualized mainframe"],"a":0,"e":"VirtualBox is an application within the host OS (Windows)."},
    {"q":"VMware ESXi is installed directly on the servers in a bank's data center.","o":["1-tur gipervizor","2-tur gipervizor","Ilova virtualizatsiyasi","Emulyator"],"a":0,"e":"The first thing that's loaded on the ESXi is bare metal."},
    {"q":"What does the EPT/NPT technology accelerate?","o":["Translate the physical address of a guest to the host physical address (at the device level)","Disk yozuvlarini","Encrypting network packets","Download the container images"],"a":0,"e":"The second stage of translation is done by the MMU itself without the need for shadow tables and many VM exits."}]
@@ -1001,30 +1001,30 @@ VM "Ubuntu-24.04" has been successfully started.</pre></div>
 
 <section class="sec" data-toc="Containers" data-sub="Topic 13.3">
   <h2>Containers and their advantages</h2>
-  <p class="lead-p">Imagine that you want to put your Telegram bot on a server, and installing all of Ubuntu (a few gigabytes) onto the VM is like building an entire house for one chair, while the container says "I just need Python 3.12 and two libraries", and it runs in seconds.</p>
+  <p class="lead-p">Imagine you want to deploy your Telegram bot to a server. Installing a whole Ubuntu system (several GB) in a VM just for that is like building an entire house for a single chair. A container, on the other hand, says “all I need is Python 3.12 and two libraries” and starts in a second.</p>
 
-  <div class="callout def"><span class="ct">Definition</span><p><strong>The container</strong> A host running on top of an OT kernel, from other processes <b>isolated</b> and Resources <b>restricted</b> process (or group of processes) and the file system it needs. The container does not have a separate kernel inside: it <b>a common Linux process</b>, but who wears glasses sees himself on a separate computer.</p></div>
+  <div class="callout def"><span class="ct">Definition</span><p>A <strong>container</strong> is a process (or group of processes) running on the host OS kernel, <b>isolated</b> from other processes and <b>limited</b> in resources, together with the file system it needs. There is no separate kernel inside a container: it is an <b>ordinary Linux process</b> that simply wears special “glasses” — it sees itself as running on a computer of its own.</p></div>
 
-  <h3>Container will be built from three bricks</h3>
+  <h3>A container is built from three bricks</h3>
   <div class="grid c3">
-    <div class="feature"><div class="ic">1</div><h4>What namespaces see</h4><p>Each container sees its PID list, network interfaces, file system root, hostname, and users.</p></div>
-    <div class="feature"><div class="ic">2</div><h4>how much cgroups use</h4><p>The container is given a CPU allocation, memory limit, disk I/O speed and process number limit. If the memory exceeds this limit, the kernel stops the container's OOM process.</p></div>
-    <div class="feature"><div class="ic">3</div><h4>What does a layered image work with</h4><p>The image consists of read-only layers (basic OT files, Python, your code); a thin layer of overlays is added to the container.</p></div>
+    <div class="feature"><div class="ic">1</div><h4>Namespaces — what it sees</h4><p>Each container sees its own PID list, network interfaces, file system root, hostname and users.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>cgroups — how much it uses</h4><p>A container is given a CPU share, a memory limit, a disk I/O rate and a limit on the number of processes. If memory goes over the limit, the kernel kills a container process (OOM).</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Layered image — what it runs with</h4><p>An image consists of read-only layers (base OS files, Python, your code); a thin writable layer is added on top for the container (overlayfs).</p></div>
   </div>
 
-  <div class="table-wrap"><div class="cap">Table 13.6 - Types of namespaces for Linux</div>
-  <table><thead><tr><th>Namespace name</th><th>What separates</th><th>Results in container</th></tr></thead><tbody>
-    <tr><td><code>pid</code></td><td>Number of steps</td><td>Your application sees itself as PID 1; no other processes on the host are visible</td></tr>
-    <tr><td><code>net</code></td><td>Network interfaces, IPs, ports and routes</td><td>Own <code>eth0</code> and IP address; occupies port 80 without collision with another container</td></tr>
-    <tr><td><code>mnt</code></td><td>Mounting points (file system appearance)</td><td>Own <code>/</code> root; no host files visible</td></tr>
-    <tr><td><code>uts</code></td><td>Hostname</td><td><code>hostname</code> → <code>a3f9c2e1b7d4</code></td></tr>
-    <tr><td><code>ipc</code></td><td>Objects of interprocess communication</td><td>Common memory and semaphores are isolated from other containers</td></tr>
-    <tr><td><code>user</code></td><td>User and group IDs</td><td>Could be root (UID 0) on the inside , as a non-privileged user on the outside</td></tr>
-    <tr><td><code>cgroup</code>, <code>time</code></td><td>cgroup hierarchy view, some hours</td><td>The container considers its constraint tree to be the root</td></tr>
+  <div class="table-wrap"><div class="cap">Table 13.6. Types of Linux namespaces</div>
+  <table><thead><tr><th>Namespace</th><th>What it isolates</th><th>Effect inside the container</th></tr></thead><tbody>
+    <tr><td><code>pid</code></td><td>Process IDs</td><td>Your application sees itself as PID 1; other processes on the host are invisible</td></tr>
+    <tr><td><code>net</code></td><td>Network interfaces, IP, ports, routes</td><td>Its own <code>eth0</code> and IP address; it can use port 80 without clashing with another container</td></tr>
+    <tr><td><code>mnt</code></td><td>Mount points (the view of the file system)</td><td>Its own <code>/</code> root; host files are invisible</td></tr>
+    <tr><td><code>uts</code></td><td>Computer name (hostname)</td><td><code>hostname</code> → <code>a3f9c2e1b7d4</code></td></tr>
+    <tr><td><code>ipc</code></td><td>Inter-process communication objects</td><td>Shared memory and semaphores are separated from other containers</td></tr>
+    <tr><td><code>user</code></td><td>User and group IDs</td><td>Can be root (UID 0) inside and an ordinary unprivileged user outside</td></tr>
+    <tr><td><code>cgroup</code>, <code>time</code></td><td>The view of the cgroup hierarchy, certain clocks</td><td>The container sees its own limits tree as the root</td></tr>
   </tbody></table></div>
 
-  <p>Let's model the PID namespace in Python: there are many processes on a host, and each container only sees its own process and numbering.</p>
-  <div class="w-py" id="py-2" data-title="PID namespace model" data-desc="Run it. Then add another process (e.g., 3151: celery) to container B: What PID does it get in B?">
+  <p>Let’s model a PID namespace in Python: the host has many processes, while each container sees only its own, with its own numbering.</p>
+  <div class="w-py" id="py-2" data-title="A model of the PID namespace" data-desc="Run it. Then add one more process to container B (for example, 3151: “celery”): which PID will it get inside B?">
   <script type="text/plain" class="kod">
 xost = {1: "systemd", 845: "sshd", 2210: "dockerd",
         3101: "nginx", 3102: "nginx: worker", 3150: "python bot.py"}
@@ -1046,15 +1046,15 @@ print("\nB ichidagi PID 1 aslida xostda:", [p for p, i in konteyner_b.items() if
   </script></div>
 
   <h3>Image, container and Dockerfile</h3>
-  <p>Image Cooked and frozen food according to a recipe, container Portion heated from it. <b>Dockerfile is</b> is written (procedure 19 in laboratory work):</p>
-  <pre class="code"><span class="code-cap">Dockerfile — for a Telegram bot</span><span class="tk">FROM</span> python:3.12-slim is not supported                <span class="tc"># the base layer: minimal Debian + Python</span>
-<span class="tk">WORKDIR</span> / app
-<span class="tk">COPY</span> Requirements.txt is not supported .
-<span class="tk">RUN</span> pip install --no-cache-dir -r requirements.txt is installed   <span class="tc"># new layer: libraries</span>
+  <p>An image is a dish cooked from a recipe and frozen; a container is a portion reheated and served from it. You can create as many identical containers as you like from one image. The recipe for an image is written in a <b>Dockerfile</b> (you will practise this in Lab work 19):</p>
+  <pre class="code"><span class="code-cap">Dockerfile — for a Telegram bot</span><span class="tk">FROM</span> python:3.12-slim                <span class="tc"># base layer: minimal Debian + Python</span>
+<span class="tk">WORKDIR</span> /app
+<span class="tk">COPY</span> requirements.txt .
+<span class="tk">RUN</span> pip install --no-cache-dir -r requirements.txt   <span class="tc"># new layer: libraries</span>
 <span class="tk">COPY</span> bot.py .                          <span class="tc"># new layer: your code</span>
-<span class="tk">USER</span> 1000                             <span class="tc"># not root for security</span>
+<span class="tk">USER</span> 1000                             <span class="tc"># not root — for security</span>
 <span class="tk">CMD</span> [<span class="ts">"python"</span>, <span class="ts">"bot.py"</span>]</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash container launch and limit</span></div><pre>$ docker build -t talaba/bot:1.0 .
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — running and limiting a container</span></div><pre>$ docker build -t talaba/bot:1.0 .
  => [1/4] FROM python:3.12-slim
  => [2/4] COPY requirements.txt .
  => [3/4] RUN pip install --no-cache-dir -r requirements.txt
@@ -1069,23 +1069,23 @@ $ docker exec bot ps
 $ docker stats --no-stream bot
 NAME   CPU %   MEM USAGE / LIMIT   MEM %
 bot    0.42%   41.3MiB / 256MiB    16.13%</pre></div>
-  <p>Note: inside the container <code>ps</code> showed only two processes and the bot <b>PID 1 is</b> is the PID namespace. <code>--memory 256m</code> and <code>--cpus 0.5</code> and cgroups constraints.</p>
+  <p>Notice: inside the container <code>ps</code> showed only two processes, and the bot is <b>PID 1</b> — that is the PID namespace. <code>--memory 256m</code> and <code>--cpus 0.5</code> are cgroups limits.</p>
 
-  <h3>VM and container: direct comparison</h3>
-  <div class="table-wrap"><div class="cap">Table 13.7 Virtual machine and container</div>
+  <h3>VM and container: a direct comparison</h3>
+  <div class="table-wrap"><div class="cap">Table 13.7. Virtual machine and container</div>
   <table><thead><tr><th>Criterion</th><th>Virtual machine</th><th>Container</th></tr></thead><tbody>
-    <tr><td>What is virtualized</td><td>The device (CPU, RAM, devices)</td><td>OT (core interface, file system appearance)</td></tr>
-    <tr><td>Kernel</td><td>Each VM has its own kernel</td><td>One host core for all containers</td></tr>
-    <tr><td>Start-up</td><td>Tens of seconds (loading OT)</td><td>Usually less than one second (the process starts)</td></tr>
-    <tr><td>Size</td><td>Gigabytes</td><td>Megabytes (tens of hundreds)</td></tr>
-    <tr><td>Number on a server</td><td>Dozens</td><td>Hundreds thousands</td></tr>
-    <tr><td>Different OSes</td><td>Yes: Windows VM will run on the Linux host</td><td>No: the Linux container requires a kernel</td></tr>
-    <tr><td>Isolation</td><td>Strong (device boundary)</td><td>Lighter: A vulnerability in the core threatens all containers</td></tr>
-    <tr><td>Basic support</td><td>Different OSes, high resolution, legacy systems and VDI</td><td>Microservices, CI/CDs, web apps and rapid scaling</td></tr>
+    <tr><td>What is virtualized</td><td>Hardware (CPU, RAM, devices)</td><td>OS (kernel interface, view of the file system)</td></tr>
+    <tr><td>Kernel</td><td>Each VM has its own kernel</td><td>One host kernel for all containers</td></tr>
+    <tr><td>Startup</td><td>Tens of seconds (the OS boots)</td><td>Usually under a second (a process starts)</td></tr>
+    <tr><td>Size</td><td>Gigabytes</td><td>Megabytes (tens to hundreds)</td></tr>
+    <tr><td>Number per server</td><td>Dozens</td><td>Hundreds to thousands</td></tr>
+    <tr><td>Different OSes</td><td>Yes: a Windows VM runs on a Linux host</td><td>No: a Linux container needs a Linux kernel</td></tr>
+    <tr><td>Isolation</td><td>Strong (a hardware boundary)</td><td>Lighter: a kernel vulnerability endangers all containers</td></tr>
+    <tr><td>Main uses</td><td>Different OSes, strong isolation, legacy systems, VDI</td><td>Microservices, CI/CD, web applications, fast scaling</td></tr>
   </tbody></table></div>
 
-  <h3>Lab: How many "apartments" can one server hold?</h3>
-  <p>Change the server memory and the amount of memory needed by each application. Calculation is based on a simplified model: 2 GB of storage per host, app + 1 GB guest OT per VM, app + 30 MB extra per container.</p>
+  <h3>Lab: how many “apartments” fit on one server?</h3>
+  <p>Change the server memory and the memory one application needs. The calculation uses a simplified model: 2 GB reserved for the host, application + 1 GB of guest OS for each VM, and application + 30 MB of overhead for each container.</p>
   <div class="card" id="m13-dn">
     <style>
       #m13-dn .m13-g{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -1098,8 +1098,8 @@ bot    0.42%   41.3MiB / 256MiB    16.13%</pre></div>
       #m13-dn .m13-n{font:700 1.5rem var(--f-mono)}
     </style>
     <div class="m13-g">
-      <div><label>The server memory: <span class="m13-v m13-ram">64</span> GB</label><input type="range" class="m13-r1" min="16" max="256" step="16" value="64" aria-label="The server memory"></div>
-      <div><label>One attachment: <span class="m13-v m13-app">512</span> MB</label><input type="range" class="m13-r2" min="64" max="2048" step="64" value="512" aria-label="Memory for attachments"></div>
+      <div><label>Server memory: <span class="m13-v m13-ram">64</span> GB</label><input type="range" class="m13-r1" min="16" max="256" step="16" value="64" aria-label="Server memory"></div>
+      <div><label>One application: <span class="m13-v m13-app">512</span> MB</label><input type="range" class="m13-r2" min="64" max="2048" step="64" value="512" aria-label="Application memory"></div>
     </div>
     <div class="m13-g" style="margin-top:12px">
       <div class="m13-box"><b>:ik-bino: Virtual machines</b><div class="m13-n m13-vm" style="color:#2563EB">0</div><div class="m13-sq m13-svm"></div></div>
@@ -1124,9 +1124,9 @@ bot    0.42%   41.3MiB / 256MiB    16.13%</pre></div>
   </script>
 
   <div class="boss">
-    <h3>Mini-task: the server density calculator</h3>
-    <p>Write the above model in Python. Input: server memory (GB, full) and one application memory (MB, full). The host will have 2048 MB of storage; the VM <code>ilova + 1024</code> MB, to container <code>ilova + 30</code> Requires MB. extract three rows: <code>VM: X ta</code>, <code>Konteyner: Y ta</code>, <code>Farq: Z marta</code> If X is equal to 0, the last row will be Z = Y/X, with one fractional. <code>Farq: -</code>. <span class="xp">+ 30 of XP</span></p>
-    <div class="w-py" id="py-3" data-title="Density Calculator" data-stdin="64\n512">
+    <h3>Mini-task: a server density calculator</h3>
+    <p>Write the model above in Python. Input: the server memory (GB, integer) and the memory of one application (MB, integer). 2048 MB is reserved for the host; a VM needs <code>application + 1024</code> MB and a container <code>application + 30</code> MB. Print three lines: <code>VM: X ta</code>, <code>Konteyner: Y ta</code>, <code>Farq: Z marta</code> (Z = Y/X, with one decimal place). If X = 0, the last line is <code>Farq: -</code>. <span class="xp">+30 XP</span></p>
+    <div class="w-py" id="py-3" data-title="Density calculator" data-stdin="64\n512">
     <script type="text/plain" class="kod">
 ram_gb = int(input())
 ilova_mb = int(input())
@@ -1151,23 +1151,23 @@ else:
   <h3>Advantages and limitations of containers</h3>
   <div class="grid c2">
     <div class="card"><h4 style="margin-top:0;color:var(--ok)">:ik-ok: Advantages</h4><ul>
-      <li><b>Lightness and Speed</b> starts in a fraction of a second, no guest OS.</li>
-      <li><b>Mobility</b> The problem of "my computer is running" disappears: the same icon appears on both the client and server.</li>
-      <li><b>Density</b> Multiple applications on one server, saving resources.</li>
-      <li><b>CI/CD and microservices</b> Each service (payment, basket, notification) is a separate container; updated and scaled separately.</li>
-      <li><b>Repeatability</b> Dockerfile A description of the environment in code format.</li>
-      <li><b>Orchestration</b> Kubernetes automatically places thousands of containers, restarts them and increases the load.</li>
+      <li><b>Lightness and speed</b> — starts in a fraction of a second, with no guest OS.</li>
+      <li><b>Portability</b> — the “it works on my machine” problem disappears: the image is the same on the developer’s laptop and on the server.</li>
+      <li><b>Density</b> — many applications on one server, saving resources.</li>
+      <li><b>CI/CD and microservices</b> — each service (payments, shopping cart, notifications) is a separate container that is updated and scaled on its own.</li>
+      <li><b>Reproducibility</b> — a Dockerfile is a description of the environment written as “code”.</li>
+      <li><b>Orchestration</b> — Kubernetes automatically places thousands of containers, restarts them and adds more when the load grows.</li>
     </ul></div>
     <div class="card"><h4 style="margin-top:0;color:var(--bad)">:ik-ogoh: Limitations</h4><ul>
-      <li><b>Common Core</b> A vulnerability in the core is a threat to all containers; isolation is weaker than VM.</li>
-      <li><b>Same OT family</b> A Linux container requires a Linux kernel (in Windows , Docker Desktop uses a lightweight Linux VM for this purpose).</li>
-      <li><b>Root on the inside</b> dangerous habit of working as a root in a container; <code>USER</code> And you should restrict it to user namespace.</li>
-      <li><b>Cannot save status</b> Deleting the container loses the recording layer; an external volume is required for data.</li>
+      <li><b>Shared kernel</b> — a kernel vulnerability endangers all containers; isolation is weaker than with a VM.</li>
+      <li><b>Same OS family</b> — a Linux container needs a Linux kernel (on Windows, Docker Desktop uses a lightweight Linux VM for this).</li>
+      <li><b>Root inside</b> — running as root in a container is a dangerous habit; restrict it with <code>USER</code> and a user namespace.</li>
+      <li><b>State is not kept</b> — if the container is removed, its writable layer is lost; data needs an external volume.</li>
     </ul></div>
   </div>
-  <div class="callout info"><span class="ct">Did you know?</span><p>The boundary between the VM and the container is blurring. <b>MicroVM is</b> Virtual machines (VMs), such as Firecracker developed by AWS, are lightweight virtual machines that load in a few hundred milliseconds and can be used to power serverless functions. <b>gVisor</b> and <b>Containers of the Layer</b> And it uses the container as a "Docker" with an extra layer of protection underneath (a user-mode kernel or lightweight VM).</p></div>
+  <div class="callout info"><span class="ct">Did you know?</span><p>The line between VMs and containers is fading. <b>MicroVMs</b> (for example, Firecracker, developed by AWS) are very light VMs that boot within a hundred milliseconds or so and are used to isolate serverless functions strongly from one another. <b>gVisor</b> and <b>Kata Containers</b>, meanwhile, let you use a container “just like Docker” while putting an extra layer of protection underneath it (a user-space kernel or a lightweight VM).</p></div>
 
-  <div class="w-tf" data-title="Quick check: subject 13.3 is"><script type="application/json">
+  <div class="w-tf" data-title="Quick check: topic 13.3"><script type="application/json">
   [{"s":"Each Docker container has a separate Linux kernel running inside it.","a":false,"e":"Containers share a common host core simple processes that they are isolated from."},
    {"s":"cgroups limits the amount of memory and CPU that a container can use.","a":true,"e":"Masalan, --memory 256m va --cpus 0.5 aynan cgroups orqali amalga oshadi."},
    {"s":"You can run a Windows VM on a Linux host, but you cannot run a Windows container directly in the Linux kernel.","a":true,"e":"VM o‘z yadrosini olib keladi; konteyner xost yadrosiga bog‘liq."},
@@ -1178,24 +1178,24 @@ else:
 <section class="sec" data-toc="Common mistakes" data-sub="Warning">
   <h2>Common mistakes</h2>
   <div class="table-wrap"><table><thead><tr><th>Misconception</th><th>In fact</th></tr></thead><tbody>
-    <tr><td>Container is a lightweight virtual machine</td><td>Container insulated <b>process</b>It doesn't have a virtual machine or a separate kernel.</td></tr>
-    <tr><td>VirtualBox is not working means that the computer is old</td><td>Usually in BIOS/UEFI <b>Intel VT-x / AMD-V (SVM) is used</b> It's either disabled, or there is a conflict with Hyper-V. Check your settings first.</td></tr>
-    <tr><td>The more vCPU I put into the VM, the faster it runs.</td><td>VCPUs share physical cores. too many vCPUs can make scheduling difficult and slow down other VMs.</td></tr>
-    <tr><td>Snapshot This is a backup</td><td>A snapshot is a difference file associated with the original disk. If the disk crashes, neither will the snapshot. Backup is an independent copy stored in a separate location.</td></tr>
-    <tr><td>It's safe to be a root inside the container because it is insulated</td><td>Ability to escape the root host in a container that is not properly configured. Use an unprivileged user</td></tr>
-    <tr><td>I wrote information to the container, it disappeared when I recreated it Docker is corrupt</td><td>The record layer will be erased with the container. <b>and volume</b> Please use it.</td></tr>
+    <tr><td>“A container is a lightweight virtual machine”</td><td>A container is an isolated <b>process</b>; it has neither virtual hardware nor a separate kernel.</td></tr>
+    <tr><td>“VirtualBox doesn’t work, so the computer must be too old”</td><td>Most often <b>Intel VT-x / AMD-V (SVM)</b> is disabled in the BIOS/UEFI, or there is a conflict with Hyper-V. Check the settings first.</td></tr>
+    <tr><td>“The more vCPUs I give a VM, the faster it runs”</td><td>vCPUs share the physical cores. Extra vCPUs make scheduling harder and slow down other VMs.</td></tr>
+    <tr><td>“A snapshot is a backup”</td><td>A snapshot is a difference file tied to the original disk. If the disk is damaged, the snapshot is useless too. A backup is an independent copy stored in a separate place.</td></tr>
+    <tr><td>“Being root inside a container is safe, after all it is isolated”</td><td>The kernel is shared; root in a badly configured container gives a chance to break out to the host (container escape). Use an unprivileged user.</td></tr>
+    <tr><td>“I wrote data to a container, and it vanished when I recreated it — Docker is broken”</td><td>The writable layer is deleted along with the container. Use a <b>volume</b> for persistent data.</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="minut"><h4>// REMEMBER IN 1 MINUTE</h4><ol>
-    <li>Virtualization the division of a physical resource into logical, isolated copies.</li>
-    <li>PopekGoldberg: equivalency, resource control, and efficiency is the trap-and-emulate.</li>
-    <li>For x86, this includes binary translation, hypercall and hardware support (VT-x, AMD-V: root/non-root, VM exit).</li>
-    <li>Type 1 is on the hardware (ESXi, Hyper-V, KVM, Xen); type 2 is inside the host OT (VirtualBox, Workstation).</li>
-    <li>Memory: GVA → GPA → HPA; shadow tables or EPT/NPT. I/O: emulsion, virtio, passthrough.</li>
-    <li>Container = namespaces (view) + cgroups (check) + layered image; the kernel is common.</li>
+    <li>Virtualization is dividing a physical resource into logical, isolated instances. The hypervisor (VMM) is the layer that manages VMs.</li>
+    <li>Popek–Goldberg: equivalence, resource control, efficiency → trap-and-emulate.</li>
+    <li>For x86: binary translation, paravirtualization (hypercalls), hardware assistance (VT-x, AMD-V: root/non-root, VM exit).</li>
+    <li>Type 1 runs on the hardware (ESXi, Hyper-V, KVM, Xen); type 2 runs inside a host OS (VirtualBox, Workstation).</li>
+    <li>Memory: GVA → GPA → HPA; shadow tables or EPT/NPT. I/O: emulation, virtio, passthrough.</li>
+    <li>Container = namespaces (what it sees) + cgroups (limits) + a layered image; the kernel is shared.</li>
   </ol></div>
   <div class="hayot">
     <div><span class="e">:ik-bulut:</span><b>Cloud server</b>If you rent a “2 vCPU, 4 GB” server from a local provider, what you actually get is a VM on KVM or VMware.</div>
@@ -1226,26 +1226,26 @@ else:
 <section class="sec" data-toc="Review questions" data-sub="Q&A">
   <h2>Review questions</h2>
   <div class="qa-list">
-    <details class="qa"><summary>What is virtualization, and what problems does it solve?</summary><p>It is a technology for splitting physical resources into logical, isolated copies. It provides server consolidation, isolation, snapshot, live migration, test environments and cloud services.</p></details>
-    <details class="qa"><summary>Count the PopekGoldberg requirements and link them with trap-and-emulate.</summary><p>Equivalence, resource control, efficiency. Simple instructions are executed directly (efficiency), privileged instructions pass through the trap to VMM and are simulated in a virtual state (control and equivalence).</p></details>
-    <details class="qa"><summary>Why did x86 need binary translation and hardware support?</summary><p>The classic x86 had unprivileged but sensitive instructions (POPF, etc.) that would not trap and give the wrong result; binary translation replaces them by default; VT-x/AMD-V gives a separate non-root mode to the guest.</p></details>
-    <details class="qa"><summary>Explain the difference between type 1 and type 2 hypervisors with examples.</summary><p>Type 1 runs on hardware (ESXi, Hyper-V, KVM, Xen) for servers and the cloud. type 2 hosts an application within the OT (VirtualBox, VMware Workstation, Parallels) for personal computing and training.</p></details>
-    <details class="qa"><summary>What is VM exit, and why are efforts to reduce it being made?</summary><p>When a guest is in non-root mode, the controls are switched to hypervisors due to certain events (I/O, HLT, etc.). Each out and back can be hundreds of thousands of times, so this number is reduced with technologies such as EPT, virtio.</p></details>
-    <details class="qa"><summary>How does the VM's memory address translate?</summary><p>GVA → GPA (guest page table) → HPA (hypervisor table). The second step is done at the software level with shadow tables or hardware level with EPT/NPT.</p></details>
-    <details class="qa"><summary>Name three ways to virtualize I/O.</summary><p>Full emulation (slow, without changing the host), paravirtual drivers virtio (fast), direct transmission of the device passthrough/SR-IOV (the fastest, with IOMMU).</p></details>
-    <details class="qa"><summary>What are the nuclear mechanisms that make up a container?</summary><p>Namespaces (PID, net, mnt, uts, ipc, user, cgroup, time) allocate the view; cgroups restrict resources; layered file systems (overlays) are image and text layers.</p></details>
-    <details class="qa"><summary>Compare the VM and container on 5 criteria.</summary><p>Core (separate / common), start-up (less than seconds / second), size (GB / MB), density (dozens / hundreds), insulation (stronger / lighter), various OT (possible / not possible).</p></details>
-    <details class="qa"><summary>When do you choose a VM, when do you pick a container?</summary><p>If you need different OT, strong isolation (different clients, untrusted code), if you need to maintain an old system VM. Multiple services in the same OT, fast deployment, scaling, a container for CI/CD. In practice, often containers run inside VMs.</p></details>
+    <details class="qa"><summary>What is virtualization and what problems does it solve?</summary><p>A technology that divides physical resources into logical, isolated instances. It enables server consolidation, isolation, snapshots, live migration, test environments and cloud services.</p></details>
+    <details class="qa"><summary>List the Popek–Goldberg requirements and relate them to trap-and-emulate.</summary><p>Equivalence, resource control, efficiency. Ordinary instructions execute directly (efficiency), while privileged instructions trap into the VMM and are emulated on the virtual state (control and equivalence).</p></details>
+    <details class="qa"><summary>Why did x86 need binary translation and hardware assistance?</summary><p>Classic x86 had instructions that were unprivileged yet sensitive (POPF and others): instead of trapping, they produced the wrong result. Binary translation replaces them in advance, while VT-x/AMD-V gives the guest a separate non-root mode.</p></details>
+    <details class="qa"><summary>Explain the difference between type 1 and type 2 hypervisors with examples.</summary><p>Type 1 runs directly on the hardware (ESXi, Hyper-V, KVM, Xen) — for servers and the cloud. Type 2 is an application inside a host OS (VirtualBox, VMware Workstation, Parallels) — for personal computers and teaching.</p></details>
+    <details class="qa"><summary>What is a VM exit, and why do we try to reduce the number of them?</summary><p>It is the transfer of control to the hypervisor caused by a particular event (I/O, HLT, etc.) while the guest is running in non-root mode. Each exit and return costs hundreds to thousands of clock cycles, so technologies such as EPT and virtio are used to cut their number.</p></details>
+    <details class="qa"><summary>How is a memory access inside a VM translated?</summary><p>GVA → GPA (guest page table) → HPA (hypervisor table). The second stage is done either in software with shadow tables or in hardware with EPT/NPT.</p></details>
+    <details class="qa"><summary>Name three ways of virtualizing I/O.</summary><p>Full emulation (slow, the guest is not modified), paravirtual drivers — virtio (fast), and direct device assignment — passthrough/SR-IOV (fastest, with an IOMMU).</p></details>
+    <details class="qa"><summary>Which kernel mechanisms are containers built on?</summary><p>Namespaces (PID, net, mnt, uts, ipc, user, cgroup, time) isolate the view; cgroups limit resources; a layered file system (overlayfs) provides the image and the writable layer.</p></details>
+    <details class="qa"><summary>Compare a VM and a container on five criteria or more.</summary><p>Kernel (separate / shared), start-up time (seconds / under a second), size (GB / MB), density (tens / hundreds), isolation (strong / lighter), different OSes (possible / not possible).</p></details>
+    <details class="qa"><summary>When would you choose a VM and when a container?</summary><p>Choose a VM if you need different OSes, require strong isolation (different customers, untrusted code) or have to keep a legacy system. Choose containers for many services on the same OS, fast deployment, scaling and CI/CD. In practice, containers often run inside VMs.</p></details>
   </div>
 </section>
 
 <section class="sec" data-toc="Independent work" data-sub="Assignment">
   <h2>Independent work</h2>
-  <p>The subject of independent education in the science program is: <b>Virtualization basics</b> (6 hours). Prepare a short study (3×5 pages) of your option: architectural scheme, principle of operation, comparison table and practical part (screenshots or result of commands).</p>
+  <p>An independent study topic from the course syllabus: <b>“Fundamentals of virtualization”</b> (6 hours). Prepare a short study (3–5 pages) on your variant: an architecture diagram, how it works, a comparison table and a practical part (screenshots or command output).</p>
   <ol class="num-list">
-    <li>Verify that virtualization is enabled on your computer (Windows: Task Manager → Performance → CPU → Virtualization; Linux: <code>grep -E -c "vmx|svm" /proc/cpuinfo</code>) and add the result to your report.</li>
-    <li>Take a snapshot for an existing VM in VirtualBox, make any changes to the VM and go back to the snapshot.</li>
-    <li>Open the option topic, and at the end write an answer to the question VM or container? based on your situation.</li>
+    <li>Check that virtualization is enabled on your computer (Windows: Task Manager → Performance → CPU → “Virtualization”; Linux: <code>grep -E -c "vmx|svm" /proc/cpuinfo</code>) and add the result to your report.</li>
+    <li>In VirtualBox, take a snapshot of an existing VM, make some change in the VM and revert to the snapshot. Take a screenshot of every step.</li>
+    <li>Develop your variant’s topic and, at the end, give a reasoned answer to the question “VM or container?” for your own situation.</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
   ["KVM va QEMU: Linux yadrosi qanday qilib 1-tur gipervizorga aylanadi; virt-manager bilan VM yaratish bosqichlari.",
@@ -1263,24 +1263,24 @@ else:
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
-    <tr><td>The theme is fully and factually correctly revealed, there's an architectural scheme</td><td>2</td></tr>
-    <tr><td>Practice part: virtualization test, snapshot experience or command result (screenshots)</td><td>1</td></tr>
-    <tr><td>Comparison table (at least 5 criteria) and the underlying VM or container? conclusion</td><td>1</td></tr>
-    <tr><td>Sources are cited, the text is written independently, and terms are used correctly</td><td>1</td></tr>
+    <tr><td>The topic is covered fully and factually correctly, and there is an architecture diagram</td><td>2</td></tr>
+    <tr><td>Practical part: a virtualization check, a snapshot experiment or command output (screenshots)</td><td>1</td></tr>
+    <tr><td>A comparison table (at least 5 criteria) and a reasoned “VM or container?” conclusion</td><td>1</td></tr>
+    <tr><td>Sources are cited, the text is your own and terms are used correctly</td><td>1</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Summary" data-sub="Wrap-up">
   <h2>Summary</h2>
   <div class="takeaways">
-    <div><b>Virtualized</b>A single physical resource is a logical representation of many isolated resources, and since the 1960s, today it's the foundation of the cloud.</div>
-    <div><b>Popek Goldberg is</b>Equivalence, control of resources, efficiency; in practice this is trap-and-emulate.</div>
-    <div><b>x86 solutions</b>It also includes binary translation, hypercall and VM exit.</div>
-    <div><b>Types of hyperspace</b>Round 1 is on the hardware (ESXi, Hyper-V, KVM, Xen); round 2 is inside the host OT (VirtualBox).</div>
-    <div><b>In the VM</b>vCPU host flow; memory GVA → GPA → HPA (EPT/NPT); I/O emulsion, virtio, passthrough.  methods for generating and storing data in a computer system.</div>
-    <div><b>The container</b>Namespaces + cgroups + layered image; the kernel is generic, less than a second to boot.</div>
-    <div><b>Selection</b>Strong insulation and different OT VM; velocity, density, and microservices container.</div>
-    <div><b>The next step</b>In lecture 14, you'll see how modern AI incorporates these technologies, and in lab 19, you'll see Docker in action.</div>
+    <div><b>Virtualization</b>One physical resource — many isolated logical instances. Around since the 1960s; today it is the foundation of the cloud.</div>
+    <div><b>Popek–Goldberg</b>Equivalence, resource control, efficiency; in practice — trap-and-emulate.</div>
+    <div><b>x86 solutions</b>Binary translation, paravirtualization (hypercalls), hardware assistance (VT-x/AMD-V, VM exit).</div>
+    <div><b>Hypervisor types</b>Type 1 — on the hardware (ESXi, Hyper-V, KVM, Xen); type 2 — inside a host OS (VirtualBox).</div>
+    <div><b>Inside a VM</b>A vCPU is a host thread; memory goes GVA → GPA → HPA (EPT/NPT); I/O — emulation, virtio, passthrough.</div>
+    <div><b>Container</b>Namespaces + cgroups + a layered image; shared kernel, starts in under a second.</div>
+    <div><b>The choice</b>Strong isolation and different OSes — VM; speed, density and microservices — container. Often both together.</div>
+    <div><b>Next step</b>In Lecture 14 you will see how modern operating systems have built in these technologies, and in Lab work 19 you will use Docker in practice.</div>
   </div>
 </section>
 <section class="final" id="natija">

@@ -662,12 +662,12 @@ code{color:var(--accent)}
   </div>
   <div class="num">10</div>
 </header>
-<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can explain the function and layers of an I/O system (application → OT → driver → controller → device)</li><li>You can break down devices into block, label and network types, giving examples.</li><li>device controller registers, port-based and memory-accelerated (MMIO) I/O</li><li>You can explain the types of buffering (single, doubled, ring buffer) and why they're needed.</li><li>You can compare polling, interrupt and DMA to determine which is more effective in what context.</li><li>You can tell the correct order of interrupt processing steps</li><li>You can list the role and main functions of a device driver in I/O</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Understanding of I/O systems and devices</li><li>Buffer, polling and interrupts</li><li>Device drivers and their tasks</li></ol></div></div><div class="pyto"><p>In the language of the town: <b>polling</b> Every five minutes, he would go to every neighborhood and ask if there was a dog. <b>and interrupt</b> Emergency call coming from a neighbourhood; <b>the buffer</b> a warehouse for checking the arrival and departure of trucks; <b>DMA</b> A logistics service that transports cargo itself without disturbing the mayor.</p></div></section>
-<div class="hook"><b class="q">Why does YouTube sometimes appear to be "buffering"?</b><p>Internet speeds aren't uniform: the subway is going to lose signal, everyone in the bedroom will be using Wi-Fi at the same time, and a video player has to play exactly 30 frames per second. <b>the buffer</b> The same problem is solved millions of times per second inside a computer: the processor is too fast, and the disk and network are too slow and sloppy. <b>input and output (I / O) system</b>.</p></div>
+<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can explain the function and layers of an I/O system (application → OT → driver → controller → device)</li><li>You can break down devices into block, label and network types, giving examples.</li><li>device controller registers, port-based and memory-accelerated (MMIO) I/O</li><li>You can explain the types of buffering (single, doubled, ring buffer) and why they're needed.</li><li>You can compare polling, interrupt and DMA to determine which is more effective in what context.</li><li>You can tell the correct order of interrupt processing steps</li><li>You can list the role and main functions of a device driver in I/O</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Understanding of I/O systems and devices</li><li>Buffer, polling and interrupts</li><li>Device drivers and their tasks</li></ol></div></div><div class="pyto"><p>In city terms: <b>polling</b> is the mayor visiting every neighbourhood every 5 minutes to ask “any news?”; an <b>interrupt</b> is an urgent call to the mayor from a neighbourhood; a <b>buffer</b> is a warehouse that evens out the comings and goings of trucks; <b>DMA</b> is a logistics service that carries the cargo itself without bothering the mayor.</p></div></section>
+<div class="hook"><b class="q">Why does YouTube sometimes spin with “buffering”?</b><p>Internet speed is uneven: the signal drops in the metro, and in the dormitory everyone uses Wi-Fi at once. Yet a video player must show exactly 30 frames per second. Between these two different “speeds” stands a <b>buffer</b>, a reserve of a few seconds downloaded in advance. When the buffer runs out, you get the spinning circle. The very same problem is solved inside a computer millions of times a second: the processor is very fast, while the disk and network are slower and “temperamental”. The system that reconciles them is the <b>input/output (I/O) system</b>.</p></div>
 
 <section class="sec" data-toc="Key terms" data-sub="Glossary">
   <h2>Key terms</h2>
-  <p class="lead-p">Try to remember the name first, then click on it and check.</p>
+  <p class="lead-p">First try to recall the term yourself, then click the card to check.</p>
   <div class="w-flip" data-title="10 key terms"><script type="application/json">
   [
    {"t":"Input/Output (I/O)","d":"The exchange of information between a computer and external devices (disk, keyboard, network, screen, printer)."},
@@ -684,37 +684,37 @@ code{color:var(--accent)}
   </script></div>
 </section>
 
-<section class="sec" data-toc="I/O system and devices" data-sub="Topic 10.1">
+<section class="sec" data-toc="The I/O system and devices" data-sub="Topic 10.1">
   <h2>Understanding of I/O systems and devices</h2>
-  <p class="lead-p">Imagine a computer city: processor mayor, operating memory mayor's office. disks warehouses, keyboard and mouse citizen affairs department, network card city mail, screen billboards. each of these runs at its own speed, in its own language. the service that provides orderly communication with them <b>input and output system</b>.</p>
+  <p class="lead-p">Picture a computer city. The processor is the mayor, main memory is the mayor’s office. Disks are warehouses, the keyboard and mouse are the citizens’ appeals department, the network card is the city post office, and the screen is the billboards. Each works at its own speed and in its own “language”. The service that ensures orderly communication with them is the <b>input/output system</b>.</p>
 
-  <div class="callout def"><span class="ct">Definition</span><p><strong>I / O system</strong> manages the external devices of the operating system, organizes information exchange with them and connects programs from <b>the same, user-friendly interface</b> When a program writes to a file, it may not know whether it is writing to the flash drive, SSD, or network disk The I/O system will tell the difference</p></div>
+  <div class="callout def"><span class="ct">Definition</span><p>The <strong>input/output (I/O) system</strong> is the part of the operating system that controls external devices, organises data exchange with them and lets programs use the devices through a <b>uniform, convenient interface</b>. When a program writes a file, it may not know whether it is going to a flash drive, an SSD or a network disk: the I/O system “hides” the difference.</p></div>
 
-  <h3>The main functions of the I/O system</h3>
+  <h3>The main tasks of the I/O system</h3>
   <div class="grid c3">
-    <div class="feature"><div class="ic">1</div><h4>Unified Interface</h4><p>The same actions for different devices: <code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>. On Linux , the device also has file: <code>/dev/sda</code>.</p></div>
-    <div class="feature"><div class="ic">2</div><h4>Synchronize the speeds</h4><p>The processor runs in nanoseconds, the disk micro/millisecond.</p></div>
-    <div class="feature"><div class="ic">3</div><h4>Schedule and schedule</h4><p>When multiple applications access the same disk, requests are queued and executed in a convenient order.</p></div>
-    <div class="feature"><div class="ic">4</div><h4>Dealing with Errors</h4><p>If there's an error in the reading, retry, flag a bad sector, and return a recognizable error code to the program.</p></div>
-    <div class="feature"><div class="ic">5</div><h4>Protection</h4><p>A simple application cannot access device registries directly only via system calls, after permission has been checked.</p></div>
-    <div class="feature"><div class="ic">6</div><h4>Share and use</h4><p>For single devices such as printers, there is a spinning (queue), for disks, multiple users simultaneously.</p></div>
+    <div class="feature"><div class="ic">1</div><h4>A uniform interface</h4><p>The same operations for different devices: <code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>. In Linux a device is also a “file”: <code>/dev/sda</code>.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Reconciling speeds</h4><p>The processor works in nanoseconds, a disk in micro- or milliseconds. Buffering and caching smooth out the difference.</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Queuing and scheduling</h4><p>When several programs access one disk, the requests are queued and carried out in a convenient order.</p></div>
+    <div class="feature"><div class="ic">4</div><h4>Error handling</h4><p>If a read fails: retry, mark the bad sector, return a clear error code to the program.</p></div>
+    <div class="feature"><div class="ic">5</div><h4>Protection</h4><p>An ordinary program cannot touch device registers directly, only through system calls, after permissions are checked.</p></div>
+    <div class="feature"><div class="ic">6</div><h4>Sharing</h4><p>Spooling (a queue) for “one at a time” devices such as printers; many users at once for devices such as disks.</p></div>
   </div>
 
-  <h3>Layers of I/O software</h3>
-  <p>In a classic textbook (Tanenbaum), I/O software is divided into layers: the request goes from top to bottom, and the response comes back from bottom to top.</p>
+  <h3>The layers of I/O software</h3>
+  <p>In classic textbooks (Tanenbaum) I/O software is divided into layers. A request goes down from the top, and the reply comes back up from the bottom:</p>
   <figure class="fig">
     <svg viewBox="0 0 680 300" role="img" aria-label="I/O software layers">
       <g font-family="Nunito Sans, sans-serif" font-size="14">
         <rect x="20" y="10" width="440" height="44" rx="10" fill="#60A5FA" fill-opacity=".18" stroke="#60A5FA"/>
-        <text x="240" y="37" text-anchor="middle" fill="currentColor">The user interface and libraries (printf, fopen)</text>
+        <text x="240" y="37" text-anchor="middle" fill="currentColor">User program and libraries (printf, fopen)</text>
         <rect x="20" y="66" width="440" height="44" rx="10" fill="#4ADE80" fill-opacity=".18" stroke="#4ADE80"/>
-        <text x="240" y="93" text-anchor="middle" fill="currentColor">The part of the OT that is not dependent on the device (VFS, buffer, cache)</text>
+        <text x="240" y="93" text-anchor="middle" fill="currentColor">Device-independent part of the OS (VFS, buffer, cache)</text>
         <rect x="20" y="122" width="440" height="44" rx="10" fill="#FB923C" fill-opacity=".2" stroke="#FB923C"/>
         <text x="240" y="149" text-anchor="middle" fill="currentColor">Device drivers</text>
         <rect x="20" y="178" width="440" height="44" rx="10" fill="#F472B6" fill-opacity=".18" stroke="#F472B6"/>
-        <text x="240" y="205" text-anchor="middle" fill="currentColor">Breaking workers (ISR)</text>
+        <text x="240" y="205" text-anchor="middle" fill="currentColor">Interrupt service routines (ISR)</text>
         <rect x="20" y="234" width="440" height="44" rx="10" fill="#94A3B8" fill-opacity=".25" stroke="#94A3B8"/>
-        <text x="240" y="261" text-anchor="middle" fill="currentColor">Device: controller + device</text>
+        <text x="240" y="261" text-anchor="middle" fill="currentColor">Hardware: controller + device</text>
         <line x1="500" y1="20" x2="500" y2="268" stroke="#FB923C" stroke-width="3" marker-end="url(#m10ar1)"/>
         <line x1="560" y1="268" x2="560" y2="20" stroke="#4ADE80" stroke-width="3" marker-end="url(#m10ar2)"/>
         <defs>
@@ -728,54 +728,54 @@ code{color:var(--accent)}
         <line x1="470" y1="60" x2="670" y2="60" stroke="currentColor" stroke-dasharray="5 4" opacity=".5"/>
       </g>
     </svg>
-    <figcaption><b>Figure 10.1 is shown below.</b> The I/O query goes through the layers: application → OT → driver → hardware; and the response comes back up via interrupt</figcaption>
+    <figcaption><b>Figure 10.1.</b> An I/O request through the layers: program → OS → driver → hardware; the reply returns upwards through an interrupt</figcaption>
   </figure>
 
   <h3>Types of devices</h3>
-  <p>From an IT perspective , devices are divided into three groups based on how they interact with data:</p>
-  <div class="table-wrap"><div class="cap">Table 10.1: Types of facilities</div>
+  <p>From the OS point of view, devices are divided into three groups according to how they work with data:</p>
+  <div class="table-wrap"><div class="cap">Table 10.1. Device types</div>
   <table><thead><tr><th>Type</th><th>Feature</th><th>Examples</th><th>In Linux</th></tr></thead><tbody>
-    <tr><td><b>Blocked</b> (block device)</td><td>Data is read/written in fixed-size blocks (512 B, 4 KB); any block can be accessed (optional input)</td><td>Hard drive, SSD, NVMe, flash drive or SD card</td><td><code>/dev/sda</code>, <code>/dev/nvme0n1</code> — <code>b</code> the symbol</td></tr>
-    <tr><td><b>Related</b> (character device)</td><td>The data comes as a byte-by-byte stream; cannot be read back to the source</td><td>keyboard, mouse, terminal, COM-port and sound card</td><td><code>/dev/tty1</code>, <code>/dev/input/event0</code> — <code>c</code> the symbol</td></tr>
-    <tr><td><b>The network</b> (network device)</td><td>It works with packages; not as a file, <b>socket</b> is controlled through the interface</td><td>Ethernet, Wi-Fi and Bluetooth connectors</td><td><code>eth0</code>, <code>wlan0</code> (not included)</td></tr>
+    <tr><td><b>Block</b> (block device)</td><td>Data is read/written in fixed-size blocks (512 B, 4 KB); any block can be accessed (random access)</td><td>HDD, SSD, NVMe, flash drive, SD card</td><td><code>/dev/sda</code>, <code>/dev/nvme0n1</code> — <code>b</code> the symbol</td></tr>
+    <tr><td><b>Character</b> (character device)</td><td>Data arrives as a stream, byte by byte; you cannot “go back” and reread</td><td>keyboard, mouse, terminal, COM port, sound card</td><td><code>/dev/tty1</code>, <code>/dev/input/event0</code> — <code>c</code> the symbol</td></tr>
+    <tr><td><b>Network</b> (network device)</td><td>Works with packets; controlled through the <b>socket</b> interface, not as a file</td><td>Ethernet, Wi-Fi, Bluetooth adapters</td><td><code>eth0</code>, <code>wlan0</code> (not in /dev)</td></tr>
   </tbody></table></div>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash ls -l /dev (typical output)</span></div><pre>$ ls -l /dev/sda /dev/nvme0n1 /dev/tty1 /dev/null
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — ls -l /dev (sample output)</span></div><pre>$ ls -l /dev/sda /dev/nvme0n1 /dev/tty1 /dev/null
 brw-rw---- 1 root disk    8,   0 Nov 28 08:59 /dev/sda
 brw-rw---- 1 root disk  259,   0 Nov 28 08:59 /dev/nvme0n1
 crw--w---- 1 root tty     4,   1 Nov 28 08:59 /dev/tty1
 crw-rw-rw- 1 root root    1,   3 Nov 28 08:59 /dev/null</pre></div>
-  <p>The first character denotes the type: <code>b</code> with block, <code>c</code> highlighted. two numbers separated by a vertical line <b>major</b> and <b>minor</b> digits: major indicates which driver is being used, and minor indicates the specific device under that driver (8 SCSI/SATA disk drive, 0 first disk).</p>
+  <p>The first character shows the type: <code>b</code> is block, <code>c</code> is character. The two numbers separated by a comma are the <b>major</b> and <b>minor</b> numbers: major tells which driver serves the device, minor which particular device under that driver it is (8 is the SCSI/SATA disk driver, 0 the first disk).</p>
 
-  <h3>Installation controller and its registers</h3>
-  <p>Next to each device is a controller <b>the controller</b> A controller typically has four types of registers: a SATA controller, a USB host-controller, or a chip on the network card.</p>
+  <h3>The device controller and its registers</h3>
+  <p>Next to each device there is a <b>controller</b> that manages it (for example, a SATA controller, a USB host controller, a chip on a network card). The OS talks not to the device itself but to the controller. A controller usually has four kinds of registers:</p>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0">Register of status</h4><p style="margin:0">And it reads this register and knows the state of the device.</p></div>
-    <div class="card"><h4 style="margin-top:0">The command register</h4><p style="margin:0">The OT writes command code like read, write, clean up.</p></div>
-    <div class="card"><h4 style="margin-top:0">The input data (data-in)</h4><p style="margin:0">Information from the device (e.g., scan code of button clicks).</p></div>
-    <div class="card"><h4 style="margin-top:0">Outgoing data</h4><p style="margin:0">Data that is sent to the device (e.g., a character to a printer).</p></div>
+    <div class="card"><h4 style="margin-top:0">Status register</h4><p style="margin:0">Bits such as “busy”, “ready” and “an error occurred”. The OS reads this register to learn the state of the device.</p></div>
+    <div class="card"><h4 style="margin-top:0">Command register</h4><p style="margin:0">The OS writes a command code here, such as “read”, “write” or “erase”.</p></div>
+    <div class="card"><h4 style="margin-top:0">Data-in</h4><p style="margin:0">Data coming from the device (for example, the scan code of a pressed key).</p></div>
+    <div class="card"><h4 style="margin-top:0">Data-out</h4><p style="margin:0">Data sent to the device (for example, a character to the printer).</p></div>
   </div>
-  <p>There are two ways to access these registries:</p>
-  <div class="table-wrap"><div class="cap">Table 10.2 I/O through port and reflected to memory</div>
-  <table><thead><tr><th></th><th>Port I/ O (port-mapped)</th><th>MMIO (memory-mapped I/O)</th></tr></thead><tbody>
-    <tr><td>Idea</td><td>The registers are in the separate port addresses phase</td><td>Registries appear as plain memory locations</td></tr>
-    <tr><td>Instructions</td><td>Specific <code>in</code> / <code>out</code> (x86) and</td><td>Regularly <code>mov</code> (load/store) commands</td></tr>
-    <tr><td>Example</td><td>Older PS/2 keyboard controllers: ports 0x60 and 0x64</td><td>Video card, NVMe, and modern network cards</td></tr>
-    <tr><td>Advantage</td><td>No memory locations occupied</td><td>Easy, fast, runs on any processor architecture (ARM doesn't have port I/O at all)</td></tr>
+  <p>There are two ways to access these registers:</p>
+  <div class="table-wrap"><div class="cap">Table 10.2. Port-mapped and memory-mapped I/O</div>
+  <table><thead><tr><th></th><th>Port I/O (port-mapped)</th><th>MMIO (memory-mapped I/O)</th></tr></thead><tbody>
+    <tr><td>Idea</td><td>Registers live in a separate space of “port addresses”</td><td>Registers look like ordinary memory addresses</td></tr>
+    <tr><td>Instructions</td><td>Special <code>in</code> / <code>out</code> (x86)</td><td>Ordinary <code>mov</code> (load/store) instructions</td></tr>
+    <tr><td>Example</td><td>The old PS/2 keyboard controller: ports 0x60 and 0x64</td><td>Graphics cards, NVMe, modern network cards</td></tr>
+    <tr><td>Advantage</td><td>Does not take up memory addresses</td><td>Convenient, fast, works on any processor architecture (ARM has no port I/O at all)</td></tr>
   </tbody></table></div>
 
-  <div class="table-wrap"><div class="cap">Table 10.3 - How much the devices vary in speed (approximate order)</div>
-  <table><thead><tr><th>Device / interface</th><th>Estimated speed</th></tr></thead><tbody>
-    <tr><td>Keyboard (written by human)</td><td>tens of bytes per second</td></tr>
+  <div class="table-wrap"><div class="cap">Table 10.3. How much device speeds differ (approximate order)</div>
+  <table><thead><tr><th>Device / interface</th><th>Approximate speed</th></tr></thead><tbody>
+    <tr><td>Keyboard (human typing)</td><td>tens of bytes per second</td></tr>
     <tr><td>Mouse</td><td>hundreds of bytes per second</td></tr>
-    <tr><td>USB 2.0</td><td>480 Mbit/s (theoretically)</td></tr>
+    <tr><td>USB 2.0</td><td>480 Mbit/s (theoretical)</td></tr>
     <tr><td>Gigabit Ethernet</td><td>1 Gbit/s ≈ 125 MB/s</td></tr>
-    <tr><td>SATA III SSD</td><td>Up to ~ 550 MB/s</td></tr>
-    <tr><td>NVMe SSD (PCIe 4.0 x4)</td><td>several GB/s</td></tr>
+    <tr><td>SATA III SSD</td><td>up to ~550 MB/s</td></tr>
+    <tr><td>NVMe SSD (PCIe 4.0 x4)</td><td>a few GB/s</td></tr>
     <tr><td>RAM (DDR4/DDR5)</td><td>tens of GB/s</td></tr>
   </tbody></table></div>
-  <p>Keyboard vs. RAM difference <b>billion</b> So there's no one-size-fits-all approach that works for all devices: slow ones interrupt, fast ones DMA and sometimes polling.</p>
+  <p>The gap between a keyboard and RAM is close to a <b>billion</b> times. That is why no single universal method suits every device: slow devices use interrupts, very fast ones use DMA and sometimes polling. You will see this in the simulator in the next topic.</p>
 
-  <div class="w-match" data-title="Pair Device by Type"><script type="application/json">
+  <div class="w-match" data-title="Match each device with its type"><script type="application/json">
   [["NVMe SSD","Blokli qurilma"],["Klaviatura","Belgili qurilma"],["Wi-Fi adapter","Network device (through socket)"],["<code>/dev/null</code>","Related virtual device"],["SD karta","Blocked device (with blocks, optional input)"]]
   </script></div>
 
@@ -787,21 +787,21 @@ crw-rw-rw- 1 root root    1,   3 Nov 28 08:59 /dev/null</pre></div>
   </script></div>
 </section>
 
-<section class="sec" data-toc="Buffer, polling and interrupt" data-sub="Topic 10.2">
+<section class="sec" data-toc="Buffer, polling, interrupt" data-sub="Topic 10.2">
   <h2>Buffer, polling and interrupts</h2>
-  <p class="lead-p">This is the heart of an I/O system, and we're going to answer three questions: How do you balance out these speeds?<b>buffering</b>How do you know if the device is ready?<b>polling</b> or <b>and interrupt</b>How to move large amounts of data without overloading the processor (<b>DMA</b>)?</p>
+  <p class="lead-p">This topic is the “heart” of the I/O system. We will answer three questions: how to even out differences in speed (<b>buffering</b>)? How to know that a device is ready (<b>polling</b> or <b>interrupts</b>)? How to move large amounts of data without overloading the processor (<b>DMA</b>)?</p>
 
-  <h3>1. buffering</h3>
-  <div class="callout def"><span class="ct">Definition</span><p><strong>Buffered</strong> Storing information in a temporary memory buffer when transferring it from one location to another. Buffer solves three problems: (1) <b>difference of speeds</b> (network slow, player fast); (2) <b>block size difference</b> (network packet of 1500 bytes, disk is a block of 4096 bytes); (3) <b>copy semantics</b> — <code>write()</code> When it returns, the old (correct) data is written to disk even if the application changes its array.</p></div>
+  <h3>1. Buffering</h3>
+  <div class="callout def"><span class="ct">Definition</span><p><strong>Buffering</strong> means temporarily storing data in a special area of memory (a buffer) while it is being transferred from one place to another. A buffer solves three problems: (1) <b>speed mismatch</b> (the network is slow, the player is fast); (2) <b>block size mismatch</b> (a 1500-byte network packet, a 4096-byte disk block); (3) <b>copy semantics</b>: even if the program changes its array after <code>write()</code> returns, the old (correct) data is still written to disk.</p></div>
   <div class="grid c3">
-    <div class="card"><h4 style="margin-top:0">Single buffer</h4><p style="margin:0">The device fills the buffer, and then the OT transfers it to the application.</p></div>
-    <div class="card"><h4 style="margin-top:0">Paired buffer</h4><p style="margin:0">Two buffers: one is filled, the other is released and then not exchanged.</p></div>
-    <div class="card"><h4 style="margin-top:0">Ring (circular) buffer</h4><p style="margin:0">An array of N cells, two pointers: write (<code>tail</code>) and reading (<code>head</code>The keyboard buffer, the network card queues, the audio -- it's all like that.</p></div>
+    <div class="card"><h4 style="margin-top:0">Single buffer</h4><p style="margin:0">The device fills the buffer, then the OS copies it to the program. The device waits while the copying is done.</p></div>
+    <div class="card"><h4 style="margin-top:0">Double buffer</h4><p style="margin:0">Two buffers: one is being filled while the other is being emptied, then they swap. Graphics cards draw frames this way (double buffering), so the screen does not “flicker”.</p></div>
+    <div class="card"><h4 style="margin-top:0">Ring (circular) buffer</h4><p style="margin:0">An array of N cells and two pointers: write (<code>tail</code>) and read (<code>head</code>). On reaching the end it wraps back to the beginning. The keyboard buffer, network card queues, audio all work this way.</p></div>
   </div>
-  <div class="callout info"><span class="ct">Difference between Buffer, Cache and Spilling</span><p><b>Buffered</b> the information <i>single</i> where the copy is located on the path. <b>The Cache</b> a faster location for information that is available elsewhere <i>copy of</i> (e.g., a copy of the file on disk in RAM). <b>Spinning</b> (Spooling) For a printer that can only do one task at a time, put the work on disk in a queue: 10 people per decan could press "Chop" to keep the sheets from mixing.</p></div>
+  <div class="callout info"><span class="ct">Buffer, cache and spooling: the difference</span><p>A <b>buffer</b> is where the <i>only</i> copy of data sits while it is on its way. A <b>cache</b> is a <i>copy</i> in a faster place of data that also exists elsewhere (for example, a copy in RAM of a file on disk). <b>Spooling</b> means collecting jobs in a queue on disk for a device that can do only one job at a time (a printer): even if 10 people in the dean's office press “Print”, the pages do not get mixed up.</p></div>
 
-  <h3>Simulator: Buffer size and buffering</h3>
-  <p>The network returns 03 video clips per (on average, slightly more than 1), and the player displays exactly one clip per tick. Variate the buffer size to see how the number of stops changes.</p>
+  <h3>Simulator: buffer size and “buffering”</h3>
+  <p>On every “tick” the network delivers 0–3 video chunks (slightly more than 1 on average), while the player shows exactly 1 chunk per tick. Change the buffer size and watch how the number of stalls changes.</p>
   <div class="card" id="m10-buf">
     <style>
       #m10-buf .m10b-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -818,16 +818,16 @@ crw-rw-rw- 1 root root    1,   3 Nov 28 08:59 /dev/null</pre></div>
     </style>
     <h4 style="margin-top:0">:ik-video: Video stream and buffer</h4>
     <div class="m10b-row">
-      <label>Buffer size: <b class="m10b-cv">4</b> small fraction</label>
-      <input type="range" min="0" max="12" value="4" class="m10b-cap" aria-label="size of buffer">
+      <label>Buffer size: <b class="m10b-cv">4</b> chunks</label>
+      <input type="range" min="0" max="12" value="4" class="m10b-cap" aria-label="buffer size">
       <button class="btn sm primary m10b-go" type="button">:ik-ijro: Run (60 ticks)</button>
       <button class="btn sm m10b-fast" type="button">:ik-tez: Instant result</button>
     </div>
     <div class="m10b-st">Buffer:</div>
     <div class="m10b-buf"></div>
-    <div class="m10b-st">Timeline (green video played, red buffering):</div>
+    <div class="m10b-st">Timeline (green: video played, red: “buffering”):</div>
     <div class="m10b-track"></div>
-    <div class="m10b-st m10b-out">Select the size and click Run.</div>
+    <div class="m10b-st m10b-out">Choose a size and press “Play”.</div>
   </div>
   <script>
   (function(){
@@ -868,11 +868,11 @@ crw-rw-rw- 1 root root    1,   3 Nov 28 08:59 /dev/null</pre></div>
     drawBuf(0,4); track({res:[]},0);
   })();
   </script>
-  <p>You'll notice that if the buffer is 0, it stops video every time the network goes down, and if the buffer is a few bits smaller, you won't see any shortcuts. <b>average</b> If the network speed is less than the player speed, buffer will still end. <b>and vibration</b> So the velocity of a plane is equal to its average velocity, not its mean velocity.</p>
+  <p>What you observed: if the buffer is 0, the video stops on every tick where the network “stumbles”. With a buffer of a few chunks, short interruptions go unnoticed. But even with a very large buffer, if the <b>average</b> network speed is lower than the player's speed, the buffer will still run out. A buffer evens out <b>fluctuations</b> in speed, not a shortfall in average speed.</p>
 
-  <h3>Ring buffer in Python</h3>
-  <p>A loop buffer is the most commonly used structure in an I/O system, where a keyboard driver writes keystrokes to such a buffer so that the program can read them at run time.</p>
-  <div class="w-py" id="py-1" data-title="How the loop buffer works" data-desc="Run the code, then scale down to 3 and see what happens.">
+  <h3>A ring buffer in Python</h3>
+  <p>The ring buffer is the most widely used structure in the I/O system. The keyboard driver writes pressed keys into exactly this kind of buffer, and the program reads them when it is ready.</p>
+  <div class="w-py" id="py-1" data-title="How a ring buffer works" data-desc="Run the code. Then lower the size to 3 and watch what changes.">
   <script type="text/plain" class="kod">
 class HalqaBufer:
     def __init__(self, hajm):
@@ -911,8 +911,8 @@ while (x := kb.oqi()) is not None:
 print("Qolgani:", natija)
   </script></div>
 
-  <h3>Polling 2: "Are you ready?"</h3>
-  <p>In the simplest way, a CPU reads the device's status register in cycles and waits for the band bit to arrive -- it's like waiting for the courier to come and open the door every 10 seconds.</p>
+  <h3>2. Polling: “are you ready? are you ready?”</h3>
+  <p>The simplest method: the processor reads the device's status register in a loop and waits for the “busy” bit to clear. It is like waiting for a courier and opening the door every 10 seconds to look.</p>
   <pre class="code"><span class="code-cap">polling (pseudocode)</span><span class="tk">while</span> (holat_registri &amp; BAND)      <span class="tc">// 1. qurilma bo‘shashini kutamiz</span>
     ;                                <span class="tc">//    (band kutish — busy waiting)</span>
 ma’lumot_registri = bayt;            <span class="tc">// 2. ma’lumotni yozamiz</span>
@@ -920,27 +920,27 @@ buyruq_registri   = YOZ;             <span class="tc">// 3. buyruq beramiz</span
 <span class="tk">while</span> (holat_registri &amp; BAND)      <span class="tc">// 4. bajarilishini yana kutamiz</span>
     ;</pre>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0;color:var(--ok)">:ik-ok: Advantage</h4><p style="margin:0">It's very simple; if the device is responsive, latency is minimal (no interrupt cost).</p></div>
-    <div class="card"><h4 style="margin-top:0;color:var(--bad)">:ik-xato: Drawback</h4><p style="margin:0">If the machine is slow, it's wasting processor time: if a printer prints one sheet of paper for two seconds, the processor will ask "Are you doing this?" billions of times in two seconds.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--ok)">:ik-ok: Advantage</h4><p style="margin:0">Very simple; if the device responds quickly, latency is minimal (there is no interrupt “cost”). It is used in microcontrollers and very fast NVMe drives.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--bad)">:ik-xato: Drawback</h4><p style="margin:0">If the device is slow, processor time is wasted: if a printer takes 2 seconds to print one page, the processor spends those 2 seconds asking “are you ready?” billions of times.</p></div>
   </div>
 
-  <h3>3. Interrupt: If I'm ready, I will say it myself</h3>
-  <p>In an interrupt mechanism, the processor does not wait for a device to be activated it is busy with something else. <b>disconnect signal</b> The processor checks the line after each command to see if it's been executed, and this is done at the hardware level for free.</p>
-  <div class="callout def"><span class="ct">Definition</span><p><strong>Disconnect</strong> A signal that causes the processor to temporarily stop running a program and execute an incident-specific repair (ISR) program. <b>equipment failures</b> (including keyboard, timer, disk), <b>software failures / traps</b> (trap: system call, divide by zero, page error)</p></div>
-  <h4>Stages of breaking processing</h4>
+  <h3>3. Interrupt: “when I'm ready, I'll tell you”</h3>
+  <p>With the interrupt mechanism the processor does not wait for the device: it is busy with other work. When the device is ready, it sends an <b>interrupt signal</b> over a special line. After finishing each instruction, the processor checks the line: “has an interrupt arrived?” This is done in hardware, at no cost.</p>
+  <div class="callout def"><span class="ct">Definition</span><p>An <strong>interrupt</strong> is a signal that forces the processor to temporarily stop the current program and run a special routine that handles the event (an ISR). By source there are <b>hardware interrupts</b> (from devices: keyboard, timer, disk) and <b>software interrupts / traps</b> (trap: system call, division by zero, page fault).</p></div>
+  <h4>Stages of interrupt handling</h4>
   <ol class="steps">
-    <li><div class="st-title">The device gives a signal</div><p>The controller sends a signal to the IRQ line (the MSI message in modern PCIe devices).</p></li>
-    <li><div class="st-title">Controllers for Extensions</div><p>The PIC/APIC assigns a number to the processor by prioritizing multiple requests.</p></li>
-    <li><div class="st-title">Processor terminates the current command</div><p>The command does not stop halfway and then accept the interrupt (if the interrupts are unmasked).</p></li>
-    <li><div class="st-title">Context is stored</div><p>The command counter (PC/RIP), flags, and required registers are stored in the stack; the processor switches to kernel mode.</p></li>
-    <li><div class="st-title">Finding ISR from a vector table</div><p>A break vector table (IDT on x86) lists which processor is assigned to which number. The processor switches to the desired ISR address.</p></li>
-    <li><div class="st-title">ISR is running</div><p>Short and fast: extracts data from the device, silences the source of the disconnection, defers heavy work (bottom half in Linux, DPC in Windows).</p></li>
-    <li><div class="st-title">EOI and context recovery</div><p>The controller is sent an End Of Interrupt message, restoring the stored registers.</p></li>
-    <li><div class="st-title">The program continues</div><p>The user program continues where it left off as if nothing had happened (or the scheduler chooses another process).</p></li>
+    <li><div class="st-title">The device sends a signal</div><p>The controller sends a signal on the IRQ line (in modern PCIe devices, an MSI message).</p></li>
+    <li><div class="st-title">Interrupt controller</div><p>The PIC/APIC orders multiple requests by priority and gives the processor the interrupt vector number.</p></li>
+    <li><div class="st-title">The processor finishes the current instruction</div><p>It does not stop halfway through an instruction: it finishes it and then accepts the interrupt (provided interrupts are not masked).</p></li>
+    <li><div class="st-title">The context is saved</div><p>The program counter (PC/RIP), flags and the necessary registers are saved on the stack; the processor switches to kernel mode.</p></li>
+    <li><div class="st-title">The ISR is found in the vector table</div><p>The interrupt vector table (the IDT on x86) is a list of “which number goes to which handler”. The processor jumps to the address of the required ISR.</p></li>
+    <li><div class="st-title">The ISR runs</div><p>Short and fast: it takes the data from the device, “quiets” the interrupt source and leaves the heavy work for later (the bottom half in Linux, the DPC in Windows).</p></li>
+    <li><div class="st-title">EOI and context restore</div><p>An “End Of Interrupt” message is sent to the controller, and the saved registers are restored.</p></li>
+    <li><div class="st-title">The program continues</div><p>The user program continues from where it stopped as if nothing had happened (or the scheduler picks another process).</p></li>
   </ol>
 
-  <h3>Simulator: the center of disconnection</h3>
-  <p>The processor is running the program Telegram. Click on the buttons of the device each one sends a disconnect. If you press several buttons frequently, requests will queue up and <b>the priority</b> (the lower the IRQ number in a classical PIC, the higher the priority). Prohibit connections <code>cli</code> and see what happens if the command) is enabled.</p>
+  <h3>Simulator: the interrupt center</h3>
+  <p>The processor is running the “Telegram” program. Press the device buttons: each one sends an interrupt. If you press several buttons quickly, the requests queue up and are handled by <b>priority</b> (in the classic PIC, the lower the IRQ number, the higher the priority). Also try what happens when “Disable interrupts” (the <code>cli</code> instruction on x86) is switched on.</p>
   <div class="card" id="m10-irq">
     <style>
       #m10-irq .m10i-dev{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
@@ -956,19 +956,19 @@ buyruq_registri   = YOZ;             <span class="tc">// 3. buyruq beramiz</span
     </style>
     <h4 style="margin-top:0">:ik-qongiroq: Interrupt centre</h4>
     <div class="m10i-dev">
-      <button class="btn sm" type="button" data-irq="0">The timer (IRQ0)</button>
+      <button class="btn sm" type="button" data-irq="0">Timer (IRQ0)</button>
       <button class="btn sm" type="button" data-irq="1">Keyboard (IRQ1)</button>
-      <button class="btn sm" type="button" data-irq="11">The network card (IRQ11)</button>
-      <button class="btn sm" type="button" data-irq="14">The disc (IRQ14)</button>
-      <label style="margin-left:auto"><input type="checkbox" class="m10i-cli"> Blocking of disconnections</label>
+      <button class="btn sm" type="button" data-irq="11">Network card (IRQ11)</button>
+      <button class="btn sm" type="button" data-irq="14">Disk (IRQ14)</button>
+      <label style="margin-left:auto"><input type="checkbox" class="m10i-cli"> Disable interrupts (cli)</label>
     </div>
     <div class="m10i-st">
-      <div>1 . The device provides a signal</div><div>2 . The APIC shall establish</div><div>3 . The current command expires</div><div>4 . Context is retained</div>
-      <div>5. vector → location of ISR</div><div>6 . The ISR is working</div><div>7.EOI, context is restored</div><div>8 . The program continues</div>
+      <div>1. The device sends a signal</div><div>2. The APIC orders it</div><div>3. The current instruction finishes</div><div>4. The context is saved</div>
+      <div>5. Vector → ISR address</div><div>6. The ISR runs</div><div>7. EOI, context restored</div><div>8. The program continues</div>
     </div>
-    <div class="m10i-cpu"><span class="m10i-now">CPU: Telegram (user mode)</span><span>Telegram commands include: <b class="m10i-u">0</b></span><span>Processed breaks: <b class="m10i-h">0</b></span></div>
-    <div class="m10i-q">The queue: <span class="m10i-qq">empty</span></div>
-    <div class="m10i-log">The system is started. Click the device button...</div>
+    <div class="m10i-cpu"><span class="m10i-now">CPU: Telegram (user mode)</span><span>Telegram instructions: <b class="m10i-u">0</b></span><span>Interrupts handled: <b class="m10i-h">0</b></span></div>
+    <div class="m10i-q">Queue: <span class="m10i-qq">empty</span></div>
+    <div class="m10i-log">The system has started. Press a device button...</div>
   </div>
   <script>
   (function(){
@@ -1001,32 +1001,32 @@ buyruq_registri   = YOZ;             <span class="tc">// 3. buyruq beramiz</span
     },700);
   })();
   </script>
-  <p>Note: Telegram's command counter will pause for the duration of the outage. If it sends hundreds or thousands of interrupts per second, the processor is only busy with ISR <b>storm of outages</b> (interrupt storm) or <b>the livelock</b> It says,</p>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash cat /proc/interrupts (reduced sample output)</span></div><pre>           CPU0       CPU1
+  <p>Note that the Telegram instruction counter stands still the whole time an interrupt is being handled. If a device sends hundreds of thousands of interrupts per second, the processor ends up busy with ISRs only. This is called an <b>interrupt storm</b> or <b>livelock</b>.</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — cat /proc/interrupts (abridged sample output)</span></div><pre>           CPU0       CPU1
   0:         34          0   IO-APIC    2-edge      timer
   1:       1852        210   IO-APIC    1-edge      i8042
   8:          0          0   IO-APIC    8-edge      rtc0
  12:      40311       5120   IO-APIC   12-edge      i8042
 126:     918274     402113   PCI-MSI 524288-edge    nvme0q1
 128:    2201945     187733   PCI-MSI 1048576-edge   enp3s0</pre></div>
-  <p>In Linux <code>/proc/interrupts</code> the number of times each processor core executed which interrupt: <code>i8042</code> keyboard/mouse controller, <code>nvme0q1</code> The NVMe disk queue, <code>enp3s0</code> Network card (through MSI). In Windows, similar information can be found in the Resources tab in the Resource Monitor and Device Manager.</p>
+  <p>In Linux, <code>/proc/interrupts</code> shows how many times each processor core has handled each interrupt: <code>i8042</code> is the keyboard/mouse controller, <code>nvme0q1</code> an NVMe disk queue, <code>enp3s0</code> a network card (via MSI). In Windows you can see similar information in Resource Monitor and on the “Resources” tab in Device Manager.</p>
 
-  <div class="w-order" data-title="Restore the order in which a disconnection was handled" data-desc="Put the steps in the correct order."><script type="application/json">
-  ["The device controller sends an IRQ signal","The APIC gives the processor a vector number","Processor terminates the current command","Command counters and flags are stored in the stack","Get the address of the ISR from a vector table (IDT)","The ISR receives data from the device","EOI is sent and context restored","Continuing a suspended program"]
+  <div class="w-order" data-title="Restore the order of interrupt handling" data-desc="Put the steps in the correct order."><script type="application/json">
+  ["The device controller sends an IRQ signal","The APIC gives the processor a vector number","The processor finishes the current instruction","Command counters and flags are stored in the stack","Get the address of the ISR from a vector table (IDT)","The ISR receives data from the device","EOI is sent and context restored","Continuing a suspended program"]
   </script></div>
 
-  <h3>4. DMA: not burning out the processor</h3>
-  <p>Interrupt is good for small data volumes, but if you're transferring a 4GB movie from flash drive to disk and there's an interrupt per byte, the processor just becomes a shipping container. <b>DMA controllers</b>:</p>
+  <h3>4. DMA: don't turn the processor into a “porter”</h3>
+  <p>Interrupts work well for small amounts of data. But if copying a 4 GB film from a flash drive to disk raised an interrupt for every byte, the processor would become nothing but a “porter”. The solution is the <b>DMA controller</b>:</p>
   <ol class="num-list">
-    <li>The driver writes to the DMA controller: <b>the source</b>, <b>Address in RAM</b>, <b>number of bytes</b>, <b>direction</b> (reading/writing)</li>
-    <li>The processor returns to its job (performing other processes).</li>
-    <li>A DMA controller transfers data directly from the device to RAM, while temporarily stealing memory space.<i>cycle stealing</i>).</li>
-    <li>When the entire block is moved <b>one</b> interrupt: is waiting.</li>
+    <li>The driver writes to the DMA controller: the <b>source</b>, the <b>address in RAM</b>, the <b>number of bytes</b> and the <b>direction</b> (read/write).</li>
+    <li>The processor returns to its own work (running other processes).</li>
+    <li>The DMA controller moves the data from the device straight into RAM. While doing so, it briefly “steals” the memory bus (<i>cycle stealing</i>).</li>
+    <li>Once the whole block has been moved, there is <b>one</b> interrupt: “done”.</li>
   </ol>
-  <p>The result is that instead of a million for 1 MB of data, there will be one or more outages. Modern disks, network cards, video cards, sound cards all use DMA (often called <i>bus mastering</i> the device itself executes DMA).</p>
+  <p>As a result, 1 MB of data causes one or a few interrupts instead of a million. Modern disks, network cards, graphics cards and sound cards all use DMA (often <i>bus mastering</i>, where the device performs DMA itself).</p>
 
-  <h3>The simulator: polling, interrupt or DMA?</h3>
-  <p>Select the device and method. Calculation is based on conditional values: reading one status register 1 mks, processing one interrupt (context + ISR + return) 5 mks, DMA moves 64 KB per interrupt. Indicator What percentage of a single CPU core's time goes to I/O</p>
+  <h3>Simulator: polling, interrupt or DMA?</h3>
+  <p>Choose a device and a method. The calculation uses assumed values: reading a status register once takes 1 µs, handling one interrupt (context + ISR + return) takes 5 µs, and DMA moves 64 KB per interrupt. The indicator shows what percentage of one processor core's time goes to I/O.</p>
   <div class="card" id="m10-pi">
     <style>
       #m10-pi select{padding:6px 10px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font:inherit}
@@ -1039,11 +1039,11 @@ buyruq_registri   = YOZ;             <span class="tc">// 3. buyruq beramiz</span
       #m10-pi .m10p-note{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:.92rem}
     </style>
     <h4 style="margin-top:0">:ik-tarozi: Which method is cheaper?</h4>
-    <label>The device: <select class="m10p-dev">
-      <option value="k">Keyboard ~ 10 events per second</option>
-      <option value="m">Game mouse 1000 events per second</option>
-      <option value="n" selected>Gigabit network ~ 80,000 packets per second</option>
-      <option value="d">NVMe SSD 500 000 requests per second (4 KB)</option>
+    <label>Device: <select class="m10p-dev">
+      <option value="k">Keyboard: ~10 events per second</option>
+      <option value="m">Gaming mouse: 1000 events per second</option>
+      <option value="n" selected>Gigabit network: ~80,000 packets per second</option>
+      <option value="d">NVMe SSD: 500,000 requests per second (4 KB)</option>
     </select></label>
     <div class="m10p-bars"></div>
     <div class="m10p-note"></div>
@@ -1070,12 +1070,12 @@ buyruq_registri   = YOZ;             <span class="tc">// 3. buyruq beramiz</span
     sel.addEventListener('change',upd); upd();
   })();
   </script>
-  <div class="table-wrap"><div class="cap">Table 10.4 Comparison of the three methods</div>
-  <table><thead><tr><th>Criterion</th><th>Polling</th><th>Interrupted</th><th>DMA</th></tr></thead><tbody>
-    <tr><td>Who's waiting?</td><td>Processor (in cycle)</td><td>No one reporting device</td><td>No one is moving DMA controllers</td></tr>
-    <tr><td>CPU load</td><td>Too large if the device is slow</td><td>One disconnect per event</td><td>Each of the <b>the block</b>ka one disconnection</td></tr>
-    <tr><td>Latency</td><td>Minimum (if the query is frequent)</td><td>Small, but there's a cost of disconnection.</td><td>Waits for the block to finish</td></tr>
-    <tr><td>When is it good?</td><td>High-speed devices, microcontrollers, high load</td><td>Slow, surprising things: keyboard, mouse</td><td>Large size: disk, network, video and audio</td></tr>
+  <div class="table-wrap"><div class="cap">Table 10.4. Comparing the three methods</div>
+  <table><thead><tr><th>Criterion</th><th>Polling</th><th>Interrupt</th><th>DMA</th></tr></thead><tbody>
+    <tr><td>Who waits?</td><td>The processor (in a loop)</td><td>Nobody: the device sends a notification</td><td>Nobody: the DMA controller does the moving</td></tr>
+    <tr><td>CPU load</td><td>If the device is slow, very high</td><td>One interrupt per event</td><td>One interrupt per <b>block</b></td></tr>
+    <tr><td>Latency</td><td>Lowest (if requests are frequent)</td><td>Low, but there is the cost of the interrupt</td><td>Waits for the block to complete</td></tr>
+    <tr><td>When is it good?</td><td>Very fast devices, microcontrollers, heavy load</td><td>Slow, unpredictable events: keyboard, mouse</td><td>Large volumes: disk, network, video, audio</td></tr>
   </tbody></table></div>
 
   <div class="w-trials" data-title="Predict, then check"><script type="application/json">
@@ -1085,8 +1085,8 @@ buyruq_registri   = YOZ;             <span class="tc">// 3. buyruq beramiz</span
   </script></div>
 
   <div class="boss">
-    <h3>Mini-task: the keyboard buffer</h3>
-    <p>Model the loop buffer of a keyboard driver. Buffer size in first row <code>N</code>. In the following rows , the commands: <code>put X</code> (X one word) or <code>get</code>; last row <code>end</code>. The rules shall: <code>put</code> if the buffer is full <code>TO‘LA X</code> and discards X; <code>get</code> in a blank buffer <code>BO‘SH</code>, otherwise it will remove the extracted element. <code>Qoldi: a b c</code> (if empty) <code>Qoldi: -</code>). <span class="xp">+ 30 of XP</span></p>
+    <h3>Mini task: the keyboard buffer</h3>
+    <p>Model the ring buffer of a keyboard driver. The first line holds the buffer size <code>N</code>. The following lines are commands: <code>put X</code> (X is a single word) or <code>get</code>; the last line is <code>end</code>. Rules: if the buffer is full, <code>put</code> prints <code>TO‘LA X</code> and discards X; on an empty buffer <code>get</code> prints <code>BO‘SH</code>, otherwise it prints the element it took. At the end print <code>Qoldi: a b c</code> (if empty, <code>Qoldi: -</code>). <span class="xp">+30 XP</span></p>
     <div class="w-py" id="py-2" data-title="Keyboard buffer" data-stdin="2\nput a\nput b\nput c\nget\nput d\nget\nget\nget\nend">
     <script type="text/plain" class="kod">
 n = int(input())
@@ -1123,34 +1123,34 @@ print("Qoldi:", " ".join(bufer) if bufer else "-")
 
 <section class="sec" data-toc="Device drivers" data-sub="Topic 10.3">
   <h2>Device drivers and their tasks</h2>
-  <p class="lead-p">There are thousands of printers, video cards and Wi-Fi adapter models in the world. Each one has its own registry, it has its own commands, there's no way that IT developers know all of them. Solution: A separate translator for each device <b>the driver</b>.</p>
-  <div class="callout def"><span class="ct">Definition</span><p><strong>Device driver</strong> A software module that converts general queries (read 8 sectors from block 3) provided by a non-device dependent part of the operating system into commands for a specific controller and handles interrupts originating from this device.</p></div>
-  <p>In city parlance: the mayor says, "Get water to Ward 4". The dispatcher at the Water Department knows which pumps to turn on and which ones to unplug.</p>
-  <h3>Main functions of the driver</h3>
+  <p class="lead-p">There are thousands of models of printers, graphics cards and Wi-Fi adapters in the world. Each works with its own registers and its own commands. OS developers cannot possibly know them all. The solution: a separate “translator” for each device, the <b>driver</b>.</p>
+  <div class="callout def"><span class="ct">Definition</span><p>A <strong>device driver</strong> is a software module that turns the general requests of the device-independent part of the operating system (“read 8 sectors from block 3”) into commands for a particular controller and handles the interrupts coming from that device. A driver is usually written by the device manufacturer.</p></div>
+  <p>In city terms: the mayor (the OS) orders “deliver water to district 4”. The water service dispatcher (the driver) knows which pump to switch on and which valve to open. The mayor does not need to know how the pumps are built.</p>
+  <h3>The main tasks of a driver</h3>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0">:ik-raketa: Start</h4><p style="margin:0">Identifying the device, restoring its registers to their original state, separating buffer and DMA domains, registering a disconnection processor.</p></div>
-    <div class="card"><h4 style="margin-top:0">:ik-strelka: Translating requests</h4><p style="margin:0">Total of the <code>read</code>/<code>write</code> Convert the query into machine commands, and queue it.</p></div>
-    <div class="card"><h4 style="margin-top:0">:ik-qongiroq: Interrupt handling</h4><p style="margin:0">ISR and bottom half/DPC: Get the data, trigger a pending process.</p></div>
-    <div class="card"><h4 style="margin-top:0">:ik-ogoh: Error management</h4><p style="margin:0">Time-out, try again, reset the device, return an error code to OT.</p></div>
-    <div class="card"><h4 style="margin-top:0">:ik-quyosh: Power management</h4><p style="margin:0">Putting it into sleep mode and waking it up, turning the device off when not in use (important for laptop battery).</p></div>
-    <div class="card"><h4 style="margin-top:0">:ik-sozlama: Configuration and status</h4><p style="margin:0">Custom commands (on Linux) <code>ioctl</code>): screen brightness, volume, and network speed mode.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-raketa: Start</h4><p style="margin:0">Detecting the device, putting its registers into the initial state, allocating buffers and DMA areas, registering the interrupt handler.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-strelka: Translating requests</h4><p style="margin:0">Turning the OS's general <code>read</code>/<code>write</code> request into device commands and queuing them.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-qongiroq: Interrupt handling</h4><p style="margin:0">ISR and deferred processing (bottom half/DPC): getting the data and waking the waiting process.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-ogoh: Error handling</h4><p style="margin:0">Timeouts, retries, resetting the device, returning an error code to the OS.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-quyosh: Power management</h4><p style="margin:0">Putting the device to sleep and waking it, switching off devices that are not in use (important for a laptop battery).</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-sozlama: Configuration and status</h4><p style="margin:0">Special commands (<code>ioctl</code> in Linux): screen brightness, sound volume, network speed mode.</p></div>
   </div>
-  <div class="table-wrap"><div class="cap">Table 10.5 . Drivers for Windows and Linux</div>
+  <div class="table-wrap"><div class="cap">Table 10.5. Drivers in Windows and Linux</div>
   <table><thead><tr><th></th><th>Windows</th><th>Linux</th></tr></thead><tbody>
-    <tr><td>File appearance</td><td><code>.sys</code> file is + <code>.inf</code> description of the installation</td><td>The Core Module <code>.ko</code> or in-core compiled</td></tr>
-    <tr><td>View tool</td><td>Dispatcher of installations (<code>devmgmt.msc</code>), <code>driverquery</code></td><td><code>lsmod</code>, <code>lspci -k</code>, <code>lsusb</code>, <code>dmesg</code></td></tr>
-    <tr><td>Loading</td><td>Plug and play automatically through Windows Update</td><td><code>udev</code> automatically, manually <code>modprobe</code></td></tr>
-    <tr><td>Templates</td><td>WDM, KMDF (core mode), and UMDF (user mode)</td><td>network drivers; USB, PCI subsystems and other</td></tr>
+    <tr><td>File form</td><td>A <code>.sys</code> file + an <code>.inf</code> installation description</td><td>A kernel module <code>.ko</code>, or compiled into the kernel</td></tr>
+    <tr><td>Viewing tool</td><td>Device Manager (<code>devmgmt.msc</code>), <code>driverquery</code></td><td><code>lsmod</code>, <code>lspci -k</code>, <code>lsusb</code>, <code>dmesg</code></td></tr>
+    <tr><td>Loading</td><td>Automatic Plug and Play, via Windows Update</td><td><code>udev</code> automatically, <code>modprobe</code> manually</td></tr>
+    <tr><td>Models</td><td>WDM, KMDF (kernel mode), UMDF (user mode)</td><td>character, block and network drivers; USB and PCI subsystems</td></tr>
   </tbody></table></div>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash lspci -k (reduced sample output)</span></div><pre>$ lspci -k | grep -A2 -i ethernet
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — lspci -k (abridged sample output)</span></div><pre>$ lspci -k | grep -A2 -i ethernet
 03:00.0 Ethernet controller: Intel Corporation Ethernet Controller I225-V
         Subsystem: ASUSTeK Computer Inc. Device 87d2
         Kernel driver in use: igc</pre></div>
   <p>The “Kernel driver in use” line shows which driver (the <code>igc</code> module) serves this network card. If there is no driver, the line is missing, and in Windows a yellow exclamation mark appears next to the device. We will study the structure of drivers, how they are loaded and how they work with the OS in detail <b>in the next lecture</b>.</p>
-  <div class="callout warn"><span class="ct">Why is the driver important?</span><p>The driver runs in kernel mode and has access to the entire system. Therefore, Microsoft has repeatedly noted that a large percentage of Windows Blue Screen Offense (BSOD) errors are caused by third-party drivers. Install the driver only from trusted sources (manufacturer's site, Windows Update).</p></div>
+  <div class="callout warn"><span class="ct">Why does a driver matter?</span><p>A driver runs in kernel mode and has access to the whole system. That is why, as Microsoft has noted many times, a large share of Windows “blue screen” (BSOD) errors are caused by bugs in third-party drivers. Install drivers only from trusted sources (the manufacturer's website, Windows Update).</p></div>
   <div class="w-quiz" data-title="Quick test on topic 10.3"><script type="application/json">
   [{"q":"Who usually writes the driver?","o":["Device manufacturer (or IT community)","Foydalanuvchi","Antivirus","BIOS"],"a":0,"e":"The registries and commands of a device are best known to the company that made it."},
-   {"q":"Which task does NOT belong to the driver?","o":["Save file names in the directory","Handling a disconnection","Launch the installation","Power management"],"a":0,"e":"Catalogs are a function of the file system (a layer not dependent on construction)."},
+   {"q":"Which task does NOT belong to the driver?","o":["Save file names in the directory","Handling a disconnection","Initializing the device","Power management"],"a":0,"e":"Catalogs are a function of the file system (a layer not dependent on construction)."},
    {"q":"Which command in Linux displays the kernel modules that are loaded?","o":["lsmod","ls /dev","ps","df"],"a":0,"e":"lsmod /proc/modules with a nice look."}]
   </script></div>
 </section>
@@ -1158,24 +1158,24 @@ print("Qoldi:", " ".join(bufer) if bufer else "-")
 <section class="sec" data-toc="Common mistakes" data-sub="Warning">
   <h2>Common mistakes and misconceptions</h2>
   <div class="table-wrap"><table><thead><tr><th>Misconception</th><th>In fact</th></tr></thead><tbody>
-    <tr><td>Buffer and cache something</td><td>A buffer holds a single copy of data on the path, while a cache is a faster copy of data elsewhere. The same memory area can do both tasks but for different purposes.</td></tr>
-    <tr><td>Polling is always bad</td><td>On very fast devices (NVMe, 10/100 Gbit network) polling may be more effective than interrupt at high load.</td></tr>
-    <tr><td>When interrupt occurs, the processor stops the command halfway through</td><td>The current command terminates, and then the interrupt is accepted (otherwise the program would not have been able to continue correctly).</td></tr>
-    <tr><td>Do all the work inside ISR</td><td>The ISR is as short as possible; heavy work is deferred (bottom half, DPC, workqueue), otherwise other interruptions are delayed.</td></tr>
-    <tr><td>Does not need interrupt if it is DMA</td><td>The DMA signals that the transfer is complete via an interrupt.</td></tr>
-    <tr><td>Large buffer Saves any slow network</td><td>The buffer only smoothes out the vibrations; it will still be empty if the average velocity is not reached.</td></tr>
+    <tr><td>“A buffer and a cache are the same thing”</td><td>A buffer holds the only copy of data on its way; a cache is a faster copy of data that exists elsewhere. One area of memory can serve both roles, but their purposes differ.</td></tr>
+    <tr><td>“Polling is always bad”</td><td>With very fast devices (NVMe, 10/100 Gbit networks) under heavy load, polling can be more efficient than interrupts.</td></tr>
+    <tr><td>“When an interrupt arrives, the processor stops halfway through an instruction”</td><td>The current instruction finishes and only then is the interrupt accepted (otherwise the program could not be resumed correctly).</td></tr>
+    <tr><td>“All the work must be done inside the ISR”</td><td>An ISR should be as short as possible; heavy work is left for later (bottom half, DPC, workqueue), otherwise other interrupts are delayed.</td></tr>
+    <tr><td>“With DMA, no interrupt is needed”</td><td>It is precisely through an interrupt that DMA reports that the transfer is complete.</td></tr>
+    <tr><td>“A big buffer will rescue any slow network”</td><td>A buffer only evens out fluctuations; if the average speed is not enough, it will still run empty.</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="minut"><h4>// REMEMBER IN 1 MINUTE</h4><ol>
-    <li>The I/O system hides the difference between devices: a single interface, buffering, queuing, errors, protection.</li>
-    <li>The devices: <b>with block</b> (disc) <b>marked</b> (keyboard), <b>the branch</b> (through socket).</li>
-    <li>Controller registers: state, command, data-in, data-out; address port I/O or MMIO.</li>
-    <li>The buffer smooths out the velocity difference; types single, double, ring.</li>
-    <li>Polling requests the processor; interrupt reports the device; DMA moves a large volume without the processor.</li>
-    <li>Interrupt: signal → APIC → end of the command → context → IDT → ISR → EOI → continue.</li>
+    <li>The I/O system hides the differences between devices: a uniform interface, buffering, queuing, error handling, protection.</li>
+    <li>Devices: <b>block</b> (disk), <b>character</b> (keyboard), <b>network</b> (via sockets).</li>
+    <li>Controller registers: status, command, data-in, data-out; access is through port I/O or MMIO.</li>
+    <li>A buffer evens out speed differences; its kinds are single, double and ring.</li>
+    <li>Polling: the processor asks; interrupt: the device notifies; DMA: moves large volumes without the processor.</li>
+    <li>Interrupt: signal → APIC → instruction completes → context → IDT → ISR → EOI → resume.</li>
   </ol></div>
   <div class="hayot">
     <div><span class="e">:ik-video:</span><b>YouTube and Kinopoisk</b>The player downloads a few seconds ahead — that is a ring buffer. “Buffering” means the buffer has run empty.</div>
@@ -1210,26 +1210,26 @@ print("Qoldi:", " ".join(bufer) if bufer else "-")
 <section class="sec" data-toc="Review questions" data-sub="Q&A">
   <h2>Review questions</h2>
   <div class="qa-list">
-    <details class="qa"><summary>What is an I/O system and what are its main functions?</summary><p>The part of the operating system that manages external devices. Functions: single interface, speed matching (buffering, caching), request queuing, error handling, protection, organization of shared use of devices.</p></details>
-    <details class="qa"><summary>What are the layers of I/O software?</summary><p>User libraries → non-device related part of the OT → device drivers → interrupt handlers → hardware (controller and device).</p></details>
-    <details class="qa"><summary>How do block, tag and network devices differ?</summary><p>Blocked hard blocks, optional input (disk); labeled byte flow, sequence (keyboard); networked packets, socket interface (Ethernet, Wi-Fi).</p></details>
-    <details class="qa"><summary>What kind of registers will the device controller have?</summary><p>Status , command , data-in , and data-out .</p></details>
-    <details class="qa"><summary>What's the difference between a port I/O and an MMIO?</summary><p>In port I/O, registers are read and written as memory addresses in a separate port phase with special in/out commands; in MMIO, they are read and written using simple load/store commands.</p></details>
-    <details class="qa"><summary>What kind of problems does buffering solve?</summary><p>Differences in speed, size of transmission units and copy semantics.</p></details>
-    <details class="qa"><summary>How does polling work, and when is it justified?</summary><p>The processor reads the status register in cycles and waits for the device to be ready. It defends itself on very fast devices or constantly high load (to minimize latency).</p></details>
-    <details class="qa"><summary>Describe the steps involved in processing a breakup.</summary><p>Signal → interrupt controller → current command termination → context saving → ISR from vector table → ISR execution → EOI and context recovery → program duration</p></details>
-    <details class="qa"><summary>How does DMA work?</summary><p>The driver writes the source, destination, volume and route to the DMA controller; the controller moves data without a processor; it sends one interrupt after completion.</p></details>
-    <details class="qa"><summary>List the main functions of a device driver.</summary><p>Start the device, translate and queue requests, handle outages, manage errors, control power modes, custom configuration commands (ioctl).</p></details>
+    <details class="qa"><summary>What is the I/O system and what are its main tasks?</summary><p>The part of the OS that manages external devices. Its tasks: a uniform interface, reconciling speeds (buffering, caching), queuing requests, handling errors, protection, organizing shared use of devices.</p></details>
+    <details class="qa"><summary>What layers does I/O software consist of?</summary><p>User libraries → the device-independent part of the OS → device drivers → interrupt handlers → hardware (controller and device).</p></details>
+    <details class="qa"><summary>How do block, character and network devices differ?</summary><p>Block: fixed-size blocks, random access (disk); character: a byte stream, sequential (keyboard); network: packets, socket interface (Ethernet, Wi-Fi).</p></details>
+    <details class="qa"><summary>What registers does a device controller have?</summary><p>Status, command, data-in and data-out.</p></details>
+    <details class="qa"><summary>What is the difference between port I/O and MMIO?</summary><p>With port I/O the registers are in a separate port space and are accessed with special in/out instructions; with MMIO the registers are memory addresses, read and written with ordinary load/store instructions.</p></details>
+    <details class="qa"><summary>What problems does buffering solve? Name its kinds.</summary><p>Speed differences, differences in transfer unit sizes, and copy semantics. Kinds: single, double and ring (circular) buffers.</p></details>
+    <details class="qa"><summary>How does polling work, and when is it worthwhile?</summary><p>The processor reads the status register in a loop and waits for the device to be ready. It is worthwhile for very fast devices or under constant heavy load (to minimize latency).</p></details>
+    <details class="qa"><summary>Name the stages of interrupt handling in order.</summary><p>Signal → interrupt controller → current instruction completes → context is saved → ISR is found in the vector table → ISR runs → EOI and context restore → program resumes.</p></details>
+    <details class="qa"><summary>How does DMA work?</summary><p>The driver writes the source, address, size and direction to the DMA controller; the controller moves the data without the processor; when finished, it sends a single interrupt.</p></details>
+    <details class="qa"><summary>List the main tasks of a device driver.</summary><p>Initializing the device, translating and queuing requests, handling interrupts, managing errors, managing power modes, special configuration commands (ioctl).</p></details>
   </div>
 </section>
 
 <section class="sec" data-toc="Independent work" data-sub="Assignment">
   <h2>Independent work</h2>
-  <p>The subject of independent education in the science program is: <b>I/O management system</b> (6 hours)</p>
+  <p>Independent work topic from the course syllabus: <b>“Input/output system (I/O management)”</b> (6 hours).</p>
   <ol class="num-list">
-    <li>Browse devices on your computer: Windows <code>devmgmt.msc</code> (Dispatcher of Installations) and <code>msinfo32</code> → Hardware Resources → IRQs; also on Linux <code>lspci -k</code>, <code>lsusb</code>, <code>cat /proc/interrupts</code>. Make a table for at least 8 devices: name, type (block/signature/network), IRQ or MSI, driver name.</li>
-    <li>Compare the polling, interrupt and DMA methods for your device or situation, and determine which one is appropriate (12 pages).</li>
-    <li>Expand the loop buffer code in a document: add overwrite mode to the oldest element when the buffer is full (as it is on audio recorders) and compare the two modes.</li>
+    <li>Explore the devices on your own computer: in Windows, <code>devmgmt.msc</code> (Device Manager) and <code>msinfo32</code> → “Hardware Resources” → “IRQs”; in Linux, <code>lspci -k</code>, <code>lsusb</code>, <code>cat /proc/interrupts</code>. Make a table for at least 8 devices: name, type (block/character/network), IRQ or MSI, driver name.</li>
+    <li>For the device or situation in your variant, compare polling, interrupts and DMA and justify when each is suitable (1–2 pages).</li>
+    <li>Extend the ring buffer code from the lecture: add a mode that overwrites the oldest element when the buffer is full (as in audio recorders) and compare the two modes.</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
   ["Keyboard: Explain all the steps (scan-code, IRQ, ISR, buffer, terminal) from pressing a button to the appearance of a letter on the screen.",
@@ -1248,23 +1248,23 @@ print("Qoldi:", " ".join(bufer) if bufer else "-")
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
     <tr><td>The device table is complete and correct (type, IRQ/MSI, driver)</td><td>2</td></tr>
-    <tr><td>The subject of the variant is clearly explained, there's a diagram or calculation</td><td>1</td></tr>
-    <tr><td>Polling/interrupt/DMA comparison is reasonable</td><td>1</td></tr>
-    <tr><td>The loop buffer code works, the two modes are compared</td><td>1</td></tr>
+    <tr><td>The variant topic is explained clearly, with a diagram or calculation</td><td>1</td></tr>
+    <tr><td>The comparison of polling/interrupts/DMA is well argued</td><td>1</td></tr>
+    <tr><td>The ring buffer code works and the two modes are compared</td><td>1</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Summary" data-sub="Wrap-up">
   <h2>Summary</h2>
   <div class="takeaways">
-    <div><b>I/O system</b>It hides the differences between devices and gives applications a single interface.</div>
-    <div><b>Types of devices</b>Blocked (disk), labeled (keyboard), networked (socket).</div>
-    <div><b>Controllers</b>The OT talks through state, command and data registers: port I/O or MMIO.</div>
-    <div><b>Buffered</b>The velocities align the oscillations: single, doubled, ring buffer.</div>
-    <div><b>Polling</b>It's simple, but it wastes CPU on a slow device.</div>
-    <div><b>Interrupted</b>The device will tell you; the RSI is short, heavy work delayed.</div>
-    <div><b>DMA</b>A large volume is moved without a processor, with one interrupt at the end.</div>
-    <div><b>The driver</b>A core module that translates OT requests into a specific device language.</div>
+    <div><b>I/O system</b>Hides the differences between devices and gives programs a uniform interface.</div>
+    <div><b>Device types</b>Block (disk), character (keyboard), network (socket).</div>
+    <div><b>Controller</b>The OS talks to it through status, command and data registers: port I/O or MMIO.</div>
+    <div><b>Buffer</b>Evens out speed fluctuations: single, double and ring buffers.</div>
+    <div><b>Polling</b>Simple, but wastes the processor on a slow device.</div>
+    <div><b>Interrupt</b>The device reports by itself; the ISR is short, heavy work comes later.</div>
+    <div><b>DMA</b>Large volumes are moved without the processor, with a single interrupt at the end.</div>
+    <div><b>Driver</b>A kernel module that translates OS requests into the language of a particular device.</div>
   </div>
 </section>
 <section class="final" id="natija">

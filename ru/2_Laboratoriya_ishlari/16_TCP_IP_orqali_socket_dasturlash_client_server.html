@@ -662,8 +662,8 @@ code{color:var(--accent)}
   </div>
   <div class="num">16</div>
 </header>
-<section class="sec" data-toc="Цели и план" data-no="★"><h2>Цели и план урока</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">К концу урока вы…</h4><ul class="clean"><li>Вы можете использовать основные вызовы API socket (socket, bind, listen, accept, connect, send/recv, close) в правильном порядке на стороне сервера и клиента</li><li>Вы можете объяснить установление (трехстороннее рукопожатие) и закрытие TCP-соединения с помощью состояний (LISTEN, ESTABLISHED, TIME_WAIT...)</li><li>Вы можете запрограммировать метод префикса длины, доказывая, что TCP является потоком байтов и требует фрейминга сообщений.</li><li>Вы можете написать протокол запроса-ответа с текстом и программу обработки HTTP-запросов</li><li>сможете моделировать машину состояния многоклиентного сервера чата по очередям в памяти</li><li>Вы можете проанализировать состояние соединений из результата ss/netstat</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">План (по рабочей программе)</h4><ol class="plan"><li>Программирование сокетов через TCP/IP (client-server)</li></ol></div></div><div class="pyto"><p>Примечание: в браузере Python нет действительных сетевых сокетов Браузер не разрешает открывать чистые TCP-соединения с этой страницей из соображений безопасности. Поэтому вы запускаете настоящий сервер/клиентский код на двух терминалах вашего компьютера, а эта страница <b>логику протокола</b> И логика в том же: <code>recv()</code> вместо этого вы получаете список строк.</p></div></section>
-<div class="hook"><b class="q">Почему сервер иногда получает одно сообщение "привет"?</b><p>Студент написал первую чат-программу: клиент последовательно отправил "привет" и "здравствуй", а сервер - на экран. <code>salomqalaysan</code> В других случаях это было "плохо" и "неправильно". Не в коде, а в природе TCP: <b>поток байтов, а не сообщений</b> Сегодня мы рассмотрим это "невидимое правило" и построим свой собственный протокол.</p></div>
+<section class="sec" data-toc="Цели и план" data-no="★"><h2>Цели и план урока</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">К концу урока вы…</h4><ul class="clean"><li>Вы можете использовать основные вызовы API socket (socket, bind, listen, accept, connect, send/recv, close) в правильном порядке на стороне сервера и клиента</li><li>Вы можете объяснить установление (трехстороннее рукопожатие) и закрытие TCP-соединения с помощью состояний (LISTEN, ESTABLISHED, TIME_WAIT...)</li><li>Вы можете запрограммировать метод префикса длины, доказывая, что TCP является потоком байтов и требует фрейминга сообщений.</li><li>Вы можете написать протокол запроса-ответа с текстом и программу обработки HTTP-запросов</li><li>сможете моделировать машину состояния многоклиентного сервера чата по очередям в памяти</li><li>Вы можете проанализировать состояние соединений из результата ss/netstat</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">План (по рабочей программе)</h4><ol class="plan"><li>Программирование сокетов через TCP/IP (client-server)</li></ol></div></div><div class="pyto"><p>Примечание: в Python в браузере нет настоящих сетевых сокетов — из соображений безопасности браузер не разрешает странице открывать «сырое» TCP-соединение. Поэтому настоящий код сервера и клиента вы запустите на своём компьютере в двух терминалах, а на этой странице напишете <b>логику протокола</b>. Логика точно такая же: просто вместо <code>recv()</code> приходит список строк.</p></div></section>
+<div class="hook"><b class="q">Почему сервер иногда получает одно сообщение «salomqalaysan»?</b><p>Студент написал свою первую программу-чат: клиент подряд отправил «salom» (привет) и «qalaysan» (как дела), а сервер вывел на экран <code>salomqalaysan</code>. В другой раз пришло «sal» и «omqalaysan». Ошибка не в коде, а в природе TCP: он доставляет <b>не сообщения, а поток байтов</b>. Где сообщение начинается и где заканчивается, программист должен определить сам. Сегодня мы изучим именно это «невидимое» правило и построим свой протокол.</p></div>
 
 <section class="sec" data-toc="Ключевые понятия" data-sub="Глоссарий">
   <h2>Ключевые понятия</h2>
@@ -684,41 +684,41 @@ code{color:var(--accent)}
 <section class="sec" data-toc="О лабораторной работе" data-sub="Введение">
   <h2>О лабораторной работе</h2>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Цель работы</h4><p>Создание клиентско-серверных приложений с помощью интерфейса сокета TCP/IP, анализ жизненного цикла подключения (установка, обмен данными, закрытие) и разделение сообщений по байт-потоку, программирование запрос-ответ протокола и логики многоклиентного чат-сервера.</p></div>
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Оборудование и программы</h4><ul><li>Компьютер (Windows, Linux или Ubuntu VM в 4-й лаборатории)</li><li>Python 3.10+ (<code>socket</code>, <code>threading</code> стандартные модули)</li><li>Два окна терминала (серверный и клиентский)</li><li><code>ss</code> либо <code>netstat</code> (лаборатория No 10), не обязательно Wireshark</li><li>Обстановка Python на этой странице (задания протокола)</li></ul></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Цель работы</h4><p>Сформировать навыки создания клиент-серверных приложений с помощью интерфейса сокетов TCP/IP, анализа жизненного цикла соединения (установка, обмен данными, закрытие), а также программирования выделения сообщений из потока байтов, протокола «запрос–ответ» и логики чат-сервера для многих клиентов.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Оборудование и программы</h4><ul><li>Компьютер (Windows, Linux или Ubuntu VM из лабораторной работы 4)</li><li>Python 3.10+ (стандартные модули <code>socket</code>, <code>threading</code>)</li><li>Два окна терминала (для сервера и клиента)</li><li><code>ss</code> или <code>netstat</code> (лабораторная работа 10), по желанию — Wireshark</li><li>Среда Python на этой странице (задания по протоколу)</li></ul></div>
   </div>
   <h3>Порядок выполнения</h3>
   <ol class="steps">
-    <li><div class="st-title">Теоретическая справка</div><p>Порядок вызова сокетов, разница между TCP и UDP, порты.</p></li>
-    <li><div class="st-title">Типовое задание 1: echo- сервер</div><p>Запустите настоящий сервер и клиент на своем компьютере. <code>ss</code> См. также ссылку на</p></li>
-    <li><div class="st-title">Анимация рукопожатия</div><p>Следите за тем, какой TCP-пакет и статус вызван каждым вызовом API.</p></li>
-    <li><div class="st-title">Типовое задание 23</div><p>Проблема с потоком байт и многоклиентным сервером.</p></li>
-    <li><div class="st-title">Самостоятельные задания 1–7 и Boss</div><p>Логика протокола: пусть каждый проходит по кнопке проверки.</p></li>
-    <li><div class="st-title">Отчёт</div><p>Оформить по следующим требованиям и отправить на учебное заведение в Discord.</p></li>
+    <li><div class="st-title">Теоретическая справка</div><p>Порядок вызовов сокетов, различие TCP и UDP, порты.</p></li>
+    <li><div class="st-title">Пример задания 1: эхо-сервер</div><p>Запустите настоящие сервер и клиент на своём компьютере и посмотрите на соединение с помощью <code>ss</code>.</p></li>
+    <li><div class="st-title">Анимация рукопожатия</div><p>Проследите, какой TCP-пакет и какое состояние вызывает каждый вызов API.</p></li>
+    <li><div class="st-title">Примеры заданий 2–3</div><p>Проблема потока байтов и сервер для нескольких клиентов.</p></li>
+    <li><div class="st-title">Самостоятельные задания 1–7 и Boss</div><p>Логика протокола: каждое задание должно пройти кнопку «Проверить».</p></li>
+    <li><div class="st-title">Отчёт</div><p>Оформите отчёт по требованиям ниже и отправьте его в пост занятия в Discord.</p></li>
   </ol>
   <h3>Форма отчёта</h3>
   <ul class="checklist">
-    <li data-pts="1">Название, цель работы, последовательность вызовов сокетов для сервера и клиента</li>
-    <li data-pts="1">Работа сервера и клиента Echo: скриншоты двух терминалов <code>ss -tanp</code> результатом</li>
-    <li data-pts="1">Настройка и отключение TCP- соединения: таблица состояний (своими словами)</li>
-    <li data-pts="1">Независимые задания и код Boss, результаты тестов</li>
-    <li data-pts="1">Вывод: для чего нужен фрейминг, какой метод выбрать и когда</li>
+    <li data-pts="1">Титульный лист, цель работы, схема последовательности вызовов сокетов для сервера и клиента</li>
+    <li data-pts="1">Работа эхо-сервера и клиента: снимок двух терминалов и результат <code>ss -tanp</code></li>
+    <li data-pts="1">Установка и закрытие TCP-соединения: таблица состояний (своими словами)</li>
+    <li data-pts="1">Код самостоятельных заданий и Boss, результаты тестов</li>
+    <li data-pts="1">Выводы: зачем нужен фрейминг и когда какой способ выбирать</li>
   </ul>
 </section>
 
 <section class="sec" data-toc="Теоретическая справка" data-sub="Повторение">
   <h2>Теоретическая справка</h2>
-  <p>Сокет Интерфейс, предоставляемый ядром OT (впервые появился в BSD Unix в 1980-х годах, поэтому его называют Berkeley sockets).</p>
-  <div class="table-wrap"><div class="cap">Таблица 16.1 API сокетов: сервер и клиент</div>
+  <p>Сокет — это интерфейс, предоставляемый ядром ОС (появился в BSD Unix в 1980-х годах, поэтому их называют «Berkeley sockets»). Программа запрашивает сокет у ядра через системные вызовы, а ядро само управляет стеком TCP/IP, буферами и повторными отправками.</p>
+  <div class="table-wrap"><div class="cap">Таблица 16.1. Socket API: сервер и клиент</div>
   <table><thead><tr><th>Вызов (Python)</th><th>Кто</th><th>Назначение</th></tr></thead><tbody>
-    <tr><td><code>socket(AF_INET, SOCK_STREAM)</code></td><td>оба</td><td>Создание TCP- сокетов (обеспечивает дескриптор ядра файлов)</td></tr>
-    <tr><td><code>bind((ip, port))</code></td><td>server</td><td>Привязать сокет к адресу и порту</td></tr>
-    <tr><td><code>listen(n)</code></td><td>server</td><td>режим прослушивания; <code>n</code> очередь ожидающих соединений</td></tr>
-    <tr><td><code>accept()</code></td><td>server</td><td>Получить очередное соединение <b>новый сокет</b> и возвращает адрес клиента; без этого соединение будет заблокировано</td></tr>
-    <tr><td><code>connect((ip, port))</code></td><td>mijoz</td><td>Подключение к серверу (начинается трехстороннее рукопожатие)</td></tr>
-    <tr><td><code>send / sendall(bayt)</code></td><td>оба</td><td>Отправка информации; <code>send</code> части третьей статьи <code>sendall</code> Всего</td></tr>
-    <tr><td><code>recv(n)</code></td><td>оба</td><td>Наиболее <code>n</code> чтение байтов; <code>b''</code> закрыл соединение с противоположной стороной</td></tr>
-    <tr><td><code>close()</code></td><td>оба</td><td>Закрыть соединение (посылается ФИН)</td></tr>
+    <tr><td><code>socket(AF_INET, SOCK_STREAM)</code></td><td>оба</td><td>Создание TCP-сокета (ядро выдаёт файловый дескриптор)</td></tr>
+    <tr><td><code>bind((ip, port))</code></td><td>server</td><td>Привязка сокета к адресу и порту</td></tr>
+    <tr><td><code>listen(n)</code></td><td>server</td><td>Режим прослушивания; <code>n</code> — очередь ожидающих соединений</td></tr>
+    <tr><td><code>accept()</code></td><td>server</td><td>Берёт соединение из очереди — возвращает <b>новый сокет</b> и адрес клиента; если соединения нет, блокируется</td></tr>
+    <tr><td><code>connect((ip, port))</code></td><td>mijoz</td><td>Подключение к серверу (начинает трёхстороннее рукопожатие)</td></tr>
+    <tr><td><code>send / sendall(bayt)</code></td><td>оба</td><td>Отправка данных; <code>send</code> может отправить часть, <code>sendall</code> — всё</td></tr>
+    <tr><td><code>recv(n)</code></td><td>оба</td><td>Прочитать не более <code>n</code> байт; <code>b''</code> — другая сторона закрыла соединение</td></tr>
+    <tr><td><code>close()</code></td><td>оба</td><td>Закрытие соединения (отправляется FIN)</td></tr>
   </tbody></table></div>
   <figure class="fig">
     <svg viewBox="0 0 660 250" role="img" aria-label="Последовательность вызовов сервера и клиента">
@@ -730,11 +730,11 @@ code{color:var(--accent)}
         <rect x="60" y="68" width="120" height="26" rx="8" fill="#2563EB" fill-opacity=".18" stroke="#2563EB"/><text x="120" y="86" style="fill:var(--text)">bind()</text>
         <rect x="60" y="102" width="120" height="26" rx="8" fill="#2563EB" fill-opacity=".18" stroke="#2563EB"/><text x="120" y="120" style="fill:var(--text)">listen()</text>
         <rect x="60" y="136" width="120" height="26" rx="8" fill="#EA580C" fill-opacity=".18" stroke="#EA580C"/><text x="120" y="154" style="fill:var(--text)">accept()</text>
-        <rect x="60" y="176" width="120" height="26" rx="8" fill="#16A34A" fill-opacity=".18" stroke="#16A34A"/><text x="120" y="194" style="fill:var(--text)">recv ((() / send ((())</text>
+        <rect x="60" y="176" width="120" height="26" rx="8" fill="#16A34A" fill-opacity=".18" stroke="#16A34A"/><text x="120" y="194" style="fill:var(--text)">recv()/send()</text>
         <rect x="60" y="214" width="120" height="26" rx="8" fill="#64748B" fill-opacity=".2" stroke="#64748B"/><text x="120" y="232" style="fill:var(--text)">close()</text>
         <rect x="480" y="102" width="120" height="26" rx="8" fill="#2563EB" fill-opacity=".18" stroke="#2563EB"/><text x="540" y="120" style="fill:var(--text)">socket()</text>
         <rect x="480" y="136" width="120" height="26" rx="8" fill="#EA580C" fill-opacity=".18" stroke="#EA580C"/><text x="540" y="154" style="fill:var(--text)">connect()</text>
-        <rect x="480" y="176" width="120" height="26" rx="8" fill="#16A34A" fill-opacity=".18" stroke="#16A34A"/><text x="540" y="194" style="fill:var(--text)">send() /recv()</text>
+        <rect x="480" y="176" width="120" height="26" rx="8" fill="#16A34A" fill-opacity=".18" stroke="#16A34A"/><text x="540" y="194" style="fill:var(--text)">send()/recv()</text>
         <rect x="480" y="214" width="120" height="26" rx="8" fill="#64748B" fill-opacity=".2" stroke="#64748B"/><text x="540" y="232" style="fill:var(--text)">close()</text>
         <line x1="478" y1="149" x2="184" y2="149" stroke="#EA580C" stroke-width="2" marker-end="url(#a16ar)"/>
         <text x="330" y="142" font-size="12" style="fill:var(--text-2)">SYN, SYN+ACK, ACK</text>
@@ -743,16 +743,16 @@ code{color:var(--accent)}
         <text x="330" y="178" font-size="12" style="fill:var(--text-2)">запрос / ответ (байты)</text>
       </g>
     </svg>
-    <figcaption><b>Рисунок 16.1 .</b> Порядок вызовов сокетов на сервере TCP и клиенте</figcaption>
+    <figcaption><b>Рис. 16.1.</b> Порядок вызовов сокетов в TCP-сервере и клиенте</figcaption>
   </figure>
-  <div class="table-wrap"><div class="cap">Таблица 16.2 . TCP и UDP</div>
+  <div class="table-wrap"><div class="cap">Таблица 16.2. TCP и UDP</div>
   <table><thead><tr><th>Критерий</th><th>TCP (SOCK_STREAM)</th><th>UDP (SOCK_DGRAM)</th></tr></thead><tbody>
-    <tr><td>Подключение</td><td>(Одобрительные аплодисменты)</td><td>Нет</td></tr>
-    <tr><td>Надежность и порядок</td><td>Гарантируется</td><td>Без гарантии</td></tr>
-    <tr><td>Границы сообщений</td><td><b>Не сохранить</b> поток байтов</td><td>Сохраняется каждая датграмма отдельно</td></tr>
+    <tr><td>Подключение</td><td>Есть (рукопожатие)</td><td>Нет</td></tr>
+    <tr><td>Надёжность и порядок</td><td>Гарантируются</td><td>Не гарантируются</td></tr>
+    <tr><td>Границы сообщений</td><td><b>Не сохраняются</b> — поток байтов</td><td>Сохраняются — каждая датаграмма отдельно</td></tr>
     <tr><td>Применение</td><td>Веб, SSH, почта, чат, передача файлов</td><td>DNS, видеозвонки, онлайн-игры, стриминг</td></tr>
   </tbody></table></div>
-  <p><b>Порты:</b> 01023 хорошо известные порты, для подключения к которым в Linux обычно требуются права root; 102449151 зарегистрированный; 4915265535 динамический (временный). <b>временный порт</b> Подключение определяется четырьмя параметрами: (IP-адрес клиента, порт клиента, IP-адрес сервера, порт сервера) поэтому один порт сервера может обслуживать тысячи клиентов.</p>
+  <p><b>Порты:</b> 0–1023 — общеизвестные (well-known) порты, для их привязки в Linux обычно нужны права root; 1024–49151 — зарегистрированные; 49152–65535 — динамические (временные). Порт клиента обычно <b>временный порт</b>, который ОС выбирает автоматически. Соединение определяется четвёркой: (IP клиента, порт клиента, IP сервера, порт сервера), поэтому один порт сервера может обслуживать тысячи клиентов.</p>
   <div class="w-tf" data-title="Разминка: 4 мысли"><script type="application/json">
   [{"s":"accept() tinglayotgan socketning o‘zini emas, mijoz bilan aloqa uchun yangi socketni qaytaradi.","a":true,"e":"Слушающий сокет продолжает ждать новых подключений, каждый клиент имеет свой собственный."},
    {"s":"TCP orqali ikki marta send() qilingan ikkita xabar har doim ikkita alohida recv() bilan keladi.","a":false,"e":"TCP байт-поток: сообщения могут объединяться или разделяться."},
@@ -763,15 +763,15 @@ code{color:var(--accent)}
 
 <section class="sec" data-toc="Программирование сокетов" data-sub="Работа 16.1">
   <h2>Программирование сокетов через TCP/IP (client-server)</h2>
-  <p class="lead-p">Сначала мы запускаем реальный код на вашем компьютере, затем смотрим за кулисы в пакеты TCP и решаем проблемы с протоколом.</p>
+  <p class="lead-p">Сначала мы запустим настоящий код на вашем компьютере, затем заглянем за кулисы — в TCP-пакеты — и, наконец, решим проблемы протокола.</p>
 
-  <h3>Типовое задание 1. сервер Echo: возвращается заглавным шрифтом</h3>
-  <p><b>Условие:</b> Сервер прослушивает на порту 5000, переводит текст от клиента в большие буквы и возвращает его.</p>
+  <h3>Пример задания 1. Эхо-сервер: «верни заглавными буквами»</h3>
+  <p><b>Условие:</b> сервер слушает порт 5000, переводит полученный от клиента текст в верхний регистр и возвращает его. Клиент отправляет три сообщения и выводит ответы.</p>
   <ol class="steps">
-    <li><div class="st-title">Создать серверный файл</div><p><code>server.py</code> следующий код. <code>SO_REUSEADDR</code> Защищает от ошибки Address already in use при перезагрузке сервера.</p></li>
-    <li><div class="st-title">Запустить сервер на первом терминале</div><p><code>python3 server.py</code> (в Windows <code>python server.py</code>Сервер <code>accept()</code> Это нормально.</p></li>
-    <li><div class="st-title">Запустить клиент на втором терминале</div><p><code>python3 client.py</code>Сравните выходы в обоих окнах.</p></li>
-    <li><div class="st-title">Просмотр подключения в окне OT</div><p>На третьем терминале , когда клиент работает <code>ss -tanp | grep 5000</code> (Windows: <code>netstat -ano | findstr 5000</code>).</p></li>
+    <li><div class="st-title">Создайте файл сервера</div><p><code>server.py</code> — код ниже. <code>SO_REUSEADDR</code> спасает от ошибки «Address already in use» при перезапуске сервера.</p></li>
+    <li><div class="st-title">Запустите сервер в первом терминале</div><p><code>python3 server.py</code> (в Windows — <code>python server.py</code>). Сервер будет ждать в <code>accept()</code> — это нормально.</p></li>
+    <li><div class="st-title">Запустите клиент во втором терминале</div><p><code>python3 client.py</code>. Сравните вывод в обоих окнах.</p></li>
+    <li><div class="st-title">Посмотрите на соединение глазами ОС</div><p>Пока клиент работает, выполните в третьем терминале <code>ss -tanp | grep 5000</code> (Windows: <code>netstat -ano | findstr 5000</code>).</p></li>
   </ol>
   <div class="grid c2">
     <pre class="code"><span class="code-cap">server.py</span><span class="tk">import</span> socket
@@ -803,28 +803,28 @@ HOST, PORT = <span class="ts">"0.0.0.0"</span>, <span class="tn">5000</span>
 <span class="tc"># with tugadi -> close() -> FIN</span></pre>
   </div>
   <div class="grid c2">
-    <div class="term"><div class="tbar"><i></i><i></i><i></i><span>1- терминал сервер</span></div><pre>$ python3 server.py
+    <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Терминал 1 — сервер</span></div><pre>$ python3 server.py
 Server 5000-portda tinglayapti...
 Ulandi: ('127.0.0.1', 53814)
 Keldi: salom
 Keldi: andijon
 Keldi: oxirgi xabar
 Uzildi: ('127.0.0.1', 53814)</pre></div>
-    <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Терминал 2 клиент</span></div><pre>$ python3 client.py
+    <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Терминал 2 — клиент</span></div><pre>$ python3 client.py
 Server javobi: SALOM
 Server javobi: ANDIJON
 Server javobi: OXIRGI XABAR
 $</pre></div>
   </div>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Терминал 3 ss -tanp. grep 5000 (когда клиент работает)</span></div><pre>State   Recv-Q Send-Q  Local Address:Port   Peer Address:Port  Process
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Терминал 3 — ss -tanp | grep 5000 (пока работает клиент)</span></div><pre>State   Recv-Q Send-Q  Local Address:Port   Peer Address:Port  Process
 LISTEN  0      5             0.0.0.0:5000        0.0.0.0:*      users:(("python3",pid=4120,fd=3))
 ESTAB   0      0           127.0.0.1:5000      127.0.0.1:53814  users:(("python3",pid=4120,fd=4))
 ESTAB   0      0           127.0.0.1:53814     127.0.0.1:5000   users:(("python3",pid=4188,fd=3))</pre></div>
-  <p>Читать три строки: в процессе сервера <b>две</b> socket имеет LISTEN (fd=3, слушатель) и ESTAB (fd=4, <code>accept()</code> Порт 53814 - временный порт, выбранный ОТ автоматически. <code>TIME-WAIT</code> и будет выглядеть как строка.</p>
-  <div class="callout warn"><span class="ct">Важно</span><p>Этот echo-клиент считает, что bitta send один recv. в сообщениях и локальных сетях это работает почти всегда, но <b>не гарантировано</b>: большие или часто отправляемые сообщения могут быть объединены или разделены.</p></div>
+  <p>Прочитайте три строки: у процесса сервера <b>два</b> сокета — LISTEN (fd=3, слушающий) и ESTAB (fd=4, возвращённый <code>accept()</code>). Порт клиента — 53814, временный порт, выбранный ОС автоматически. После завершения клиента на его стороне некоторое время видна строка <code>TIME-WAIT</code>.</p>
+  <div class="callout warn"><span class="ct">Важно</span><p>Этот эхо-клиент считает, что «один send — один recv». Для маленьких сообщений и локальной сети это почти всегда работает, но <b>не гарантируется</b>: большие или частые сообщения могут прийти склеенными или разорванными. Мы покажем это в примере задания 2.</p></div>
 
-  <h3>Лаборатория: вызовы сокетов и пакеты TCP</h3>
-  <p>Выберите сценарий и нажмите кнопку Шаг. Левый столб клиент, правый столб сервер. В каждом шаге следите за тем, какой вызов API отправляет какой пакет и как меняется состояние.</p>
+  <h3>Лаборатория: вызовы сокетов и TCP-пакеты</h3>
+  <p>Выберите сценарий и нажмите кнопку «Шаг». Левый столбец — клиент, правый — сервер. На каждом шаге следите, какой вызов API отправляет какой пакет и как меняется состояние.</p>
   <div class="card" id="a16-hs">
     <style>
       #a16-hs .a16-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
@@ -846,8 +846,8 @@ ESTAB   0      0           127.0.0.1:53814     127.0.0.1:5000   users:(("python3
       #a16-hs .a16-small{font-size:.8rem;color:var(--text-2)}
     </style>
     <div class="a16-bar">
-      <button class="btn sm on" type="button" data-s="ok">Обычный сеанс (эхо)</button>
-      <button class="btn sm" type="button" data-s="ref">Порт закрыт (сервер не работает)</button>
+      <button class="btn sm on" type="button" data-s="ok">Обычный сеанс (echo)</button>
+      <button class="btn sm" type="button" data-s="ref">Порт закрыт (сервер не запущен)</button>
     </div>
     <div class="a16-hd"><div>:ik-noutbuk: Клиент<br><span class="a16-st a16-c">CLOSED</span></div><div>Сеть</div><div>:ik-server: Сервер<br><span class="a16-st a16-s">CLOSED</span></div></div>
     <div class="a16-seq"></div>
@@ -900,15 +900,15 @@ ESTAB   0      0           127.0.0.1:53814     127.0.0.1:5000   users:(("python3
   })();
   </script>
 
-  <h3>Примерная задача 2. TCP это поток: посмотрим проблему</h3>
-  <p>В браузере нет сокетов, но можно точно смоделировать поведение TCP: отправленные сообщения включаются в один байтовый поток. <code>recv()</code> а его - <b>не обязательно</b> И это не просто так.</p>
+  <h3>Пример задания 2. TCP — это поток: посмотрим на проблему</h3>
+  <p>В браузере нет сокетов, но поведение TCP можно точно смоделировать: отправленные сообщения добавляются в один поток байтов, а <code>recv()</code> отдаёт его, разрезая в <b>произвольных</b> местах.</p>
   <ol class="steps">
-    <li><div class="st-title">Создать поток</div><p>Объединение трех сообщений TCP не сохраняет границы.</p></li>
-    <li><div class="st-title">Моделирование сети</div><p>Поток делится на куски случайной длины как разные <code>recv()</code> Иногда это звучит как призыв.</p></li>
-    <li><div class="st-title">Как простые подходы разрушаются</div><p>Если рассматривать каждый кусочек как информацию, то получается неверный результат.</p></li>
-    <li><div class="st-title">Исправление с префиксом длины</div><p>Перед каждым сообщением указывается длина: <code>5:salom</code>Приемник собирает в буфер и выделяет полные сообщения.</p></li>
+    <li><div class="st-title">Сформируйте поток</div><p>Три сообщения склеиваются — TCP не сохраняет границы.</p></li>
+    <li><div class="st-title">Смоделируйте сеть</div><p>Поток разбивается на куски случайной длины — точно как разные вызовы <code>recv()</code>.</p></li>
+    <li><div class="st-title">Как ломается наивный подход</div><p>Считать каждый кусок «сообщением» — значит получить неверный результат.</p></li>
+    <li><div class="st-title">Исправьте с помощью префикса длины</div><p>Перед каждым сообщением записывается длина: <code>5:salom</code>. Получатель накапливает данные в буфере и выделяет полные сообщения.</p></li>
   </ol>
-  <div class="w-py" id="py-1" data-title="Поток байтов и фрейм" data-desc="Запустите. random.seed(7) и измените его на другое число, чтобы убедиться, что фрагменты будут отличаться каждый раз, а фрейм всегда будет работать правильно.">
+  <div class="w-py" id="py-1" data-title="Поток байтов и фрейминг" data-desc="Запустите. Замените random.seed(7) на другое число и убедитесь, что куски каждый раз разные, а фрейминг всегда работает правильно.">
   <script type="text/plain" class="kod">
 import random
 random.seed(7)
@@ -942,17 +942,17 @@ for b in tarmoq(oqim):
         print("   Xabar:", bufer[i + 1:i + 1 + n])
         bufer = bufer[i + 1 + n:]
   </script></div>
-  <div class="table-wrap"><div class="cap">Таблица 16.3 . Методы фрейминга</div>
+  <div class="table-wrap"><div class="cap">Таблица 16.3. Способы фрейминга</div>
   <table><thead><tr><th>Метод</th><th>Пример</th><th>Преимущество</th><th>Где</th></tr></thead><tbody>
-    <tr><td>Разделитель</td><td><code>salom\nqalaysan\n</code></td><td>Простой, читается в терминале</td><td>SMTP, протокол Redis, многотекстовый</td></tr>
-    <tr><td>Префикс длины</td><td><code>5:salom8:qalaysan</code></td><td>Можно отправить любой байт (даже \n); читать легко</td><td>Множество бинарных протоколов, netstring</td></tr>
+    <tr><td>Символ-разделитель</td><td><code>salom\nqalaysan\n</code></td><td>Просто, читается в терминале</td><td>SMTP, протокол Redis, многие текстовые протоколы</td></tr>
+    <tr><td>Префикс длины</td><td><code>5:salom8:qalaysan</code></td><td>Можно отправить любой байт (даже \n); читать легко</td><td>Многие двоичные протоколы, netstring</td></tr>
     <tr><td>Заголовок + длина</td><td><code>Content-Length: 11</code> + пустая строка + тело</td><td>Гибкость</td><td>HTTP/1.1</td></tr>
-    <tr><td>Определенная длина</td><td>каждое сообщение 64 байта</td><td>Очень просто</td><td>Отдельные промышленные протоколы</td></tr>
+    <tr><td>Фиксированная длина</td><td>каждое сообщение 64 байта</td><td>Очень просто</td><td>Некоторые промышленные протоколы</td></tr>
   </tbody></table></div>
-  <div class="callout info"><span class="ct">Байты и символы</span><p>Длина <b>в байтах</b> В UTF-8 латинские буквы составляют 1 байт, но в переводе на русский <code>‘</code> знак 3 байт: <code>len("o‘qish")</code> = 6, <code>len("o‘qish".encode())</code> = 8 . В настоящем сокете <code>send</code> и <code>recv</code> исключительно <code>bytes</code> Именно так и работает.</p></div>
+  <div class="callout info"><span class="ct">Байты и символы</span><p>Длина измеряется <b>в байтах</b>. В UTF-8 латинские буквы занимают 1 байт, а узбекский символ <code>‘</code> — 3 байта: <code>len("o‘qish")</code> = 6, <code>len("o‘qish".encode())</code> = 8. В настоящем сокете <code>send</code> и <code>recv</code> работают только с <code>bytes</code>.</p></div>
 
-  <h3>Типовое задание 3 . Многоклиентный сервер</h3>
-  <p>Сервер из примера 1 обслуживает одновременно только одного клиента: второй клиент ждёт в очереди <code>accept()</code>. Решение — отдельный поток для каждого клиента (лекция 3) или слежение за многими сокетами в одном потоке через <code>select</code>/<code>asyncio</code>.</p>
+  <h3>Пример задания 3. Сервер для нескольких клиентов</h3>
+  <p>Сервер из примера 1 обслуживает одновременно только одного клиента: второй клиент ждёт в очереди <code>accept()</code>. Решение — отдельный поток для каждого клиента (3-я лекция) или наблюдение за многими сокетами в одном потоке с помощью <code>select</code>/<code>asyncio</code>.</p>
   <pre class="code"><span class="code-cap">chat_server.py — отдельный поток для каждого клиента</span><span class="tk">import</span> socket, threading
 
 mijozlar = []                     <span class="tc"># общий список</span>
@@ -973,14 +973,14 @@ srv = socket.create_server((<span class="ts">"0.0.0.0"</span>, <span class="tn">
 <span class="tk">while</span> <span class="tk">True</span>:
     conn, addr = srv.accept()
     threading.Thread(target=xizmat, args=(conn, addr), daemon=<span class="tk">True</span>).start()</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash двух клиентов , подключенных через nc (netcat)</span></div><pre>$ nc 127.0.0.1 5001          # 1-mijoz
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — два клиента подключены через nc (netcat)</span></div><pre>$ nc 127.0.0.1 5001          # 1-mijoz
 salom hammaga
 53990: men ham shu yerdaman
 
 $ nc 127.0.0.1 5001          # 2-mijoz
 53982: salom hammaga
 men ham shu yerdaman</pre></div>
-  <p>Примечание: на этом сервере <b>общее состояние</b> В независимых задачах вы смоделируете машину состояний в памяти по очереди, несинхронизированно и детерминированно затем легко перенести ее на реальный сервер.</p>
+  <p>Обратите внимание: у этого сервера есть <b>общее состояние</b> (список клиентов), поэтому использована блокировка. В самостоятельных заданиях вы смоделируете этот конечный автомат на очередях в памяти, без синхронизации и детерминированно — после этого его легко перенести на настоящий сервер.</p>
 
   <h3>Эксперименты: сначала прогноз, затем проверка</h3>
   <div class="w-trials" data-title="Предскажите результат заранее"><script type="application/json">
@@ -993,9 +993,9 @@ men ham shu yerdaman</pre></div>
 
 <section class="sec" data-toc="Самостоятельные задания" data-sub="Практика">
   <h2>Самостоятельные задания</h2>
-  <p class="lead-p">7 заданий в порядке от простого к сложному. Каждое из них является частью сервера: <code>recv()</code> замены <code>input()</code> после чего следуют строки <code>send()</code> замены <code>print()</code>. <code>input()</code> Напишите "и" без приглашения.</p>
+  <p class="lead-p">7 заданий по порядку от простого к сложному. Каждое — часть настоящего сервера: вместо <code>recv()</code> строки приходят из <code>input()</code>, вместо <code>send()</code> — <code>print()</code>. <code>input()</code> пишите без приглашения.</p>
 
-  <div class="w-py" id="py-2" data-title="1 . Кодирование с префиксом длины" data-desc="В первом ряду n сообщений, затем n. Выпишите каждое сообщение в формате Длина:сообщение (длина UTF-8 байт!)." data-stdin="2\nsalom\ndunyo">
+  <div class="w-py" id="py-2" data-title="1. Кодирование с префиксом длины" data-desc="В первой строке n, затем n сообщений. Каждое сообщение выведите в виде «uzunlik:xabar» (длина:сообщение; длина — в байтах UTF-8!). В конце «Jami bayt: X» — общая длина всех закодированных фреймов в байтах." data-stdin="2\nsalom\ndunyo">
   <script type="text/plain" class="kod">
 n = int(input())
 jami = 0
@@ -1015,7 +1015,7 @@ for _ in range(n):
 print("Jami bayt:", jami)
   </script></div>
 
-  <div class="w-py" id="py-3" data-title="2 . Отделить сообщения от потока" data-desc="В первом ряду n, затем n результатов (recv(), только латинские буквы. Добавьте фрагменты в буфер и выберите Сообщение: ... для каждой полной Длина: сообщение рамки." data-stdin="3\n5:sal\nom3:ab\nc11:hello world4:">
+  <div class="w-py" id="py-3" data-title="2. Выделение сообщений из потока" data-desc="В первой строке n, затем n кусков (результаты recv(), только латинские буквы). Добавляйте куски в буфер и для каждого полного фрейма «uzunlik:xabar» выводите «Xabar: …». В конце «Qoldiq: X bayt» — длина незавершённой части, оставшейся в буфере." data-stdin="3\n5:sal\nom3:ab\nc11:hello world4:">
   <script type="text/plain" class="kod">
 n = int(input())
 bufer = ""
@@ -1041,7 +1041,7 @@ for _ in range(n):
 print(f"Qoldiq: {len(bufer)} bayt")
   </script></div>
 
-  <div class="w-py" id="py-4" data-title="3 . Протокол запроса-ответа" data-desc="Одна команда в каждом ряду (команда не чувствительна к регистру). PING → PONG; ECHO text → text (если нет текста , требуется аргумент ERR); ADD a b → сумма (если есть только два целых числа , ERR неправильный аргумент); UPPER text → заглавные буквы; QUIT → BYE и stop; other → ERR неизвестная команда: BUYRUQ (команда заглавных букв)." data-stdin="PING\nECHO salom dunyo\nADD 2 40\nQUIT">
+  <div class="w-py" id="py-4" data-title="3. Протокол «запрос–ответ»" data-desc="В каждой строке одна команда (слово команды нечувствительно к регистру). PING → PONG; ECHO matn → matn (сам текст; без текста — «ERR argument kerak»); ADD a b → сумма (если не ровно два целых числа — «ERR noto‘g‘ri argument»); UPPER matn → заглавными буквами; QUIT → «BYE» и остановка; иначе → «ERR noma’lum buyruq: BUYRUQ» (команда заглавными буквами)." data-stdin="PING\nECHO salom dunyo\nADD 2 40\nQUIT">
   <script type="text/plain" class="kod">
 while True:
     qator = input()
@@ -1077,7 +1077,7 @@ while True:
         print("ERR noma’lum buyruq:", buyruq)
   </script></div>
 
-  <div class="w-py" id="py-5" data-title="4 . Логика мини-сервера HTTP" data-desc="Первый ряд строка запроса (METHOD YOUL VERSIYA), затем заголовки, пустой ряд или конец ввода. Порядок проверки: если строка запроса не состоит из 3 частей 400 Неправильный запрос; Заголовок хоста отсутствует (имя не чувствительно к регистру) 400 Host; path / → Home, /students → Student list, иной 404 Not Found; метод не GET 405 No permission. Ответ: строка состояния, Content-Length (байты тела), Content-Type, пустой ряд, тело." data-stdin="GET / HTTP/1.1\nHost: localhost\n">
+  <div class="w-py" id="py-5" data-title="4. Логика мини-HTTP-сервера" data-desc="Первая строка — строка запроса (МЕТОД ПУТЬ ВЕРСИЯ), затем заголовки, заканчивающиеся пустой строкой или концом ввода. Порядок проверок: строка запроса состоит не из 3 частей — 400 «Noto‘g‘ri so‘rov»; нет заголовка Host (имя нечувствительно к регистру) — 400 «Host kerak»; путь / → «Bosh sahifa», /talabalar → «Talabalar ro‘yxati», другой — 404 «Topilmadi»; метод не GET — 405 «Ruxsat yo‘q». Ответ: строка состояния, Content-Length (байты тела), Content-Type, пустая строка, тело." data-stdin="GET / HTTP/1.1\nHost: localhost\n">
   <script type="text/plain" class="kod">
 sorov = input().split()
 sarlavhalar = {}
@@ -1134,7 +1134,7 @@ else:
     javob(200, "OK", sahifalar[sorov[1]])
   </script></div>
 
-  <div class="w-py" id="py-6" data-title="5. клиентская машина состояний TCP" data-desc="В одной строке события, выделенные пробкой: connect, synack, rst, close, ack, fin, timeout. Клиент начинает с состояния CLOSED. Выведите каждый переход в виде ESKI -> NEW. Если произойдет непредвиденное событие в состоянии ОБЛАСНОСТЬ: Событие неожиданно и остановитесь в состоянии СТОЯЩИЯ. Наконец Конечное состояние: ...." data-stdin="connect synack close ack fin timeout">
+  <div class="w-py" id="py-6" data-title="5. Конечный автомат TCP-клиента" data-desc="В одной строке события через пробел: connect, synack, rst, close, ack, fin, timeout. Клиент начинает в состоянии CLOSED. Каждый переход выводите в виде «ESKI -> YANGI» (старое состояние, новое). Если в состоянии приходит неожиданное событие — «XATO: HOLAT holatida hodisa kutilmagan» и остановка. В конце «Yakuniy holat: …»." data-stdin="connect synack close ack fin timeout">
   <script type="text/plain" class="kod">
 otish = {
     ("CLOSED", "connect"): "SYN_SENT",
@@ -1173,7 +1173,7 @@ for h in input().split():
 print("Yakuniy holat:", holat)
   </script></div>
 
-  <div class="w-py" id="py-7" data-title="6 . Комнатный чат: на очередях" data-desc="В первом ряду n, затем n событий: JOIN user room, SAY user textn, LEAVE user. У каждого пользователя есть входящая очередь (inbox). JOIN: другим в комнате * user вошел в комнату (если раньше был в другой комнате, то старым выходил * user). SAY: другим в комнате [комната] user: textn; если не в комнате - себе! В первую очередь вы входите в комнату. LEAVE: оставляет * user для остальных участников комнаты." data-stdin="5\nJOIN ali 101\nJOIN vali 101\nSAY ali salom\nSAY guli hey\nLEAVE vali">
+  <div class="w-py" id="py-7" data-title="6. Чат с комнатами: на очередях" data-desc="В первой строке n, затем n событий: «JOIN user xona» (xona — комната), «SAY user matn» (matn — текст), «LEAVE user». У каждого пользователя есть входящая очередь (inbox). JOIN: остальным в комнате «* user xonaga kirdi» (если раньше был в другой комнате, участникам старой — «* user chiqdi»). SAY: остальным в комнате «[xona] user: matn»; если пользователь не в комнате — ему самому «! avval xonaga kiring». LEAVE: остальным в комнате «* user chiqdi». В конце в порядке первого появления: «user (k): x1 | x2» или «user (0): -»." data-stdin="5\nJOIN ali 101\nJOIN vali 101\nSAY ali salom\nSAY guli hey\nLEAVE vali">
   <script type="text/plain" class="kod">
 from collections import deque
 
@@ -1229,7 +1229,7 @@ for user, q in inbox.items():
     print(f"{user} ({len(q)}): " + (" | ".join(q) if q else "-"))
   </script></div>
 
-  <div class="w-py" id="py-8" data-title="Анализ результатов 7-й пп" data-desc="В первом ряду n, затем n строк: HOLAT local_address:port counter_address:port. Вывод: Получаемые порты: 22, 80 (локальные порты в строках LISTEN, в порядке возрастания, не повторяются; иначе нет); затем количество случаев в алфавитном порядке по названию каждого случая HOLAT: k; в конце концов противоположный IP с наибольшим количеством соединений ESTAB: Самый активный клиент: IP (k соединений) (маленький , если равен в алфавитном порядке; маленький , если нет ESTAB Самый активный клиент: отсутствует)." data-stdin="5\nLISTEN 0.0.0.0:22 0.0.0.0:*\nLISTEN 0.0.0.0:80 0.0.0.0:*\nESTAB 192.168.1.10:22 10.0.0.5:51544\nESTAB 192.168.1.10:80 10.0.0.5:51600\nTIME-WAIT 192.168.1.10:80 10.0.0.9:50122">
+  <div class="w-py" id="py-8" data-title="7. Разбор вывода ss" data-desc="В первой строке n, затем n строк «HOLAT lokal_manzil:port qarshi_manzil:port» (состояние, локальный адрес:порт, удалённый адрес:порт). Выведите: «Tinglayotgan portlar: 22, 80» (локальные порты из строк LISTEN по возрастанию, без повторов; если их нет — «yo‘q»); затем количество по каждому состоянию в алфавитном порядке названий «HOLAT: k»; в конце удалённый IP с наибольшим числом соединений ESTAB: «Eng faol mijoz: IP (k ulanish)» (при равенстве — меньший по алфавиту; если ESTAB нет — «Eng faol mijoz: yo‘q»)." data-stdin="5\nLISTEN 0.0.0.0:22 0.0.0.0:*\nLISTEN 0.0.0.0:80 0.0.0.0:*\nESTAB 192.168.1.10:22 10.0.0.5:51544\nESTAB 192.168.1.10:80 10.0.0.5:51600\nTIME-WAIT 192.168.1.10:80 10.0.0.9:50122">
   <script type="text/plain" class="kod">
 n = int(input())
 for _ in range(n):
@@ -1266,15 +1266,15 @@ else:
 <section class="sec" data-toc="Частые ошибки" data-sub="Предупреждение">
   <h2>Частые ошибки</h2>
   <div class="table-wrap"><table><thead><tr><th>Ошибка</th><th>Последствие</th><th>Правильный ответ</th></tr></thead><tbody>
-    <tr><td>Одна recv (() = одно сообщение</td><td>Соединение или разделение сообщений, нарушение протокола</td><td>Фрейм: префикс разделителя или длины + сжатие в буфере</td></tr>
-    <tr><td><code>send(matn)</code> направление str</td><td>Ошибка типа</td><td><code>sendall(matn.encode())</code></td></tr>
-    <tr><td><code>send()</code> не проверять результат</td><td>Непослать часть сообщения</td><td><code>sendall()</code> Использовать</td></tr>
-    <tr><td>Расчет длины в символах</td><td>Длина не совпадает с кириллицей или азербайджанским языком</td><td><code>len(matn.encode("utf-8"))</code></td></tr>
-    <tr><td>Сервер <code>127.0.0.1</code> подключение и попытка соединения с другого компьютера</td><td>Невозможно подключиться извне</td><td>Для всех интерфейсов <code>0.0.0.0</code> (и открыть порт в брандмауэре)</td></tr>
-    <tr><td><code>recv()</code> от 1 <code>b''</code> не проверять прибытие</td><td>Бесконечный цикл, 100% CPU</td><td><code>if not data: break</code></td></tr>
-    <tr><td>Не закрывать сокет</td><td>Заканчиваются дескрипторы файлов, собираются CLOSE_WAIT</td><td><code>with socket… as s:</code> либо <code>finally: s.close()</code></td></tr>
+    <tr><td>Считать, что «один recv() = одно сообщение»</td><td>Сообщения склеиваются или разрываются, протокол ломается</td><td>Фрейминг: разделитель или префикс длины + накопление в буфере</td></tr>
+    <tr><td><code>send(matn)</code> — отправка str</td><td>TypeError</td><td><code>sendall(matn.encode())</code></td></tr>
+    <tr><td>Не проверять результат <code>send()</code></td><td>Часть сообщения остаётся неотправленной</td><td>Используйте <code>sendall()</code></td></tr>
+    <tr><td>Считать длину в символах</td><td>С узбекским ‘ или кириллицей длина не совпадает</td><td><code>len(matn.encode("utf-8"))</code></td></tr>
+    <tr><td>Привязать сервер к <code>127.0.0.1</code> и пытаться подключиться с другого компьютера</td><td>Снаружи подключиться невозможно</td><td>Для всех интерфейсов — <code>0.0.0.0</code> (и откройте порт в firewall)</td></tr>
+    <tr><td>Не проверять, пришло ли из <code>recv()</code> значение <code>b''</code></td><td>Бесконечный цикл, 100% CPU</td><td><code>if not data: break</code></td></tr>
+    <tr><td>Не закрывать сокет</td><td>Файловые дескрипторы кончаются, накапливаются CLOSE_WAIT</td><td><code>with socket… as s:</code> или <code>finally: s.close()</code></td></tr>
   </tbody></table></div>
-  <div class="w-py" id="py-9" data-bug data-title="Bug hunt: декодер сетевой строки" data-desc="Формат сетчатой строки: длина:текст, (наконец-то заканчивается запятой). В одной строке будет несколько сетчатых строк; выберите каждый текст в отдельной строке, если он не находится на месте запяты и остановитесь." data-stdin="5:salom,3:abc,">
+  <div class="w-py" id="py-9" data-bug data-title="Bug hunt: декодер netstring" data-desc="Формат netstring: «uzunlik:matn,» (длина:текст, в конце запятая). В одной строке приходит несколько netstring; каждый текст выведите на отдельной строке, а если запятой нет на месте — «XATO: vergul yo‘q» и остановитесь. В программе 3 ошибки." data-stdin="5:salom,3:abc,">
   <script type="text/plain" class="kod">
 s = input()
 i = 0
@@ -1307,16 +1307,16 @@ while i < len(s):
 <section class="sec" data-toc="Boss level" data-sub="Проект">
   <h2>Boss level</h2>
   <div class="boss">
-    <h3>Уровень босса: сервер мини- Телеграмма</h3>
-    <p>Несколько клиентов подключены к одному серверу. <b>буфер</b> Первый ряд состоит из n строк, а затем следующие: <code>mijoz_id bo‘lak</code>. Загрузка выполняется как команда , когда фрейм полностью собран:</p>
+    <h3>Boss level: сервер мини-Telegram</h3>
+    <p>К одному серверу подключены несколько клиентов. Сервер ведёт отдельный <b>буфер</b> для каждого клиента (куски — это фреймы «uzunlik:yuklama» (длина:нагрузка), только латинские буквы). В первой строке n, затем n строк: <code>mijoz_id bo‘lak</code> (идентификатор клиента и кусок). Когда собирается полный фрейм, полезная нагрузка выполняется как команда:</p>
     <ul>
-      <li><code>NICK nom</code>: если у клиента есть ник себе <code>ERR nick bor</code>; наименование пункта <code>Пункт ERR: наименование</code>; aks holda o‘ziga <code>OK nom</code>, никлинским и другим клиентам <code>* добавлено имя</code>.</li>
-      <li><code>MSG matn</code>: безликим клиентам <code>ERR avval NICK</code>- другим клиентам , имеющим никили <code>название: текст</code>.</li>
-      <li><code>QUIT</code>: самостоятельно <code>BYE</code>; если есть ник , то никому другому <code>* название вышло</code>. После этого все последующие данные об этом клиенте (даже остатки этой фрагментации) игнорируются.</li>
-      <li>Другая загрузка на себя <code>ERR noma’lum</code>.</li>
+      <li><code>NICK nom</code>: если у клиента уже есть ник — ему <code>ERR nick bor</code>; имя занято — <code>ERR band: nom</code>; иначе ему <code>OK nom</code>, другим клиентам с никами <code>* nom qo‘shildi</code>.</li>
+      <li><code>MSG matn</code>: клиенту без ника — <code>ERR avval NICK</code>; иначе другим клиентам с никами <code>nom: matn</code>.</li>
+      <li><code>QUIT</code>: ему <code>BYE</code>; если есть ник — другим с никами <code>* nom chiqdi</code>. После этого все дальнейшие данные этого клиента (даже остаток того же куска) игнорируются.</li>
+      <li>Любая другая нагрузка — клиенту <code>ERR noma’lum</code>.</li>
     </ul>
-    <p>В конце клиенты в порядке первой встречи: <code>id: x1 | x2 | …</code> либо <code>id: -</code>. <span class="xp">+ 60 ОК</span></p>
-    <div class="w-py" id="py-10" data-title="Сервер Mini-Telegram" data-rows="18" data-stdin="7\nc1 8:NICK ali\nc2 9:NICK vali\nc1 9:MSG sa\nc1 lom\nc3 8:MSG test\nc3 9:NICK vali\nc2 4:QUIT">
+    <p>В конце клиенты в порядке первого появления: <code>id: x1 | x2 | …</code> или <code>id: -</code>. <span class="xp">+60 XP</span></p>
+    <div class="w-py" id="py-10" data-title="Сервер мини-Telegram" data-rows="18" data-stdin="7\nc1 8:NICK ali\nc2 9:NICK vali\nc1 9:MSG sa\nc1 lom\nc3 8:MSG test\nc3 9:NICK vali\nc2 4:QUIT">
     <script type="text/plain" class="kod">
 from collections import deque
 
@@ -1401,7 +1401,7 @@ for _ in range(n):
 for cid, q in inbox.items():
     print(f"{cid}: " + (" | ".join(q) if q else "-"))
     </script></div>
-    <p><b>Перемещение на сервер:</b> <code>input()</code> вместо каждого клиентского сокета <code>recv()</code>, <code>inbox[c].append(x)</code> замены <code>sock.sendall(freym(x))</code> Буфер, ник) остается неизменным.</p>
+    <p><b>Перенос на настоящий сервер:</b> вместо <code>input()</code> пишется <code>recv()</code> из сокета каждого клиента, вместо <code>inbox[c].append(x)</code> — <code>sock.sendall(freym(x))</code>; состояние (буфер, ник) остаётся тем же.</p>
   </div>
 </section>
 
@@ -1419,24 +1419,24 @@ for cid, q in inbox.items():
 <section class="sec" data-toc="Контрольные вопросы" data-sub="Вопросы и ответы">
   <h2>Контрольные вопросы</h2>
   <div class="qa-list">
-    <details class="qa"><summary>Что такое сокет и как он связан с ОТ?</summary><p>Три точки (endpoint), которые обеспечивают сетевое соединение с ОТ-ядром. Программа взаимодействует с ним посредством системных вызовов; TCP/IP стек, буферы, пересылка выполняются в ядре. В Unix обозначается дескриптором файла socket.</p></details>
-    <details class="qa"><summary>Определите последовательность вызовов сокетов на сервере и клиенте.</summary><p>Сервер: socket → bind → listen → accept → recv/send → close. Клиент: socket → connect → send/recv → close.</p></details>
-    <details class="qa"><summary>accept() возвращает что и зачем нужен новый сокет?</summary><p>Слушающий сокет продолжает ожидать новых подключений, общаясь с каждым клиентом через отдельный сокет.</p></details>
-    <details class="qa"><summary>Объясните процесс трехстороннего рукопожатия и закрытия соединения.</summary><p>SYN (клиент SYN_SENT) → SYN+ACK (сервер SYN_RCVD) → ACK (оба ESTABLISHED). Закрытие: FIN → ACK → FIN → ACK; активное закрытие FIN_WAIT_1 → FIN_WAIT_2 → TIME_WAIT → CLOSED, пассивное закрытие CLOSE_WAIT → LAST_ACK → CLOSED.</p></details>
-    <details class="qa"><summary>Почему нужно фрейминг в TCP?</summary><p>TCP не сохраняет границы сообщений — это поток байтов. Способы: разделитель (\n), префикс длины, заголовок + Content-Length (HTTP), фиксированная длина.</p></details>
-    <details class="qa"><summary>В чем разница между ConnectionRefusedError и тайм-аутом?</summary><p>Refused Ответ удаленного ядра RST (никто не слушает на порту). Timeout Ответ отсутствует (пакет может быть заброшен или хост недоступен).</p></details>
-    <details class="qa"><summary>Как построить многоклиентный сервер?</summary><p>Отдельный поток или процесс для каждого клиента; либо наблюдение за несколькими сокетами в одном потоке с select/poll/epoll, asyncio.</p></details>
-    <details class="qa"><summary>Что означают строки LISTEN, ESTAB и TIME-WAIT в результате ss?</summary><p>LISTEN слушающий сокет (сервер), ESTAB активное подключение, TIME-WAIT активно закрытое и находящееся в состоянии ожидания. Столбцы Process указывают, какой процесс и fd.</p></details>
+    <details class="qa"><summary>Что такое сокет и как он связан с ОС?</summary><p>Конечная точка (endpoint) сетевого взаимодействия, предоставляемая ядром ОС. Программа работает с ней через системные вызовы; стек TCP/IP, буферы и повторная отправка выполняются в ядре. В Unix сокет представлен файловым дескриптором.</p></details>
+    <details class="qa"><summary>Назовите последовательность вызовов сокетов на сервере и клиенте.</summary><p>Сервер: socket → bind → listen → accept → recv/send → close. Клиент: socket → connect → send/recv → close.</p></details>
+    <details class="qa"><summary>Что возвращает accept() и зачем нужен новый сокет?</summary><p>(новый_сокет, адрес_клиента). Слушающий сокет продолжает ждать новые соединения, а с каждым клиентом общение идёт через отдельный сокет.</p></details>
+    <details class="qa"><summary>Объясните трёхстороннее рукопожатие и закрытие соединения через состояния.</summary><p>SYN (клиент SYN_SENT) → SYN+ACK (сервер SYN_RCVD) → ACK (оба ESTABLISHED). Закрытие: FIN → ACK → FIN → ACK; активно закрывающая сторона: FIN_WAIT_1 → FIN_WAIT_2 → TIME_WAIT → CLOSED, пассивная: CLOSE_WAIT → LAST_ACK → CLOSED.</p></details>
+    <details class="qa"><summary>Зачем в TCP нужен фрейминг? Назовите способы.</summary><p>TCP не сохраняет границы сообщений — это поток байтов. Способы: разделитель (\n), префикс длины, заголовок + Content-Length (HTTP), фиксированная длина.</p></details>
+    <details class="qa"><summary>В чём разница между ConnectionRefusedError и timeout?</summary><p>Refused — удалённое ядро ответило RST (порт никто не слушает). Timeout — ответа нет вовсе (firewall отбрасывает пакет или хост не существует).</p></details>
+    <details class="qa"><summary>Как построить сервер для нескольких клиентов?</summary><p>Отдельный поток (threading) или процесс на каждого клиента; либо наблюдение за многими сокетами в одном потоке с помощью select/poll/epoll или asyncio. Если есть общее состояние — синхронизация (блокировка).</p></details>
+    <details class="qa"><summary>Что означают строки LISTEN, ESTAB и TIME-WAIT в выводе ss -tanp?</summary><p>LISTEN — слушающий сокет (сервер), ESTAB — активное соединение, TIME-WAIT — соединение, закрытое активной стороной и находящееся в периоде ожидания. Столбец Process показывает, какой это процесс и fd.</p></details>
   </div>
 </section>
 
 <section class="sec" data-toc="Самостоятельная работа" data-sub="Задание">
   <h2>Самостоятельная работа</h2>
-  <p>Тема самостоятельного образования в программе предмета: <b>Распределенные ОТ (вход)</b> (6 часов). Основа распределенной системы процессы , не получающие сообщений через сеть. по вашему выбору <b>действительный</b> Напишите приложение socket (сервер и клиент) на своем компьютере, документируйте протокол и покажите его работу на двух (или более) терминалах.</p>
+  <p>Тема самостоятельной работы по программе дисциплины: <b>«Распределённые ОС (введение)»</b> (6 часов). Основа распределённой системы — процессы, обменивающиеся сообщениями по сети. По своему варианту напишите на своём компьютере <b>настоящее</b> сокетное приложение (сервер и клиент), задокументируйте его протокол и покажите его работу в двух (или более) терминалах.</p>
   <ol class="num-list">
-    <li>Описание протокола: формат сообщения, метод фрейминга, таблица команд и ответов на ошибки.</li>
-    <li>Код: сервер (многоклиентный threading или asyncio) и клиент; сокеты должны быть закрыты.</li>
-    <li>Тестирование: минимум 3 сценария (простой, ошибка, отключение) с помощью скриншотов и <code>ss</code>/<code>netstat</code> В результате.</li>
+    <li>Описание протокола: формат сообщений, способ фрейминга, таблица команд и ответов с ошибками.</li>
+    <li>Код: сервер (многоклиентский — threading или asyncio) и клиент; сокеты должны закрываться корректно.</li>
+    <li>Тестирование: снимки экрана минимум 3 сценариев (обычный, с ошибкой, с разрывом соединения) и результат <code>ss</code>/<code>netstat</code>.</li>
   </ol>
   <div class="w-variant" data-title="Индивидуальное задание"><script type="application/json">
   ["Сервер калькулятора: команды ADD/SUB/MUL/DIV, ошибка деления на ноль, строчный фрейм.",
@@ -1454,24 +1454,24 @@ for cid, q in inbox.items():
   </script></div>
   <div class="table-wrap"><div class="cap">Критерии оценивания (индивидуальное задание)</div>
   <table><thead><tr><th>Критерий</th><th>Баллы</th></tr></thead><tbody>
-    <tr><td>Сервер и клиент работают в подлинной сети, протокол выполняется правильно</td><td>2</td></tr>
-    <tr><td>Фрейм правильно выбран и реализован, ошибки обрабатываются</td><td>1</td></tr>
-    <tr><td>Документ протокола (формат сообщения, таблица команд и кодов ошибок)</td><td>1</td></tr>
-    <tr><td>Сценарии испытаний, ss/netstat результат и заключение</td><td>1</td></tr>
+    <tr><td>Сервер и клиент работают в настоящей сети, протокол выполняется правильно</td><td>2</td></tr>
+    <tr><td>Фрейминг правильно выбран и реализован, ошибки обрабатываются</td><td>1</td></tr>
+    <tr><td>Документ протокола (формат сообщений, команды, таблица кодов ошибок)</td><td>1</td></tr>
+    <tr><td>Тестовые сценарии, результат ss/netstat и выводы</td><td>1</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Итоги" data-sub="Завершение">
   <h2>Итоги</h2>
   <div class="takeaways">
-    <div><b>Сокет</b>Сетевой учи, предоставляющий ядро ОТ; в Unix файловый дескриптор.</div>
+    <div><b>Сокет</b>Сетевая «конечная точка», предоставляемая ядром ОС; в Unix — файловый дескриптор.</div>
     <div><b>Порядок</b>Сервер: socket → bind → listen → accept; клиент: socket → connect. Затем send/recv, в конце close.</div>
-    <div><b>Пожимание рук</b>SYN → SYN+ACK → ACK; закрытие: FIN/ACK два раза, активный закрывающий ожидает в TIME_WAIT.</div>
+    <div><b>Рукопожатие</b>SYN → SYN+ACK → ACK; закрытие: FIN/ACK дважды, активно закрывающая сторона ждёт в TIME_WAIT.</div>
     <div><b>Поток байтов</b>TCP не сохраняет границы сообщений — фрейминг обязателен: \n, префикс длины, Content-Length.</div>
-    <div><b>Байты</b>send/recv только в байтах; длина UTF-8 байтов.</div>
-    <div><b>Протокол</b>Команды, ответы и ошибки должны быть четко согласованы это логика протокола.</div>
-    <div><b>Много клиентов</b>Потоки или select/asyncio; общее состояние защищенность замком.</div>
-    <div><b>Диагностика</b>ss/netstat: LISTEN, ESTAB, TIME-WAIT; ConnectionRefused RST, timeout Ответ отсутствует.</div>
+    <div><b>Байты</b>send/recv работают только с bytes; длина — в байтах UTF-8.</div>
+    <div><b>Протокол</b>Команды, ответы и ошибки должны быть чётко согласованы — это и есть логика протокола.</div>
+    <div><b>Много клиентов</b>Потоки или select/asyncio; общее состояние защищается блокировкой.</div>
+    <div><b>Диагностика</b>ss/netstat: LISTEN, ESTAB, TIME-WAIT; ConnectionRefused — RST, timeout — ответа нет.</div>
   </div>
 </section>
 <section class="final" id="natija">

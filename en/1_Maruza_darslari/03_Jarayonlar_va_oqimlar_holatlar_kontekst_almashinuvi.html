@@ -652,7 +652,7 @@ code{color:var(--accent)}
 <main>
 <header class="hero">
   <span class="kicker">Lecture · Operating systems</span>
-  <h1>Processes and flows &amp; threads: states, context switching</h1>
+  <h1>Processes and threads (processes &amp; threads): states, context switching</h1>
   <p class="lead">On your laptop 15 tabs in Chrome, Telegram, Spotify and VS Code are open. The processor has, say, 8 cores. How can more than 300 “jobs” seem to run at the same time? The answer is <b>processes</b>, <b>threads</b> and <b>context switching</b> that happens thousands of times a second. In this lesson you will steer a process's “life path” yourself in a state machine simulator and calculate the cost of a context switch.</p>
   <div class="meta">
     <span class="chip">:ik-kitob: <b>Lecture 3</b></span>
@@ -662,12 +662,12 @@ code{color:var(--accent)}
   </div>
   <div class="num">03</div>
 </header>
-<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can distinguish between the concepts of application, process and flow, and explain how a process is organized in memory (code, data, heap, stack).</li><li>You can list the contents of a process control block (PCB)</li><li>You can use the five main states of a process and the transitions between them (admit, dispatch, timeout, wait, wakeup, exit)</li><li>You can read R, S, D, T, Z status codes in Linux through ps and /proc</li><li>Explain the steps of context switching and its direct and indirect costs</li><li>You can model the state machine, context switching efficiency and Round Robin queue in Python.</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Understanding Process and Flow</li><li>The main circumstances of the proceedings</li><li>Context switching and its importance</li></ol></div></div><div class="pyto"><p>City likeness: <b>the program</b> a car in the garage, <b>process</b> a car on the road, <b>flow</b>multiple drivers on the same bus, <b>the processor</b> the intersection, <b>context switch</b> Stopping one car at an intersection and passing another.</p></div></section>
-<div class="hook"><b class="q">Why is it that a computer seems to be doing hundreds of things at once when the processor does one?</b><p>In a movie, the frame rate is 24 frames per second and our eyes see continuous motion. The same trick that AI does: The CPU core gives each process a few milliseconds to run, then pauses it and starts another one. This exchange happens thousands of times per second, and you can see the music playing nonstop, the message coming in, and the code being compiled all at the same time.</p></div>
+<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can distinguish between the concepts of application, process and flow, and explain how a process is organized in memory (code, data, heap, stack).</li><li>You can list the contents of a process control block (PCB)</li><li>You can use the five main states of a process and the transitions between them (admit, dispatch, timeout, wait, wakeup, exit)</li><li>You can read R, S, D, T, Z status codes in Linux through ps and /proc</li><li>Explain the steps of context switching and its direct and indirect costs</li><li>You can model the state machine, context switching efficiency and Round Robin queue in Python.</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Understanding Process and Flow</li><li>The main circumstances of the proceedings</li><li>Context switching and its importance</li></ol></div></div><div class="pyto"><p>The city analogy: a <b>program</b> is a car in the garage; a <b>process</b> is a car moving on the road; <b>thread</b>s are several drivers taking turns in one bus; the <b>processor</b> is a crossroads; a <b>context switch</b> is stopping one car at the crossroads and letting another through. Stopping takes time too!</p></div></section>
+<div class="hook"><b class="q">If a processor does one thing at a time, why does a computer seem to do hundreds of things at once?</b><p>In cinema the frames change 24 times a second, and our eyes see continuous motion. The OS plays a similar “trick”: a processor core gives each process a few milliseconds, then stops it and starts the next one. This switching happens thousands of times a second, and you see music playing without a break, a message arriving and code compiling “at the same time”. Today we look inside this trick.</p></div>
 
 <section class="sec" data-toc="Key terms" data-sub="Glossary">
   <h2>Key terms</h2>
-  <p class="lead-p">Try to remember it first, then click on the card and check.</p>
+  <p class="lead-p">First try to recall it yourself, then click the card to check.</p>
   <div class="w-flip" data-title="10 key terms"><script type="application/json">
   [
    {"t":"Jarayon (process)","d":"A copy of the program being executed: code, data, stack, heap, open files and processor state."},
@@ -684,91 +684,91 @@ code{color:var(--accent)}
   </script></div>
 </section>
 
-<section class="sec" data-toc="Process and flow" data-sub="Topic 3.1">
+<section class="sec" data-toc="Process and thread" data-sub="Topic 3.1">
   <h2>Understanding Process and Flow</h2>
-  <p class="lead-p">This is the recipe for a poppy in my cookbook . <b>the program</b>It's like the kitchen, with the pot boiling and the cabbage picking. <b>process</b>: recipe + puzzles + what step are we in right now. One recipe can be used to cook three different dishes at the same time three processes from one application.</p>
+  <p class="lead-p">A plov recipe in a cookery book is a <b>program</b>: instructions on paper that do nothing by themselves. The moment when the cauldron is boiling in the kitchen and the carrots are being chopped is a <b>process</b>: recipe + ingredients + “which step we are on now”. One recipe can be used to cook plov in three kitchens at once: three processes from one program.</p>
 
-  <div class="callout def"><span class="ct">Definition</span><p><strong>The process</strong> a running program: its code, data, allocated resources (memory, open files, network connections) and processor state (registers, application counter) together. <strong>Flow</strong> The smallest unit of execution that a processor can plan in a process.</p></div>
+  <div class="callout def"><span class="ct">Definition</span><p>A <strong>process</strong> is a program in execution: its code, data, allocated resources (memory, open files, network connections) and processor state (registers, program counter) taken together. A <strong>thread</strong> is the smallest unit of execution within a process that the processor schedules.</p></div>
 
-  <h3>How is the process stored in memory?</h3>
+  <h3>How is a process laid out in memory?</h3>
   <div class="grid c2">
     <figure class="fig" style="margin:0">
-      <svg viewBox="0 0 300 300" role="img" aria-label="Address field of the process">
+      <svg viewBox="0 0 300 300" role="img" aria-label="The address space of a process">
         <g font-family="Nunito Sans, sans-serif" font-size="13" text-anchor="middle">
           <rect x="60" y="10" width="180" height="60" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="150" y="36" fill="currentColor" font-weight="700">Stack</text><text x="150" y="54" fill="currentColor" font-size="11">↓ function calls</text>
           <rect x="60" y="70" width="180" height="70" rx="0" fill="none" stroke="#94A3B8" stroke-dasharray="4 4"/><text x="150" y="110" fill="currentColor" font-size="11">space</text>
           <rect x="60" y="140" width="180" height="55" rx="6" fill="#A78BFA" fill-opacity=".25" stroke="#A78BFA"/><text x="150" y="162" fill="currentColor" font-weight="700">Heap</text><text x="150" y="180" fill="currentColor" font-size="11">↑ dynamic memory</text>
-          <rect x="60" y="195" width="180" height="45" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="150" y="222" fill="currentColor" font-weight="700">The data</text>
-          <rect x="60" y="240" width="180" height="45" rx="6" fill="#34D399" fill-opacity=".25" stroke="#34D399"/><text x="150" y="267" fill="currentColor" font-weight="700">The code (text)</text>
+          <rect x="60" y="195" width="180" height="45" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="150" y="222" fill="currentColor" font-weight="700">Data</text>
+          <rect x="60" y="240" width="180" height="45" rx="6" fill="#34D399" fill-opacity=".25" stroke="#34D399"/><text x="150" y="267" fill="currentColor" font-weight="700">Code (text)</text>
           <text x="30" y="20" fill="currentColor" font-size="10">max</text><text x="30" y="285" fill="currentColor" font-size="10">0</text>
         </g>
       </svg>
-      <figcaption><b>Figure 3.1 is shown below.</b> Address field of the process</figcaption>
+      <figcaption><b>Figure 3.1.</b> The address space of a process</figcaption>
     </figure>
     <div>
       <ul>
-        <li><b>The code (text)</b> Machine commands of the program, read-only.</li>
-        <li><b>The data</b> global and static variables.</li>
-        <li><b>Heap (heap)</b> Dynamic memory that the application requests during execution (lists in Python, C <code>malloc</code>It goes up.</li>
-        <li><b>The stack</b> function calls, local variables and return addresses.</li>
+        <li><b>Code (text)</b>: the program’s machine instructions, read-only.</li>
+        <li><b>Data</b>: global and static variables.</li>
+        <li><b>Heap</b>: dynamic memory the program requests while running (lists in Python, <code>malloc</code> in C). Grows upward.</li>
+        <li><b>Stack</b>: function calls, local variables, return addresses. Grows downward.</li>
       </ul>
-      <p>Each process <b>to its own address field</b> owner: One tab of Chrome cannot see the memory in another tab. This isolation is provided by the CPU and processor's Memory Management Unit (MMU).</p>
+      <p>Each process has <b>its own address space</b>: one Chrome tab cannot see another tab’s memory. This isolation is provided by the OS and the processor’s memory management unit (MMU) (details in Lecture 7).</p>
     </div>
   </div>
 
-  <h3>PCB Passport of the process</h3>
-  <p>The OT keeps a record of each process in the kernel. <code>task_struct</code> structure, in the Windows <code>EPROCESS</code> and streams <code>ETHREAD</code>.</p>
-  <div class="table-wrap"><div class="cap">Table 3.1 Main areas of the PCB</div>
+  <h3>PCB: the process’s passport</h3>
+  <p>The OS keeps one record in the kernel for each process. In Linux it is the <code>task_struct</code> structure; in Windows it is <code>EPROCESS</code>, plus <code>ETHREAD</code> for threads.</p>
+  <div class="table-wrap"><div class="cap">Table 3.1. The main fields of a PCB</div>
   <table><thead><tr><th>Field</th><th>Example</th><th>Why it is needed</th></tr></thead><tbody>
-    <tr><td>Identifiers of</td><td>PID is 2417, PPID is 1630, and UID is 1000</td><td>Identification of the process, its parent and owner</td></tr>
-    <tr><td>Status</td><td>Ready, Going, Waiting and ...</td><td>So that the planner knows who to select</td></tr>
-    <tr><td>Program counter (PC)</td><td>0x55a3c2f1 is</td><td>Location of the next executable</td></tr>
-    <tr><td>Registers</td><td>with RX, RBX, RSP, flags.</td><td>Saved and restored in context swap</td></tr>
-    <tr><td>Scheduling information</td><td>priority, CPU time spent</td><td>Deciding who to assign a queue to</td></tr>
-    <tr><td>The memory data</td><td>index of page table, segments</td><td>Reset the process address space</td></tr>
-    <tr><td>I/O and files</td><td>list of open files, sockets</td><td>Close resources when the process is finished</td></tr>
-    <tr><td>Account information</td><td>run time, CPU usage</td><td>Task Manager and <code>top</code> from here</td></tr>
+    <tr><td>Identifiers</td><td>PID = 2417, PPID = 1630, UID = 1000</td><td>Identifying the process, its parent and its owner</td></tr>
+    <tr><td>Status</td><td>Ready, Running, Waiting…</td><td>So that the scheduler knows whom to choose</td></tr>
+    <tr><td>Program counter (PC)</td><td>0x55a3c2f1</td><td>Address of the next instruction to execute</td></tr>
+    <tr><td>Registers</td><td>RAX, RBX, RSP, flags…</td><td>Saved and restored on a context switch</td></tr>
+    <tr><td>Scheduling information</td><td>priority, CPU time used</td><td>Deciding who gets the next turn</td></tr>
+    <tr><td>Memory information</td><td>page table pointer, segments</td><td>Restoring the process’s address space</td></tr>
+    <tr><td>I/O and files</td><td>list of open files, sockets</td><td>Closing resources when the process ends</td></tr>
+    <tr><td>Accounting information</td><td>start time, CPU usage</td><td>Task Manager and <code>top</code> get their data from here</td></tr>
   </tbody></table></div>
 
-  <h3>Flows: one process several hands</h3>
-  <p>When you type text in Word, it checks your spelling, saves automatically, and counts pages at the same time. If all of these were executed in a single sequence, you'd lose money every time you saved. <b>flow</b>They share the memory of a single process, but each does its own thing.</p>
+  <h3>Threads: one process, several “hands”</h3>
+  <p>While you type in Word, it simultaneously checks spelling, autosaves and repaginates. If all of this ran in a single sequential flow, you would “freeze” at every save. That is why a program is split into several <b>thread</b>s: they share the memory of one process, but each does its own work independently.</p>
   <figure class="fig">
-    <svg viewBox="0 0 680 190" role="img" aria-label="Single-stream and multi-stream processes">
+    <svg viewBox="0 0 680 190" role="img" aria-label="Single-threaded and multithreaded processes">
       <g font-family="Nunito Sans, sans-serif" font-size="12" text-anchor="middle">
         <rect x="10" y="10" width="300" height="170" rx="14" fill="none" stroke="#94A3B8"/>
-        <text x="160" y="30" fill="currentColor" font-weight="700">One-stream process</text>
+        <text x="160" y="30" fill="currentColor" font-weight="700">Single-threaded process</text>
         <rect x="30" y="42" width="80" height="30" rx="6" fill="#34D399" fill-opacity=".25" stroke="#34D399"/><text x="70" y="62" fill="currentColor">kod</text>
         <rect x="120" y="42" width="80" height="30" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="160" y="62" fill="currentColor">data</text>
         <rect x="210" y="42" width="80" height="30" rx="6" fill="#A78BFA" fill-opacity=".25" stroke="#A78BFA"/><text x="250" y="62" fill="currentColor">files</text>
-        <rect x="100" y="85" width="120" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="160" y="105" fill="currentColor">registers and stacks</text>
+        <rect x="100" y="85" width="120" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="160" y="105" fill="currentColor">registers + stack</text>
         <path d="M160 125 q 12 10 0 20 q -12 10 0 20" stroke="#FB923C" stroke-width="3" fill="none"/>
         <rect x="370" y="10" width="300" height="170" rx="14" fill="none" stroke="#94A3B8"/>
-        <text x="520" y="30" fill="currentColor" font-weight="700">Multi-stream process</text>
+        <text x="520" y="30" fill="currentColor" font-weight="700">Multithreaded process</text>
         <rect x="390" y="42" width="80" height="30" rx="6" fill="#34D399" fill-opacity=".25" stroke="#34D399"/><text x="430" y="62" fill="currentColor">kod</text>
         <rect x="480" y="42" width="80" height="30" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="520" y="62" fill="currentColor">data</text>
         <rect x="570" y="42" width="80" height="30" rx="6" fill="#A78BFA" fill-opacity=".25" stroke="#A78BFA"/><text x="610" y="62" fill="currentColor">files</text>
-        <rect x="385" y="85" width="85" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="427" y="105" fill="currentColor" font-size="11">reg + steak 1</text>
-        <rect x="478" y="85" width="85" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="520" y="105" fill="currentColor" font-size="11">reg + steak 2</text>
-        <rect x="571" y="85" width="85" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="613" y="105" fill="currentColor" font-size="11">reg + steak 3</text>
+        <rect x="385" y="85" width="85" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="427" y="105" fill="currentColor" font-size="11">reg + stack 1</text>
+        <rect x="478" y="85" width="85" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="520" y="105" fill="currentColor" font-size="11">reg + stack 2</text>
+        <rect x="571" y="85" width="85" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="613" y="105" fill="currentColor" font-size="11">reg + stack 3</text>
         <g stroke="#FB923C" stroke-width="3" fill="none"><path d="M427 125 q 12 10 0 20 q -12 10 0 20"/><path d="M520 125 q 12 10 0 20 q -12 10 0 20"/><path d="M613 125 q 12 10 0 20 q -12 10 0 20"/></g>
       </g>
     </svg>
-    <figcaption><b>Figure 3.2 is shown below.</b> Streams share code, data and files; registers and stacks each have their own</figcaption>
+    <figcaption><b>Figure 3.2.</b> Threads share code, data and files; each has its own registers and stack</figcaption>
   </figure>
 
-  <div class="table-wrap"><div class="cap">Table 3.2 Comparison of process and flow</div>
-  <table><thead><tr><th>Symptom</th><th>Process</th><th>Flow</th></tr></thead><tbody>
-    <tr><td>Address space</td><td>Own, separate from others</td><td>Common with the process</td></tr>
-    <tr><td>Cost of creation</td><td>Value (memory map, resources) is the value of</td><td>Cheap (only steaks and registers)</td></tr>
-    <tr><td>Cost of Replacement</td><td>Top: Memory map is also swapped</td><td>Paste: Address field does not change</td></tr>
-    <tr><td>Share data</td><td>Through IPC: pipe, socket, shared memory</td><td>Through common variables (needs to be synchronized!)</td></tr>
-    <tr><td>If one falls</td><td>Other processes will continue to run</td><td>The entire process (all streams) may fail</td></tr>
-    <tr><td>Example</td><td>Each tab is a separate process in Chrome</td><td>In-game graphics, sound and network streams</td></tr>
+  <div class="table-wrap"><div class="cap">Table 3.2. Comparing a process and a thread</div>
+  <table><thead><tr><th>Symptom</th><th>Process</th><th>Thread</th></tr></thead><tbody>
+    <tr><td>Address space</td><td>Its own, isolated from others</td><td>Shared with the process</td></tr>
+    <tr><td>Cost of creation</td><td>Expensive (memory map, resources)</td><td>Cheap (only a stack and registers)</td></tr>
+    <tr><td>Cost of switching</td><td>High: the memory map is switched too</td><td>Lower: the address space does not change</td></tr>
+    <tr><td>Data exchange</td><td>Via IPC: pipe, socket, shared memory</td><td>Via shared variables (synchronization needed!)</td></tr>
+    <tr><td>If one crashes</td><td>Other processes keep running</td><td>The whole process (all threads) may crash</td></tr>
+    <tr><td>Example</td><td>Each tab in Chrome is a separate process</td><td>The graphics, sound and network threads in a game</td></tr>
   </tbody></table></div>
-  <div class="callout tip"><span class="ct">Why does Chrome take up so much memory?</span><p>Chrome separates tabs and plugins for security and stability <b>process</b>If one site goes down, the other tabs don't go down. The cost is each process gets its own address space, which means more RAM.It's a trade-off in design.</p></div>
+  <div class="callout tip"><span class="ct">Why does Chrome eat so much memory?</span><p>For security and stability Chrome runs tabs and plugins in separate <b>process</b>es. If one site crashes, the other tabs stay open. The price is that each process has its own address space, which means more RAM. This is a deliberate trade-off in the design.</p></div>
 
-  <h3>Terminal: View processes and streams on Linux</h3>
-  <p>This is a Ubuntu terminal simulator. type a command or press a button. <code>help</code> is a list of commands. This is the exact set of commands that will work in real Linux (or WSL).</p>
+  <h3>Terminal: viewing processes and threads in Linux</h3>
+  <p>This is a simulator of the Ubuntu terminal. Type a command or press a button. <code>help</code> lists the commands. The same commands work on real Linux (or in WSL).</p>
   <div class="card" id="m03-term" style="padding:0;overflow:hidden">
     <style>
       #m03-term .m03-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#2C001E;color:#E8D9E3;font:600 12px var(--f-mono)}
@@ -780,9 +780,9 @@ code{color:var(--accent)}
       #m03-term .m03-btns button{font:600 12px var(--f-mono);padding:4px 8px;border-radius:7px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);cursor:pointer}
     </style>
     <div class="m03-bar">:ik-terminal: talaba@ot-lab: ~</div>
-    <div class="m03-scr" aria-live="polite">Ubuntu 24.04 LTS is a process simulator. help list of commands.
+    <div class="m03-scr" aria-live="polite">Ubuntu 24.04 LTS — process simulator. help — list of commands.
 </div>
-    <div class="m03-ln"><span><b>student @ ot-lab</b>:<i>~</i>$</span><input aria-label="bash command" spellcheck="false" autocomplete="off"></div>
+    <div class="m03-ln"><span><b>talaba@ot-lab</b>:<i>~</i>$</span><input aria-label="bash command" spellcheck="false" autocomplete="off"></div>
     <div class="m03-btns"></div>
   </div>
   <script>
@@ -824,19 +824,19 @@ code{color:var(--accent)}
   })();
   </script>
 
-  <div class="w-trials" data-title="Forecast with Terminal"><script type="application/json">
+  <div class="w-trials" data-title="Predicting with the terminal"><script type="application/json">
   [{"t":"How many streams does Firefox have?","task":"<p>At the terminal <b>number of flows</b> and click the button.</p>","predict":{"q":"How many streams can there be in a browsing process?","o":["1 ta","A few dozen","Exactly 8 nuclei","0 ta"],"a":1},"result":"NLWP = 87","why":"NLWP number of lightweight processes, i.e., the number of flows is independent of the number of cores: most are in standby mode for a long time."},
    {"t":"Why is cp in position D?","task":"<p><b>psh</b> click the button and look at line PID 3044.</p>","predict":{"q":"What does D stand for?","o":["Unable to disconnect waiting Waiting for disk/device response","Process deleted","Debugging the current disk","The process has the highest priority"],"a":0},"result":"3044 D cp katta_fayl.iso /media/fleshka/","why":"Fleshkaga katta fayl yozilmoqda; jarayon qurilma javobini kutadi va bu vaqtda signal bilan ham uzib bo‘lmaydi."},
    {"t":"Kontekst almashinuvlari","task":"<p><b>/proc status</b> tugmasini bosing, oxirgi ikki qatorga qarang.</p>","predict":{"q":"Which exchanges should be more?","o":["voluntary the process itself has been put on hold","nonvoluntary (obligatory) the timer has stopped","Both are always equal","Ikkalasi 0"],"a":0},"result":"voluntary 15234, nonvoluntary 842","why":"The browser spends a lot of time waiting for the network and the user to free up processor space."}]
   </script></div>
 </section>
 
-<section class="sec" data-toc="Process state" data-sub="Topic 3.2">
+<section class="sec" data-toc="Process states" data-sub="Topic 3.2">
   <h2>The main circumstances of the proceedings</h2>
-  <p class="lead-p">A process goes through several stages from creation to completion. The most common model is <b>five-factor model</b>. In a single-core processor , at any time only <b>one</b> A process can be in the "On" state; others are either in queue or waiting.</p>
+  <p class="lead-p">From creation to termination a process passes through several states. The most widespread model is the <b>five-state model</b>. On a single-core processor only <b>one</b> process can be in the “Running” state at any moment; the others are queued or waiting.</p>
 
   <figure class="fig">
-    <svg viewBox="0 0 700 260" role="img" aria-label="Five-step model of the process">
+    <svg viewBox="0 0 700 260" role="img" aria-label="The five-state process model">
       <defs><marker id="m03ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#FB923C"/></marker></defs>
       <g font-family="Nunito Sans, sans-serif" font-size="13" text-anchor="middle">
         <rect x="10" y="40" width="110" height="46" rx="23" fill="#94A3B8" fill-opacity=".25" stroke="#94A3B8"/><text x="65" y="68" fill="currentColor" font-weight="700">New</text>
@@ -862,21 +862,21 @@ code{color:var(--accent)}
         </g>
       </g>
     </svg>
-    <figcaption><b>Figure 3.3 is the</b> The five-step model. Note: Waiting → Running does not pass the awakened process will be queued first.</figcaption>
+    <figcaption><b>Figure 3.3.</b> The five-state model. Note that there is no Waiting → Running transition: a process that wakes up first joins the queue.</figcaption>
   </figure>
 
-  <div class="table-wrap"><div class="cap">Table 3.3 - States and transitions</div>
+  <div class="table-wrap"><div class="cap">Table 3.3. States and transitions</div>
   <table><thead><tr><th>Transition</th><th>From → to</th><th>When it occurs</th><th>Real-life example</th></tr></thead><tbody>
-    <tr><td><b>admitted</b></td><td>New → Ready</td><td>The OT created a process and separated the PCB from memory.</td><td>You have clicked on the Telegram icon</td></tr>
-    <tr><td><b>the dispatch</b></td><td>Ready → Running</td><td>The scheduler has selected this process</td><td>The traffic light is green</td></tr>
-    <tr><td><b>timeout</b></td><td>Running → Ready</td><td>The time quantum has expired (timeout) or a higher priority process has arrived</td><td>Share the role with others</td></tr>
-    <tr><td><b>wait for</b></td><td>Running → Waiting</td><td>A process is waiting for an I/O, network, user input or other event</td><td><code>input()</code> Wait for the keyboard</td></tr>
-    <tr><td><b>wake up</b></td><td>Waiting → Ready</td><td>Expected event occurred (cancellation arrived)</td><td>File read from disk</td></tr>
-    <tr><td><b>the exit</b></td><td>Running → Finished</td><td>Process terminated or killed</td><td><code>sys.exit()</code>, End of task</td></tr>
+    <tr><td><b>admit</b></td><td>New → Ready</td><td>The OS has finished creating the process and allocating its PCB and memory</td><td>You clicked the Telegram icon</td></tr>
+    <tr><td><b>dispatch</b></td><td>Ready → Running</td><td>The scheduler chose this particular process</td><td>The traffic light turned green</td></tr>
+    <tr><td><b>timeout</b></td><td>Running → Ready</td><td>The time quantum ran out (timer interrupt) or a higher-priority process arrived</td><td>“Let others have a turn”</td></tr>
+    <tr><td><b>wait</b></td><td>Running → Waiting</td><td>The process is waiting for I/O, the network, user input or another event</td><td><code>input()</code>: waiting for the keyboard</td></tr>
+    <tr><td><b>wakeup</b></td><td>Waiting → Ready</td><td>The awaited event occurred (an interrupt arrived)</td><td>The file has been read from disk</td></tr>
+    <tr><td><b>exit</b></td><td>Running → Terminated</td><td>The process finished its work or was killed</td><td><code>sys.exit()</code>, “End task”</td></tr>
   </tbody></table></div>
 
   <h3>Simulator: a crossroads in the city of processes</h3>
-  <p>You have a single-core processor and four processes. Select the process (click on row in table), then click event button. The misspelling will be rejected and explained why. Perform the following tasks.</p>
+  <p>You have a single-core processor (one crossroads) and four processes. Select a process (click its row in the table), then press an event button. An invalid transition is rejected and the reason explained. Complete the missions below.</p>
   <div class="card" id="m03-fsm">
     <style>
       #m03-fsm .m03-top{display:grid;grid-template-columns:1.2fr 1fr;gap:12px}
@@ -904,15 +904,15 @@ code{color:var(--accent)}
     <div class="m03-top">
       <div><table><thead><tr><th>PID</th><th>Program</th><th>Status</th></tr></thead><tbody class="m03-tb"></tbody></table></div>
       <div>
-        <div class="m03-cpu">Processor (cycle)<br><b class="m03-run">empty</b></div>
+        <div class="m03-cpu">Processor (crossroads)<br><b class="m03-run">idle</b></div>
         <div class="m03-q"></div>
         <div class="m03-q m03-cs"></div>
       </div>
     </div>
     <div class="m03-ev"></div>
-    <div class="m03-msg">Select the event, then click Event.</div>
+    <div class="m03-msg">Select a process, then press an event.</div>
     <div class="m03-mis"></div>
-    <div class="row" style="margin-top:8px"><button class="btn sm m03-auto" type="button">:ik-robot: Let the planner take one step</button><button class="btn sm m03-rs" type="button">:ik-takror: Again</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm m03-auto" type="button">:ik-robot: Let the scheduler take one step</button><button class="btn sm m03-rs" type="button">:ik-takror: Again</button></div>
     <div class="m03-log"></div>
   </div>
   <script>
@@ -966,46 +966,46 @@ code{color:var(--accent)}
   })();
   </script>
 
-  <h3>Real cases in Linux</h3>
-  <p>In the real world, situations are called a little bit differently and more. <code>ps</code> and <code>top</code> In the STAT/S column of commands , you will see the following letters:</p>
-  <div class="table-wrap"><div class="cap">Table 3.4 Linux process state codes are</div>
-  <table><thead><tr><th>Code</th><th>Name</th><th>Compatibility in the five-state model</th></tr></thead><tbody>
-    <tr><td><code>R</code></td><td>Running or runnable</td><td>Running <b>or</b> Ready (Linux will not separate them)</td></tr>
-    <tr><td><code>S</code></td><td>Interruptible sleep wakeable waiting</td><td>Waiting (e.g., network or keyboard)</td></tr>
-    <tr><td><code>D</code></td><td>Uninterruptible sleep uninterrupted waiting</td><td>Waiting (usually disk or device I/O)</td></tr>
-    <tr><td><code>T</code></td><td>Stopped stopped (Ctrl+Z or SIGSTOP)</td><td>Suspended status</td></tr>
-    <tr><td><code>Z</code></td><td>Zombie is dead</td><td>Finished, but the parent has not yet received an exit code</td></tr>
+  <h3>Real states in Linux</h3>
+  <p>In real operating systems the states are named somewhat differently and there are more of them. In the STAT/S column of the <code>ps</code> and <code>top</code> commands you will see the following letters:</p>
+  <div class="table-wrap"><div class="cap">Table 3.4. Linux process state codes</div>
+  <table><thead><tr><th>Code</th><th>Name</th><th>Equivalent in the five-state model</th></tr></thead><tbody>
+    <tr><td><code>R</code></td><td>Running or runnable</td><td>Running <b>or</b> Ready (Linux does not distinguish them)</td></tr>
+    <tr><td><code>S</code></td><td>Interruptible sleep: a wait that can be woken up</td><td>Waiting (for example, for the network or the keyboard)</td></tr>
+    <tr><td><code>D</code></td><td>Uninterruptible sleep: a wait that cannot be interrupted</td><td>Waiting (usually disk or device I/O)</td></tr>
+    <tr><td><code>T</code></td><td>Stopped (Ctrl+Z or SIGSTOP)</td><td>The suspended state</td></tr>
+    <tr><td><code>Z</code></td><td>Zombie</td><td>Terminated, but the parent has not yet collected its exit code</td></tr>
   </tbody></table></div>
-  <div class="callout warn"><span class="ct">Zombie and orphan processes</span><p>When the process is finished , its PCB will not be deleted immediately: parent process <code>wait()</code> And the first thing that you do is call up and get the exit code for your child. <b>the zombie</b> Z. If the parent terminates before the child, the child <b>orphans</b> (orphan) and will be given <code>systemd</code> (PID 1) absorbs.15 In the laboratory work <code>fork()</code> and <code>wait()</code> And you can see it in action.</p></div>
+  <div class="callout warn"><span class="ct">Zombie and orphan processes</span><p>When a process ends, its PCB is not deleted at once: the parent must call <code>wait()</code> and collect the child’s exit code. Until it does, the child is a <b>zombie</b> (Z). If the parent finishes before its child, the child becomes an <b>orphan</b> and is “adopted” by <code>systemd</code> (PID 1). In Lab work 15 you will see this in practice with <code>fork()</code> and <code>wait()</code>.</p></div>
 
-  <div class="w-match" data-title="Configure status and transition"><script type="application/json">
+  <div class="w-match" data-title="Match the situation with the transition"><script type="application/json">
   [["Python dasturi input() ga yetdi","wait: Running → Waiting"],["The user clicked Enter","wakeup: Waiting → Ready"],["The timer is off: quantum over","timeout: Running → Ready"],["The organizer selected Spotify","dispatch: Ready → Running"],["End task in the Task Manager","exit: Running → Ended"],["Open the application by clicking an icon","admit: New → Ready"]]
   </script></div>
 </section>
 
-<section class="sec" data-toc="Replacing context" data-sub="Topic 3.3">
+<section class="sec" data-toc="Context switching" data-sub="Topic 3.3">
   <h2>Context switching and its importance</h2>
-  <p class="lead-p">When you're reading a book and the phone rings, you tick it off, talk to it, then continue from the tick. <b>the context</b>The processor writes a little bit of that on the PCB for each process.</p>
+  <p class="lead-p">If the phone rings while you are reading a book, you put in a bookmark, talk, then carry on from the bookmark. The bookmark is the <b>context</b>: where you stopped. The processor likewise writes such a “bookmark” into the PCB for every process.</p>
 
-  <h3>How does context switching work?</h3>
+  <h3>How is a context switch carried out?</h3>
   <ol class="steps">
-    <li><div class="st-title">A cause is created</div><p>Timer interrupt (quantum ended), system call (process requested I/O wait), higher priority process is ready, or the process has finished.</p></li>
-    <li><div class="st-title">Go to Core</div><p>The processor switches from user mode to kernel mode; the current program counter and flags are automatically saved.</p></li>
-    <li><div class="st-title">Context saving</div><p>All registers, stack indices and other state of the current process are written to its PCB.</p></li>
-    <li><div class="st-title">Selects Planner</div><p>The next process in the ready queue is selected (how to choose topic of presentation 5).</p></li>
-    <li><div class="st-title">Load the new context</div><p>The registers are restored from the PCB of the selected process. <b>other process</b> And if you change the memory map, it also changes the page table.</p></li>
-    <li><div class="st-title">Go back to user mode</div><p>The dispatcher hands control to the new process, which picks up where it left off and doesn't know anything.</p></li>
+    <li><div class="st-title">A reason arises</div><p>A timer interrupt (the quantum ran out), a system call (the process requested I/O: wait), a higher-priority process became ready, or the process ended.</p></li>
+    <li><div class="st-title">Entering the kernel</div><p>The processor switches from user mode to kernel mode; the current program counter and flags are saved automatically.</p></li>
+    <li><div class="st-title">Context saving</div><p>All the current process’s registers, stack pointer and other state are written into its PCB. Its state is marked Ready or Waiting.</p></li>
+    <li><div class="st-title">The scheduler chooses</div><p>The next process is chosen from the Ready queue (how to choose is the topic of Lecture 5).</p></li>
+    <li><div class="st-title">Loading the new context</div><p>The registers are restored from the chosen process’s PCB. If it is a <b>different process</b>, the memory map (page table) is switched too.</p></li>
+    <li><div class="st-title">Returning to user mode</div><p>The dispatcher hands control to the new process: it continues exactly where it stopped and “notices” nothing.</p></li>
   </ol>
 
-  <h3>Cost of context replacement</h3>
+  <h3>The cost of a context switch</h3>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">Direct price</h4><p style="margin:0">Storing and loading registers, going in and out of the kernel, running scheduler. <b>several microseconds</b>No useful work is done during this time.</p></div>
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">Indirect price</h4><p style="margin:0">The new process is not cached, the address translation buffer (TLB) is updated The process runs for a period of time cold Often indirect costs are greater than direct.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">Direct cost</h4><p style="margin:0">Saving and loading registers, entering and leaving the kernel, running the scheduler. On modern processors this is usually <b>a few microseconds</b>. No useful work is done during this time.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">Indirect cost</h4><p style="margin:0">The new process’s data is not in the cache and the translation lookaside buffer (TLB) is refreshed, so the process runs “cold” for a while. The indirect cost is often even larger than the direct one.</p></div>
   </div>
-  <div class="callout info"><span class="ct">Flow switching is cheaper</span><p>When switching between two streams of the same process, the address space is not changed: page layout and TLB are preserved, while cache is also more hot. Therefore web servers and games prefer to distribute work between streams rather than processes.</p></div>
+  <div class="callout info"><span class="ct">Switching threads is cheaper</span><p>When switching between two threads of the same process the address space does not change: the page table and TLB are kept, and the cache stays “warmer”. That is why web servers and games prefer to divide work among threads rather than processes.</p></div>
 
-  <h3>Laboratory: quantum and replacement cost</h3>
-  <p>For each process <b>and q</b> ms quant is given, each replacement <b>and c</b> The share of useful work (efficiency) = <code>q / (q + c)</code>But if you make the quantum very large, when there are n processes, the user queue is going to be <code>(n − 1)·(q + c)</code> Scroll through the sliders to find the golden mean.</p>
+  <h3>Lab: the quantum and the cost of switching</h3>
+  <p>Each process gets a quantum of <b>q</b> ms, and each switch takes <b>c</b> ms. The share of useful work (efficiency) = <code>q / (q + c)</code>. But if you make the quantum very large, then with n processes a user waits <code>(n − 1)·(q + c)</code> ms for their turn. Move the sliders and find the “golden mean”.</p>
   <div class="card" id="m03-cs">
     <style>
       #m03-cs .m03-sl{display:grid;grid-template-columns:150px 1fr 90px;gap:8px;align-items:center;margin:6px 0}
@@ -1019,12 +1019,12 @@ code{color:var(--accent)}
       #m03-cs .m03-verd{margin-top:10px;padding:9px 12px;border-radius:12px;border:1px solid var(--line-2)}
     </style>
     <h4 style="margin-top:0">:ik-soat: Context switch calculator</h4>
-    <div class="m03-sl"><span>Quantum q (ms) is</span><input type="range" class="m03-q" min="1" max="100" value="10"><span class="m03-v m03-qv"></span></div>
+    <div class="m03-sl"><span>Quantum q (ms)</span><input type="range" class="m03-q" min="1" max="100" value="10"><span class="m03-v m03-qv"></span></div>
     <div class="m03-sl"><span>Switch c (ms)</span><input type="range" class="m03-c" min="1" max="50" value="5"><span class="m03-v m03-cv"></span></div>
-    <div class="m03-sl"><span>Number of operations n</span><input type="range" class="m03-n" min="2" max="40" value="10"><span class="m03-v m03-nv"></span></div>
-    <div style="font-size:.85rem;color:var(--text-2)">Timeline (first 100 ms): colored useful work, red replacement</div>
+    <div class="m03-sl"><span>Number of processes n</span><input type="range" class="m03-n" min="2" max="40" value="10"><span class="m03-v m03-nv"></span></div>
+    <div style="font-size:.85rem;color:var(--text-2)">Timeline (first 100 ms): coloured is useful work, red is switching</div>
     <div class="m03-tl"></div>
-    <div class="m03-k"><div>Efficiency<b class="m03-ef"></b></div><div>The overhead<b class="m03-ov"></b></div><div>Expect the worst response<b class="m03-rt"></b></div><div>Variable / second<b class="m03-ps"></b></div></div>
+    <div class="m03-k"><div>Efficiency<b class="m03-ef"></b></div><div>Overhead<b class="m03-ov"></b></div><div>Worst-case response wait<b class="m03-rt"></b></div><div>Switches / second<b class="m03-ps"></b></div></div>
     <div class="m03-verd"></div>
   </div>
   <script>
@@ -1051,13 +1051,13 @@ code{color:var(--accent)}
   })();
   </script>
 
-  <h3>Measure the change of context</h3>
-  <div class="table-wrap"><div class="cap">Table 3.5 - Tools for tracking exchanges</div>
+  <h3>Measuring context switches</h3>
+  <div class="table-wrap"><div class="cap">Table 3.5. Tools for monitoring switches</div>
   <table><thead><tr><th>Tool</th><th>What it shows</th></tr></thead><tbody>
-    <tr><td><code>vmstat 1</code> (Linux) This is</td><td><code>cs</code> column Changes in context per second across the system</td></tr>
-    <tr><td><code>/proc/PID/status</code></td><td><code>voluntary_ctxt_switches</code> (process has been put on hold) and <code>nonvoluntary_ctxt_switches</code> (forcibly suspended)</td></tr>
-    <tr><td><code>pidstat -w 1</code> (sysstat package)</td><td>Second-to-second conversions for each process</td></tr>
-    <tr><td>Windows: Performance is monitored</td><td>Additional columns in the System → Context Switches/sec counter; Task Manager → Details</td></tr>
+    <tr><td><code>vmstat 1</code> (Linux)</td><td>the <code>cs</code> column: context switches per second across the whole system</td></tr>
+    <tr><td><code>/proc/PID/status</code></td><td><code>voluntary_ctxt_switches</code> (the process went to wait by itself) and <code>nonvoluntary_ctxt_switches</code> (it was forcibly stopped)</td></tr>
+    <tr><td><code>pidstat -w 1</code> (the sysstat package)</td><td>Switches per second for each process</td></tr>
+    <tr><td>Windows: Performance Monitor</td><td>The System → Context Switches/sec counter; extra columns in Task Manager → Details</td></tr>
   </tbody></table></div>
 
   <div class="w-tf" data-title="Quick check: Topic 3.3"><script type="application/json">
@@ -1071,23 +1071,23 @@ code{color:var(--accent)}
 <section class="sec" data-toc="Common mistakes" data-sub="Warning">
   <h2>Common mistakes</h2>
   <div class="table-wrap"><table><thead><tr><th>Misconception</th><th>In fact</th></tr></thead><tbody>
-    <tr><td>Application and process something</td><td>A program is a file (passive) on the disk. A process is an executable copy of it (active). There can be multiple processes in one program.</td></tr>
-    <tr><td>The process in the waiting state will start immediately after wakeup</td><td>No, he'll wait in the Ready queue for the dispatcher to pick him up.</td></tr>
-    <tr><td>An 8-core processor can only have 8 threads</td><td>Thousands of streams; simultaneously <b>the amount of</b>i up to 8 (or 16 with Hyper-Threading).</td></tr>
-    <tr><td>Streams are safe because they share memory</td><td>Conversely: writing to a common variable at the same time will result in a race condition synchronized.</td></tr>
-    <tr><td>The zombie process eats the memory</td><td>Zombie only occupies the PCB record; risk running out of PIDs. <code>wait()</code> I'm going to call him.</td></tr>
-    <tr><td>Free context replacement</td><td>Each swap requires microseconds and cache/TLB losses; tens of thousands of swaps per second is a significant load.</td></tr>
+    <tr><td>“A program and a process are the same thing”</td><td>A program is a file on disk (passive). A process is a running instance of it (active). One program can give rise to several processes.</td></tr>
+    <tr><td>“A waiting process runs right after wakeup”</td><td>No: it first joins the Ready queue and waits for the dispatcher to pick it.</td></tr>
+    <tr><td>“An 8-core processor can have only 8 threads”</td><td>There can be thousands of threads; at any one moment at most 8 are <b>running</b> (or 16 with Hyper-Threading).</td></tr>
+    <tr><td>“Threads are safe because they share memory”</td><td>Quite the opposite: writing to a shared variable at the same time leads to a race condition, so synchronization is needed.</td></tr>
+    <tr><td>“A zombie process eats up memory”</td><td>A zombie only occupies a PCB entry; the danger is running out of PIDs. The cure is for the parent to call <code>wait()</code>.</td></tr>
+    <tr><td>“A context switch is free”</td><td>Every switch costs microseconds and cache/TLB losses; tens of thousands of switches a second are a noticeable load.</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="minut"><h4>// REMEMBER IN 1 MINUTE</h4><ol>
-    <li>Process = running application + resources + state; the destination field is code, data, heap, stack.</li>
-    <li>PCB Process passport: PID, state, registers, PC, memory map, files, which is the priority.</li>
-    <li>Streams share process memory; each has its own stacks and registers.</li>
-    <li>5 state: New → Ready Running → Finished; Running → Waiting → Ready.</li>
-    <li>Context switching: save → select → upload; cost directly (μs) and indirectly (cache, TLB).</li>
+    <li>A process = a running program + resources + state; the address space: code, data, heap, stack.</li>
+    <li>The PCB is the process’s passport: PID, state, registers, PC, memory map, files, priority.</li>
+    <li>Threads share the process’s memory; each has its own stack and registers.</li>
+    <li>5 states: New → Ready ⇄ Running → Terminated; Running → Waiting → Ready.</li>
+    <li>A context switch: save → choose → load; its cost is direct (µs) and indirect (cache, TLB).</li>
   </ol></div>
   <div class="hayot">
     <div><span class="e">:ik-musiqa:</span><b>Spotify</b>So that the music does not stutter, the audio thread gets a higher priority and runs often, in short bursts.</div>
@@ -1104,10 +1104,10 @@ code{color:var(--accent)}
 </section>
 
 <section class="sec" data-toc="Python lab" data-sub="Practice">
-  <h2>Python Lab: Modeling the processes</h2>
-  <p class="lead-p">The four tasks: the state machine, switching efficiency, round robin rotation and <code>ps</code> I'm going to analyze the output. <code>input()</code> write it without a prompt, like in the sample output, and then <b>Checking out</b>You can click on it.</p>
+  <h2>Python lab: modelling processes</h2>
+  <p class="lead-p">Four tasks: a state machine, switching efficiency, a Round Robin queue and analysing the output of <code>ps</code>. Call <code>input()</code> without a prompt, make the output match the sample, then press <b>Check</b>.</p>
 
-  <div class="w-py" id="py-1" data-title="Example: state machine with dictionary" data-desc="The table of transitions is stored in the dictionary: (state, event) → new state. Try editing the list of events.">
+  <div class="w-py" id="py-1" data-title="Example: a state machine with a dictionary" data-desc="The transition table is stored in a dictionary: (state, event) → new state. Try changing the list of events.">
   <script type="text/plain" class="kod">
 OTISH = {
     ("Yangi", "admit"): "Tayyor",
@@ -1123,7 +1123,7 @@ for h in ["admit", "dispatch", "wait", "wakeup", "dispatch", "exit"]:
     print(f"{h:9} -> {holat}")
   </script></div>
 
-  <div class="w-py" id="py-2" data-title="1 . Validator of the state machine" data-desc="The process starts from New state. Number of events in the first row is n, and there are events (admit, dispatch, timeout, wait, wakeup, exit) in the next n rows. After each correct event, output event: new_state. An incorrect event occurs Error: Event not possible with HOLD condition, then stop" data-stdin="4\nadmit\ndispatch\nwait\ndispatch">
+  <div class="w-py" id="py-2" data-title="1. State machine validator" data-desc="The process starts in the “Yangi” (New) state. The first line gives the number of events n, and the next n lines the events (admit, dispatch, timeout, wait, wakeup, exit). After each valid event print «event: new_state». If an invalid event occurs, print «Xato: HOLAT holatida hodisa mumkin emas» and stop." data-stdin="4\nadmit\ndispatch\nwait\ndispatch">
   <script type="text/plain" class="kod">
 OTISH = {
     ("Yangi", "admit"): "Tayyor",
@@ -1159,7 +1159,7 @@ for _ in range(n):
         break
   </script></div>
 
-  <div class="w-py" id="py-3" data-title="2 . Efficiency of exchange" data-desc="Enter a quantum q and an exchange time c (ms, which can be a fraction). Subtract in two rows: Effectiveness: X% and Expenditure: Y% (with one-room accuracy). Efficiency = q / (q + c)." data-stdin="10\n0.5">
+  <div class="w-py" id="py-3" data-title="2. Switching efficiency" data-desc="The input is the quantum q and the switching time c (ms, may be fractional). Print two lines: «Samaradorlik: X%» and «Isrof: Y%» (to one decimal place). Efficiency = q / (q + c)." data-stdin="10\n0.5">
   <script type="text/plain" class="kod">
 q = float(input())
 c = float(input())
@@ -1173,7 +1173,7 @@ print(f"Samaradorlik: {ef:.1f}%")
 print(f"Isrof: {100 - ef:.1f}%")
   </script></div>
 
-  <div class="w-py" id="py-4" data-title="3.Round Robin and replacement cost" data-desc="Input: quantum q, changeover time c, number of processes n, then the CPU time for each process in row n. All in a queue at t = 0 (P1, P2, ...). If a process needs to do more than quantum work, the queue moves to the end. When the CPU switches to another process, it spends c time (the first run is free; if one process continues after itself no changeover). For each process, subtract Pk: end_time, then Alternations: k and Total: T." data-stdin="4\n1\n3\n10\n4\n6">
+  <div class="w-py" id="py-4" data-title="3. Round Robin with switching cost" data-desc="Input: the quantum q, the switching time c, the number of processes n, then n lines with each process’s CPU time. All are in the queue at t = 0 (P1, P2, …). If a process needs more than one quantum, it moves to the end of the queue. Time c is spent when the CPU moves to another process (the first start is free; if one process continues after itself, there is no switch). Print «Pk: finish_time» for each process, then «Almashinuvlar: k» and «Jami: T»." data-stdin="4\n1\n3\n10\n4\n6">
   <script type="text/plain" class="kod">
 from collections import deque
 q = int(input())
@@ -1214,7 +1214,7 @@ print("Almashinuvlar:", k)
 print("Jami:", t)
   </script></div>
 
-  <div class="w-py" id="py-5" data-title="Analyzing the output of ps" data-desc="In the first row n, in the next n rows PID STAT CMD (STAT first letter case: R, S, D, T or Z). Add each number of cases in the order R: a, S: b, D: c, T: d, Z: e. If zombie, add at the end Caution: there are zombie processes." data-stdin="5\n1 Ss systemd\n2417 Sl firefox\n3011 R+ python3\n3044 D cp\n3102 Z skript.sh">
+  <div class="w-py" id="py-5" data-title="4. Analysing ps output" data-desc="The first line is n, and each of the next n lines is “PID STAT CMD” (the first letter of STAT is the state: R, S, D, T or Z). Print the count of each state in the order «R: a», «S: b», «D: c», «T: d», «Z: e». If there are zombies, add «Diqqat: zombi jarayonlar bor» at the end." data-stdin="5\n1 Ss systemd\n2417 Sl firefox\n3011 R+ python3\n3044 D cp\n3102 Z skript.sh">
   <script type="text/plain" class="kod">
 n = int(input())
   </script>
@@ -1251,50 +1251,50 @@ if son["Z"] > 0:
 <section class="sec" data-toc="Review questions" data-sub="Q&A">
   <h2>Review questions</h2>
   <div class="qa-list">
-    <details class="qa"><summary>What's the difference between a program and a process?</summary><p>A program is a set of commands (passive) on the disk. A process is its copy being executed: code, data, stack, heap, resources and processor state (active).</p></details>
-    <details class="qa"><summary>What are the parts of a process's address space?</summary><p>Code is text, data is data, heap is heap, stack is stack.</p></details>
-    <details class="qa"><summary>What is a PCB, and what information does it contain?</summary><p>The process control block includes the PID, PPID, status, registries, application counter, scheduling information, memory map, open files and account data.</p></details>
-    <details class="qa"><summary>What is a flow, and how does it differ from a process?</summary><p>A path of execution within a process. shares code, data and files with the process; has its own stack and registry; is cheaper to create and replace.</p></details>
-    <details class="qa"><summary>Describe the states and transitions in a five-state model.</summary><p>New, ready, running, waiting, finished; admit, dispatch, timeout, wait, wakeup, exit.</p></details>
-    <details class="qa"><summary>Why Wait → Running is not passing?</summary><p>When an event occurs, another process may be running in the CPU; a triggered process will queue and wait for the scheduler's decision.</p></details>
-    <details class="qa"><summary>Explain the case of R, S, D, T, Z in Linux.</summary><p>R running/ready; S interruptible waiting; D uninterruptible waiting (usually disk I/O); T suspended; Z zombie.</p></details>
-    <details class="qa"><summary>What are the stages of context switching?</summary><p>Cause (breakdown or system call) → kernel mode → save current context to the PCB → scheduler selection → load new context (memory map if needed) → return to user mode</p></details>
-    <details class="qa"><summary>What is the direct and indirect cost of changing context?</summary><p>Directly registers are stored/uploaded, in and out of the kernel, scheduling work. Indirectly cache and TLB delaying subsequent work due to a slowdown.</p></details>
-    <details class="qa"><summary>What's the trade-off in choosing a quantum size?</summary><p>A small quantum is a fast response but a lot of waste. A large quantum is a high efficiency but a slow response. Efficiency q/{\displaystyle q+c} , worst case wait (n−1) {\\displaystyle q+c} .</p></details>
+    <details class="qa"><summary>What is the difference between a program and a process?</summary><p>A program is a set of instructions on disk (passive). A process is a running instance of it: code, data, stack, heap, resources and processor state (active).</p></details>
+    <details class="qa"><summary>What parts does a process’s address space consist of?</summary><p>Code (text), data, heap (grows upward), stack (grows downward).</p></details>
+    <details class="qa"><summary>What is a PCB and what information does it contain?</summary><p>The process control block: PID, PPID, state, registers, program counter, scheduling information, memory map, open files, accounting data.</p></details>
+    <details class="qa"><summary>What is a thread and how does it differ from a process?</summary><p>A path of execution within a process. It shares code, data and files with the process; it has its own stack and registers; it is cheaper to create and switch.</p></details>
+    <details class="qa"><summary>Name the states and transitions of the five-state model.</summary><p>New, Ready, Running, Waiting, Terminated; admit, dispatch, timeout, wait, wakeup, exit.</p></details>
+    <details class="qa"><summary>Why is there no Waiting → Running transition?</summary><p>When the event occurs another process may be running on the processor; the woken process joins the queue and waits for the scheduler’s decision.</p></details>
+    <details class="qa"><summary>Explain the states R, S, D, T and Z in Linux.</summary><p>R: running/ready; S: interruptible sleep; D: uninterruptible sleep (usually disk I/O); T: stopped; Z: zombie.</p></details>
+    <details class="qa"><summary>What stages does a context switch consist of?</summary><p>A trigger (interrupt or system call) → kernel mode → saving the current context to the PCB → the scheduler’s choice → loading the new context (and the memory map if needed) → returning to user mode.</p></details>
+    <details class="qa"><summary>What are the direct and indirect costs of a context switch?</summary><p>Direct: saving and loading registers, entering and leaving the kernel, the scheduler’s work. Indirect: slower subsequent work because the cache and TLB have gone “cold”.</p></details>
+    <details class="qa"><summary>What trade-off is involved in choosing the quantum size?</summary><p>A small quantum gives a fast response but many switches (waste). A large quantum gives high efficiency but a slow response. Efficiency is q/(q+c), the worst-case wait (n−1)(q+c).</p></details>
   </div>
 </section>
 
 <section class="sec" data-toc="Independent work" data-sub="Assignment">
   <h2>Independent work</h2>
-  <p>The subject of independent education in the science program is: <b>Processes and threads</b> (6 hours)</p>
+  <p>Independent study topic from the course syllabus: <b>“Processes and threads”</b> (6 hours).</p>
   <ol class="num-list">
-    <li>On your PC, run the application of your choice. In Windows, use Task Manager → Details (add Threads to columns) or in Linux/WSL <code>ps -o pid,nlwp,stat,cmd</code> and <code>cat /proc/PID/status</code> And then you can use that data to figure out what's going on, the number of flows and their status.</li>
-    <li>Observe the application in different modes (idle / active running / file loading) and record how state and context switches change.</li>
-    <li>Describe your observations with a five-state model and prepare a 1-page report (with screenshots).</li>
+    <li>Run the program assigned to your variant on your own computer. Using Task Manager → Details on Windows (add the “Threads” column), or <code>ps -o pid,nlwp,stat,cmd</code> and <code>cat /proc/PID/status</code> on Linux/WSL, find its processes, number of threads and state.</li>
+    <li>Observe the program in different modes (idle / actively working / downloading a file) and record in a table how its state and context switches change.</li>
+    <li>Explain your observations using the five-state model and prepare a one-page report (with screenshots).</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
   ["Google Chrome: number of processes and streams when 5 tabs are open","Mozilla Firefox: process tree and stream names","Telegram Desktop: status when it is empty and sending a file","VS Code: editors, extensions and terminal processes","Python skripti: cheksiz hisoblash sikli (R holati) va input() kutishi (S holati)","Spotify or other music player: stream and context swaps","Microsoft Word: streams at auto-saving time","Zoom or Google Meet: CPU and streams during a video call","Copy a large file to the flash drive: D state and wait for I/O","A game (or its launcher): number of streams and CPU load","Windows Explorer: when opening a folder and searching","Linux’da sleep 100 va yes > /dev/null buyruqlari: S va R holatlarini solishtirish"]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
-    <tr><td>Number and state of processes, flows correctly identified (screenshots)</td><td>2</td></tr>
-    <tr><td>Three-mode watch schedule</td><td>1</td></tr>
-    <tr><td>Correct interpretation with the five-state model</td><td>1</td></tr>
-    <tr><td>Conclusion about context switches, terms are correct</td><td>1</td></tr>
+    <tr><td>Processes, thread counts and states are identified correctly (screenshots)</td><td>2</td></tr>
+    <tr><td>A table of observations in three modes</td><td>1</td></tr>
+    <tr><td>Correct explanation using the five-state model</td><td>1</td></tr>
+    <tr><td>A conclusion about context switches, with correct terms</td><td>1</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Summary" data-sub="Wrap-up">
   <h2>Summary</h2>
   <div class="takeaways">
-    <div><b>The process</b>The program being executed is code, data, heap, stack + resources + state.</div>
-    <div><b>PCB</b>The passport of the process in the kernel: PID, state, registers, memory map, files.</div>
-    <div><b>Flow</b>The execution path within a process; memory is shared, stack and registers are separate.</div>
-    <div><b>5 cases</b>New, Ready, Running, Waiting, Finished 6 moves.</div>
-    <div><b>The Linux code</b>R, S, D, T, Z are represented by ps and /proc</div>
-    <div><b>Replacing context</b>Save → select → upload; thousands of times per second.</div>
-    <div><b>The price</b>Direct (μs) + indirect (cache, TLB); cheaper between flows.</div>
-    <div><b>The Murosa</b>Quant: between efficiency q/(q+c) and response time (n−1) ((q+c).</div>
+    <div><b>Process</b>A program in execution: code, data, heap, stack + resources + state.</div>
+    <div><b>PCB</b>The process’s passport in the kernel: PID, state, registers, memory map, files.</div>
+    <div><b>Thread</b>A path of execution within a process; memory is shared, stack and registers are separate.</div>
+    <div><b>5 states</b>New, Ready, Running, Waiting, Terminated: 6 transitions.</div>
+    <div><b>Linux codes</b>R, S, D, T, Z, visible through ps and /proc.</div>
+    <div><b>Context switch</b>Save → choose → load; thousands of times a second.</div>
+    <div><b>Cost</b>Direct (µs) + indirect (cache, TLB); cheaper between threads.</div>
+    <div><b>Trade-off</b>The quantum: between efficiency q/(q+c) and response time (n−1)(q+c).</div>
   </div>
 </section>
 <section class="final" id="natija">

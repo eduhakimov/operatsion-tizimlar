@@ -662,32 +662,32 @@ code{color:var(--accent)}
   </div>
   <div class="num">13</div>
 </header>
-<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can draw and explain the main areas of FAT32, ext4, and NTFS on your disk (boot sector, FAT, superblock, block groups, inode table, MFT)</li><li>You can read FAT32 boot sector (BPB) fields in hexadecimal view and convert the cluster address to a sector</li><li>You can track the chain of file clusters in a FAT table and explain how deletion and recovery work</li><li>In ext4 you can calculate the inode location, block mapping and file blocks using extensions</li><li>You can distinguish between resident and non-resident data by separating the title and attributes of an NTFS MFT record from its bytes</li><li>You can read filesystem data with the Windows (fsutil, chkdsk) and Linux (dumpe2fs, stat, debugfs, xxd) tools</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Analyzing the structure of ext4, NTFS and FAT32</li></ol></div></div><div class="pyto"><p>In the city example: <b>FAT32</b> old town: a list of streets (catalogue) and one large notebook (FAT) with the title " Which house is next ? " <b>ext4</b> City divided into mahalla: each mahalla has its own administration (block group). <b>NTFS</b> central map: the passport of every house in a city is contained in one book.</p></div></section>
-<div class="hook"><b class="q">Will the deleted file really be erased?</b><p>When you delete a file in FAT32 memory , the operating system does two things: it takes the first byte of the record from the directory <code>0xE5</code> The image itself will remain on the disk for bytes until a new file can be written to it. This is exactly what recovery programs use, but if the file has been fragmented, missing the chain makes it difficult to reassemble it completely. You will see all of these things today.</p></div>
+<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can draw and explain the main areas of FAT32, ext4, and NTFS on your disk (boot sector, FAT, superblock, block groups, inode table, MFT)</li><li>You can read FAT32 boot sector (BPB) fields in hexadecimal view and convert the cluster address to a sector</li><li>You can track the chain of file clusters in a FAT table and explain how deletion and recovery work</li><li>In ext4 you can calculate the inode location, block mapping and file blocks using extensions</li><li>You can distinguish between resident and non-resident data by separating the title and attributes of an NTFS MFT record from its bytes</li><li>You can read filesystem data with the Windows (fsutil, chkdsk) and Linux (dumpe2fs, stat, debugfs, xxd) tools</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Analyzing the structure of ext4, NTFS and FAT32</li></ol></div></div><div class="pyto"><p>Think of a city: <b>FAT32</b> is an old little town with a list of streets (the directory) and one big notebook saying “which house comes next” (FAT). <b>ext4</b> is a city divided into neighbourhoods, each with its own administration (a block group). <b>NTFS</b> is a central register (MFT): the passport of every house in the city is in one book. Today we will learn to read these maps.</p></div></section>
+<div class="hook"><b class="q">Is a deleted file really erased?</b><p>When you delete a file on a FAT32 flash drive, the OS does two things: it replaces the first byte of the directory entry with <code>0xE5</code> and marks its clusters in the FAT table as “free”. The picture itself, its bytes, stays on the disk until a new file is written over it. That is exactly what recovery programs rely on. But if the file was split into fragments, the chain is lost and reassembling it completely becomes harder. Today you will see all of this with your own eyes.</p></div>
 
 <section class="sec" data-toc="About the lab" data-sub="Instructions">
   <h2>About the lab work</h2>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Aim of the work</h4><p style="margin:0">To learn the disk structure of FAT32, NTFS and ext4 file systems (service areas, catalog entries, metadata, data location), analyze them using special tools and hex view, and to write programs that calculate addresses and analyze service records.</p></div>
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Equipment and software</h4><p style="margin:0">The Linux (Ubuntu) virtual machine is <code>truncate</code>, <code>mkfs.vfat</code>, <code>mkfs.ext4</code>, <code>xxd</code>, <code>dumpe2fs</code>, <code>debugfs</code>, <code>stat</code>, <code>filefrag</code>and Windows: <code>fsutil</code>, <code>chkdsk</code>, an optional HDD hex editor; a training pad (optional); the disk structure explorer on this page, FAT chain and hex viewer widgets.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Aim of the work</h4><p style="margin:0">To study the on-disk structure of the FAT32, NTFS and ext4 file systems (system areas, directory entries, metadata, data placement), to analyse them with special tools and a hex view, and to develop skills in writing programs that calculate addresses and parse system records.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Equipment and software</h4><p style="margin:0">A Linux (Ubuntu) virtual machine: <code>truncate</code>, <code>mkfs.vfat</code>, <code>mkfs.ext4</code>, <code>xxd</code>, <code>dumpe2fs</code>, <code>debugfs</code>, <code>stat</code>, <code>filefrag</code>; Windows: <code>fsutil</code>, <code>chkdsk</code>, optionally the HxD hex editor; a training flash drive (optional); the disk layout explorer, FAT chain and hex viewer widgets on this page.</p></div>
   </div>
-  <div class="callout warn"><b>Security equipment.</b> Creating a file system (<code>mkfs</code>This is why you can't run experiments on a hard disk. <b>in the disk image files</b> (<code>fat.img</code>, <code>ext4.img</code>the actual <code>/dev/sda</code> or C: not on disk.<code>/dev/sdb</code>Don't give any commands without double-checking them. <b>to read</b> Don't use your personal flash drive just the study flash drive.</div>
+  <div class="callout warn"><b>Safety rules.</b> Creating a file system (<code>mkfs</code>, formatting) destroys all data on the disk. So carry out experiments on <b>disk image files</b> (<code>fat.img</code>, <code>ext4.img</code>), not on the real <code>/dev/sda</code> or the C: drive. Never run any command without checking the device name (<code>/dev/sdb</code>) twice. Open a disk in a hex editor in <b>read</b>-only mode. Do not use your personal flash drive, only a training one.</div>
   <h3>Procedure</h3>
   <ol class="num-list">
-    <li>Studying the mapping of three file systems in a theoretical memory and disk structure researcher (15 minutes).</li>
-    <li>Example task 1: Create a FAT32 image, boot sector <code>xxd</code> And reading in a hex, watching the FAT chain.</li>
-    <li>Example task 2: ext4 image <code>dumpe2fs</code>, <code>stat</code>, <code>debugfs</code>, <code>filefrag</code> With the superblock, you can see inodes and extensions.</li>
-    <li>Model assignment 3: NTFS <code>fsutil fsinfo ntfsinfo</code>, the structure of MFT writing, and alternative data flows (ADS).</li>
-    <li>Independent assignments (7 Python scripts), Boss level (analysis of MFT writing), Consolidation; reporting to the class post on Discord.</li>
+    <li>Theory refresher and studying the maps of the three file systems in the disk layout explorer (15 minutes).</li>
+    <li>Sample task 1: creating a FAT32 image, reading the boot sector with <code>xxd</code> and in the hex viewer, following a FAT chain.</li>
+    <li>Sample task 2: an ext4 image — viewing the superblock, inodes and extents with <code>dumpe2fs</code>, <code>stat</code>, <code>debugfs</code> and <code>filefrag</code>.</li>
+    <li>Sample task 3: NTFS — <code>fsutil fsinfo ntfsinfo</code>, the structure of an MFT record, alternate data streams (ADS).</li>
+    <li>Independent tasks (7 Python scripts), Boss level (parsing an MFT record), Consolidation; submit your report to the lesson post on Discord.</li>
   </ol>
   <h3>Report format</h3>
   <ul class="checklist">
-    <li data-pts="1">Title: F.I.S., group, job title, date, OT and tools used</li>
-    <li data-pts="2">FAT32: boot sector field table (hex → value), data area head count, single file cluster chain</li>
-    <li data-pts="2">ext4: <code>dumpe2fs -h</code> main rows, inode number of a single file, group and extensions (<code>stat</code>, <code>filefrag -v</code>)</li>
-    <li data-pts="1">NTFS: <code>fsutil fsinfo ntfsinfo</code> result and explanation, ADS experience</li>
-    <li data-pts="2">A comparison table of three file systems (in your own words)</li>
-    <li data-pts="1">Python assignments (7/7) and Boss level result</li>
+    <li data-pts="1">Title page: full name, group, title of the work, date, the OS and tools used</li>
+    <li data-pts="2">FAT32: a table of boot sector fields (hex → value), calculation of the start of the data area, the cluster chain of one file</li>
+    <li data-pts="2">ext4: the main lines of <code>dumpe2fs -h</code>, the inode number, group and extents of one file (<code>stat</code>, <code>filefrag -v</code>)</li>
+    <li data-pts="1">NTFS: the output of <code>fsutil fsinfo ntfsinfo</code> with an explanation, the ADS experiment</li>
+    <li data-pts="2">A comparison table of the three file systems (in your own words)</li>
+    <li data-pts="1">Python tasks (7/7) and the Boss level result</li>
   </ul>
 </section>
 
@@ -709,17 +709,17 @@ code{color:var(--accent)}
 
 <section class="sec" data-toc="Theory notes" data-sub="Review">
   <h2>Theory notes</h2>
-  <div class="table-wrap"><div class="cap">Table 13.1 Comparison of the three file systems</div>
-  <table><thead><tr><th>Property</th><th>FAT32</th><th>NTFS</th><th>ext4</th></tr></thead><tbody>
-    <tr><td>Appeared</td><td>1996 (Windows 95 with OSR2)</td><td>1993 (Windows NT 3.1) This is the</td><td>2008 (stable with Linux 2.6.28)</td></tr>
-    <tr><td>Maximum size of one file</td><td><b>4 GB - 1 byte</b></td><td>very large (terabytes)</td><td>16 TiB (with a 4 KB block)</td></tr>
-    <tr><td>Mode of allocation</td><td>Chain of clusters in FAT table</td><td>MFT + data runs (clustered intervals)</td><td>Inode + extension tree</td></tr>
-    <tr><td>Where is the metadata</td><td>In the catalog record (32 bytes)</td><td>In MFT (1 KB)</td><td>Inode (usually 256 bytes)</td></tr>
-    <tr><td>Journaling is</td><td>No</td><td>The file is $ LogFile</td><td>Boron (jbd2)</td></tr>
-    <tr><td>Permissions</td><td>No</td><td>ACLs (Windows security descriptors) are used to</td><td>POSIX (rwx) + ACL is</td></tr>
-    <tr><td>Where it is used</td><td>Flash drive, SD card, UEFI system partition (ESP) and other</td><td>Windows system and data disks</td><td>Linux and Android data partitions (on most devices)</td></tr>
+  <div class="table-wrap"><div class="cap">Table 13.1. Comparison of the three file systems</div>
+  <table><thead><tr><th>Feature</th><th>FAT32</th><th>NTFS</th><th>ext4</th></tr></thead><tbody>
+    <tr><td>Appeared</td><td>1996 (Windows 95 OSR2)</td><td>1993 (Windows NT 3.1)</td><td>2008 (stable in Linux 2.6.28)</td></tr>
+    <tr><td>Maximum size of a single file</td><td><b>4 GiB − 1 byte</b></td><td>very large (terabytes)</td><td>16 TiB (with 4 KB blocks)</td></tr>
+    <tr><td>Allocation method</td><td>A chain of clusters in the FAT table</td><td>MFT + data runs (cluster ranges)</td><td>Inode + extent tree</td></tr>
+    <tr><td>Where the metadata is</td><td>In the directory entry (32 bytes)</td><td>In the MFT record (1 KB)</td><td>In the inode (usually 256 bytes)</td></tr>
+    <tr><td>Journaling</td><td>No</td><td>Yes ($LogFile)</td><td>Yes (jbd2)</td></tr>
+    <tr><td>Permissions</td><td>No</td><td>ACLs (Windows security descriptors)</td><td>POSIX (rwx) + ACL</td></tr>
+    <tr><td>Where it is used</td><td>Flash drives, SD cards, the UEFI system partition (ESP)</td><td>Windows system and data disks</td><td>Linux and Android data partitions (on many devices)</td></tr>
   </tbody></table></div>
-  <p>The reason for the 4 GB limit in FAT32 is simple: whether a directory entry has a file size <b>4 bytes</b> (32 bits) separated, 2<sup>32</sup> − 1 = 4 294 967 295 bytes. Therefore, a 5 GB film doesn't fit on the flash drive there is room but not enough storage space. Solution: format the flash drive to exFAT or NTFS.</p>
+  <p>The reason for the 4 GiB limit in FAT32 is simple: the directory entry has only <b>4 bytes</b> (32 bits) for the file size, so the maximum is 2<sup>32</sup> − 1 = 4,294,967,295 bytes. That is why a 5 GB film “does not fit” on the flash drive: there is free space, but the size does not fit in the size field. The solution is to format the drive as exFAT or NTFS.</p>
   <div class="w-tf" data-title="Warm-up: 4 ideas"><script type="application/json">
   [{"s":"In ext4, the file name is stored in its inode.","a":false,"e":"The name is in the directory record (along with the inode number). Therefore, there can be multiple names (hard links) to a single inode."},
    {"s":"When you delete a file in FAT32, its data is immediately overwritten with zero.","a":false,"e":"Faqat katalog yozuvi belgilanadi (0xE5) va FAT yozuvlari 0 qilinadi; ma’lumot ustiga yozilguncha qoladi."},
@@ -728,12 +728,12 @@ code{color:var(--accent)}
   </script></div>
 </section>
 
-<section class="sec" data-toc="Three file system" data-sub="Topic 13.1">
+<section class="sec" data-toc="Three file systems" data-sub="Topic 13.1">
   <h2>Analyzing the structure of ext4, NTFS and FAT32</h2>
-  <p class="lead-p">Study the "maps" of all three file systems in a researcher, and then perform a sample task on each.</p>
+  <p class="lead-p">First study the “map” of all three file systems in the explorer, then do the sample task for each of them.</p>
 
-  <h3>Researcher of the disk structure</h3>
-  <p>Select a file system and click on the regions to see what each one holds, how much space it takes up, and which device can view it. then in Victorian mode answer 8 questions: Which region does the data reside in?</p>
+  <h3>Disk layout explorer</h3>
+  <p>Choose a file system and click the areas: you will see what each one stores, how much space it takes and which tool shows it. Then answer 8 questions in “Quiz” mode: which area holds the information you need?</p>
   <div class="card" id="a13-disk">
     <style>
       #a13-disk .a13d-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -753,8 +753,8 @@ code{color:var(--accent)}
       <button class="btn sm" type="button" data-q="1" style="margin-left:auto">:ik-savol: Quiz</button>
     </div>
     <div class="a13d-bar"></div>
-    <div class="a13d-q"><b>The Question <span class="a13d-n">1</span>/8:</b> <span class="a13d-qt"></span> <span class="a13d-sc"></span></div>
-    <div class="a13d-inf">Click the area.</div>
+    <div class="a13d-q"><b>Question <span class="a13d-n">1</span>/8:</b> <span class="a13d-qt"></span> <span class="a13d-sc"></span></div>
+    <div class="a13d-inf">Click an area.</div>
   </div>
   <script>
   (function(){
@@ -797,16 +797,16 @@ code{color:var(--accent)}
   })();
   </script>
 
-  <h3>Model assignment 1. within FAT32</h3>
-  <p><b>Condition:</b> Create a FAT32 disk image, read the boot sector, calculate the data area header and find the chain of clusters for a single file.</p>
+  <h3>Sample task 1. Inside FAT32</h3>
+  <p><b>Task:</b> create a FAT32 disk image, read its boot sector, calculate the start of the data area and find the cluster chain of one file.</p>
   <ol class="steps">
-    <li><div class="st-title">How to create an image (Linux VM)</div><p><code>truncate -s 64M fat.img</code> 64 MB of empty file; <code>mkfs.vfat -F 32 -n LAB13 fat.img</code> FAT32 is not on the actual disk.</p></li>
-    <li><div class="st-title">Adding files</div><p><code>mkdir mnt; sudo mount -o loop fat.img mnt</code>, move multiple files (at least one larger than 10 KB), <code>sudo umount mnt</code>.</p></li>
-    <li><div class="st-title">Read the boot sector</div><p><code>xxd -l 96 fat.img</code> the first 96 bytes. <code>00 02</code> → 0x0200 = 512.Practice reading by clicking on the squares in the hex viewfinder below.</p></li>
-    <li><div class="st-title">Calculation</div><p>Data area head = backup_sectors + FAT_number × FAT_volume. cluster N → sector = head + (N − 2) × sectors in the cluster</p></li>
-    <li><div class="st-title">View the chain</div><p><code>fsck.fat -v -n fat.img</code> or read FAT with a Python script (task 3). Try deleting and restoring in the following FAT string widget.</p></li>
+    <li><div class="st-title">Creating the image (Linux VM)</div><p><code>truncate -s 64M fat.img</code> creates an empty 64 MB file; <code>mkfs.vfat -F 32 -n LAB13 fat.img</code> puts FAT32 on it. The real disk is not touched.</p></li>
+    <li><div class="st-title">Adding files</div><p><code>mkdir mnt; sudo mount -o loop fat.img mnt</code>, copy a few files (at least one larger than 10 KB), then <code>sudo umount mnt</code>.</p></li>
+    <li><div class="st-title">Reading the boot sector</div><p><code>xxd -l 96 fat.img</code> shows the first 96 bytes. Little-endian: <code>00 02</code> → 0x0200 = 512. Click the fields in the hex viewer below to practise reading them.</p></li>
+    <li><div class="st-title">Calculation</div><p>Start of the data area = reserved_sectors + number_of_FATs × FAT_size. Cluster N → sector = start + (N − 2) × sectors_per_cluster.</p></li>
+    <li><div class="st-title">Viewing the chain</div><p>Read the FAT with <code>fsck.fat -v -n fat.img</code> or with a Python script (task 3). Try deletion and recovery in the FAT chain widget below.</p></li>
   </ol>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash xxd -l 96 (8 GB flash drive boot sector, sample)</span></div><pre>00000000: eb58 904d 5344 4f53 352e 3000 0208 2000  .X.MSDOS5.0... .
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — xxd -l 96 (boot sector of an 8 GB flash drive, sample)</span></div><pre>00000000: eb58 904d 5344 4f53 352e 3000 0208 2000  .X.MSDOS5.0... .
 00000010: 0200 0000 00f8 0000 3f00 ff00 0008 0000  ........?.......
 00000020: 0000 f000 003c 0000 0000 0000 0200 0000  .....&lt;..........
 00000030: 0100 0600 0000 0000 0000 0000 0000 0000  ................
@@ -827,7 +827,7 @@ code{color:var(--accent)}
     <h4 style="margin-top:0">:ik-qidiruv: Hex viewer: FAT32 boot sector (BPB)</h4>
     <div class="a13h-f"></div>
     <div class="a13h-tw"><div class="a13h-g"></div></div>
-    <div class="a13h-out" style="margin-top:10px">Click the field button or byte.</div>
+    <div class="a13h-out" style="margin-top:10px">Click a field button or a byte.</div>
   </div>
   <script>
   (function(){
@@ -851,10 +851,10 @@ code{color:var(--accent)}
     g.querySelectorAll('span[data-i]').forEach(function(s){ s.addEventListener('click',function(){ var k=fieldOf(+s.dataset.i); if(k>=0) show(k); else out.textContent='Bayt 0x'+(+s.dataset.i).toString(16).toUpperCase()+': bu dars uchun muhim bo‘lmagan maydon yoki zaxira.'; }); });
   })();
   </script>
-  <p>Count: backup sectors 32, FAT number 2, FAT size 15 360 sector → data area <b>32 + 2 × 15 360 is equal to 30 752</b>The root directory is in cluster 2, which is exactly sector 30,752. cluster = 8 × 512 = 4096 bytes.</p>
+  <p>Calculation: 32 reserved sectors, 2 FATs, FAT size 15,360 sectors → the data area starts at sector <b>32 + 2 × 15 360 = 30 752</b>. The root directory is in cluster 2, that is, exactly at sector 30,752. Cluster = 8 × 512 = 4096 bytes.</p>
 
-  <h3>FAT chain: read, delete and restore</h3>
-  <p>On the left are directory entries, on the right is FAT table (233 clusters). Click File: You'll see how it moves along the OT chain. Then delete the file and try to restore it with a recovery program. Notice what happens with a fragmented file.</p>
+  <h3>The FAT chain: reading, deletion, recovery</h3>
+  <p>On the left are the directory entries, on the right the FAT table (clusters 2–33). Click a file to see how the OS walks along the chain. Then delete a file and try to get it back with the “recovery program”. Notice what happens to a fragmented file.</p>
   <div class="card" id="a13-fat">
     <style>
       #a13-fat .a13f-g{display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:12px}
@@ -872,10 +872,10 @@ code{color:var(--accent)}
     <h4 style="margin-top:0">:ik-havola: FAT chain lab</h4>
     <div class="a13f-g">
       <div><div class="a13f-dir"></div>
-        <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm a13f-del" type="button">:ik-axlat: Delete the selected item</button><button class="btn sm a13f-rec" type="button">:ik-takror: Attempt recovery</button><button class="btn sm a13f-rst" type="button">From the start</button></div></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm a13f-del" type="button">:ik-axlat: Delete the selected item</button><button class="btn sm a13f-rec" type="button">:ik-takror: Attempt recovery</button><button class="btn sm a13f-rst" type="button">Start over</button></div></div>
       <div class="a13f-t"></div>
     </div>
-    <div class="a13f-log">Select a file.</div>
+    <div class="a13f-log">Choose a file.</div>
   </div>
   <script>
   (function(){
@@ -906,15 +906,15 @@ code{color:var(--accent)}
   })();
   </script>
 
-  <h3>Sample assignment within ext2 . 4</h3>
-  <p><b>Condition:</b> Find the superblock parameters in an ext4 image, the inode and extensions of a single file, and calculate which block group the inode belongs to.</p>
+  <h3>Sample task 2. Inside ext4</h3>
+  <p><b>Task:</b> in an ext4 image, find the superblock parameters and the inode and extents of one file, and calculate which block group the inode is in.</p>
   <ol class="steps">
-    <li><div class="st-title">The image</div><p><code>truncate -s 256M e4.img &amp;&amp; mkfs.ext4 -L LAB13 e4.img</code>, then <code>sudo mount -o loop e4.img mnt</code> and move files (several MB each).</p></li>
-    <li><div class="st-title">The Superblock</div><p><code>sudo dumpe2fs -h e4.img</code>: Write the block size, inodes per group, inode size, filesystem features rows to report.</p></li>
-    <li><div class="st-title">The Inode</div><p><code>stat mnt/fayl</code> → Inode: number of groups. group = (inode − 1) div Inodes_per_group</p></li>
-    <li><div class="st-title">Extents</div><p><code>sudo filefrag -v mnt/fayl</code> spaces between logical and physical blocks; <code>sudo debugfs -R "stat &lt;inode&gt;" e4.img</code> The full text of the inode.</p></li>
+    <li><div class="st-title">Image</div><p><code>truncate -s 256M e4.img &amp;&amp; mkfs.ext4 -L LAB13 e4.img</code>, then <code>sudo mount -o loop e4.img mnt</code> and copy some files (one of them several MB).</p></li>
+    <li><div class="st-title">Superblock</div><p><code>sudo dumpe2fs -h e4.img</code>: write the Block size, Inodes per group, Inode size and Filesystem features lines into your report.</p></li>
+    <li><div class="st-title">Inode</div><p><code>stat mnt/fayl</code> → the “Inode:” number. Group = (inode − 1) div Inodes_per_group.</p></li>
+    <li><div class="st-title">Extents</div><p><code>sudo filefrag -v mnt/fayl</code> shows the ranges of logical and physical blocks; <code>sudo debugfs -R "stat &lt;inode&gt;" e4.img</code> shows the full contents of the inode.</p></li>
   </ol>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash dumpe2fs -h (section 8 GiB, shortened sample output)</span></div><pre>Filesystem volume name:   LAB13
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — dumpe2fs -h (8 GiB partition, abridged sample output)</span></div><pre>Filesystem volume name:   LAB13
 Filesystem magic number:  0xEF53
 Filesystem features:      has_journal ext_attr resize_inode dir_index filetype extent 64bit flex_bg sparse_super large_file huge_file dir_nlink extra_isize metadata_csum
 Inode count:              524288
@@ -925,8 +925,8 @@ Blocks per group:         32768
 Inodes per group:         8192
 Inode size:               256
 Journal inode:            8</pre></div>
-  <p>Check: 2 097 152 blocks / 32 768 is <b>64</b> block group; 64 × 8192 = 524 288 inodes corresponds. The reason the number of blocks in a block group is 32,768 is that the block bitmap must contain one block (4096 × 8 = 32 768 bits).</p>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash stat and filefrag (sample output)</span></div><pre>$ stat mnt/video.mp4
+  <p>Check: 2,097,152 blocks / 32,768 = <b>64</b> block groups; 64 × 8192 = 524,288 inodes, which matches. A block group has 32,768 blocks because the block bitmap has to fit into one block (4096 × 8 = 32,768 bits).</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — stat and filefrag (sample output)</span></div><pre>$ stat mnt/video.mp4
   File: mnt/video.mp4
   Size: 3145728         Blocks: 6144       IO Block: 4096   regular file
 Device: 7,0     Inode: 12          Links: 1
@@ -938,18 +938,18 @@ File size of mnt/video.mp4 is 3145728 (768 blocks of 4096 bytes)
    0:        0..     511:      34816..     35327:    512:
    1:      512..     767:      36864..     37119:    256:      35328: last,eof
 mnt/video.mp4: 2 extents found</pre></div>
-  <p>The file consists of 768 blocks and is divided into two extensions: logical 0511 blocks in physics 34 81635 327, and 512767 starting with 36 864. expected: 35328 the second part was expected to be during the first, which means that the file is split in two. <code>Blocks: 6144</code> — <code>stat</code> It counts in 512 byte units: 768 × 8 = 6144.</p>
-  <div class="callout info"><span class="ct">Classic block map and extensions</span><p>ext2/ext3 has 15 pointers in the inode: 12 directly to blocks, 13th one degree indirectly (within a block 4096/4 = 1024 pointers), 14th two degrees, and 15th three degrees. A large file requires a separate pointer for each block which is slow and takes up space. ext4 uses those 60 bytes <b>extents</b> stores: header + up to 4 extensions (up to 32,768 consecutive blocks each, i.e., 128 MB in a 4 KB block). Extent tree if more is required</p></div>
+  <p>The file consists of 768 blocks and is split into two extents: logical blocks 0–511 are at physical 34,816–35,327, and blocks 512–767 start at 36,864. “expected: 35328” means the second piece was expected to continue the first, so the file is split between two places. <code>Blocks: 6144</code>: <code>stat</code> counts in 512-byte units, 768 × 8 = 6144.</p>
+  <div class="callout info"><span class="ct">Classic block map and extents</span><p>In ext2/ext3 the inode holds 15 pointers: 12 point directly to blocks, the 13th is single indirect (4096/4 = 1024 pointers inside a block), the 14th double indirect and the 15th triple indirect. A large file needs a separate pointer for every block, which is slow and takes up space. In the same 60 bytes ext4 stores <b>extents</b>: a header plus up to 4 extents (each covering up to 32,768 consecutive blocks, i.e. 128 MiB with 4 KB blocks). If more are needed, an extent tree is used.</p></div>
 
-  <h3>Model assignment 3 . Within the NTFS</h3>
-  <p><b>Condition:</b> In Windows, get the NTFS top settings, specify the size and location of the MFT, create an alternate data stream (ADS).</p>
+  <h3>Sample task 3. Inside NTFS</h3>
+  <p><b>Task:</b> in Windows, obtain the parameters of an NTFS volume, determine the size and location of the MFT, and try creating an alternate data stream (ADS).</p>
   <ol class="steps">
-    <li><div class="st-title">The data of the volume</div><p>The administrator cmd: <code>fsutil fsinfo ntfsinfo C:</code>Write the series of . Bytes Per Cluster, Bytes Per FileRecord Segment, Mft Start Lcn, and Mft Valid Data Length that you want to write.</p></li>
-    <li><div class="st-title">Number of MFT records</div><p>MFT size / record size ≈ the number of records (with spaces) for files and directories .</p></li>
-    <li><div class="st-title">Experience with ADS</div><p><code>echo salom &gt; test.txt</code>, <code>echo yashirin &gt; test.txt:maxfiy</code>, <code>dir /r</code> shows the flow, simple <code>dir</code> It's a file downloaded from the Internet. <code>Zone.Identifier</code> Find the flow.</p></li>
-    <li><div class="st-title">Check</div><p><code>chkdsk C:</code> (in read-only mode, <code>/f</code>you) Follow the steps of MFT and index checks.</p></li>
+    <li><div class="st-title">Volume information</div><p>In an administrator cmd run <code>fsutil fsinfo ntfsinfo C:</code>. Write down the Bytes Per Cluster, Bytes Per FileRecord Segment, Mft Start Lcn and Mft Valid Data Length lines.</p></li>
+    <li><div class="st-title">Number of MFT records</div><p>MFT size / record size ≈ the number of records for files and directories (including empty ones).</p></li>
+    <li><div class="st-title">The ADS experiment</div><p><code>echo salom &gt; test.txt</code>, <code>echo yashirin &gt; test.txt:maxfiy</code>, <code>dir /r</code> shows the stream, while a plain <code>dir</code> does not. Find the <code>Zone.Identifier</code> stream on a file downloaded from the internet.</p></li>
+    <li><div class="st-title">Check</div><p><code>chkdsk C:</code> (read-only mode, without <code>/f</code>): watch the stages of the MFT and index checks.</p></li>
   </ol>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd (administrator) fsutil fsinfo ntfsinfo C: (reduced sample output)</span></div><pre>NTFS Volume Serial Number :        0x5a3e1c2b4d6f7a80
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd (administrator) — fsutil fsinfo ntfsinfo C: (abridged sample output)</span></div><pre>NTFS Volume Serial Number :        0x5a3e1c2b4d6f7a80
 NTFS Version      :                3.1
 Number Sectors :                   0x000000003b9e5fff
 Total Clusters :                   0x000000000773cbff
@@ -961,15 +961,15 @@ Mft Valid Data Length :            0x0000000041c00000
 Mft Start Lcn  :                   0x00000000000c0000
 Mft2 Start Lcn :                   0x0000000000000002
 Mft Zone Start :                   0x0000000002a1a000</pre></div>
-  <p>Mft Valid Data Length 0x41C00000 = 1 103 101 952 bytes ≈ 1.03 GiB; in a 1024-byte record, this is ~1,077,248 MFT records. The MFT starts from the disk's 0xC0000-cluster (786 432 × 4 KB = 3 GiB), while $MFTMirr is on cluster 2.</p>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd Alternate data flow (ADS)</span></div><pre>C:\lab&gt; echo salom&gt; test.txt
+  <p>Mft Valid Data Length 0x41C00000 = 1,103,101,952 bytes ≈ 1.03 GiB; with 1024-byte records that is about 1,077,248 MFT records. The MFT starts at cluster 0xC0000 of the disk (786,432 × 4 KB = 3 GiB), and $MFTMirr at cluster 2.</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd — alternate data stream (ADS)</span></div><pre>C:\lab&gt; echo salom&gt; test.txt
 C:\lab&gt; echo yashirin matn&gt; test.txt:maxfiy
 C:\lab&gt; dir /r
 28.11.2026  11:02                 7 test.txt
                                  15 test.txt:maxfiy:$DATA
 C:\lab&gt; more &lt; test.txt:maxfiy
 yashirin matn</pre></div>
-  <p>Multiple entries in one MFT entry <code>$DATA</code> can have two attributes: nameless (main content) and named (ADS). Windows browsers will not allow downloaded files to be <code>Zone.Identifier</code> This file is from the Internet, which means it's a warning. malware also uses this to hide from ADS.</p>
+  <p>A single MFT record can have several <code>$DATA</code> attributes: an unnamed one (the main content) and named ones (ADS). Windows browsers add a <code>Zone.Identifier</code> stream to downloaded files, which is where the warning “This file came from the Internet” comes from. Malware has also used ADS to hide.</p>
 
   <div class="w-trials" data-title="Predict, then check"><script type="application/json">
   [{"t":"Cluster size and subfiles","task":"<p>FAT32 flash drive, cluster 32 KB. Uploaded 1000 text files of 1 KB each to it.</p>","predict":{"q":"Approximately how much disk space is occupied?","o":["~1 MB","~32 MB","~1 GB","~4 MB"],"a":1},"result":"≈ 32 MB","why":"Har bir fayl kamida bitta butun klaster oladi: 1000 × 32 KB ≈ 31,25 MiB; foydali ma’lumot esa atigi ~1 MB. Qolgani — «slack» (klaster ichidagi bo‘sh qism).","more":"This is the difference between Size in Explorer and Size on disk. In NTFS, very small files may be stored resident within MFTs and not clustered at all."},
@@ -980,9 +980,9 @@ yashirin matn</pre></div>
 
 <section class="sec" data-toc="Independent tasks" data-sub="Practice">
   <h2>Independent tasks</h2>
-  <p class="lead-p">Seven tasks Basic calculations of a file system analyst. Bytes are spaced in hex rows; multi-byte numbers <b>small-endian</b> (before the lowercase byte): <code>int.from_bytes(b[o:o+n], "little")</code>.</p>
+  <p class="lead-p">Seven tasks covering the basic calculations of a file system analyst. In the hex lines bytes are separated by spaces; multi-byte numbers are <b>little-endian</b> (low byte first): <code>int.from_bytes(b[o:o+n], "little")</code>.</p>
 
-  <div class="w-py" id="py-1" data-title="Read the FAT32 boot sector" data-desc="Input: the first 90 bytes of the boot sector (hex, with space). Output (each in a separate row): Bytes/sector, Sectors/clusters, Cluster size (in bytes), Backup sectors, FAT copies, FAT size (sector) [0x24, 4 bytes], Root directory cluster [0x2C, 4 bytes], Data area header (sector), Tom character [0x47, 11 bytes, with no spaces at the end]. As in the example format: Bytes/sector: 512." data-stdin="EB 58 90 4D 53 44 4F 53 35 2E 30 00 02 08 20 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 F0 00 00 3C 00 00 00 00 00 00 02 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 1A 2B 3C 4D 4C 41 42 31 33 20 20 20 20 20 20 46 41 54 33 32 20 20 20">
+  <div class="w-py" id="py-1" data-title="1. Reading a FAT32 boot sector" data-desc="Input: the first 90 bytes of the boot sector (hex, space-separated). Print each on its own line: Baytlar/sektor, Sektorlar/klaster, Klaster hajmi (baytda), Zaxira sektorlar, FAT nusxalari, FAT hajmi (sektor) [0x24, 4 bytes], Ildiz katalog klasteri [0x2C, 4 bytes], Ma’lumotlar hududi boshi (sektor), Tom belgisi [0x47, 11 bytes, without trailing spaces]. Use the format of the example: “Baytlar/sektor: 512”." data-stdin="EB 58 90 4D 53 44 4F 53 35 2E 30 00 02 08 20 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 F0 00 00 3C 00 00 00 00 00 00 02 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 1A 2B 3C 4D 4C 41 42 31 33 20 20 20 20 20 20 46 41 54 33 32 20 20 20">
   <script type="text/plain" class="kod">
 b = bytes.fromhex(input().replace(" ", ""))
 
@@ -1012,7 +1012,7 @@ print("Ma’lumotlar hududi boshi:", rsv + nf * fatsz)
 print("Tom belgisi:", b[0x47:0x52].decode().rstrip())
   </script></div>
 
-  <div class="w-py" id="py-2" data-title="2 . From cluster to sector" data-desc="Row 1: bytes/sector, sectors/cluster, backup sectors, number of FATs, volume of FAT. Row 2: cluster numbers. For each cluster N: sector S, byte B (B = S × bytes/sector). N &lt; 2 is N: MISTAKE (clusters start with 2) ." data-stdin="512 8 32 2 15360\n2 5 100">
+  <div class="w-py" id="py-2" data-title="2. From cluster to sector" data-desc="Line 1: bytes per sector, sectors per cluster, reserved sectors, number of FATs, FAT size. Line 2: cluster numbers. For each cluster print “N: sektor S, bayt B” (B = S × bytes per sector). If N &lt; 2, print “N: XATO (klasterlar 2 dan boshlanadi)”." data-stdin="512 8 32 2 15360\n2 5 100">
   <script type="text/plain" class="kod">
 bps, spc, rsv, nf, fatsz = map(int, input().split())
 klasterlar = list(map(int, input().split()))
@@ -1030,7 +1030,7 @@ for n in klasterlar:
         print(f"{n}: sektor {s}, bayt {s * bps}")
   </script></div>
 
-  <div class="w-py" id="py-3" data-title="3 . Monitoring the FAT chain" data-desc="Row 1: FAT entries starting with index 0. (hexadecimal 8 digits, with a space). Row 2: Primary cluster. Mask the value with 0x0FFFFFFF. Walk: cluster &lt; 2 or out of the table → MISTAKE: Out of bounds N; previously viewed → MISSTAKE: loop N; otherwise add to chain, value v: ≥ 0x0FFFFFF8 → ends; 0 → MISSAKE: empty cluster N; 0x0FFFFF7 → MISSTATE: invalid cluster N; otherwise next v. Exit: Chain: 5 -> 6 -> 9, followed by Clusters: k or error string." data-stdin="0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 0FFFFFFF 00000006 00000009 00000000 00000000 0000000A 0FFFFFFF\n5">
+  <div class="w-py" id="py-3" data-title="3. Following a FAT chain" data-desc="Line 1: FAT entries starting from index 0 (8-digit hex, space-separated). Line 2: the starting cluster. Mask each value with 0x0FFFFFFF. Walk: cluster &lt; 2 or outside the table → “XATO: chegaradan tashqari N”; already visited → “XATO: halqa N”; otherwise add it to the chain, and for its value v: ≥ 0x0FFFFFF8 → end; 0 → “XATO: bo‘sh klaster N”; 0x0FFFFFF7 → “XATO: yaroqsiz klaster N”; otherwise the next one is v. Output: “Zanjir: 5 -> 6 -> 9”, then “Klasterlar: k” or the error line." data-stdin="0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 0FFFFFFF 00000006 00000009 00000000 00000000 0000000A 0FFFFFFF\n5">
   <script type="text/plain" class="kod">
 fat = [int(x, 16) & 0x0FFFFFFF for x in input().split()]
 boshi = int(input())
@@ -1065,7 +1065,7 @@ print("Zanjir:", " -> ".join(map(str, zanjir)))
 print(xato if xato else f"Klasterlar: {len(zanjir)}")
   </script></div>
 
-  <div class="w-py" id="py-4" data-title="4. Clusters and slack" data-desc="Row 1: Cluster size (in bytes). Row 2: File sizes. For each file H: k clusters, the empty part is s bytes (k = rounded up H / cluster, s = k × cluster − H; a 0 byte file takes 0 clusters). Finally Total: K clusters, waste S bytes" data-stdin="4096\n1 4096 4097 0 10000">
+  <div class="w-py" id="py-4" data-title="4. Clusters and “slack”" data-desc="Line 1: cluster size (bytes). Line 2: file sizes. For each file print “H: k klaster, bo‘sh qism s bayt” (k = H / cluster rounded up, s = k × cluster − H; a 0-byte file takes 0 clusters). At the end print “Jami: K klaster, isrof S bayt”." data-stdin="4096\n1 4096 4097 0 10000">
   <script type="text/plain" class="kod">
 kl = int(input())
 hajmlar = list(map(int, input().split()))
@@ -1084,7 +1084,7 @@ for h in hajmlar:
 print(f"Jami: {jk} klaster, isrof {js} bayt")
   </script></div>
 
-  <div class="w-py" id="py-5" data-title="5. ext4: where is the inode?" data-desc="Row 1: inodes/group, inode size, block size. Row 2: inode numbers. For each N: group g, index i, block b, offset o g = (N−1) div inode/group, i = (N−1) mod inode/group , block b and offset o from the beginning of the inode table (i × inode_size) byte's position within a block and N &lt; If it's a 1, then N: ERROR." data-stdin="8192 256 4096\n2 12 8193 100000">
+  <div class="w-py" id="py-5" data-title="5. ext4: where is the inode?" data-desc="Line 1: inodes per group, inode size, block size. Line 2: inode numbers. For each print “N: guruh g, indeks i, blok b, ofset o”: g = (N−1) div inodes per group, i = (N−1) mod inodes per group; block b and offset o are the block and position within it of byte (i × inode_size) counted from the start of the inode table. If N &lt; 1, print “N: XATO”." data-stdin="8192 256 4096\n2 12 8193 100000">
   <script type="text/plain" class="kod">
 ipg, isz, bsz = map(int, input().split())
 for n in map(int, input().split()):
@@ -1102,7 +1102,7 @@ for n in map(int, input().split()):
     print(f"{n}: guruh {g}, indeks {i}, blok {b}, ofset {o}")
   </script></div>
 
-  <div class="w-py" id="py-6" data-title="6 . Classic block mapping (ext2 / ext3)" data-desc="Line 1: block size B (indicator 4 bytes, p = B/4). Line 2: the offsets of bytes within a file. Logical block L = offset div B. L &lt; 12 → directly: i_block[L]; otherwise L −= 12; L &lt; p → one degree: i_block[12] -> [L]; otherwise L −= p; L &lt; p2 → is binary: i_block[13] -> [L div p] -> [L mod p]; otherwise L −= p2; L &lt; p3 → three-level: i_block[14] -> [a] -> [b] -> [c]; otherwise out of bounds. Each is in the form of ofset:...." data-stdin="4096\n10000 49152 5000000 5368709120">
+  <div class="w-py" id="py-6" data-title="6. The classic block map (ext2/ext3)" data-desc="Line 1: block size B (a pointer is 4 bytes, p = B/4). Line 2: byte offsets within a file. Logical block L = offset div B. L &lt; 12 → “to‘g‘ridan-to‘g‘ri: i_block[L]”; otherwise L −= 12; L &lt; p → “bir darajali: i_block[12] -> [L]”; otherwise L −= p; L &lt; p² → “ikki darajali: i_block[13] -> [L div p] -> [L mod p]”; otherwise L −= p²; L &lt; p³ → “uch darajali: i_block[14] -> [a] -> [b] -> [c]”; otherwise “chegaradan tashqari”. Print each in the form “ofset: …”." data-stdin="4096\n10000 49152 5000000 5368709120">
   <script type="text/plain" class="kod">
 B = int(input())
 p = B // 4
@@ -1135,7 +1135,7 @@ for ofset in map(int, input().split()):
     print(f"{ofset}: {r}")
   </script></div>
 
-  <div class="w-py" id="py-7" data-title="7. ext4 extensions" data-desc="Row 1: number of extensions n; then row n logical_head length physical_head. Next row: logical blocks to be queried. First All the blocks: S, then for each query L -> F or if no extension is available L -> hole (sparse file)." data-stdin="2\n0 512 34816\n512 256 36864\n0 511 512 700 800">
+  <div class="w-py" id="py-7" data-title="7. ext4 extents" data-desc="Line 1: the number of extents n; then n lines “logical_start length physical_start”. The next line: the logical blocks being requested. First print “Jami bloklar: S”, then for each request “L -> F”, or “L -> teshik” if it falls in no extent (a sparse file)." data-stdin="2\n0 512 34816\n512 256 36864\n0 511 512 700 800">
   <script type="text/plain" class="kod">
 n = int(input())
 ekst = [tuple(map(int, input().split())) for _ in range(n)]
@@ -1160,31 +1160,31 @@ for L in sorovlar:
 <section class="sec" data-toc="Common mistakes" data-sub="Warning">
   <h2>Common mistakes</h2>
   <div class="table-wrap"><table><thead><tr><th>Error</th><th>Consequence</th><th>Correct answer</th></tr></thead><tbody>
-    <tr><td>Read bytes from left to right (<code>00 02</code> → 2)</td><td>All accounts are incorrect</td><td>Little-endian is <code>00 02</code> → 0x0200 = 512</td></tr>
-    <tr><td>Counting clusters from 0 or 1</td><td>Moves the sector address to 2 clusters</td><td>In FAT , data clusters start with 2: (N − 2)</td></tr>
-    <tr><td>Accounting for the top 4 bits of a FAT32 record</td><td>Chain end or next cluster misunderstood</td><td><code>v &amp; 0x0FFFFFFF</code> 28 bits</td></tr>
-    <tr><td>Calculate inodes as numbered from 0</td><td>Incorrect group and index</td><td>Inode numbers from 1 to: (N − 1)</td></tr>
-    <tr><td><code>stat</code>Think of the blocks in this table as file system blocks</td><td>8 times the number</td><td><code>stat</code> Counts in 512 byte units</td></tr>
-    <tr><td><code>mkfs</code>without checking the device name</td><td>Data on the other disk will be lost</td><td>The disk image files; <code>lsblk</code> double check with</td></tr>
-    <tr><td>Remove the flash drive safely without watering</td><td>FAT and directory failures corrupted files</td><td>Eject / Amount</td></tr>
+    <tr><td>Reading the bytes as a number from left to right (<code>00 02</code> → 2)</td><td>All calculations come out wrong</td><td>Little-endian: <code>00 02</code> → 0x0200 = 512</td></tr>
+    <tr><td>Counting clusters from 0 or 1</td><td>The sector address shifts by 2 clusters</td><td>In FAT, data clusters start from 2: (N − 2)</td></tr>
+    <tr><td>Taking the upper 4 bits of a FAT32 entry into account</td><td>The end of the chain or the next cluster is misread</td><td><code>v &amp; 0x0FFFFFFF</code>: 28 bits</td></tr>
+    <tr><td>Assuming inodes are numbered from 0</td><td>Wrong group and index</td><td>Inode numbers start from 1: (N − 1)</td></tr>
+    <tr><td>Thinking that Blocks in <code>stat</code> means file system blocks</td><td>A number 8 times too large</td><td><code>stat</code> counts in 512-byte units</td></tr>
+    <tr><td>Running <code>mkfs</code> without checking the device name</td><td>Data on another disk is lost</td><td>Disk image files; check twice with <code>lsblk</code></td></tr>
+    <tr><td>Pulling out a flash drive without “Safely Remove”</td><td>The FAT and directory are not updated: “corrupted” files</td><td>Eject first (eject/umount)</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Boss level" data-sub="Project">
   <h2>Boss level</h2>
   <div class="boss">
-    <h3>Boss level: byte-by-byte analysis of the MFT record</h3>
-    <p>The forensic analyst has extracted one NTFS MFT record from the disk. Write a program that can parse it. <span class="xp">+ 70 XP</span></p>
-    <div class="table-wrap"><div class="cap">Structure of the MFT entry (simplified)</div>
-    <table><thead><tr><th>The Offset</th><th>Dimension</th><th>Field</th></tr></thead><tbody>
-      <tr><td>0 by 00</td><td>4</td><td>Signed FILE</td></tr>
-      <tr><td>0 by 14</td><td>2</td><td>Offset of the first attribute</td></tr>
-      <tr><td>0 by 16</td><td>2</td><td>Flags: 0x01 writing is used, 0x02 catalog</td></tr>
-      <tr><td colspan="3"><b>Header of the attribute</b> (from the beginning of the attribute): 0x00 type (4 bytes; 0xFFFFFFFF attributes have expired), 0x04 attribute length (4), 0x08 nonresident flag (1). Resident: 0x10 content size (4), 0x14 content offset (2). Nonresident: 0x30 actual size (8).</td></tr>
-      <tr><td colspan="3"><b>Types:</b> , sorted by type and number. <b>The contents of $ FILE_ NAME:</b> 0x40 name length (in characters, 1 byte), 0x42 name (UTF-16LE).</td></tr>
+    <h3>Boss level: parsing an MFT record byte by byte</h3>
+    <p>A forensic analyst has extracted one NTFS MFT record from a disk. Write a program that parses it. <span class="xp">+70 XP</span></p>
+    <div class="table-wrap"><div class="cap">Structure of an MFT record (simplified)</div>
+    <table><thead><tr><th>Offset</th><th>Size</th><th>Field</th></tr></thead><tbody>
+      <tr><td>0x00</td><td>4</td><td>The “FILE” signature</td></tr>
+      <tr><td>0x14</td><td>2</td><td>Offset of the first attribute</td></tr>
+      <tr><td>0x16</td><td>2</td><td>Flags: 0x01 = the record is in use, 0x02 = directory</td></tr>
+      <tr><td colspan="3"><b>Attribute header</b> (from the start of the attribute): 0x00, type (4 bytes; 0xFFFFFFFF means no more attributes); 0x04, attribute length (4); 0x08, non-resident flag (1). Resident: 0x10, content size (4); 0x14, content offset (2). Non-resident: 0x30, real size (8).</td></tr>
+      <tr><td colspan="3"><b>Types:</b> 0x10 $STANDARD_INFORMATION, 0x30 $FILE_NAME, 0x80 $DATA, 0x90 $INDEX_ROOT, 0xA0 $INDEX_ALLOCATION, 0xB0 $BITMAP. <b>Content of $FILE_NAME:</b> 0x40, name length (in characters, 1 byte); 0x42, name (UTF-16LE).</td></tr>
     </tbody></table></div>
-    <p><b>Entry by:</b> bytes of hex in a row . <b>Exit the system</b> (row 5): <code>Imzo: FILE</code>; <code>Status: in use and deleted, file and catalog</code>; <code>Atributlar: …</code> (with a colon and space); <code>Nom: …</code>; <code>$DATA: rezident, N bayt: MATN</code> or <code>$DATA: rezident emas, hajmi N bayt</code> or <code>$DATA: yo‘q</code>.</p>
-    <div class="w-py" id="py-8" data-title="MFT record analyst" data-stdin="46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 01 00 38 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F1 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 70 00 00 00 00 00 18 00 00 00 00 00 54 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 10 00 00 00 00 00 00 0F 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 03 73 00 61 00 6C 00 6F 00 6D 00 2E 00 74 00 78 00 74 00 00 00 00 00 80 00 00 00 28 00 00 00 00 00 18 00 00 00 00 00 0F 00 00 00 18 00 00 00 53 61 6C 6F 6D 2C 20 41 6E 64 69 6A 6F 6E 21 00 FF FF FF FF 00 00 00 00" data-rows="18">
+    <p><b>Input:</b> the bytes of the record on one line (hex). <b>Output</b> (5 lines): <code>Imzo: FILE</code>; <code>Holat: ishlatilmoqda|o‘chirilgan, fayl|katalog</code>; <code>Atributlar: …</code> (separated by a comma and a space); <code>Nom: …</code>; <code>$DATA: rezident, N bayt: MATN</code> or <code>$DATA: rezident emas, hajmi N bayt</code> or <code>$DATA: yo‘q</code>.</p>
+    <div class="w-py" id="py-8" data-title="MFT record analyser" data-stdin="46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 01 00 38 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F1 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 70 00 00 00 00 00 18 00 00 00 00 00 54 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 10 00 00 00 00 00 00 0F 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 03 73 00 61 00 6C 00 6F 00 6D 00 2E 00 74 00 78 00 74 00 00 00 00 00 80 00 00 00 28 00 00 00 00 00 18 00 00 00 00 00 0F 00 00 00 18 00 00 00 53 61 6C 6F 6D 2C 20 41 6E 64 69 6A 6F 6E 21 00 FF FF FF FF 00 00 00 00" data-rows="18">
     <script type="text/plain" class="kod">
 b = bytes.fromhex(input().replace(" ", ""))
 
@@ -1228,7 +1228,7 @@ print("Atributlar:", ", ".join(atr))
 print("Nom:", nom)
 print("$DATA:", data)
     </script></div>
-    <p><b>Suggestion:</b> in the first test <code>$DATA</code> Hello, Andijon! bytes of text. In a real NTFS file system, each 512-byte sector is replaced with the 2 bytes at the end of update sequence that forensic tools will recover first; our records are short, so there's no problem.</p>
+    <p><b>Tip:</b> in the first test the <code>$DATA</code> content is the bytes of the text “Salom, Andijon!”. In real NTFS the last 2 bytes of every 512-byte sector are replaced with the “update sequence”, and forensic tools restore them first; our records are short, so this problem does not arise.</p>
   </div>
 </section>
 
@@ -1246,22 +1246,22 @@ print("$DATA:", data)
 <section class="sec" data-toc="Review questions" data-sub="Q&A">
   <h2>Review questions</h2>
   <div class="qa-list">
-    <details class="qa"><summary>What are the FAT32 partition regions?</summary><p>Backup area (boot sector, FSInfo, backup boot sector), FAT table and its copy, data area (from the 2nd cluster; root directory is also here, as a chain of clusters).</p></details>
-    <details class="qa"><summary>What information does the FAT32 directory entry contain, and what changes do you see when it is deleted?</summary><p>8.3 name, attributes, times, first cluster, size (32 bytes). When deleted, the 1st byte of the name is 0xE5, and chain entries in FAT are set to 0; data remains until overwritten by clusters.</p></details>
-    <details class="qa"><summary>What is the sector address from the cluster number?</summary><p>sector = reserve + FAT_number × FAT_volume + (N − 2) × cluster_sectors; byte = sector × bytes/sector</p></details>
-    <details class="qa"><summary>What are the structures of the ext4 block group?</summary><p>A copy of the superblock (in some groups), group descriptors, block bitmap, inode bitmap, inode table, data blocks (where metadata is grouped with flex_bg).</p></details>
-    <details class="qa"><summary>What is stored in an inode and what isn't?</summary><p>Type and permissions, owner/group, size, times, number of links, block map or extensions. The file name is not stored it's in the directory entry.</p></details>
-    <details class="qa"><summary>What's the difference between a classic block map and extensions?</summary><p>The block map stores a pointer for each block (directly and 13 degrees indirectly); the extent describes the spacing of consecutive blocks with a single entry compact and fast for large files.</p></details>
-    <details class="qa"><summary>What is MFT in NTFS, and what kind of system files does it contain?</summary><p>This is the table of entries for all files and directories. System files include $MFT, $MFTMirr, $LogFile, $Volume, $AttrDef, root directory, $Bitmap, $Boot, $BadClus, $Secure, $UpCase, $Extend.</p></details>
-    <details class="qa"><summary>Difference between resident and non-resident attributes?</summary><p>The resident attribute content is inside the MFT record; when it's non-resident, only data runs and volumes are in the record.</p></details>
-    <details class="qa"><summary>What is an alternative data stream (ADS)?</summary><p>An additional $DATA attribute in the MFT record with a name. For example, Zone. Identifier indicates that the file was downloaded from the Internet; it does not indicate simple dir, but dir /r.</p></details>
-    <details class="qa"><summary>What criteria do you look for when choosing a file system?</summary><p>Which OSes it runs on, the maximum file size, logging and reliability, whether permissions are required, device type (flash drive, system disk, server).</p></details>
+    <details class="qa"><summary>What areas does a FAT32 partition consist of?</summary><p>The reserved area (boot sector, FSInfo, backup boot sector), the FAT table and its copy, and the data area (starting from cluster 2; the root directory is here too, as a chain of clusters).</p></details>
+    <details class="qa"><summary>What information does a FAT32 directory entry contain, and what changes on deletion?</summary><p>The 8.3 name, attributes, timestamps, first cluster and size (32 bytes). On deletion the first byte of the name becomes 0xE5 and the chain entries in the FAT are set to 0; the data clusters remain until overwritten.</p></details>
+    <details class="qa"><summary>How is a sector address calculated from a cluster number?</summary><p>sector = reserved + number_of_FATs × FAT_size + (N − 2) × sectors_per_cluster; byte = sector × bytes per sector.</p></details>
+    <details class="qa"><summary>What structures does an ext4 block group contain?</summary><p>A superblock copy (in some groups), group descriptors, the block bitmap, the inode bitmap, the inode table and data blocks (with flex_bg the metadata is grouped together).</p></details>
+    <details class="qa"><summary>What is stored in an inode and what is not?</summary><p>The type and permissions, owner/group, size, timestamps, link count, and the block map or extents. The file name is not stored: it is in the directory entry.</p></details>
+    <details class="qa"><summary>What is the difference between a classic block map and extents?</summary><p>A block map stores a pointer for every block (direct and 1–3 levels of indirection), while an extent describes a range of consecutive blocks with a single entry: compact and fast for large files.</p></details>
+    <details class="qa"><summary>What is the MFT in NTFS, and what system files does it contain?</summary><p>A table of records for all files and directories. System files: $MFT, $MFTMirr, $LogFile, $Volume, $AttrDef, the root directory, $Bitmap, $Boot, $BadClus, $Secure, $UpCase, $Extend.</p></details>
+    <details class="qa"><summary>What is the difference between resident and non-resident attributes?</summary><p>The content of a resident attribute is inside the MFT record itself; for a non-resident one the record holds only data runs (cluster ranges) and sizes.</p></details>
+    <details class="qa"><summary>What is an alternate data stream (ADS)?</summary><p>An additional named $DATA attribute in an MFT record. For example, Zone.Identifier shows that the file was downloaded from the internet; a plain dir does not display it, dir /r does.</p></details>
+    <details class="qa"><summary>What criteria do you consider when choosing a file system?</summary><p>Which operating systems it will be used with, maximum file size, journaling and reliability, whether permissions are needed, and the type of device (flash drive, system disk, server).</p></details>
   </div>
 </section>
 
 <section class="sec" data-toc="Independent work" data-sub="Assignment">
   <h2>Independent work</h2>
-  <p>The subjects of independent education in the science program are: <b>File systems</b> and <b>Management of the disk</b> Run your experiment on a disk image, report the results (commands, screenshots, calculations) and explain what you've observed through the structure of the file system.</p>
+  <p>Independent work topics from the course syllabus: <b>“File systems”</b> and <b>“Disk management”</b> (6 hours each). Carry out the experiment of your variant on a disk image, include the results (commands, screenshots, calculations) in your report and explain what you observed through the structure of the file system.</p>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
   ["Delete the file in a FAT32 image and compare back-and-forth between xxd/Python's 0xE5 and FAT transformation on the directory entry.",
    "Create a file with a long name (LFN) in the FAT32 image and parse entries with 0x0F attributes in the directory.",
@@ -1278,23 +1278,23 @@ print("$DATA:", data)
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
-    <tr><td>The experiment was performed safely on disk image, commands and results are complete</td><td>2</td></tr>
-    <tr><td>The results are correctly interpreted through the file system structure (regions, records)</td><td>2</td></tr>
-    <tr><td>Calculated or verified by Python script</td><td>1</td></tr>
+    <tr><td>The experiment was carried out safely on a disk image; commands and results are complete</td><td>2</td></tr>
+    <tr><td>The results are correctly explained through the structure of the file system (areas, records)</td><td>2</td></tr>
+    <tr><td>Confirmed by calculations or a Python script</td><td>1</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Summary" data-sub="Wrap-up">
   <h2>Summary</h2>
   <div class="takeaways">
-    <div><b>FAT32</b>Boot sector (BPB) → FAT×2 → data area (from the 2nd cluster); file chain of clusters</div>
-    <div><b>Delete from</b>In FAT32: 0xE5 and FAT = 0; remains until the data is overwritten.</div>
-    <div><b>The Little-endian</b>Multi-byte fields are read before a small byte.</div>
-    <div><b>ext4</b>Superblock (0xEF53) → block groups: bitmaps, table of inodes, and data.</div>
-    <div><b>The Inode</b>Metadata and extensions; name in the catalog.</div>
-    <div><b>NTFS</b>All MFT records and attributes; subfile resident.</div>
-    <div><b>Tools and tools</b>xxd, dumpe2fs, stat, filefrag, debugfs; fsutil, chkdsk, dir /r. This is a list of files in the .</div>
-    <div><b>Security and Safety</b>The experiments are on disk images only.</div>
+    <div><b>FAT32</b>Boot sector (BPB) → FAT×2 → data area (from cluster 2); a file is a chain of clusters.</div>
+    <div><b>Deletion</b>In FAT32: 0xE5 and FAT = 0; the data remains until overwritten.</div>
+    <div><b>Little-endian</b>Multi-byte fields are read low byte first.</div>
+    <div><b>ext4</b>Superblock (0xEF53) → block groups: bitmaps, inode table, data.</div>
+    <div><b>Inode</b>Metadata and extents; the name is in the directory.</div>
+    <div><b>NTFS</b>Everything is MFT records and attributes; a small file is resident.</div>
+    <div><b>Tools</b>xxd, dumpe2fs, stat, filefrag, debugfs; fsutil, chkdsk, dir /r.</div>
+    <div><b>Safety</b>Experiments only on disk images.</div>
   </div>
 </section>
 <section class="final" id="natija">

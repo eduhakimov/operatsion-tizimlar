@@ -662,32 +662,32 @@ code{color:var(--accent)}
   </div>
   <div class="num">13</div>
 </header>
-<section class="sec" data-toc="Цели и план" data-no="★"><h2>Цели и план урока</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">К концу урока вы…</h4><ul class="clean"><li>Нарисуйте и объясните основные области диска FAT32, ext4 и NTFS (бутовый сектор, FAT, суперблок, группы блоков, таблица инодов, MFT)</li><li>Вы можете читать поля загрузочного сектора FAT32 (BPB) в гексарионном виде и конвертировать адрес кластера в сектор</li><li>Вы можете отслеживать цепочку кластеров файлов по таблице FAT и объяснять, как работает удаление или восстановление</li><li>В ext4 вы можете рассчитывать расположение инодов, классическую карту блоков и блоки файлов через экстент</li><li>Вы можете различать резидентные и нерезидентные данные, выделяя заголовки и атрибуты записи NTFS MFT по байтам</li><li>Вы можете читать данные файловой системы с помощью инструментов Windows (fsutil, chkdsk) и Linux (dumpe2fs, stat, debugfs, xxd)</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">План (по рабочей программе)</h4><ol class="plan"><li>Анализ структуры ext4, NTFS, FAT32</li></ol></div></div><div class="pyto"><p>В примере города: <b>FAT32</b> старый городок: список улиц (каталог) и одна большая тетрадь (FAT) с надписью " Какой дом следующий ? " . <b>ext4</b> город , разделенный на махалли: каждая махалля имеет свою администрацию (блоковую группу). <b>NTFS</b> центральный справочник (ЦСД): паспорта каждого дома в городе в одной книге.</p></div></section>
-<div class="hook"><b class="q">Действительно ли удаленный файл будет удален?</b><p>Когда вы удаляете файл в флешке FAT32 , ОС делает две вещи: первое байт записи каталога <code>0xE5</code> Это то, что используют программы для восстановления. Но если файл разбит на куски (фрагментирован), отсутствие цепи затрудняет его полную сборку. Вы увидите все это своими глазами сегодня.</p></div>
+<section class="sec" data-toc="Цели и план" data-no="★"><h2>Цели и план урока</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">К концу урока вы…</h4><ul class="clean"><li>Нарисуйте и объясните основные области диска FAT32, ext4 и NTFS (бутовый сектор, FAT, суперблок, группы блоков, таблица инодов, MFT)</li><li>Вы можете читать поля загрузочного сектора FAT32 (BPB) в гексарионном виде и конвертировать адрес кластера в сектор</li><li>Вы можете отслеживать цепочку кластеров файлов по таблице FAT и объяснять, как работает удаление или восстановление</li><li>В ext4 вы можете рассчитывать расположение инодов, классическую карту блоков и блоки файлов через экстент</li><li>Вы можете различать резидентные и нерезидентные данные, выделяя заголовки и атрибуты записи NTFS MFT по байтам</li><li>Вы можете читать данные файловой системы с помощью инструментов Windows (fsutil, chkdsk) и Linux (dumpe2fs, stat, debugfs, xxd)</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">План (по рабочей программе)</h4><ol class="plan"><li>Анализ структуры ext4, NTFS, FAT32</li></ol></div></div><div class="pyto"><p>Представьте город: <b>FAT32</b> — старый городок: список улиц (каталог) и одна большая тетрадь «какой дом следующий» (FAT). <b>ext4</b> — город, разделённый на кварталы: в каждом квартале своя администрация (группа блоков). <b>NTFS</b> — центральная справочная (MFT): паспорт каждого дома города собран в одной книге. Сегодня мы научимся читать эти карты.</p></div></section>
+<div class="hook"><b class="q">Действительно ли удалённый файл стирается?</b><p>Когда вы удаляете файл с флешки FAT32, ОС делает две вещи: заменяет первый байт записи в каталоге на <code>0xE5</code> и помечает его кластеры в таблице FAT как «свободные». Сама фотография — байты — остаётся на диске, пока поверх неё не записан новый файл. Именно этим пользуются программы восстановления. Но если файл был разбит на фрагменты, из-за потери цепочки собрать его целиком труднее. Всё это вы сегодня увидите своими глазами.</p></div>
 
 <section class="sec" data-toc="О лабораторной работе" data-sub="Инструкция">
   <h2>О лабораторной работе</h2>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Цель работы</h4><p style="margin:0">Изучение структуры на диске файловых систем FAT32, NTFS и ext4 (сервисные зоны, каталогические записи, метаданные, расположение данных), их анализ с помощью специальных инструментов и хекс-визирования, а также создание программ для вычисления адресов и анализа служебных записей.</p></div>
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Оборудование и программы</h4><p style="margin:0">Виртуальная машина Linux (Ubuntu): <code>truncate</code>, <code>mkfs.vfat</code>, <code>mkfs.ext4</code>, <code>xxd</code>, <code>dumpe2fs</code>, <code>debugfs</code>, <code>stat</code>, <code>filefrag</code>; Windows: <code>fsutil</code>, <code>chkdsk</code>, опциональный редактор hex HxD; учебная флешка (опциональная); исследователь структуры диска на этой странице, FAT-цепочка и виджеты для показа hex.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Цель работы</h4><p style="margin:0">Изучить структуру файловых систем FAT32, NTFS и ext4 на диске (служебные области, записи каталогов, метаданные, размещение данных), научиться анализировать их специальными инструментами и в hex-представлении, а также писать программы, вычисляющие адреса и разбирающие служебные записи.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Оборудование и программы</h4><p style="margin:0">Виртуальная машина Linux (Ubuntu): <code>truncate</code>, <code>mkfs.vfat</code>, <code>mkfs.ext4</code>, <code>xxd</code>, <code>dumpe2fs</code>, <code>debugfs</code>, <code>stat</code>, <code>filefrag</code>; Windows: <code>fsutil</code>, <code>chkdsk</code>, при желании hex-редактор HxD; учебная флешка (необязательно); на этой странице — виджеты «Исследователь структуры диска», цепочка FAT и hex-просмотрщик.</p></div>
   </div>
-  <div class="callout warn"><b>Техника безопасности.</b> Создание файловой системы (<code>mkfs</code>Это означает, что вы можете отредактировать эксперименты. <b>в файлах изображений диска</b> (<code>fat.img</code>, <code>ext4.img</code>) действительный <code>/dev/sda</code> или не на диске C: . Установите имя (<code>/dev/sdb</code>Не вводите никаких команд без двойной проверки. <b>читать</b> Не используйте личную флешку - только учебную.</div>
+  <div class="callout warn"><b>Техника безопасности.</b> Создание файловой системы (<code>mkfs</code>, форматирование) уничтожает все данные на диске. Поэтому проводите опыты на <b>файлах-образах дисков</b> (<code>fat.img</code>, <code>ext4.img</code>), а не на настоящем <code>/dev/sda</code> или диске C:. Не выполняйте никаких команд, дважды не проверив имя устройства (<code>/dev/sdb</code>). В hex-редакторе открывайте диск только в режиме <b>чтения</b>. Не используйте свою личную флешку — только учебную.</div>
   <h3>Порядок выполнения</h3>
   <ol class="num-list">
-    <li>Изучение карты трех файловых систем в теоретическом исследователе памяти и дисковой структуры (15 минут).</li>
-    <li>Типовое задание 1: создать изображение FAT32, загрузочный сектор <code>xxd</code> И читать в гексарионе, следить за цепью FAT.</li>
-    <li>Типовое задание 2: изображение ext4 <code>dumpe2fs</code>, <code>stat</code>, <code>debugfs</code>, <code>filefrag</code> С помощью superblock вы можете увидеть inode и extend.</li>
-    <li>Типовое задание 3: NTFS <code>fsutil fsinfo ntfsinfo</code>, структура записи MFT, альтернативные потоки данных (ADS).</li>
-    <li>Независимые задания (7 скриптов Python), Boss level (анализ записи MFT), Укрепление; отправка отчета в учебный пост на Discord.</li>
+    <li>Краткая теория и изучение карт трёх файловых систем в исследователе структуры диска (15 минут).</li>
+    <li>Типовое задание 1: создание образа FAT32, чтение загрузочного сектора с помощью <code>xxd</code> и в hex-просмотрщике, прослеживание цепочки FAT.</li>
+    <li>Типовое задание 2: образ ext4 — просмотр суперблока, inode и экстентов с помощью <code>dumpe2fs</code>, <code>stat</code>, <code>debugfs</code>, <code>filefrag</code>.</li>
+    <li>Типовое задание 3: NTFS — <code>fsutil fsinfo ntfsinfo</code>, структура записи MFT, альтернативные потоки данных (ADS).</li>
+    <li>Самостоятельные задания (7 скриптов на Python), Boss level (разбор записи MFT), Закрепление; отправьте отчёт в пост занятия в Discord.</li>
   </ol>
   <h3>Форма отчёта</h3>
   <ul class="checklist">
-    <li data-pts="1">Название: Ф.И.О., группа, наименование работы, дата, использованные ОТ и средства</li>
-    <li data-pts="2">FAT32: таблица областей загрузочного сектора (hex → value), учет начальника области данных, цепочка однофамильных кластеров</li>
-    <li data-pts="2">ext4: <code>dumpe2fs -h</code> основные строки, инодный номер одного файла, группы и экстенты (<code>stat</code>, <code>filefrag -v</code>)</li>
-    <li data-pts="1">NTFS: <code>fsutil fsinfo ntfsinfo</code> результаты и комментарии, опыт АДС</li>
-    <li data-pts="2">Таблица сравнения трех файловых систем (своими словами)</li>
-    <li data-pts="1">Результат заданий Python (7/7) и Boss level</li>
+    <li data-pts="1">Титульный лист: Ф. И. О., группа, название работы, дата, использованные ОС и инструменты</li>
+    <li data-pts="2">FAT32: таблица полей загрузочного сектора (hex → значение), расчёт начала области данных, цепочка кластеров одного файла</li>
+    <li data-pts="2">ext4: основные строки <code>dumpe2fs -h</code>, номер inode, группа и экстенты одного файла (<code>stat</code>, <code>filefrag -v</code>)</li>
+    <li data-pts="1">NTFS: результат <code>fsutil fsinfo ntfsinfo</code> с пояснением, опыт с ADS</li>
+    <li data-pts="2">Сравнительная таблица трёх файловых систем (своими словами)</li>
+    <li data-pts="1">Задания на Python (7/7) и результат Boss level</li>
   </ul>
 </section>
 
@@ -709,17 +709,17 @@ code{color:var(--accent)}
 
 <section class="sec" data-toc="Теоретическая справка" data-sub="Повторение">
   <h2>Теоретическая справка</h2>
-  <div class="table-wrap"><div class="cap">Таблица 13.1 . Сравнение трех файловых систем</div>
-  <table><thead><tr><th>Свойство</th><th>FAT32</th><th>NTFS</th><th>ext4</th></tr></thead><tbody>
-    <tr><td>Возникший</td><td>1996 (Windows 95 OSR2)</td><td>1993 (Windows NT 3.1)</td><td>2008 (стабильный на Linux 2.6.28)</td></tr>
-    <tr><td>Максимальный размер одного файла</td><td><b>4 ГБ - 1 байт</b></td><td>Очень большой (терабайты)</td><td>16 ТиБ (с блоком 4 КБ)</td></tr>
-    <tr><td>Способ выделения места</td><td>Цепь кластеров в таблице FAT</td><td>MFT + data runs (кластерные интервалы)</td><td>Дерево экстентов</td></tr>
-    <tr><td>Где метаданные</td><td>В каталоге (32 байта)</td><td>В тексте MFT (1 КБ)</td><td>В иноде (обычно 256 байт)</td></tr>
-    <tr><td>Журнал (journaling)</td><td>Нет</td><td>Пройти ($LogFile)</td><td>Барион (jbd2)</td></tr>
-    <tr><td>Права доступа</td><td>Нет</td><td>ACL (описатели безопасности Windows)</td><td>POSIX (rwx) + ACL</td></tr>
-    <tr><td>Где используется</td><td>Флешка, SD-карта, UEFI системный блок (ESP)</td><td>Системные и информационные диски</td><td>Базы данных для Linux, Android (на большинстве устройств)</td></tr>
+  <div class="table-wrap"><div class="cap">Таблица 13.1. Сравнение трёх файловых систем</div>
+  <table><thead><tr><th>Характеристика</th><th>FAT32</th><th>NTFS</th><th>ext4</th></tr></thead><tbody>
+    <tr><td>Возникший</td><td>1996 (Windows 95 OSR2)</td><td>1993 (Windows NT 3.1)</td><td>2008 (стабильна с Linux 2.6.28)</td></tr>
+    <tr><td>Максимальный размер одного файла</td><td><b>4 ГиБ − 1 байт</b></td><td>очень большой (терабайты)</td><td>16 ТиБ (при блоке 4 КБ)</td></tr>
+    <tr><td>Метод выделения места</td><td>Цепочка кластеров в таблице FAT</td><td>MFT + data runs (диапазоны кластеров)</td><td>Inode + дерево экстентов</td></tr>
+    <tr><td>Где хранятся метаданные</td><td>В записи каталога (32 байта)</td><td>В записи MFT (1 КБ)</td><td>В inode (обычно 256 байт)</td></tr>
+    <tr><td>Журналирование (journaling)</td><td>Нет</td><td>Есть ($LogFile)</td><td>Есть (jbd2)</td></tr>
+    <tr><td>Права доступа</td><td>Нет</td><td>ACL (дескрипторы безопасности Windows)</td><td>POSIX (rwx) + ACL</td></tr>
+    <tr><td>Где используется</td><td>Флешки, SD-карты, системный раздел UEFI (ESP)</td><td>системные диски и диски с данными в Windows</td><td>Разделы данных Linux и Android (на многих устройствах)</td></tr>
   </tbody></table></div>
-  <p>Ограничение 4 ГБ в FAT32 объясняется простым: существует ли ограничение по размеру файла в каталоге <b>4 байта</b> (32 бит) выделенный, 2<sup>32</sup> − 1 = 4 294 967 295 байт. Поэтому плёнка объемом 5 ГБ на флешку не вмещает пространства, но нет места для емкости. Решение: форматировать флешку в exFAT или NTFS.</p>
+  <p>Причина ограничения в 4 ГиБ в FAT32 проста: под размер файла в записи каталога отведено всего <b>4 байта</b> (32 бита), то есть максимум 2<sup>32</sup> − 1 = 4 294 967 295 байт. Поэтому фильм на 5 ГБ «не влезает» на флешку: место есть, но размер не помещается в поле. Решение — отформатировать флешку в exFAT или NTFS.</p>
   <div class="w-tf" data-title="Разминка: 4 мысли"><script type="application/json">
   [{"s":"В ext4 имя файла хранится в его inode.","a":false,"e":"Имя в каталоге (вместе с номером инода). Поэтому на одном иноде может быть несколько имен (жестких ссылок)."},
    {"s":"Когда вы удаляете файл в FAT32, его данные сразу перезаписываются на ноль.","a":false,"e":"Faqat katalog yozuvi belgilanadi (0xE5) va FAT yozuvlari 0 qilinadi; ma’lumot ustiga yozilguncha qoladi."},
@@ -730,10 +730,10 @@ code{color:var(--accent)}
 
 <section class="sec" data-toc="Три файловые системы" data-sub="Тема 13.1">
   <h2>Анализ структуры ext4, NTFS, FAT32</h2>
-  <p class="lead-p">Сначала изучите "карту" всех трёх файловых систем в исследовательском блоке, а затем выполните типовое задание по каждой из них.</p>
+  <p class="lead-p">Сначала изучите в исследователе «карту» всех трёх файловых систем, затем выполните типовое задание по каждой из них.</p>
 
-  <h3>Исследователь структуры дисков</h3>
-  <p>Выберите файловую систему и нажмите области, чтобы узнать, что хранится в каждой из них, сколько места она занимает и на каком устройстве может быть просмотрена. Затем ответьте на 8 вопросов в режиме викторины: В какой области находится информация?</p>
+  <h3>Исследователь структуры диска</h3>
+  <p>Выберите файловую систему и нажимайте на области: появится, что каждая хранит, сколько места занимает и каким инструментом её смотреть. Затем в режиме «Викторина» ответьте на 8 вопросов: в какой области находятся нужные сведения?</p>
   <div class="card" id="a13-disk">
     <style>
       #a13-disk .a13d-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -797,16 +797,16 @@ code{color:var(--accent)}
   })();
   </script>
 
-  <h3>Типовое задание 1. внутри FAT32</h3>
-  <p><b>Условие:</b> Создайте изображение диска FAT32, прочитайте загрузочный сектор, вычислите головку базы данных и найдите цепочку кластеров для одного файла.</p>
+  <h3>Типовое задание 1. Внутри FAT32</h3>
+  <p><b>Условие:</b> создайте образ диска FAT32, прочитайте его загрузочный сектор, вычислите начало области данных и найдите цепочку кластеров одного файла.</p>
   <ol class="steps">
-    <li><div class="st-title">Создание изображения (Linux VM)</div><p><code>truncate -s 64M fat.img</code> 64 МБ пустой файл <code>mkfs.vfat -F 32 -n LAB13 fat.img</code> FAT32 не подключается к реальному диску.</p></li>
-    <li><div class="st-title">Добавить файлы</div><p><code>mkdir mnt; sudo mount -o loop fat.img mnt</code>, перенести несколько файлов (по крайней мере один из них больше 10 КБ), <code>sudo umount mnt</code>.</p></li>
-    <li><div class="st-title">Читать загрузочный сектор</div><p><code>xxd -l 96 fat.img</code> первые 96 байт. Little-endian: <code>00 02</code> → 0x0200 = 512.Нажмите на экспонаты в окно, чтобы отчитаться.</p></li>
-    <li><div class="st-title">Вычисление</div><p>Голова области данных = резервные_секторы + количество FAT × объем FAT. Кластер N → сектор = голова + (N − 2) × секторы в кластере.</p></li>
-    <li><div class="st-title">Просмотр цепи</div><p><code>fsck.fat -v -n fat.img</code> или с помощью скрипта Python (задание 3) прочитать FAT.Попробуйте удалить и восстановить в нижеследующем виджете цепи FAT.</p></li>
+    <li><div class="st-title">Создание образа (ВМ с Linux)</div><p><code>truncate -s 64M fat.img</code> — пустой файл 64 МБ; <code>mkfs.vfat -F 32 -n LAB13 fat.img</code> — FAT32 в нём. Настоящий диск не затрагивается.</p></li>
+    <li><div class="st-title">Добавление файлов</div><p><code>mkdir mnt; sudo mount -o loop fat.img mnt</code>, скопируйте несколько файлов (хотя бы один больше 10 КБ), затем <code>sudo umount mnt</code>.</p></li>
+    <li><div class="st-title">Чтение загрузочного сектора</div><p><code>xxd -l 96 fat.img</code> — первые 96 байт. Little-endian: <code>00 02</code> → 0x0200 = 512. Нажимайте на поля в hex-просмотрщике ниже и потренируйтесь в чтении.</p></li>
+    <li><div class="st-title">Вычисление</div><p>Начало области данных = зарезервированные_секторы + число_FAT × размер_FAT. Кластер N → сектор = начало + (N − 2) × секторов_в_кластере.</p></li>
+    <li><div class="st-title">Просмотр цепочки</div><p>Прочитайте FAT с помощью <code>fsck.fat -v -n fat.img</code> или Python-скрипта (задание 3). Удаление и восстановление опробуйте в виджете цепочки FAT ниже.</p></li>
   </ol>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash xxd -l 96 (8 ГБ флешковый бутовый сектор, типовой)</span></div><pre>00000000: eb58 904d 5344 4f53 352e 3000 0208 2000  .X.MSDOS5.0... .
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — xxd -l 96 (загрузочный сектор флешки 8 ГБ, пример)</span></div><pre>00000000: eb58 904d 5344 4f53 352e 3000 0208 2000  .X.MSDOS5.0... .
 00000010: 0200 0000 00f8 0000 3f00 ff00 0008 0000  ........?.......
 00000020: 0000 f000 003c 0000 0000 0000 0200 0000  .....&lt;..........
 00000030: 0100 0600 0000 0000 0000 0000 0000 0000  ................
@@ -851,10 +851,10 @@ code{color:var(--accent)}
     g.querySelectorAll('span[data-i]').forEach(function(s){ s.addEventListener('click',function(){ var k=fieldOf(+s.dataset.i); if(k>=0) show(k); else out.textContent='Bayt 0x'+(+s.dataset.i).toString(16).toUpperCase()+': bu dars uchun muhim bo‘lmagan maydon yoki zaxira.'; }); });
   })();
   </script>
-  <p>Расчет: резервные сектора 32, количество FAT 2, объем FAT 15 360 секторов → область данных <b>32 + 2 × 15 360 = 30 752</b>Корневой каталог находится в кластере 2, то есть именно в секторе 30 752.</p>
+  <p>Расчёт: зарезервированных секторов 32, копий FAT 2, размер FAT 15 360 секторов → область данных начинается с сектора <b>32 + 2 × 15 360 = 30 752</b>. Корневой каталог находится в кластере 2, то есть как раз в секторе 30 752. Кластер = 8 × 512 = 4096 байт.</p>
 
-  <h3>Цепь FAT: чтение, удаление, восстановление</h3>
-  <p>Слева каталог записей, справа таблица FAT (233 кластера). Нажмите на файл: вы увидите, как он проходит по цепочке OT. Затем удалите файл и попробуйте восстановить его с помощью программы восстановления. Обратите внимание, что происходит с фрагментированным файлом.</p>
+  <h3>Цепочка FAT: чтение, удаление, восстановление</h3>
+  <p>Слева — записи каталога, справа — таблица FAT (кластеры 2–33). Нажмите на файл, и вы увидите, как ОС идёт по цепочке. Затем удалите файл и попробуйте вернуть его «программой восстановления». Обратите внимание, что происходит с фрагментированным файлом.</p>
   <div class="card" id="a13-fat">
     <style>
       #a13-fat .a13f-g{display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:12px}
@@ -872,7 +872,7 @@ code{color:var(--accent)}
     <h4 style="margin-top:0">:ik-havola: Лаборатория цепочек FAT</h4>
     <div class="a13f-g">
       <div><div class="a13f-dir"></div>
-        <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm a13f-del" type="button">:ik-axlat: Удалить выбранное</button><button class="btn sm a13f-rec" type="button">:ik-takror: Попробовать восстановить</button><button class="btn sm a13f-rst" type="button">Сначала</button></div></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm a13f-del" type="button">:ik-axlat: Удалить выбранное</button><button class="btn sm a13f-rec" type="button">:ik-takror: Попробовать восстановить</button><button class="btn sm a13f-rst" type="button">Заново</button></div></div>
       <div class="a13f-t"></div>
     </div>
     <div class="a13f-log">Выберите файл.</div>
@@ -906,15 +906,15 @@ code{color:var(--accent)}
   })();
   </script>
 
-  <h3>Типовое задание в 2. ext4</h3>
-  <p><b>Условие:</b> Найдите параметры суперблока в изображении ext4, инодеи и экстенты одного файла, вычислите, в какой группе блоков находится инод.</p>
+  <h3>Типовое задание 2. Внутри ext4</h3>
+  <p><b>Условие:</b> в образе ext4 найдите параметры суперблока, inode и экстенты одного файла, вычислите, в какой группе блоков лежит inode.</p>
   <ol class="steps">
-    <li><div class="st-title">Изображение</div><p><code>truncate -s 256M e4.img &amp;&amp; mkfs.ext4 -L LAB13 e4.img</code>, затем <code>sudo mount -o loop e4.img mnt</code> и переносить файлы (несколько МБ каждый).</p></li>
-    <li><div class="st-title">Суперблок</div><p><code>sudo dumpe2fs -h e4.img</code>: Запишите в отчете строки размеров блоков, Иноды по группе, Размер инода, Файловые системы.</p></li>
-    <li><div class="st-title">Инодный код</div><p><code>stat mnt/fayl</code> Группа = (инод − 1) div Inodes_per_group.</p></li>
-    <li><div class="st-title">Расширения</div><p><code>sudo filefrag -v mnt/fayl</code> интервалы логических и физических блоков; <code>sudo debugfs -R "stat &lt;inode&gt;" e4.img</code> полный состав inode.</p></li>
+    <li><div class="st-title">Образ</div><p><code>truncate -s 256M e4.img &amp;&amp; mkfs.ext4 -L LAB13 e4.img</code>, затем <code>sudo mount -o loop e4.img mnt</code> и скопируйте файлы (один — в несколько МБ).</p></li>
+    <li><div class="st-title">Суперблок</div><p><code>sudo dumpe2fs -h e4.img</code>: внесите в отчёт строки Block size, Inodes per group, Inode size, Filesystem features.</p></li>
+    <li><div class="st-title">Inode</div><p><code>stat mnt/fayl</code> → номер в строке «Inode:». Группа = (inode − 1) div Inodes_per_group.</p></li>
+    <li><div class="st-title">Экстенты</div><p><code>sudo filefrag -v mnt/fayl</code> — диапазоны логических и физических блоков; <code>sudo debugfs -R "stat &lt;inode&gt;" e4.img</code> — полное содержимое inode.</p></li>
   </ol>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash dumpe2fs -h (раздел 8 GiB, укороченный типовой выход)</span></div><pre>Filesystem volume name:   LAB13
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — dumpe2fs -h (раздел 8 ГиБ, сокращённый пример вывода)</span></div><pre>Filesystem volume name:   LAB13
 Filesystem magic number:  0xEF53
 Filesystem features:      has_journal ext_attr resize_inode dir_index filetype extent 64bit flex_bg sparse_super large_file huge_file dir_nlink extra_isize metadata_csum
 Inode count:              524288
@@ -925,8 +925,8 @@ Blocks per group:         32768
 Inodes per group:         8192
 Inode size:               256
 Journal inode:            8</pre></div>
-  <p>Проверка: 2 097 152 блоков / 32 768 = <b>64</b> группа блоков; 64 × 8192 = 524 288 инодов соответственно. Причина, по которой количество блоков в группе блоков составляет 32 768, заключается в том, что битовая величина блока должна содержать один блок (4096 × 8 = 32 768 бит).</p>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash stat и filefrag (типовой выход)</span></div><pre>$ stat mnt/video.mp4
+  <p>Проверьте: 2 097 152 блоков / 32 768 = <b>64</b> группы блоков; 64 × 8192 = 524 288 inode — сходится. В группе блоков 32 768 блоков потому, что битовая карта блоков должна помещаться в один блок (4096 × 8 = 32 768 бит).</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — stat и filefrag (пример вывода)</span></div><pre>$ stat mnt/video.mp4
   File: mnt/video.mp4
   Size: 3145728         Blocks: 6144       IO Block: 4096   regular file
 Device: 7,0     Inode: 12          Links: 1
@@ -938,18 +938,18 @@ File size of mnt/video.mp4 is 3145728 (768 blocks of 4096 bytes)
    0:        0..     511:      34816..     35327:    512:
    1:      512..     767:      36864..     37119:    256:      35328: last,eof
 mnt/video.mp4: 2 extents found</pre></div>
-  <p>Файл состоит из 768 блоков и разделен на два экстента: логический 0511 в физическом 34 81635 327, а 512767 начиная с 36 864. expected: 35328 Вторая часть должна была быть продолжением первой, то есть файл был разделён на две части. <code>Blocks: 6144</code> — <code>stat</code> Числится в 512-байтовых единицах: 768 × 8 = 6144.</p>
-  <div class="callout info"><span class="ct">Классическая блок-карта и экстенты</span><p>В ext2/ext3 есть 15 показателей в inode: 12 из них напрямую на блоки, 13-й один уровень косвенно (в пределах блока 4096/4 = 1024 показателя), 14-й два уровня, 15-й три уровня. Для большого файла требуется отдельный показатель для каждого блока это медленно и занимает много места. ext4 использует эти 60 байтов <b>экстенты</b> хранит: заголовок + до 4 экстентов (до 32 768 последовательных блоков каждый, то есть 128 МБ в 4 Кбайтном блоке). Дерево экстентов, если нужно больше.</p></div>
+  <p>Файл состоит из 768 блоков и разделён на два экстента: логические блоки 0–511 лежат в физических 34 816–35 327, а 512–767 — начиная с 36 864. «expected: 35328» означает, что второй кусок ожидался продолжением первого, то есть файл разорван на две части. <code>Blocks: 6144</code> — <code>stat</code> считает в единицах по 512 байт: 768 × 8 = 6144.</p>
+  <div class="callout info"><span class="ct">Классическая карта блоков и экстенты</span><p>В ext2/ext3 в inode есть 15 указателей: 12 указывают на блоки напрямую, 13-й — одинарный косвенный (4096/4 = 1024 указателя внутри блока), 14-й — двойной, 15-й — тройной. Большому файлу нужен отдельный указатель на каждый блок: это медленно и занимает место. ext4 в тех же 60 байтах хранит <b>экстенты</b>: заголовок + до 4 экстентов (каждый — до 32 768 последовательных блоков, то есть 128 МиБ при блоке 4 КБ). Если нужно больше, используется дерево экстентов.</p></div>
 
-  <h3>Типовое задание 3 . В NTFS</h3>
-  <p><b>Условие:</b> Получите параметры потока NTFS в Windows, определите размер и местоположение MFT, создайте альтернативный поток данных (ADS).</p>
+  <h3>Типовое задание 3. Внутри NTFS</h3>
+  <p><b>Условие:</b> получите в Windows параметры тома NTFS, определите размер и расположение MFT, попробуйте создать альтернативный поток данных (ADS).</p>
   <ol class="steps">
-    <li><div class="st-title">Данные объема</div><p>Администратор cmd: <code>fsutil fsinfo ntfsinfo C:</code>Запишите строки . Bytes Per Cluster, Bytes Per FileRecord Segment, Mft Start Lcn, Mft Valid Data Length. Нажмите на кнопку "Обмен данных" и выберите значение для данного сегмента.</p></li>
-    <li><div class="st-title">Количество записей MFT</div><p>Размер МФУ / размер записи ≈ количество записей (с пробелами) для файлов и каталогов .</p></li>
-    <li><div class="st-title">Опыт работы с АДС</div><p><code>echo salom &gt; test.txt</code>, <code>echo yashirin &gt; test.txt:maxfiy</code>, <code>dir /r</code> видит поток, простой <code>dir</code> В файле , загруженном из Интернета <code>Zone.Identifier</code> Найдите поток.</p></li>
-    <li><div class="st-title">Проверить</div><p><code>chkdsk C:</code> (только в режиме чтения, <code>/f</code>Вы) Следите за этапами проверки МФТ и индексов.</p></li>
+    <li><div class="st-title">Сведения о томе</div><p>В cmd от имени администратора: <code>fsutil fsinfo ntfsinfo C:</code>. Запишите строки Bytes Per Cluster, Bytes Per FileRecord Segment, Mft Start Lcn, Mft Valid Data Length.</p></li>
+    <li><div class="st-title">Количество записей MFT</div><p>Размер MFT / размер записи ≈ число записей о файлах и каталогах (вместе с пустыми).</p></li>
+    <li><div class="st-title">Опыт с ADS</div><p><code>echo salom &gt; test.txt</code>, <code>echo yashirin &gt; test.txt:maxfiy</code>, <code>dir /r</code> — поток виден, а обычный <code>dir</code> его не показывает. Найдите поток <code>Zone.Identifier</code> у файла, скачанного из интернета.</p></li>
+    <li><div class="st-title">Проверить</div><p><code>chkdsk C:</code> (только в режиме чтения, без <code>/f</code>) — понаблюдайте за этапами проверки MFT и индексов.</p></li>
   </ol>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd (administrator) fsutil fsinfo ntfsinfo C: (сокращенный типовой выход)</span></div><pre>NTFS Volume Serial Number :        0x5a3e1c2b4d6f7a80
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd (администратор) — fsutil fsinfo ntfsinfo C: (сокращённый пример вывода)</span></div><pre>NTFS Volume Serial Number :        0x5a3e1c2b4d6f7a80
 NTFS Version      :                3.1
 Number Sectors :                   0x000000003b9e5fff
 Total Clusters :                   0x000000000773cbff
@@ -961,15 +961,15 @@ Mft Valid Data Length :            0x0000000041c00000
 Mft Start Lcn  :                   0x00000000000c0000
 Mft2 Start Lcn :                   0x0000000000000002
 Mft Zone Start :                   0x0000000002a1a000</pre></div>
-  <p>Mft Valid Data Length 0x41C00000 = 1 103 101 952 байт ≈ 1,03 GiB; в 1024-байтовых записях это ~1 077 248 записей MFT. MFT начинается с кластера 0xC0000 на диске (786 432 × 4 KB = 3 GiB), а $MFTMirr находится во 2-м кластере.</p>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd альтернативный поток данных (ADS)</span></div><pre>C:\lab&gt; echo salom&gt; test.txt
+  <p>Mft Valid Data Length 0x41C00000 = 1 103 101 952 байта ≈ 1,03 ГиБ; при записях по 1024 байта это около 1 077 248 записей MFT. MFT начинается с кластера 0xC0000 диска (786 432 × 4 КБ = 3 ГиБ), а $MFTMirr — со 2-го кластера.</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd — альтернативный поток данных (ADS)</span></div><pre>C:\lab&gt; echo salom&gt; test.txt
 C:\lab&gt; echo yashirin matn&gt; test.txt:maxfiy
 C:\lab&gt; dir /r
 28.11.2026  11:02                 7 test.txt
                                  15 test.txt:maxfiy:$DATA
 C:\lab&gt; more &lt; test.txt:maxfiy
 yashirin matn</pre></div>
-  <p>Несколько записей в одной записи MFT <code>$DATA</code> атрибуты могут быть: безымянный (основной контент) и именной (ADS). В браузерах Windows загруженные файлы <code>Zone.Identifier</code> Этот файл из Интернета - это предупреждение, которое используется вредоносными программами, чтобы скрыться от ADS.</p>
+  <p>В одной записи MFT может быть несколько атрибутов <code>$DATA</code>: безымянный (основное содержимое) и именованные (ADS). Браузеры в Windows добавляют к скачанным файлам поток <code>Zone.Identifier</code> — отсюда и предупреждение «Этот файл получен из Интернета». Вредоносные программы тоже использовали ADS, чтобы прятаться.</p>
 
   <div class="w-trials" data-title="Сделайте прогноз, затем проверьте"><script type="application/json">
   [{"t":"Размер кластера и подфайлы","task":"<p>Флешка FAT32, кластер 32 КБ. В нее перенесено 1000 текстовых файлов размером 1 КБ каждый.</p>","predict":{"q":"Сколько примерно места занимает диск?","o":["~1 MB","~32 MB","~1 GB","~4 MB"],"a":1},"result":"≈ 32 MB","why":"Har bir fayl kamida bitta butun klaster oladi: 1000 × 32 KB ≈ 31,25 MiB; foydali ma’lumot esa atigi ~1 MB. Qolgani — «slack» (klaster ichidagi bo‘sh qism).","more":"В этом разница между \"Size\" в Explorer и \"Size on disk\". В NTFS очень маленькие файлы могут храниться резидентно внутри MFT, не кластеризуясь вообще."},
@@ -980,9 +980,9 @@ yashirin matn</pre></div>
 
 <section class="sec" data-toc="Самостоятельные задания" data-sub="Практика">
   <h2>Самостоятельные задания</h2>
-  <p class="lead-p">Семь заданий Основные расчеты файлового анализатора . Байты разделены пробелом в гексаридах; многобайтовые числа <b>little-endian</b> (перед дробным байтом): <code>int.from_bytes(b[o:o+n], "little")</code>.</p>
+  <p class="lead-p">Семь заданий — основные расчёты аналитика файловых систем. В hex-строках байты разделены пробелами; многобайтовые числа записаны в порядке <b>little-endian</b> (младший байт впереди): <code>int.from_bytes(b[o:o+n], "little")</code>.</p>
 
-  <div class="w-py" id="py-1" data-title="1. чтение загрузочного сектора FAT32" data-desc="Вход: первые 90 байтов (с хексом и пробелом) загрузочного сектора. Выход (каждый в отдельной строке): Байты/сектор, Секторы/кластер, Размер кластера (в байтах), Резервные секторы, копии FAT-файлов, Размер FAT-файла (сектора) [0x24, 4 байта], Кластер корневого каталога [0x2C, 4 байт], Начало зоны данных (сектора), Томовый знак [0x47, 11 байтов, без пробелов в конце]. Как и в примере формата: Байты/сектор: 512." data-stdin="EB 58 90 4D 53 44 4F 53 35 2E 30 00 02 08 20 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 F0 00 00 3C 00 00 00 00 00 00 02 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 1A 2B 3C 4D 4C 41 42 31 33 20 20 20 20 20 20 46 41 54 33 32 20 20 20">
+  <div class="w-py" id="py-1" data-title="1. Чтение загрузочного сектора FAT32" data-desc="Вход: первые 90 байт загрузочного сектора (hex, через пробел). Выведите (каждое значение отдельной строкой): Baytlar/sektor, Sektorlar/klaster, Klaster hajmi (baytda), Zaxira sektorlar, FAT nusxalari, FAT hajmi (sektor) [0x24, 4 байта], Ildiz katalog klasteri [0x2C, 4 байта], Ma’lumotlar hududi boshi (sektor), Tom belgisi [0x47, 11 байт, без конечных пробелов]. Формат как в примере: «Baytlar/sektor: 512»." data-stdin="EB 58 90 4D 53 44 4F 53 35 2E 30 00 02 08 20 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 F0 00 00 3C 00 00 00 00 00 00 02 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 1A 2B 3C 4D 4C 41 42 31 33 20 20 20 20 20 20 46 41 54 33 32 20 20 20">
   <script type="text/plain" class="kod">
 b = bytes.fromhex(input().replace(" ", ""))
 
@@ -1012,7 +1012,7 @@ print("Ma’lumotlar hududi boshi:", rsv + nf * fatsz)
 print("Tom belgisi:", b[0x47:0x52].decode().rstrip())
   </script></div>
 
-  <div class="w-py" id="py-2" data-title="2 . От кластера к сектору" data-desc="Строка 1: байты/сектор, секторы/кластер, резервные сектора, количество FAT, объем FAT. Строка 2: цифры кластера. Для каждого кластера N: сектор S, байт B (B = S × байты/сектор). N &lt; Если 2 N: ОЧЕНЬ (кластеры начинаются с 2) ." data-stdin="512 8 32 2 15360\n2 5 100">
+  <div class="w-py" id="py-2" data-title="2. Из кластера в сектор" data-desc="1-я строка: байт в секторе, секторов в кластере, зарезервированные секторы, число FAT, размер FAT. 2-я строка: номера кластеров. Для каждого кластера выведите «N: sektor S, bayt B» (B = S × байт в секторе). Если N &lt; 2 — «N: XATO (klasterlar 2 dan boshlanadi)»." data-stdin="512 8 32 2 15360\n2 5 100">
   <script type="text/plain" class="kod">
 bps, spc, rsv, nf, fatsz = map(int, input().split())
 klasterlar = list(map(int, input().split()))
@@ -1030,7 +1030,7 @@ for n in klasterlar:
         print(f"{n}: sektor {s}, bayt {s * bps}")
   </script></div>
 
-  <div class="w-py" id="py-3" data-title="3 . Отслеживание цепочки FAT" data-desc="Строка 1: Записи FAT с индексом 0 (8-значного гекса, с пробелом). Строка 2: Начальный кластер. Маскируйте значение 0x0FFFFFFF. Ход: кластер &lt; 2 или вне таблицы → ОДНА: за пределами N; сначала просмотренная → ОДNА: кольцо N добавляйте к цепочке, значение v: ≥ 0x0FFFFFF8 → закончится; 0 → ОДнА: пустой кластер N; 0x0FFFFff7 → ОД Н: недействительный кластер N; в противных случаях следующий v. Выход: Целесень: 5 -> 6 -> 9, затем Кластера: k или ряд ошибок." data-stdin="0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 0FFFFFFF 00000006 00000009 00000000 00000000 0000000A 0FFFFFFF\n5">
+  <div class="w-py" id="py-3" data-title="3. Прослеживание цепочки FAT" data-desc="1-я строка: записи FAT начиная с индекса 0 (8-значный hex через пробел). 2-я строка: начальный кластер. Значение маскируйте 0x0FFFFFFF. Обход: кластер &lt; 2 или вне таблицы → «XATO: chegaradan tashqari N»; уже встречался → «XATO: halqa N»; иначе добавьте его в цепочку, значение v: ≥ 0x0FFFFFF8 → конец; 0 → «XATO: bo‘sh klaster N»; 0x0FFFFFF7 → «XATO: yaroqsiz klaster N»; иначе следующий — v. Вывод: «Zanjir: 5 -> 6 -> 9», затем «Klasterlar: k» или строка ошибки." data-stdin="0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 0FFFFFFF 00000006 00000009 00000000 00000000 0000000A 0FFFFFFF\n5">
   <script type="text/plain" class="kod">
 fat = [int(x, 16) & 0x0FFFFFFF for x in input().split()]
 boshi = int(input())
@@ -1065,7 +1065,7 @@ print("Zanjir:", " -> ".join(map(str, zanjir)))
 print(xato if xato else f"Klasterlar: {len(zanjir)}")
   </script></div>
 
-  <div class="w-py" id="py-4" data-title="4. Кластеры и slack" data-desc="Строка 1: размер кластера (байты). Строка 2: размеры файлов. Для каждого файла H: k кластеров, пустое пространство s байт (k = округлое H / кластер, с = к × кластер − H; файл с 0 байтами получает 0 кластеров). Наконец Общая сумма: K кластеры, трата S байтов." data-stdin="4096\n1 4096 4097 0 10000">
+  <div class="w-py" id="py-4" data-title="4. Кластеры и «slack»" data-desc="1-я строка: размер кластера (байт). 2-я строка: размеры файлов. Для каждого файла выведите «H: k klaster, bo‘sh qism s bayt» (k = H / кластер с округлением вверх, s = k × кластер − H; файл в 0 байт занимает 0 кластеров). В конце — «Jami: K klaster, isrof S bayt»." data-stdin="4096\n1 4096 4097 0 10000">
   <script type="text/plain" class="kod">
 kl = int(input())
 hajmlar = list(map(int, input().split()))
@@ -1084,7 +1084,7 @@ for h in hajmlar:
 print(f"Jami: {jk} klaster, isrof {js} bayt")
   </script></div>
 
-  <div class="w-py" id="py-5" data-title="5. ext4: где инод?" data-desc="Строка 1: Иноды/группа, размер инода, размер блока. Строка 2: Цифры инодов. Для каждого из них N: группа g, индекс i, блок b, офсет o g = (N−1) div inode/group, i = (N−1) mod inode/group , блок b и офсет o от начала таблицы инодов (i × inode_size) место байта в блоке и внутри блока N &lt; Если 1 - это N: ГРОСТ." data-stdin="8192 256 4096\n2 12 8193 100000">
+  <div class="w-py" id="py-5" data-title="5. ext4: где находится inode?" data-desc="1-я строка: inode в группе, размер inode, размер блока. 2-я строка: номера inode. Для каждого выведите «N: guruh g, indeks i, blok b, ofset o»: g = (N−1) div inode в группе, i = (N−1) mod inode в группе; блок b и смещение o — это блок и позиция внутри блока для байта (i × размер_inode) от начала таблицы inode. Если N &lt; 1 — «N: XATO»." data-stdin="8192 256 4096\n2 12 8193 100000">
   <script type="text/plain" class="kod">
 ipg, isz, bsz = map(int, input().split())
 for n in map(int, input().split()):
@@ -1102,7 +1102,7 @@ for n in map(int, input().split()):
     print(f"{n}: guruh {g}, indeks {i}, blok {b}, ofset {o}")
   </script></div>
 
-  <div class="w-py" id="py-6" data-title="6. Классическая блок-карта (ext2/ext3)" data-desc="Строка 1: размер блока B (показатель 4 байта, p = B/4). Строка 2: байт-офсеты внутри файла. Логический блок L = офсет div B. L &lt; 12 → прямо: i_block[L]; иначе L −= 12; L &lt; p → один уровень: i_block[12] -> [L]; иначе L −= p; L &lt; p2 → двойной: i_block[13] -> [L div p] -> [L mod p]; иначе L −= p2; L &lt; p3 → трехуровневый: i_block[14] -> [a] -> [b] -> [c] вне границы. Каждый из них выглядит как ofset: ...." data-stdin="4096\n10000 49152 5000000 5368709120">
+  <div class="w-py" id="py-6" data-title="6. Классическая карта блоков (ext2/ext3)" data-desc="1-я строка: размер блока B (указатель 4 байта, p = B/4). 2-я строка: байтовые смещения внутри файла. Логический блок L = смещение div B. L &lt; 12 → «to‘g‘ridan-to‘g‘ri: i_block[L]»; иначе L −= 12; L &lt; p → «bir darajali: i_block[12] -> [L]»; иначе L −= p; L &lt; p² → «ikki darajali: i_block[13] -> [L div p] -> [L mod p]»; иначе L −= p²; L &lt; p³ → «uch darajali: i_block[14] -> [a] -> [b] -> [c]»; иначе «chegaradan tashqari». Каждый результат — в виде «смещение: …»." data-stdin="4096\n10000 49152 5000000 5368709120">
   <script type="text/plain" class="kod">
 B = int(input())
 p = B // 4
@@ -1135,7 +1135,7 @@ for ofset in map(int, input().split()):
     print(f"{ofset}: {r}")
   </script></div>
 
-  <div class="w-py" id="py-7" data-title="7. экстенты ext4" data-desc="Первый ряд: количество экстентов n; затем n строк логическая_глава длина физическая_глава. Следующий ряд: логические блоки для запроса. Сначала все блоки: S, а затем для каждого запроса L -> F или если не попадет ни в один экстент L -> отверстие (sparse-файл)." data-stdin="2\n0 512 34816\n512 256 36864\n0 511 512 700 800">
+  <div class="w-py" id="py-7" data-title="7. Экстенты ext4" data-desc="1-я строка: число экстентов n; затем n строк «логическое_начало длина физическое_начало». Следующая строка: запрашиваемые логические блоки. Сначала выведите «Jami bloklar: S», затем для каждого запроса «L -> F» или, если блок не попадает ни в один экстент, «L -> teshik» (разреженный файл)." data-stdin="2\n0 512 34816\n512 256 36864\n0 511 512 700 800">
   <script type="text/plain" class="kod">
 n = int(input())
 ekst = [tuple(map(int, input().split())) for _ in range(n)]
@@ -1160,31 +1160,31 @@ for L in sorovlar:
 <section class="sec" data-toc="Частые ошибки" data-sub="Предупреждение">
   <h2>Частые ошибки</h2>
   <div class="table-wrap"><table><thead><tr><th>Ошибка</th><th>Последствие</th><th>Правильный ответ</th></tr></thead><tbody>
-    <tr><td>Читать байты слева направо (<code>00 02</code> → 2)</td><td>Все учетные записи недействительны</td><td>Литл- эндиан: <code>00 02</code> → 0x0200 = 512</td></tr>
-    <tr><td>Подсчет кластеров с 0 или 1</td><td>Адрес сектора перемещается в 2 кластера</td><td>В FAT кластеры данных начинаются с 2: (N − 2)</td></tr>
-    <tr><td>Учет верхних 4 бит записи FAT32</td><td>Недопонимание конца цепи или следующего кластера</td><td><code>v &amp; 0x0FFFFFFF</code> 28 бит</td></tr>
-    <tr><td>Считать , что иноды пронумерованы от 0</td><td>Неправильная группа и индекс</td><td>Числа инодов от 1 до: (N − 1)</td></tr>
-    <tr><td><code>stat</code>Считать блоки в файловой системе</td><td>8 раз большее число</td><td><code>stat</code> Числится в 512 байтовых единицах</td></tr>
-    <tr><td><code>mkfs</code>выполнять задание без проверки названия устройства</td><td>Утрата данных с другого диска</td><td>Файлы изображений диска; <code>lsblk</code> двойной проверки</td></tr>
-    <tr><td>Безопасный вывод флешки Без полива</td><td>Файлы FAT и каталог не обновляются поврежденные файлы</td><td>Загрузить (eject/umount)</td></tr>
+    <tr><td>Читать байты как число слева направо (<code>00 02</code> → 2)</td><td>Все расчёты неверны</td><td>Little-endian: <code>00 02</code> → 0x0200 = 512</td></tr>
+    <tr><td>Считать кластеры с 0 или 1</td><td>Адрес сектора смещается на 2 кластера</td><td>В FAT кластеры данных начинаются с 2: (N − 2)</td></tr>
+    <tr><td>Учитывать старшие 4 бита записи FAT32</td><td>Конец цепочки или следующий кластер понимаются неверно</td><td><code>v &amp; 0x0FFFFFFF</code> — 28 бит</td></tr>
+    <tr><td>Считать, что inode нумеруются с 0</td><td>Неверные группа и индекс</td><td>Номера inode начинаются с 1: (N − 1)</td></tr>
+    <tr><td>Считать, что Blocks в <code>stat</code> — это блоки файловой системы</td><td>Число в 8 раз больше</td><td><code>stat</code> считает в единицах по 512 байт</td></tr>
+    <tr><td>Выполнить <code>mkfs</code>, не проверив имя устройства</td><td>Теряются данные на другом диске</td><td>Файлы-образы дисков; дважды проверять с помощью <code>lsblk</code></td></tr>
+    <tr><td>Вынуть флешку без «Безопасного извлечения»</td><td>FAT и каталог не успевают обновиться — «повреждённые» файлы</td><td>Сначала извлеките (eject/umount)</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Boss level" data-sub="Проект">
   <h2>Boss level</h2>
   <div class="boss">
-    <h3>Boss level: байт-байт анализ записи MFT</h3>
-    <p>Криминалист извлек одну запись NTFS MFT с диска. Напишите программу, которая будет ее анализировать. <span class="xp">+ 70 ОК</span></p>
-    <div class="table-wrap"><div class="cap">Структура записи МФТ (упрощенная)</div>
-    <table><thead><tr><th>Оффсет</th><th>Размер</th><th>Поле</th></tr></thead><tbody>
-      <tr><td>0х00 -</td><td>4</td><td>Подпись FILE</td></tr>
-      <tr><td>0х14</td><td>2</td><td>Оффсет первого атрибута</td></tr>
-      <tr><td>0х16 -</td><td>2</td><td>Флаги: 0x01 используется надпись, 0x02 каталог</td></tr>
-      <tr><td colspan="3"><b>Заголовок атрибута</b> (с начала атрибута): 0x00 type (4 байт; 0xFFFFFFFF завершены атрибуты), 0x04 длина атрибута (4), 0x08 флаг нерезидентности (1). Резидент: 0x10 объем контента (4), 0x14 офсет контента (2). Нерезидент: 0x30 фактический объем (8).</td></tr>
-      <tr><td colspan="3"><b>Виды:</b> 0x10 $STANDARD_INFORMATION, 0x30 $FILE_NAME, 0x80 $DATA, 0x90 $INDEX_ROOT, 0xA0 $INDEX_ALLOCATION, 0xB0 $BITMAP. <b>Содержание $ FILE_ NAME:</b> Длина имени 0x40 (в символах, 1 байт), имя 0x42 (UTF-16LE).</td></tr>
+    <h3>Boss level: побайтовый разбор записи MFT</h3>
+    <p>Криминалист извлёк с диска одну запись MFT файловой системы NTFS. Напишите программу, которая её разбирает. <span class="xp">+70 XP</span></p>
+    <div class="table-wrap"><div class="cap">Структура записи MFT (упрощённо)</div>
+    <table><thead><tr><th>Смещение</th><th>Размер</th><th>Поле</th></tr></thead><tbody>
+      <tr><td>0x00</td><td>4</td><td>Сигнатура «FILE»</td></tr>
+      <tr><td>0x14</td><td>2</td><td>Смещение первого атрибута</td></tr>
+      <tr><td>0x16</td><td>2</td><td>Флаги: 0x01 — запись используется, 0x02 — каталог</td></tr>
+      <tr><td colspan="3"><b>Заголовок атрибута</b> (от начала атрибута): 0x00 — тип (4 байта; 0xFFFFFFFF — атрибуты закончились), 0x04 — длина атрибута (4), 0x08 — флаг нерезидентности (1). Резидентный: 0x10 — размер содержимого (4), 0x14 — смещение содержимого (2). Нерезидентный: 0x30 — реальный размер (8).</td></tr>
+      <tr><td colspan="3"><b>Типы:</b> 0x10 $STANDARD_INFORMATION, 0x30 $FILE_NAME, 0x80 $DATA, 0x90 $INDEX_ROOT, 0xA0 $INDEX_ALLOCATION, 0xB0 $BITMAP. <b>Содержимое $FILE_NAME:</b> 0x40 — длина имени (в символах, 1 байт), 0x42 — имя (UTF-16LE).</td></tr>
     </tbody></table></div>
-    <p><b>Вход:</b> байты записей (хекс) в одной строке . <b>Выйти</b> (стр . 5): <code>Imzo: FILE</code>; <code>Состояние: в использовании и отключен, файл и каталог</code>; <code>Atributlar: …</code> (с конечным и пробелом); <code>Nom: …</code>; <code>$DATA: rezident, N bayt: MATN</code> либо <code>$DATA: rezident emas, hajmi N bayt</code> либо <code>$DATA: yo‘q</code>.</p>
-    <div class="w-py" id="py-8" data-title="Анализатор записи МФТ" data-stdin="46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 01 00 38 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F1 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 70 00 00 00 00 00 18 00 00 00 00 00 54 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 10 00 00 00 00 00 00 0F 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 03 73 00 61 00 6C 00 6F 00 6D 00 2E 00 74 00 78 00 74 00 00 00 00 00 80 00 00 00 28 00 00 00 00 00 18 00 00 00 00 00 0F 00 00 00 18 00 00 00 53 61 6C 6F 6D 2C 20 41 6E 64 69 6A 6F 6E 21 00 FF FF FF FF 00 00 00 00" data-rows="18">
+    <p><b>Вход:</b> байты записи в одной строке (hex). <b>Вывод</b> (5 строк): <code>Imzo: FILE</code>; <code>Holat: ishlatilmoqda|o‘chirilgan, fayl|katalog</code>; <code>Atributlar: …</code> (через запятую и пробел); <code>Nom: …</code>; <code>$DATA: rezident, N bayt: MATN</code> или <code>$DATA: rezident emas, hajmi N bayt</code> или <code>$DATA: yo‘q</code>.</p>
+    <div class="w-py" id="py-8" data-title="Анализатор записи MFT" data-stdin="46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 01 00 38 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F1 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 70 00 00 00 00 00 18 00 00 00 00 00 54 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 10 00 00 00 00 00 00 0F 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 03 73 00 61 00 6C 00 6F 00 6D 00 2E 00 74 00 78 00 74 00 00 00 00 00 80 00 00 00 28 00 00 00 00 00 18 00 00 00 00 00 0F 00 00 00 18 00 00 00 53 61 6C 6F 6D 2C 20 41 6E 64 69 6A 6F 6E 21 00 FF FF FF FF 00 00 00 00" data-rows="18">
     <script type="text/plain" class="kod">
 b = bytes.fromhex(input().replace(" ", ""))
 
@@ -1228,7 +1228,7 @@ print("Atributlar:", ", ".join(atr))
 print("Nom:", nom)
 print("$DATA:", data)
     </script></div>
-    <p><b>Совет:</b> в первом тесте <code>$DATA</code> в настоящей NTFS каждый 512-байтный сектор будет заменен на 2 байта в конце update sequence криминалистические инструменты восстанавливают их первыми; наши записи короткие, это не проблема.</p>
+    <p><b>Совет:</b> в первом тесте содержимое <code>$DATA</code> — это байты текста «Salom, Andijon!». В настоящей NTFS последние 2 байта каждого 512-байтового сектора заменены на «update sequence», и криминалистические инструменты сначала восстанавливают их; наши записи короткие, такой проблемы нет.</p>
   </div>
 </section>
 
@@ -1246,22 +1246,22 @@ print("$DATA:", data)
 <section class="sec" data-toc="Контрольные вопросы" data-sub="Вопросы и ответы">
   <h2>Контрольные вопросы</h2>
   <div class="qa-list">
-    <details class="qa"><summary>Какие регионы содержит раздел FAT32?</summary><p>Резервная область (боут-сектор, FSInfo, резервный бот-сектор), таблица FAT и ее копия, зона данных (из кластера 2; корневой каталог тоже здесь, как цепочка кластеров).</p></details>
-    <details class="qa"><summary>Какая информация содержится в записи каталога FAT32 и что изменится при ее удалении?</summary><p>8.3 имя, атрибуты, время, первый кластер, объем (32 байта). 1 байт имени будет 0xE5 при удалении, запись цепочки в FAT будет равна нулю; данные останутся до тех пор, пока они не будут записаны на кластеры.</p></details>
-    <details class="qa"><summary>Как вычислить адрес сектора из числа кластера?</summary><p>сектор = запас + количество FAT × объем FAT + (N − 2) × секторы в кластере; байт = сектор × байты/сектор.</p></details>
-    <details class="qa"><summary>Какие структуры есть в блок-группе ext4?</summary><p>Копия суперблока (в некоторых группах), дескрипторы группы, битмапа блока, битмапа инода, таблица инодов, блоки данных (с помощью flex_bg метаданные размещаются в группе).</p></details>
-    <details class="qa"><summary>Что хранится в inode, а что нет?</summary><p>Тип и разрешения, владелец/группа, объем, время, количество ссылок, карта блоков или экстенты. Имя файла не сохраняется оно в каталоге записи.</p></details>
-    <details class="qa"><summary>В чем разница между классической блок-картой и экстентами?</summary><p>Карта блоков сохраняет индекс для каждого блока (прямо и косвенно в 13 степени); экстент описывает промежутки между последовательными блоками одной записью компактный и быстрый для больших файлов.</p></details>
-    <details class="qa"><summary>Что такое MFT в NTFS и какие системные файлы в ней содержатся?</summary><p>Таблица записей всех файлов и каталогов. Системные файлы: $MFT, $MFTMirr, $LogFile, $Volume, $AttrDef, корневой каталог, $Bitmap, $Boot, $BadClus, $Secure, $UpCase, $Extend.</p></details>
-    <details class="qa"><summary>Разница между атрибутами резидента и нерезидента?</summary><p>Содержание атрибута резидент находится внутри записи MFT; при нерезидентности запись содержит только data runs (пробелы кластеров) и volumes.</p></details>
-    <details class="qa"><summary>Что такое альтернативный поток данных?</summary><p>Дополнительный атрибут $DATA в записи MFT с именем. Например, Zone. Identifier указывает на то, что файл был загружен из Интернета; не указывает на простой dir, показывает dir /r.</p></details>
-    <details class="qa"><summary>Какие критерии вы используете при выборе файловой системы?</summary><p>С какими ОТ используется, максимальный размер файла, журнал и надежность, необходимость в разрешениях, тип устройства (флеш-диск, системный диск, сервер).</p></details>
+    <details class="qa"><summary>Из каких областей состоит раздел FAT32?</summary><p>Зарезервированная область (загрузочный сектор, FSInfo, резервный загрузочный сектор), таблица FAT и её копия, область данных (начиная со 2-го кластера; корневой каталог тоже здесь, в виде цепочки кластеров).</p></details>
+    <details class="qa"><summary>Какие сведения содержит запись каталога FAT32 и что меняется при удалении?</summary><p>Имя в формате 8.3, атрибуты, временные метки, первый кластер, размер (32 байта). При удалении 1-й байт имени становится 0xE5, записи цепочки в FAT обнуляются; кластеры данных сохраняются, пока их не перезапишут.</p></details>
+    <details class="qa"><summary>Как из номера кластера вычислить адрес сектора?</summary><p>сектор = резерв + число_FAT × размер_FAT + (N − 2) × секторов_в_кластере; байт = сектор × байт в секторе.</p></details>
+    <details class="qa"><summary>Какие структуры есть в группе блоков ext4?</summary><p>Копия суперблока (в некоторых группах), дескрипторы групп, битовая карта блоков, битовая карта inode, таблица inode, блоки данных (с flex_bg метаданные размещаются сгруппированно).</p></details>
+    <details class="qa"><summary>Что хранится в inode, а что нет?</summary><p>Тип и права, владелец/группа, размер, временные метки, число ссылок, карта блоков или экстенты. Имя файла не хранится — оно в записи каталога.</p></details>
+    <details class="qa"><summary>Чем отличается классическая карта блоков от экстентов?</summary><p>Карта блоков хранит указатель на каждый блок (прямые и косвенные 1–3 уровня), а экстент описывает диапазон последовательных блоков одной записью — компактно и быстро для больших файлов.</p></details>
+    <details class="qa"><summary>Что такое MFT в NTFS и какие системные файлы в ней есть?</summary><p>Таблица записей обо всех файлах и каталогах. Системные файлы: $MFT, $MFTMirr, $LogFile, $Volume, $AttrDef, корневой каталог, $Bitmap, $Boot, $BadClus, $Secure, $UpCase, $Extend.</p></details>
+    <details class="qa"><summary>В чём разница между резидентными и нерезидентными атрибутами?</summary><p>Содержимое резидентного атрибута находится внутри самой записи MFT; у нерезидентного в записи только data runs (диапазоны кластеров) и размеры.</p></details>
+    <details class="qa"><summary>Что такое альтернативный поток данных (ADS)?</summary><p>Дополнительный именованный атрибут $DATA в записи MFT. Например, Zone.Identifier сообщает, что файл скачан из интернета; обычный dir его не показывает, а dir /r показывает.</p></details>
+    <details class="qa"><summary>По каким критериям вы выбираете файловую систему?</summary><p>С какими ОС будет использоваться, максимальный размер файла, журналирование и надёжность, нужны ли разрешения, тип устройства (флешка, системный диск, сервер).</p></details>
   </div>
 </section>
 
 <section class="sec" data-toc="Самостоятельная работа" data-sub="Задание">
   <h2>Самостоятельная работа</h2>
-  <p>Темы самостоятельного образования в программе предмета: <b>Файловые системы</b> и <b>Управление диском</b> Проведите эксперимент с вашим вариантом на изображении диска, запишите результаты (команды, скриншоты, расчеты) в отчет и объясните то, что вы наблюдали через структуру файловой системы.</p>
+  <p>Темы самостоятельной работы из программы дисциплины: <b>«Файловые системы»</b> и <b>«Управление дисками»</b> (по 6 часов). Выполните опыт своего варианта на образе диска, внесите в отчёт результаты (команды, снимки экрана, расчёты) и объясните увиденное через структуру файловой системы.</p>
   <div class="w-variant" data-title="Индивидуальное задание"><script type="application/json">
   ["Удалить файл из образа FAT32 и сравнить с xxd/Python изменения 0xE5 и FAT в каталоге.",
    "Создайте файл с длинным именем (LFN) в образе FAT32 и проанализируйте записи с атрибутом 0x0F в каталоге.",
@@ -1278,23 +1278,23 @@ print("$DATA:", data)
   </script></div>
   <div class="table-wrap"><div class="cap">Критерии оценивания (индивидуальное задание)</div>
   <table><thead><tr><th>Критерий</th><th>Баллы</th></tr></thead><tbody>
-    <tr><td>Эксперимент выполнен безопасно на изображении диска, команды и результаты полны</td><td>2</td></tr>
-    <tr><td>Результаты правильно интерпретированы через структуру файловой системы (регионы, записи)</td><td>2</td></tr>
-    <tr><td>Расчет или проверка скриптом Python</td><td>1</td></tr>
+    <tr><td>Опыт безопасно выполнен на образе диска, команды и результаты приведены полностью</td><td>2</td></tr>
+    <tr><td>Результаты правильно объяснены через структуру файловой системы (области, записи)</td><td>2</td></tr>
+    <tr><td>Подтверждено расчётами или Python-скриптом</td><td>1</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Итоги" data-sub="Завершение">
   <h2>Итоги</h2>
   <div class="takeaways">
-    <div><b>FAT32</b>Boot sector (BPB) → FAT×2 → область данных (из 2-го кластера); файл цепочка кластеров.</div>
-    <div><b>Удалить</b>В FAT32: 0xE5 и FAT = 0; сохраняется, пока данные не будут перезаписаны.</div>
-    <div><b>Литтл-эндиан</b>Многобайтовые поля читаются перед маленьким байтом.</div>
-    <div><b>ext4</b>Суперблок (0xEF53) → группы блоков: битмапы, таблица инодов, данные.</div>
-    <div><b>Инодный код</b>Метаданные и расширения; имя в каталоге.</div>
-    <div><b>NTFS</b>Все записи и атрибуты MFT; подфайл резидент.</div>
-    <div><b>Средства</b>xxd, dumpe2fs, stat, filefrag, debugfs; fsutil, chkdsk, dir /r.</div>
-    <div><b>Безопасность</b>Эксперименты только на дискетах.</div>
+    <div><b>FAT32</b>Загрузочный сектор (BPB) → FAT×2 → область данных (со 2-го кластера); файл — цепочка кластеров.</div>
+    <div><b>Удаление</b>В FAT32: 0xE5 и FAT = 0; данные остаются, пока их не перезапишут.</div>
+    <div><b>Little-endian</b>Многобайтовые поля читаются с младшего байта.</div>
+    <div><b>ext4</b>Суперблок (0xEF53) → группы блоков: битовые карты, таблица inode, данные.</div>
+    <div><b>Inode</b>Метаданные и экстенты; имя — в каталоге.</div>
+    <div><b>NTFS</b>Всё — записи MFT и атрибуты; маленький файл резидентен.</div>
+    <div><b>Инструменты</b>xxd, dumpe2fs, stat, filefrag, debugfs; fsutil, chkdsk, dir /r.</div>
+    <div><b>Безопасность</b>Опыты — только на образах дисков.</div>
   </div>
 </section>
 <section class="final" id="natija">

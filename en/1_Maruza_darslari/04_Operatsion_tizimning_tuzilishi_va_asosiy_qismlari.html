@@ -662,12 +662,12 @@ code{color:var(--accent)}
   </div>
   <div class="num">04</div>
 </header>
-<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can draw and explain the layers of IT (hardware, kernel, system libraries, shell, applications)</li><li>You can distinguish between core mode and user mode, privileged commands</li><li>You can compare monolithic, layered, micro-core, modular and hybrid architectures with their strengths and weaknesses.</li><li>You can list the main components of OT and their functions</li><li>you can track the path of a system call from the app until it is installed</li><li>you can model system call tables in Python</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Structure of the operating system</li><li>The main components of the operating system</li><li>Functions of operating system components</li></ol></div></div><div class="pyto"><p>Computer city <b>the core</b> government building: access is by permit only. Applications city residents: they cannot directly enter the government, but can only <b>the application</b> In this tutorial, we're going to look at how the application behaves.</p></div></section>
-<div class="hook"><b class="q">Why does one driver slow down the entire computer, but an application only slows itself?</b><p>The well-known "blue screen" (BSOD) in Windows is often caused by a driver error, but the phone will still work if the Instagram app crashes. <b>within the kernel</b> works in the most privileged location, and app <b>in user mode</b> Where to place the IT components is one of the most important decisions a system designer makes, and that's what we're going to be looking at today.</p></div>
+<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can draw and explain the layers of IT (hardware, kernel, system libraries, shell, applications)</li><li>You can distinguish between core mode and user mode, privileged commands</li><li>You can compare monolithic, layered, micro-core, modular and hybrid architectures with their strengths and weaknesses.</li><li>You can list the main components of OT and their functions</li><li>you can track the path of a system call from the app until it is installed</li><li>you can model system call tables in Python</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Structure of the operating system</li><li>The main components of the operating system</li><li>Functions of operating system components</li></ol></div></div><div class="pyto"><p>In the computer city the <b>kernel</b> is the government building: you can enter it only with a permit. Applications are the city’s residents: they cannot walk into the government building directly, they can only submit a <b>request</b> (a system call). In this lesson we follow the route such a “request” takes.</p></div></section>
+<div class="hook"><b class="q">Why can one driver bring down the whole computer, while an application only brings down itself?</b><p>The famous Windows “blue screen” (BSOD) is often caused by a driver fault. But if the Instagram app crashes, your phone keeps working. The difference is that a driver runs <b>inside the kernel</b>, the most privileged place, while an app runs in <b>user mode</b>, a protected “cage”. Where to put each part of the OS is the system designer’s most important decision. Today we study those decisions.</p></div>
 
 <section class="sec" data-toc="Key terms" data-sub="Glossary">
   <h2>Key terms</h2>
-  <p class="lead-p">First, try to memorize the meaning of a term and then click on it to check.</p>
+  <p class="lead-p">First try to recall the meaning of the term yourself, then click the card to check.</p>
   <div class="w-flip" data-title="10 key terms"><script type="application/json">
   [
    {"t":"Yadro (kernel)","d":"It's the central part of IT that is always in memory, directly controlling the machine."},
@@ -684,55 +684,55 @@ code{color:var(--accent)}
   </script></div>
 </section>
 
-<section class="sec" data-toc="The structure of the OT" data-sub="Topic 4.1">
+<section class="sec" data-toc="Structure of an OS" data-sub="Topic 4.1">
   <h2>Structure of the operating system</h2>
-  <p class="lead-p">An operating system is not a single large application, but one built on top of another. <b>layers</b> and a system of strict " boundaries " between them . Similar to the city: subterranean communications (apparatus), power (core), service departments (system libraries and services), citizens ' reception (shell) and population (appendices).</p>
+  <p class="lead-p">An operating system is not one big program but a system of <b>layers</b> built on top of one another, with strict “borders” between them. In city terms: the underground utilities (hardware), the government (kernel), the service offices (system libraries and services), the public reception desk (shell) and the residents (applications).</p>
 
   <figure class="fig">
-    <svg viewBox="0 0 680 300" role="img" aria-label="Layers of OT">
+    <svg viewBox="0 0 680 300" role="img" aria-label="OS layers">
       <g font-family="Nunito Sans, sans-serif" font-size="14">
         <rect x="40" y="14" width="600" height="44" rx="10" fill="#4ADE80" opacity=".22" stroke="#4ADE80"/>
-        <text x="60" y="41" fill="currentColor" font-weight="700">Applications</text><text x="620" y="41" text-anchor="end" fill="#7885A0">Telegram, Chrome, Word and games</text>
+        <text x="60" y="41" fill="currentColor" font-weight="700">Applications</text><text x="620" y="41" text-anchor="end" fill="#7885A0">Telegram, Chrome, Word, games</text>
         <rect x="40" y="66" width="600" height="44" rx="10" fill="#FACC15" opacity=".22" stroke="#FACC15"/>
-        <text x="60" y="93" fill="currentColor" font-weight="700">Shell and user interface</text><text x="620" y="93" text-anchor="end" fill="#7885A0">Explorer, GNOME, cmd, and bash</text>
+        <text x="60" y="93" fill="currentColor" font-weight="700">Shell and user interface</text><text x="620" y="93" text-anchor="end" fill="#7885A0">Explorer, GNOME, cmd, bash</text>
         <rect x="40" y="118" width="600" height="44" rx="10" fill="#60A5FA" opacity=".22" stroke="#60A5FA"/>
-        <text x="60" y="145" fill="currentColor" font-weight="700">System libraries and services</text><text x="620" y="145" text-anchor="end" fill="#7885A0">libc, kernel32.dll, systemd and svchost</text>
+        <text x="60" y="145" fill="currentColor" font-weight="700">System libraries and services</text><text x="620" y="145" text-anchor="end" fill="#7885A0">libc, kernel32.dll, systemd, svchost</text>
         <line x1="30" y1="172" x2="650" y2="172" stroke="#FB7185" stroke-width="3" stroke-dasharray="10 6"/>
-        <text x="645" y="190" text-anchor="end" fill="#FB7185" font-size="12">system call interface mode boundary</text>
+        <text x="645" y="190" text-anchor="end" fill="#FB7185" font-size="12">system call interface: the mode boundary</text>
         <rect x="40" y="198" width="600" height="44" rx="10" fill="#FB923C" opacity=".28" stroke="#FB923C"/>
-        <text x="60" y="225" fill="currentColor" font-weight="700">Kernel</text><text x="620" y="225" text-anchor="end" fill="#7885A0">processes, memory, file system, drivers and network</text>
+        <text x="60" y="225" fill="currentColor" font-weight="700">Kernel</text><text x="620" y="225" text-anchor="end" fill="#7885A0">processes, memory, file system, drivers, network</text>
         <rect x="40" y="250" width="600" height="40" rx="10" fill="#A78BFA" opacity=".22" stroke="#A78BFA"/>
-        <text x="60" y="275" fill="currentColor" font-weight="700">Hardware</text><text x="620" y="275" text-anchor="end" fill="#7885A0">processor, ram, disk, network card</text>
+        <text x="60" y="275" fill="currentColor" font-weight="700">Hardware</text><text x="620" y="275" text-anchor="end" fill="#7885A0">processor, RAM, disk, network card</text>
         <text x="16" y="100" fill="#7885A0" font-size="12" transform="rotate(-90 16 100)">user mode</text>
         <text x="16" y="270" fill="#7885A0" font-size="12" transform="rotate(-90 16 270)">kernel</text>
       </g>
     </svg>
-    <figcaption><b>Figure 4.1 is shown below.</b> Operating system layers. Red line the boundary between user mode and kernel mode</figcaption>
+    <figcaption><b>Figure 4.1.</b> Layers of an operating system. The red line is the boundary between user mode and kernel mode</figcaption>
   </figure>
 
-  <h3>Two modes of operation: Permit system</h3>
-  <p>In a modern processor , special <b>mode bit</b> (mode bit) has: 0 core mode, 1 user mode. Some commands have <b>preferential orders</b> (privileged instructions) executes only in kernel mode: deactivating interrupts, setting the timer, writing to device ports, changing memory tables. <b>the exception</b> (exception) and the OT stops the program.</p>
+  <h3>Dual-mode operation: the “permit” system</h3>
+  <p>A modern processor has a special <b>mode bit</b>: 0 is kernel mode, 1 is user mode. Some instructions, the <b>privileged instructions</b>, execute only in kernel mode: disabling interrupts, setting the timer, writing to device ports, changing memory tables. If an application tries to execute one, the processor raises an <b>exception</b> and the OS stops the program.</p>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0">Core mode (ring 0)</h4><p style="margin:0">Inside the government building: all rooms, safes and control boards are open.</p></div>
-    <div class="card"><h4 style="margin-top:0">User mode (ring 3)</h4><p style="margin:0">The average citizen: he can do whatever he wants in his own home, but he cannot turn off the city's electricity grid himself he gives an application for this (a system call).</p></div>
+    <div class="card"><h4 style="margin-top:0">Kernel mode (ring 0)</h4><p style="margin:0">Inside the government building: every room, safe and control panel is open. A mistake here is a disaster for the whole city.</p></div>
+    <div class="card"><h4 style="margin-top:0">User mode (ring 3)</h4><p style="margin:0">An ordinary citizen: does as they please in their own home but cannot switch off the city’s power grid. For that they file a request (a system call).</p></div>
   </div>
-  <div class="callout info"><span class="ct">Did you know?</span><p>x86 processors have 4 protection rings (ring 03), but both Windows and Linux actually use only two 0 and 3 respectively. An additional hypervisor mode has been added to the processors for virtualization (Intel VT-x, AMD-V) discussed in Chapter 13.</p></div>
+  <div class="callout info"><span class="ct">Did you know?</span><p>x86 processors have 4 protection rings (ring 0–3), but in practice both Windows and Linux use only two of them, 0 and 3. For virtualization, processors gained an additional “hypervisor mode” (Intel VT-x, AMD-V); more on this in Lecture 13.</p></div>
 
-  <h3>Nuclear architectures</h3>
-  <p>Key question: What are the features of OT services (file system, drivers, network stack) <b>how many</b> Several architectures have emerged depending on the answer.</p>
-  <div class="table-wrap"><div class="cap">Table 4.1 - The architecture of the OT</div>
+  <h3>Kernel architectures</h3>
+  <p>The key question: <b>how much</b> of the OS services (file system, drivers, network stack) should be inside the kernel? Depending on the answer, several architectures have taken shape.</p>
+  <div class="table-wrap"><div class="cap">Table 4.1. OS architectures</div>
   <table><thead><tr><th>Architecture</th><th>Idea</th><th>Advantage</th><th>Drawback</th><th>Examples</th></tr></thead><tbody>
-    <tr><td><b>Simple (without editing)</b></td><td>There are no clear boundaries, the application can address the hardware directly</td><td>Small and simple</td><td>No protection: a single application can corrupt the entire system</td><td>MS-DOS is</td></tr>
-    <tr><td><b>The Monolith</b></td><td>All services in one core application, one address phase</td><td>Very fast: services talk with a simple function call</td><td>Large and complex; one driver error can bring down the entire kernel</td><td>Linux, classic UNIX, and FreeBSD</td></tr>
-    <tr><td><b>Layered</b></td><td>Each layer uses only the services of the lower layers</td><td>Easy to understand and verify</td><td>Difficult to separate layers correctly, slow to navigate through each layer</td><td>THE (Deikstra, 1968), partially OS/2</td></tr>
-    <tr><td><b>The micro-core</b></td><td>Minimum in the kernel: IPC, scheduling, memory basics. The rest are user-mode servers</td><td>Reliable and secure: restarts if the server crashes</td><td>IPC slower</td><td>MINIX 3, QNX, seL4, and L4</td></tr>
-    <tr><td><b>Modularly</b></td><td>Core base + modules to be loaded at runtime</td><td>Monolithic speed + flexibility</td><td>The module is running inside the kernel error dangerous</td><td>Linux (LKM), Solaris and other</td></tr>
-    <tr><td><b>Hybrid</b></td><td>Micronuclear ideas, but lots of service for speed inside the nucleus</td><td>Speed and structural balance</td><td>Clean No reliability of the microkernel</td><td>Windows NT/10/11, macOS, and iOS (XNU) is not supported.</td></tr>
+    <tr><td><b>Simple (unstructured)</b></td><td>No clear boundaries; an application can access the hardware directly</td><td>Small and simple</td><td>No protection: one program can ruin the whole system</td><td>MS-DOS</td></tr>
+    <tr><td><b>Monolithic</b></td><td>All services in one kernel program, in a single address space</td><td>Very fast: services talk through ordinary function calls</td><td>Large and complex; a single driver bug brings down the whole kernel</td><td>Linux, classic UNIX, FreeBSD</td></tr>
+    <tr><td><b>Layered</b></td><td>Each layer uses only the services of the layer below</td><td>Easy to understand and verify</td><td>Dividing the layers correctly is hard, and passing through each layer is slow</td><td>THE (Dijkstra, 1968), partly OS/2</td></tr>
+    <tr><td><b>Microkernel</b></td><td>The bare minimum in the kernel: IPC, scheduling, memory basics. The rest are servers in user mode</td><td>Reliable and secure: if a server crashes, it is restarted</td><td>Much message passing (IPC): slower</td><td>MINIX 3, QNX, seL4, L4</td></tr>
+    <tr><td><b>Modular</b></td><td>A core kernel + modules loaded at run time</td><td>Monolithic speed + flexibility</td><td>A module runs inside the kernel, so its bugs are dangerous</td><td>Linux (LKM), Solaris</td></tr>
+    <tr><td><b>Hybrid</b></td><td>Microkernel ideas, but many services kept inside the kernel for speed</td><td>A balance of speed and structure</td><td>Lacks the reliability of a “pure” microkernel</td><td>Windows NT/10/11, macOS and iOS (XNU)</td></tr>
   </tbody></table></div>
-  <div class="callout note"><span class="ct">Famous competition</span><p>In 1992, there was a famous debate on the Internet between MINIX creator Andrew Tanenbaum and Linux creator Linus Torvalds about whether "monolithic kernels are obsolete".Tanenbaum thought that microkernels were the future, while Torvalds preferred monolithic speeds. In servers and Android, microkernels like Linux, in automotive and industrial systems, like QNX.</p></div>
+  <div class="callout note"><span class="ct">A famous debate</span><p>In 1992 Andrew Tanenbaum, the author of MINIX, and Linus Torvalds, the author of Linux, held a famous debate online: “is the monolithic kernel obsolete?” Tanenbaum considered the microkernel the future, while Torvalds chose the speed of the monolith. Both approaches live on today: Linux in servers and Android, and microkernels such as QNX in cars and industrial systems.</p></div>
 
-  <h3>Laboratory: simulator of nuclear architecture</h3>
-  <p>Select the architecture and see if the components are located in kernel or user mode. <b>Read the file</b> button indicates which path the application request has taken and how many mode switches and IPC notifications have gone through. <b>Uninstall the driver</b> And then you can run both of these experiments on all three architectures.</p>
+  <h3>Lab: kernel architecture simulator</h3>
+  <p>Choose an architecture and see whether the components sit in the kernel or in user mode. The <b>«Fayl o‘qish»</b> button shows the path an application’s request takes and how many mode switches and IPC messages it costs. <b>«Drayverni qulatish»</b> demonstrates what a faulty driver leads to. Run both experiments on all three architectures.</p>
   <div class="card" id="m04-arch">
     <style>
       #m04-arch .a-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -756,19 +756,19 @@ code{color:var(--accent)}
       #m04-arch .meter i{display:block;height:10px;border-radius:5px;background:var(--accent)}
     </style>
     <h4 style="margin-top:0">:ik-bino: Where does the power sit? — kernel architecture simulator</h4>
-    <div class="a-tabs"><button class="btn sm on" type="button" data-a="mono">Monolith (Linux) is</button><button class="btn sm" type="button" data-a="micro">Micro-core (MINIX 3 or QNX)</button><button class="btn sm" type="button" data-a="hyb">Hybrid (Windows and macOS)</button></div>
+    <div class="a-tabs"><button class="btn sm on" type="button" data-a="mono">Monolithic (Linux)</button><button class="btn sm" type="button" data-a="micro">Microkernel (MINIX 3, QNX)</button><button class="btn sm" type="button" data-a="hyb">Hybrid (Windows, macOS)</button></div>
     <div class="zone z-user"><h5>User mode (ring 3)</h5><div class="bx a-user"></div></div>
-    <div class="zone z-kern"><h5>Core mode (ring 0)</h5><div class="bx a-kern"></div><div class="boom a-boom"></div></div>
-    <div class="zone z-hw"><h5>Hardware</h5><div class="bx"><span class="nd" data-n="disk">SSD drive</span><span class="nd" data-n="nic">The Wi-Fi card</span></div></div>
+    <div class="zone z-kern"><h5>Kernel mode (ring 0)</h5><div class="bx a-kern"></div><div class="boom a-boom"></div></div>
+    <div class="zone z-hw"><h5>Hardware</h5><div class="bx"><span class="nd" data-n="disk">SSD disk</span><span class="nd" data-n="nic">Wi-Fi card</span></div></div>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">
       <button class="btn sm primary a-read" type="button">:ik-hujjat: Reading a file (read)</button>
       <button class="btn sm a-crash" type="button">:ik-ogoh: Crash the driver</button>
       <button class="btn sm a-rst" type="button">Reload</button>
     </div>
-    <div class="a-st"><span>Switching modes: <b class="a-ms">0</b></span><span>IPC messages are: <b class="a-ipc">0</b></span><span>Tested: <b class="a-done">0</b> / 6</span></div>
+    <div class="a-st"><span>Mode switches: <b class="a-ms">0</b></span><span>IPC messages: <b class="a-ipc">0</b></span><span>Tested: <b class="a-done">0</b> / 6</span></div>
     <div class="meter"><span>Speed</span><span><i class="a-sp"></i></span></div>
     <div class="meter"><span>Reliability</span><span><i class="a-rl"></i></span></div>
-    <div class="a-log">Choose an architecture and start experimenting...</div>
+    <div class="a-log">Choose an architecture and start the experiment…</div>
   </div>
   <script>
   (function(){
@@ -826,23 +826,23 @@ code{color:var(--accent)}
 
 <section class="sec" data-toc="Main components" data-sub="Topic 4.2">
   <h2>The main components of the operating system</h2>
-  <p class="lead-p">In a well-managed city, each service has its own department: transportation, housing, utilities, police, data archives.</p>
-  <div class="table-wrap"><div class="cap">Table 4.2 Main components of the OT and comparison with city</div>
-  <table><thead><tr><th>Part</th><th>What controls</th><th>In the city</th></tr></thead><tbody>
-    <tr><td><b>Manage the processes</b> (process manager)</td><td>Creating, planning, synchronizing and completing processes and flows</td><td>Directorate of Transport, traffic lights</td></tr>
-    <tr><td><b>Manage memory</b> (memory manager)</td><td>Allocation of working memory, virtual memory, paging</td><td>Parking lots and land plots</td></tr>
-    <tr><td><b>The file system</b> (file manager)</td><td>Files and directories, names, permissions, disk location</td><td>Archives and cadastre</td></tr>
-    <tr><td><b>The input-output subsystem</b> (I / O subsystem)</td><td>Device drivers, buffering, caching and switching</td><td>Utility services (water, gas and electricity)</td></tr>
-    <tr><td><b>Manage external memory</b></td><td>Disk space, disk scheduling and partitions</td><td>Storage department</td></tr>
-    <tr><td><b>Network subsystems</b></td><td>TCP/IP stack, sockets and network interfaces</td><td>Department of Posts and Communications</td></tr>
-    <tr><td><b>Protection and Security</b></td><td>Users, rights, authentication and audit</td><td>Police and passport desk</td></tr>
-    <tr><td><b>The user interface</b> (CLI, GUI)</td><td>Command line, GUI, shell</td><td>The reception of citizens, single window</td></tr>
+  <p class="lead-p">In a well-run city every service has its own office: transport, housing, utilities, police, records archive. An OS is the same: each resource is managed by a separate component.</p>
+  <div class="table-wrap"><div class="cap">Table 4.2. The main components of an OS and the “city” analogy</div>
+  <table><thead><tr><th>Part</th><th>What it manages</th><th>In the city</th></tr></thead><tbody>
+    <tr><td><b>Process management</b> (process manager)</td><td>Creating, scheduling, synchronizing and terminating processes and threads</td><td>Transport department, traffic lights</td></tr>
+    <tr><td><b>Memory management</b> (memory manager)</td><td>Allocating RAM, virtual memory, paging</td><td>Car parks and plots of land</td></tr>
+    <tr><td><b>File system</b> (file manager)</td><td>Files and directories, names, permissions, location on disk</td><td>Archive and land registry</td></tr>
+    <tr><td><b>Input/output subsystem</b> (I/O subsystem)</td><td>Device drivers, buffering, caching, interrupts</td><td>Public utilities (water, gas, electricity)</td></tr>
+    <tr><td><b>Secondary storage management</b></td><td>Free disk space, disk scheduling, partitions</td><td>Warehouse department</td></tr>
+    <tr><td><b>Network subsystem</b></td><td>TCP/IP stack, sockets, network interfaces</td><td>The post and communications office</td></tr>
+    <tr><td><b>Protection and security</b></td><td>Users, permissions, authentication, auditing</td><td>The police and the passport office</td></tr>
+    <tr><td><b>User interface</b> (CLI, GUI)</td><td>Command line, graphical environment, shell</td><td>Public reception desk, a “single window”</td></tr>
   </tbody></table></div>
 
-  <h3>See the parts for yourself</h3>
-  <p>The parts of the OT are not abstract concepts they can be viewed with commands. You will practice following commands in subsequent lab work (works 4 and 5):</p>
+  <h3>See the components with your own eyes</h3>
+  <p>OS components are not abstract notions: you can see them with commands. You will run the commands below in practice in the coming lab works (Labs 4 and 5):</p>
   <div class="grid c2">
-    <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Linux (Ubuntu) is not supported</span></div><pre>$ uname -r            # yadro versiyasi
+    <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Linux (Ubuntu) — bash</span></div><pre>$ uname -r            # yadro versiyasi
 6.8.0-45-generic
 $ lsmod | head -4     # yuklangan yadro modullari
 Module                  Size  Used by
@@ -853,7 +853,7 @@ $ ls /proc | head -3  # jarayonlar «papkalari»
 1
 2
 3</pre></div>
-    <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Windows cmd is</span></div><pre>C:\&gt; ver
+    <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Windows — cmd</span></div><pre>C:\&gt; ver
 Microsoft Windows [Version 10.0.22631.4317]
 C:\&gt; driverquery | more
 Module Name  Display Name           Driver Type
@@ -862,66 +862,66 @@ ACPI         Microsoft ACPI Driver  Kernel
 storahci     Microsoft Standard SAT Kernel
 C:\&gt; sc query state= all | more</pre></div>
   </div>
-  <p class="cap" style="font-size:.85rem;color:var(--muted)">Version numbers and listings vary by computer this is a sample output.</p>
+  <p class="cap" style="font-size:.85rem;color:var(--muted)">Version numbers and lists differ from computer to computer: this is sample output.</p>
 
-  <div class="w-match" data-title="Section and its function"><script type="application/json">
+  <div class="w-match" data-title="Component and its task"><script type="application/json">
   [["Process management","Decides which process gets the CPU"],["Xotirani boshqarish","Allocates and protects RAM to processes"],["Fayl tizimi","Associates file names with disk blocks"],["I/O quyi tizimi","Works with devices through drivers and buffers"],["Security subsystem","Check who can read which files"],["Qobiq","Accepts user commands"]]
   </script></div>
 
-  <h3>Permanent and charged parts of the nucleus</h3>
-  <p>Although the Linux kernel is monolithic, almost all drivers <b>the module</b> If you plug it into a USB flash drive, the module (<code>usb_storage</code>) is automatically loaded; <code>sudo modprobe -r</code> Windows drivers can be used to remove <code>.sys</code> This approach allows you to use new devices without having to recompile the kernel every time.</p>
+  <h3>The “permanent” and “loadable” parts of the kernel</h3>
+  <p>Although the Linux kernel is monolithic, almost all drivers are written as <b>module</b>s. When you plug in a USB stick, the required module (<code>usb_storage</code>) is loaded automatically; you can remove it with <code>sudo modprobe -r</code>. In Windows drivers are <code>.sys</code> files, which are also loaded when needed. This approach makes it possible to support new devices without recompiling the kernel every time.</p>
 </section>
 
-<section class="sec" data-toc="Tasks of sections" data-sub="Topic 4.3">
+<section class="sec" data-toc="The tasks of the components" data-sub="Topic 4.3">
   <h2>Functions of operating system components</h2>
-  <div class="callout info"><span class="ct">Summary</span><p><b>Process manager is</b> allocates processor time and synchronizes processes; <b>memory manager</b> Allocates RAM, provides virtual memory and protection; <b>file system</b> binds files and directories to disk blocks; <b>input and output subsystem</b> controls devices through drivers, buffers and switches; <b>network subsystem</b> Implement TCP/IP and sockets; <b>security subsystem</b> checks the user ' s rights; <b>shell</b> They communicate with each other through system calls and interrupts.</p></div>
-  <p class="lead-p">Each part does its own thing, but they work together. <b>system calls</b>. When an application needs a service (file read, memory retrieve, display), it never goes directly to the hardware requests from the kernel.</p>
+  <div class="callout info"><span class="ct">In brief</span><p>The <b>process manager</b> shares out processor time and synchronizes processes; the <b>memory manager</b> allocates RAM and provides virtual memory and protection; the <b>file system</b> maps files and directories to blocks on disk; the <b>input/output subsystem</b> controls devices through drivers, buffers and interrupts; the <b>network subsystem</b> implements TCP/IP and sockets; the <b>security subsystem</b> checks users’ permissions; the <b>shell</b> passes the user’s commands to the kernel. They “talk” to each other through system calls and interrupts; below we look at these two mechanisms.</p></div>
+  <p class="lead-p">Each component does its own job, but they work together. The “bridge” between an application and the kernel is the <b>system calls</b>. When an application needs a service (reading a file, getting memory, displaying on screen), it never accesses the hardware directly: it files a “request” with the kernel.</p>
 
   <h3>How a system call works</h3>
   <ol class="steps">
-    <li><div class="st-title">The application calls a library function</div><p>In Python <code>print("Salom")</code> and finally the C library <code>write()</code> It's a function of time.</p></li>
-    <li><div class="st-title">The library places the arguments in registers</div><p>The system call number in Linux x86-64 <code>rax</code> is recorded in the register (<code>write</code> 1), arguments <code>rdi</code>, <code>rsi</code>, <code>rdx</code> and</p></li>
-    <li><div class="st-title">Special command Trap</div><p><code>syscall</code> A command that puts the processor in kernel mode and gives it control over a predefined location in the core.</p></li>
-    <li><div class="st-title">Finding a processor from the kernel table</div><p>The system call table is a numerical representation of the desired function (<code>sys_write</code>); it checks the arguments (is this buffer really attached?) and assigns the task to a file system or driver.</p></li>
-    <li><div class="st-title">Result and return</div><p>The result (number of bytes written or error code) is written to the registry, the processor returns to user mode, and the application continues.</p></li>
+    <li><div class="st-title">The application calls a library function</div><p>Even <code>print("Salom")</code> in Python ultimately ends up in the C library’s <code>write()</code> function.</p></li>
+    <li><div class="st-title">The library places the arguments in registers</div><p>On Linux x86-64 the system call number is written into the <code>rax</code> register (<code>write</code> is 1) and the arguments into <code>rdi</code>, <code>rsi</code> and <code>rdx</code>.</p></li>
+    <li><div class="st-title">A special instruction: the trap</div><p>The <code>syscall</code> instruction switches the processor to kernel mode and passes control to a predefined address in the kernel. An application cannot jump to an arbitrary place in the kernel by itself: this is the foundation of protection.</p></li>
+    <li><div class="st-title">The kernel finds the handler in a table</div><p>The system call table invokes the required function (<code>sys_write</code>) by its number; that function checks the arguments (does this buffer really belong to the application?) and hands the work to the file system or a driver.</p></li>
+    <li><div class="st-title">The result and the return</div><p>The result (the number of bytes written or an error code) is placed in a register, the processor returns to user mode and the application carries on.</p></li>
   </ol>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Linux: strace to see what system calls the application has made</span></div><pre>$ strace -e trace=openat,read,write,close cat salom.txt
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Linux: strace, seeing which system calls a program made</span></div><pre>$ strace -e trace=openat,read,write,close cat salom.txt
 openat(AT_FDCWD, "salom.txt", O_RDONLY) = 3
 read(3, "Assalomu alaykum!\n", 131072)  = 18
 write(1, "Assalomu alaykum!\n", 18)     = 18
 Assalomu alaykum!
 read(3, "", 131072)                     = 0
 close(3)                                = 0</pre></div>
-  <p>Regularly <code>cat</code> command will also open the file (<code>openat</code>), reads (<code>read</code>), writes to the screen number 1 file descriptor (standard output) (<code>write</code>) and closes (<code>close</code>In Windows, a similar monitoring is provided by Process Monitor in the Sysinternals suite.</p>
+  <p>Even the simple <code>cat</code> command opens the file (<code>openat</code>), reads it (<code>read</code>), writes to the screen, that is, to file descriptor 1 (standard output) (<code>write</code>), and closes it (<code>close</code>). On Windows, similar tracing is provided by Process Monitor from the Sysinternals suite.</p>
 
-  <div class="table-wrap"><div class="cap">Table 4.3 Types of system calls (examples for Linux and Windows)</div>
-  <table><thead><tr><th>Type</th><th>Linux or UNIX</th><th>Windows</th></tr></thead><tbody>
+  <div class="table-wrap"><div class="cap">Table 4.3. Types of system calls (Linux and Windows examples)</div>
+  <table><thead><tr><th>Type</th><th>Linux / UNIX</th><th>Windows</th></tr></thead><tbody>
     <tr><td>Process management</td><td><code>fork()</code>, <code>exec()</code>, <code>exit()</code>, <code>wait()</code></td><td><code>CreateProcess()</code>, <code>ExitProcess()</code>, <code>WaitForSingleObject()</code></td></tr>
-    <tr><td>Working with files</td><td><code>open()</code>, <code>read()</code>, <code>write()</code>, <code>close()</code></td><td><code>CreateFile()</code>, <code>ReadFile()</code>, <code>WriteFile()</code>, <code>CloseHandle()</code></td></tr>
-    <tr><td>Manage devices</td><td><code>ioctl()</code>, <code>read()</code>, <code>write()</code></td><td><code>DeviceIoControl()</code>, <code>ReadConsole()</code></td></tr>
-    <tr><td>Get the data</td><td><code>getpid()</code>, <code>alarm()</code>, <code>sleep()</code></td><td><code>GetCurrentProcessId()</code>, <code>SetTimer()</code>, <code>Sleep()</code></td></tr>
+    <tr><td>File operations</td><td><code>open()</code>, <code>read()</code>, <code>write()</code>, <code>close()</code></td><td><code>CreateFile()</code>, <code>ReadFile()</code>, <code>WriteFile()</code>, <code>CloseHandle()</code></td></tr>
+    <tr><td>Device management</td><td><code>ioctl()</code>, <code>read()</code>, <code>write()</code></td><td><code>DeviceIoControl()</code>, <code>ReadConsole()</code></td></tr>
+    <tr><td>Obtaining information</td><td><code>getpid()</code>, <code>alarm()</code>, <code>sleep()</code></td><td><code>GetCurrentProcessId()</code>, <code>SetTimer()</code>, <code>Sleep()</code></td></tr>
     <tr><td>Communication (IPC)</td><td><code>pipe()</code>, <code>shm_open()</code>, <code>mmap()</code></td><td><code>CreatePipe()</code>, <code>CreateFileMapping()</code>, <code>MapViewOfFile()</code></td></tr>
     <tr><td>Protection</td><td><code>chmod()</code>, <code>umask()</code>, <code>chown()</code></td><td><code>SetFileSecurity()</code>, <code>InitializeSecurityDescriptor()</code></td></tr>
   </tbody></table></div>
-  <div class="callout info"><span class="ct">Two levels</span><p>In Windows, programmers typically use Win32 API functions (such as <code>ReadFile</code>) and they're inside. <code>ntdll.dll</code> the actual system call (<code>NtReadFile</code>In Linux, the programmer typically calls functions from a C library (glibc). API audio application form, system call administration office.</p></div>
+  <div class="callout info"><span class="ct">Two levels</span><p>On Windows programmers usually call Win32 API functions (for example, <code>ReadFile</code>), which internally make the real system call (<code>NtReadFile</code>) through <code>ntdll.dll</code>. On Linux too, programmers usually call functions of the C library (glibc). The API is a “convenient application form”; the system call is the “government’s registry office”.</p></div>
 
-  <h3>Breaks and traps: How the OT feels</h3>
-  <p>OT <b>based on events</b> It's an event-driven program: it sleeps when nothing happens.</p>
+  <h3>Interrupts and traps: how the OS “wakes up”</h3>
+  <p>An OS is an <b>event-driven</b> program: if nothing happens, it “sleeps”. Three things wake it:</p>
   <div class="grid c3">
-    <div class="feature"><div class="ic">1</div><h4>Disconnect the device</h4><p>The keyboard is pressed, the disk finishes reading, a packet arrives from the network.</p></div>
-    <div class="feature"><div class="ic">2</div><h4>Timer interrupt</h4><p>Every few milliseconds, the scheduler changes queue.</p></div>
-    <div class="feature"><div class="ic">3</div><h4>The Trap</h4><p>An application made a system call or an error occurred (zero split, unauthorized memory).</p></div>
+    <div class="feature"><div class="ic">1</div><h4>Hardware interrupt</h4><p>A key was pressed, the disk finished reading, a packet arrived from the network.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Timer interrupt</h4><p>Every few milliseconds, so that the scheduler can change whose turn it is.</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Trap</h4><p>A program made a system call or an error occurred (division by zero, unauthorized memory access).</p></div>
   </div>
 
-  <h3>OT startup parts wake up in a queue</h3>
-  <p>When you turn on the computer, the components start in a certain order. Show the correct sequence of steps:</p>
-  <div class="w-order" data-title="Loading sequence" data-desc="Drag the rows or sort by ↑ ↓."><script type="application/json">
+  <h3>OS start-up: the components wake up in turn</h3>
+  <p>When a computer is switched on, the components start in a particular order. Put the stages in the correct order:</p>
+  <div class="w-order" data-title="Boot sequence" data-desc="Drag the rows or arrange them with ↑ ↓."><script type="application/json">
   ["Powered on: the processor starts working from the firmware (BIOS/UEFI)","POST: the hardware checks itself (RAM, keyboard, disks)","Read from the loader (GRUB or Windows Boot Manager) disk","The kernel is loaded into memory and starts the device","Launches the first user process (in Linux, systemd is PID 1)","Launches services and login screen"]
   </script></div>
 
-  <h3>Modeling in Python: system call table</h3>
-  <p>The table of system calls in the kernel is number to function logat. The following code uses real numbers in Linux x86-64. Run it and see how each call is processed:</p>
-  <div class="w-py" id="py-1" data-title="Mini-core: syscall table is" data-desc="Add 39 (getpid) and 999 (not available) to the list.">
+  <h3>Modelling in Python: the system call table</h3>
+  <p>The system call table inside the kernel is a “dictionary” from a number to a function. The code below uses the real numbers from Linux x86-64. Run it and watch how each call is handled:</p>
+  <div class="w-py" id="py-1" data-title="Mini-kernel: the syscall table" data-desc="Try adding the numbers 39 (getpid) and 999 (does not exist) to the list.">
   <script type="text/plain" class="kod">
 # Linux x86-64 dagi haqiqiy tizim chaqiruvi raqamlari
 jadval = {0: "read", 1: "write", 2: "open", 3: "close",
@@ -943,24 +943,24 @@ print("Rejim almashinuvlari:", 2 * len(ilova_sorovlari))
 
 <section class="sec" data-toc="Common mistakes" data-sub="Warning">
   <h2>Common mistakes</h2>
-  <div class="table-wrap"><table><thead><tr><th>A common misconception</th><th>In fact</th></tr></thead><tbody>
-    <tr><td>OT is Explorer, windows and desktop</td><td>A graphical user interface (GUI) is just the top layer of an OT. The core does most of the work; servers may not have a GUI at all.</td></tr>
-    <tr><td>Service call Simple function call</td><td>A system call changes the CPU mode (trap), whereas a simple function call doesn't, so it is more expensive.</td></tr>
-    <tr><td>Micro is always better</td><td>The microkernel is more reliable, but may be slower due to the cost of IPC.</td></tr>
-    <tr><td>Windows Microkernel system</td><td>Windows NT Hybrid: It has some micro-core ideas in its architecture, but the file system, drivers and graphics run in kernel mode.</td></tr>
-    <tr><td>Driver A simple program, the error will only break itself</td><td>In monolithic and hybrid systems, the driver runs in kernel mode its failure can bring the entire system to a halt.</td></tr>
-    <tr><td>Root/Administrator rights = Core mode</td><td>No. The administrator program also runs in user mode; it just gets access to more system calls.</td></tr>
+  <div class="table-wrap"><table><thead><tr><th>Misconception</th><th>In fact</th></tr></thead><tbody>
+    <tr><td>“The OS is Explorer, windows and the desktop”</td><td>The graphical interface is only the topmost layer of the OS. The main work is done by the kernel; servers may have no graphical interface at all.</td></tr>
+    <tr><td>“A system call is just an ordinary function call”</td><td>A system call changes the processor mode (trap); an ordinary function call does not. That is why it is more expensive.</td></tr>
+    <tr><td>“A microkernel is always better”</td><td>A microkernel is more reliable, but it may be slower because of IPC overhead. The choice depends on the task.</td></tr>
+    <tr><td>“Windows is a microkernel system”</td><td>Windows NT is hybrid: its design includes microkernel ideas, but the file system, drivers and graphics run in kernel mode.</td></tr>
+    <tr><td>“A driver is an ordinary program; its bug only breaks itself”</td><td>In monolithic and hybrid systems a driver runs in kernel mode: its bug can stop the whole system.</td></tr>
+    <tr><td>“Root/Administrator rights = kernel mode”</td><td>No. An administrator’s program also runs in user mode; it is simply allowed to make more system calls.</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="minut"><h4>// REMEMBER IN 1 MINUTE</h4><ol>
-    <li>Layers are hardware → core → libraries/services → shell → applications.</li>
-    <li>Two modes: core (ring 0) and user (ring 3); privileged commands only in the kernel.</li>
-    <li>Monolith fast, but error prone; microkernel reliable, but slower due to IPC; hybrid balanced.</li>
-    <li>The main components are processes, memory, file system, I/O, external storage, networking, security and interfaces.</li>
-    <li>The system call is library → registers → trap → table → operator → return.</li>
+    <li>Layers: hardware → kernel → libraries/services → shell → applications.</li>
+    <li>Two modes: kernel (ring 0) and user (ring 3); privileged instructions only in the kernel.</li>
+    <li>Monolithic: fast, but bugs are dangerous; microkernel: reliable, but slower because of IPC; hybrid: a balance.</li>
+    <li>Main components: processes, memory, file system, I/O, secondary storage, network, security, interface.</li>
+    <li>A system call: library → registers → trap → table → handler → return.</li>
   </ol></div>
   <div class="hayot">
     <div><span class="e">:ik-kompyuter:</span><b>The Windows “blue screen”</b>Often caused by an error in a kernel-mode driver: in a hybrid kernel the driver runs inside the kernel.</div>
@@ -976,11 +976,11 @@ print("Rejim almashinuvlari:", 2 * len(ilova_sorovlari))
   </script></div>
 </section>
 
-<section class="sec" data-toc="Code assignments" data-sub="Practice">
-  <h2>Code assignments</h2>
-  <p class="lead-p">We model the core mechanisms in Python. <code>input()</code> write the invitation without text and <b>Checking out</b> You can click on it.</p>
+<section class="sec" data-toc="Coding tasks" data-sub="Practice">
+  <h2>Coding tasks</h2>
+  <p class="lead-p">We model kernel mechanisms in Python. Call <code>input()</code> without a prompt string and press <b>Check</b>.</p>
 
-  <div class="w-py" id="py-2" data-title="1 . Syscall dispatcher is" data-desc="Enter the system call numbers with probel in one row. In a separate row, enter the name for each (table: 0 read, 1 write, 2 open, 3 close, 39 getpid, 57 fork, 59 execve, 60 exit), ENOSYS for unknown number. Last row: Mode change: N where N = 2 × number of calls." data-stdin="2 0 1 3">
+  <div class="w-py" id="py-2" data-title="1. Syscall dispatcher" data-desc="System call numbers are given on one line, separated by spaces. For each one print its name on a separate line (table: 0 read, 1 write, 2 open, 3 close, 39 getpid, 57 fork, 59 execve, 60 exit), and ENOSYS for an unknown number. On the last line print «Rejim almashinuvi: N», where N = 2 × the number of calls." data-stdin="2 0 1 3">
   <script type="text/plain" class="kod">
 raqamlar = list(map(int, input().split()))
 jadval = {0: "read", 1: "write", 2: "open", 3: "close",
@@ -996,7 +996,7 @@ for r in raqamlar:
 print("Rejim almashinuvi:", 2 * len(raqamlar))
   </script></div>
 
-  <div class="w-py" id="py-3" data-title="2 . Analysis of the magazine strace" data-desc="The first row has n, then n strings of strokes (e.g., read(3, ...) = 18). The system call name in each row is the part up to the first ( sign. List the names alphabetically as num: number." data-stdin="5\nopenat(AT_FDCWD, a.txt) = 3\nread(3, buf, 100) = 18\nwrite(1, buf, 18) = 18\nread(3, buf, 100) = 0\nclose(3) = 0">
+  <div class="w-py" id="py-3" data-title="2. Analysing an strace log" data-desc="The first line is n, followed by n strace lines (for example: read(3, ...) = 18). The name of the system call in each line is the part before the first «(». Print the names in alphabetical order in the form «name: count»." data-stdin="5\nopenat(AT_FDCWD, a.txt) = 3\nread(3, buf, 100) = 18\nwrite(1, buf, 18) = 18\nread(3, buf, 100) = 0\nclose(3) = 0">
   <script type="text/plain" class="kod">
 n = int(input())
 for i in range(n):
@@ -1015,9 +1015,9 @@ for nom in sorted(sanoq):
   </script></div>
 
   <div class="boss">
-    <h3>Boss level: protected core</h3>
-    <p>The mini-core takes commands from the application. n in the first row, then n rows: <code>mode command</code>, where mode <code>user</code> or <code>kernel</code>. Preferential orders may be issued: <code>cli</code> (deleting the violations), <code>hlt</code>, <code>out</code>, <code>lgdt</code>. The rest of the commands are simple. For each row, extract: simple command <code>OK</code>; preferential command in core mode <code>OK</code>; privileged command in user mode <code>EXCEPTION: buyruq</code> and then the process is killed: <b>all users</b> for rows <code>KILLED</code> is removed (the kernel rows are processed as normal). Finally <code>Istisnolar: k</code>. <span class="xp">+ 50 of XP</span></p>
-    <div class="w-py" id="py-4" data-title="Protected Core" data-stdin="5\nuser add\nuser mov\nkernel cli\nuser cli\nuser add" data-rows="14">
+    <h3>Boss level: a protected kernel</h3>
+    <p>A mini-kernel receives instructions from an application. The first line is n, then n lines: <code>rejim buyruq</code>, where the mode is <code>user</code> or <code>kernel</code>. The privileged instructions are <code>cli</code> (disable interrupts), <code>hlt</code>, <code>out</code> and <code>lgdt</code>. All other instructions are ordinary. For each line print: an ordinary instruction: <code>OK</code>; a privileged instruction in kernel mode: <code>OK</code>; a privileged instruction in user mode: <code>EXCEPTION: buyruq</code>, after which the process is killed: for <b>all later user</b> lines print <code>KILLED</code> (kernel lines are processed as usual). At the end print <code>Istisnolar: k</code>. <span class="xp">+50 XP</span></p>
+    <div class="w-py" id="py-4" data-title="Protected kernel" data-stdin="5\nuser add\nuser mov\nkernel cli\nuser cli\nuser add" data-rows="14">
     <script type="text/plain" class="kod">
 n = int(input())
 imtiyozli = {"cli", "hlt", "out", "lgdt"}
@@ -1052,7 +1052,7 @@ print("Istisnolar:", k)
    {"q":"What's the main advantage of a monolithic core?","o":["High-speed: services communicate with a function call in one address phase","The driver error does not affect the system","The code is too small","Each service is protected separately"],"a":0,"e":"The disadvantage is that a single error affects the entire kernel."},
    {"q":"What architecture is the Windows NT family based on?","o":["Gibrid","Sof mikroyadro","Tuzilmasiz","Qatlamli (THE)"],"a":0,"e":"Micro-core ideas + many services in the core mode."},
    {"q":"Where does the file system work in a microkernel?","o":["When a separate server process is in user mode","Yadro ichida","BIOS da","Disk kontrollerida"],"a":0,"e":"All that's left in the core is IPC, planning and memory."},
-   {"q":"What types of system calls are open, read, and write files?","o":["Working with files","Process management","Protection","Communication (IPC)"],"a":0,"e":"open/read/write/close — fayl chaqiruvlari; Windows’da CreateFile/ReadFile/WriteFile."},
+   {"q":"What types of system calls are open, read, and write files?","o":["File operations","Process management","Protection","Communication (IPC)"],"a":0,"e":"open/read/write/close — fayl chaqiruvlari; Windows’da CreateFile/ReadFile/WriteFile."},
    {"q":"Which command displays the kernel modules loaded in Linux?","o":["lsmod","ls /home","uname -a","ps aux"],"a":0,"e":"lsmod /proc/modules with a nice look."},
    {"q":"Which of the events triggering OT is intentionally invoked by a program?","o":["Trap system call","Timer interrupt","Klaviatura uzilishi","Disk uzilishi"],"a":0,"e":"Trap program interrupt: syscall command or error (such as divide by zero)."},
    {"q":"What is the first user process (PID 1) that usually starts when Linux boots up?","o":["systemd (or init)","bash","GRUB","Xorg"],"a":0,"e":"GRUB — yuklovchi, u yadrodan oldin ishlaydi; yadro esa PID 1 sifatida systemd/init ni ishga tushiradi."}]
@@ -1062,50 +1062,50 @@ print("Istisnolar:", k)
 <section class="sec" data-toc="Review questions" data-sub="Q&A">
   <h2>Review questions</h2>
   <div class="qa-list">
-    <details class="qa"><summary>What are the layers of an operating system?</summary><p>Device, kernel, system libraries and services, shell (user interface) and applications. Between the core and higher layers is a system call interface.</p></details>
-    <details class="qa"><summary>Why do we need kernel mode and user mode?</summary><p>For protection: applications cannot execute privileged commands and access the memory of others.</p></details>
-    <details class="qa"><summary>Compare monolithic and micro-core architectures.</summary><p>In a monolith, all the services in the kernel are fast but one error will bring down the system.</p></details>
-    <details class="qa"><summary>What is a hybrid nucleus? Give an example.</summary><p>A kernel that combines the ideas of microkernel architecture with monolithic speed: XNU on Windows NT/10/11, macOS, and iOS.</p></details>
-    <details class="qa"><summary>What's the advantage of a modular core?</summary><p>The driver and other components can be loaded/unloaded while running No need to recompile or reload the kernel.</p></details>
-    <details class="qa"><summary>List the main components of OT.</summary><p>Process management, memory management, file system, input and output subsystem, external memory management, networking, protection and security, user interface.</p></details>
-    <details class="qa"><summary>How does a system call work?</summary><p>The application calls a library function → writes numbers and arguments to registers → goes into kernel mode with trap (syscall) → finds and executes the kernel operator from table → returns to user mode with result.</p></details>
-    <details class="qa"><summary>What's the difference between an API and a system call?</summary><p>An API (Win32, POSIX/libc) is a set of user-friendly functions that can be used to make one or more real system calls.</p></details>
-    <details class="qa"><summary>What's the difference between a breach and a trap?</summary><p>A outage is an external (device) event that occurs independently of the application. a trap is a software interrupt caused by the execution of a program (a system call or error).</p></details>
+    <details class="qa"><summary>What layers does an operating system consist of?</summary><p>Hardware, kernel, system libraries and services, shell (user interface) and applications. The system call interface lies between the kernel and the upper layers.</p></details>
+    <details class="qa"><summary>Why are kernel mode and user mode needed?</summary><p>For protection: applications cannot execute privileged instructions or access other programs’ memory. Dangerous operations are performed only through the kernel, after checks.</p></details>
+    <details class="qa"><summary>Compare monolithic and microkernel architectures.</summary><p>In a monolith all services live inside the kernel: fast, but a single bug can bring the system down. In a microkernel, services are user-mode servers: reliable, but slower because of IPC.</p></details>
+    <details class="qa"><summary>What is a hybrid kernel? Give an example.</summary><p>A kernel that combines the structural ideas of a microkernel with the speed of a monolith: Windows NT/10/11 and XNU in macOS and iOS.</p></details>
+    <details class="qa"><summary>What is the advantage of a modular kernel?</summary><p>Drivers and other parts can be loaded and unloaded at run time, with no need to recompile the kernel or reboot.</p></details>
+    <details class="qa"><summary>List the main parts of an OS.</summary><p>Process management, memory management, the file system, the input/output subsystem, secondary storage management, networking, protection and security, and the user interface.</p></details>
+    <details class="qa"><summary>How is a system call executed?</summary><p>The application calls a library function → the call number and arguments are placed in registers → a trap (syscall) switches to kernel mode → the kernel finds the handler in a table and runs it → control returns to user mode with the result.</p></details>
+    <details class="qa"><summary>What is the difference between an API and a system call?</summary><p>An API (Win32, POSIX/libc) is a set of functions that are convenient for programmers; inside them, one or more real system calls are made.</p></details>
+    <details class="qa"><summary>How does an interrupt differ from a trap?</summary><p>An interrupt is an external (hardware) event that arrives independently of the program. A trap is a software interrupt caused by the program’s own execution (a system call or an error).</p></details>
   </div>
 </section>
 
 <section class="sec" data-toc="Independent work" data-sub="Assignment">
   <h2>Independent work</h2>
-  <p>The subject of independent education in the science program is: <b>Computer system architecture and the role of IT</b> (6 hours)</p>
+  <p>Independent work topic from the course syllabus: <b>“Computer system architecture and the role of the OS”</b> (6 hours).</p>
   <ol class="num-list">
-    <li>Examine the architecture of your variant's OS (core type, core components, system call interface) and draw a layered diagram like Figure 4.1.</li>
-    <li>Give three examples of system calls in this OT, and plot the types they fall into.</li>
-    <li>Explain the 2 advantages and 2 disadvantages of architecture by analogy with city (page 1).</li>
-    <li>On Linux, if it is possible <code>strace</code> or a simple application (such as <code>cat</code> You can also follow the system calls that are being executed and attach a screenshot.</li>
+    <li>Study the architecture of the OS in your assigned variant (kernel type, main parts, system call interface) and draw a layered diagram like the one in Figure 4.1.</li>
+    <li>Give 3 examples of system calls in this OS and show in a table which type each belongs to.</li>
+    <li>Explain 2 advantages and 2 drawbacks of the architecture using the “city” analogy (1 page).</li>
+    <li>If possible, use <code>strace</code> on Linux or Process Monitor on Windows to watch the system calls made by a simple program (for example, <code>cat</code> or Notepad), and attach a screenshot.</li>
   </ol>
-  <div class="w-variant" data-title="Individual assignment (OT for the analysis)"><script type="application/json">
+  <div class="w-variant" data-title="Individual assignment (OS to analyze)"><script type="application/json">
   ["Linux (Ubuntu) monolithic + bootable modules that can be installed","Windows 11 hybrid kernel (NT) is not supported","macOS XNU is a hybrid kernel (Mach + BSD)","Android Application platform based on the Linux kernel","MINIX 3 microkernel and recovery server","QNX real time micro-core OT","FreeBSD monolithic core and modules","seL4 formally tested microkernel","MS-DOS Unstructured OT and its Limitations","iOS XNU kernel and app sandbox","Chrome OS Linux kernel and browser-based interface","The real-time kernel for the FreeRTOS microcontroller"]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
-    <tr><td>The layered scheme is straightforward and understandable, with the core boundary shown</td><td>2</td></tr>
-    <tr><td>Examples and types of system calls are valid</td><td>1</td></tr>
-    <tr><td>Justified preferences and disadvantages</td><td>1</td></tr>
-    <tr><td>Sources are cited, and a trace/Process Monitor is attached</td><td>1</td></tr>
+    <tr><td>The layered diagram is correct and clear, with the kernel boundary shown</td><td>2</td></tr>
+    <tr><td>The system call examples and their types are correct</td><td>1</td></tr>
+    <tr><td>The advantages and drawbacks are justified</td><td>1</td></tr>
+    <tr><td>Sources are cited and a practical observation (strace/Process Monitor) is attached</td><td>1</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Summary" data-sub="Wrap-up">
   <h2>Summary</h2>
   <div class="takeaways">
-    <div><b>Layers</b>Device → core → libraries and services → shell → applications.</div>
-    <div><b>Two modes</b>In kernel mode, anything is possible; in user mode, only what's allowed.</div>
-    <div><b>The Monolith</b>It's fast, but one mistake can take down the whole kernel (Linux, UNIX).</div>
-    <div><b>The micro-core</b>Minimal core + servers: reliable, but has IPC cost (MINIX 3, QNX).</div>
-    <div><b>Hybrid and modular</b>It is compatible with Windows, macOS and Linux modules.</div>
-    <div><b>Main components</b>This is the process, memory, files, I/O, external storage, network, security, interface.</div>
-    <div><b>System call</b>The only formal gateway between the app and the kernel is through a trap to go into kernel mode.</div>
-    <div><b>Events and events</b>The OT wakes up with blackouts, timers and traps.</div>
+    <div><b>Layers</b>Hardware → kernel → libraries and services → shell → applications.</div>
+    <div><b>Two modes</b>In kernel mode everything is possible; in user mode, only what is permitted.</div>
+    <div><b>Monolithic</b>Fast, but a single bug brings down the whole kernel (Linux, UNIX).</div>
+    <div><b>Microkernel</b>A minimal kernel plus servers: reliable, but with IPC overhead (MINIX 3, QNX).</div>
+    <div><b>Hybrid and modular</b>Practical compromises: Windows, macOS; Linux modules.</div>
+    <div><b>Main parts</b>Processes, memory, files, I/O, secondary storage, networking, security, interface.</div>
+    <div><b>System call</b>The only “official door” between an application and the kernel: entering kernel mode through a trap.</div>
+    <div><b>Events</b>The OS is woken up by interrupts, the timer and traps.</div>
   </div>
 </section>
 <section class="final" id="natija">

@@ -662,8 +662,8 @@ code{color:var(--accent)}
   </div>
   <div class="num">11</div>
 </header>
-<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can define the device driver and distinguish between its types (core and user mode, class and manufacturer, filter, virtual)</li><li>you can explain the basic functions of a driver and entry points (probe, open, read, write, ioctl, ISR, remove)</li><li>In the Plug and Play process, you can tell us step-by-step how to identify a device and select its appropriate driver (VID/PID, INF, modalities)</li><li>you can plot the path from application to installation (system call → I/O manager/VFS → drivers stack → device)</li><li>you can use the tools for viewing and managing drivers in Windows and Linux (devmgmt.msc, driverquery, pnputil, lsmod, modinfo, dmesg)</li><li>you can explain how driver errors affect system stability and security</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Understanding the device driver</li><li>The main tasks of installation drivers</li><li>Operation of the device drivers with the operating system</li></ol></div></div><div class="pyto"><p>In the city example: new device foreign visitor to the city. Plug and Play hotel administrator: sees his passport (VID/PID), finds the language of registration and calls a suitable interpreter (driver). If there is no interpreter, guest sits in reception with a yellow card.</p></div></section>
-<div class="hook"><b class="q">Why is the same flash drive running on a single computer instantly, while an old scanner remains an "unknown device"?</b><p>Fleshka works on the public standard (class of USB Mass Storage), which is available for Windows and Linux <b>class driver</b> And the old scanner speaks with its manufacturer's specific commands, and only the driver who wrote it knows what language that is.</p></div>
+<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can define the device driver and distinguish between its types (core and user mode, class and manufacturer, filter, virtual)</li><li>you can explain the basic functions of a driver and entry points (probe, open, read, write, ioctl, ISR, remove)</li><li>In the Plug and Play process, you can tell us step-by-step how to identify a device and select its appropriate driver (VID/PID, INF, modalities)</li><li>you can plot the path from application to installation (system call → I/O manager/VFS → drivers stack → device)</li><li>you can use the tools for viewing and managing drivers in Windows and Linux (devmgmt.msc, driverquery, pnputil, lsmod, modinfo, dmesg)</li><li>you can explain how driver errors affect system stability and security</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Understanding the device driver</li><li>The main tasks of installation drivers</li><li>Operation of the device drivers with the operating system</li></ol></div></div><div class="pyto"><p>In the city analogy, a new device is a foreign guest arriving in town. Plug and Play is the hotel receptionist: checks the passport (VID/PID), finds the guest's language in a list and calls a matching interpreter (driver). If no interpreter is found, the guest is left sitting in the lobby with a yellow-marked card.</p></div></section>
+<div class="hook"><b class="q">Why does the same flash drive work instantly on one computer, while an old scanner stays an “unknown device”?</b><p>A flash drive works according to a mass-market standard (the “USB Mass Storage” class), for which Windows and Linux have a ready-made <b>class driver</b>. An old scanner speaks in its manufacturer's own special commands, and only a driver written by the manufacturer knows its language. The OS “sees” the device but cannot talk to it until an interpreter is found.</p></div>
 
 <section class="sec" data-toc="Key terms" data-sub="Glossary">
   <h2>Key terms</h2>
@@ -683,49 +683,49 @@ code{color:var(--accent)}
   </script></div>
 </section>
 
-<section class="sec" data-toc="Concept of the driver" data-sub="Topic 11.1">
+<section class="sec" data-toc="The concept of a driver" data-sub="Topic 11.1">
   <h2>Understanding the device driver</h2>
-  <p class="lead-p">In the last lesson, we talked about a driver as one of the I/O layers, but let's take a closer look at it: a driver is not just a "software", it's part of the kernel with more privileges.</p>
-  <div class="callout def"><span class="ct">Definition</span><p><strong>Device driver</strong> is a software module that manages a specific device or class of devices, loaded into the operating system kernel (sometimes in user mode). It provides standard interfaces to the OT (read, write, ioctl, power and PnP events) and internally links these interfaces to the registers, commands and disconnects of the device controller.</p></div>
+  <p class="lead-p">In the previous lesson we saw the driver as one of the I/O layers. Now we will study it more closely: a driver is not just a “program” but part of the kernel, and it runs with very broad privileges.</p>
+  <div class="callout def"><span class="ct">Definition</span><p>A <strong>device driver</strong> is a software module loaded into the operating system kernel (sometimes into user mode) that controls a particular device or class of devices. It offers the OS a standard interface (read, write, ioctl, power and PnP events) and internally connects that interface to the registers, commands and interrupts of the device controller.</p></div>
 
   <h3>Why are drivers separate modules?</h3>
-  <p>Back in the 1970s, all of your device code was compiled into the CPU once: new device new kernel, reassemble, reload. <b>modules to be loaded</b> The largest part of the Linux kernel's source code is written in Java. <code>drivers/</code> And it's been shown in many studies that this is the case.</p>
+  <p>In the 1970s the code for every device was compiled into the OS kernel once and for all: a new device meant a new kernel, a rebuild and a reboot. Today there are thousands of devices, and new ones appear every day. That is why modern OSes use drivers as <b>loadable modules</b>: they are loaded when needed and take no memory when not. Many analyses note that the largest part of the Linux kernel source code is the <code>drivers/</code> directory.</p>
 
   <h3>Classification of drivers</h3>
-  <div class="table-wrap"><div class="cap">Table 11.1 . Classification of drivers by various attributes</div>
+  <div class="table-wrap"><div class="cap">Table 11.1. Classifying drivers by different criteria</div>
   <table><thead><tr><th>Symptom</th><th>Types</th><th>Examples</th></tr></thead><tbody>
-    <tr><td>Operating mode</td><td><b>Core mode</b> (kernel-mode) full right, an error will crash the entire system; <b>user mode</b> (user-mode) restricted right, error only self-pauses</td><td>Disk, video card drivers in the kernel; some USB devices on Windows UMDF, printer drivers in user mode</td></tr>
-    <tr><td>Type of device</td><td>Blocked, labeled network drivers</td><td>This is the case for NVMe, Terminal/Voice, Ethernet/Wi-Fi</td></tr>
-    <tr><td>General knowledge</td><td><b>Class driver</b> (comes with the OT) and <b>manufacturer driver</b></td><td>usbstor, HID, UVC camera class; NVIDIA, Realtek audio manufacturer of the</td></tr>
-    <tr><td>Position in the stack (Windows)</td><td><b>Bus</b> (bus), <b>function</b> (function), <b>filter</b> (filter)</td><td>USB host/hub driver drive; disk driver functional; antivirus, encryption filter</td></tr>
-    <tr><td>Device dependency</td><td>The actual device driver and <b>the virtual</b> (software) driver</td><td>Virtual network adapter for the VPN, drivers for the VirtualBox, RAM drive</td></tr>
+    <tr><td>Execution mode</td><td><b>Kernel mode</b>: full privileges, a bug brings down the whole system; <b>user mode</b>: limited privileges, a bug stops only the driver itself</td><td>Disk and graphics card drivers are in the kernel; some USB devices under Windows UMDF and printer drivers are in user mode</td></tr>
+    <tr><td>Device type</td><td>Block, character and network drivers</td><td>NVMe, terminal/audio, Ethernet/Wi-Fi</td></tr>
+    <tr><td>Generality</td><td><b>Class driver</b> (comes with the OS) and <b>vendor driver</b></td><td>usbstor, HID, UVC camera are class drivers; NVIDIA and Realtek audio are vendor drivers</td></tr>
+    <tr><td>Place in the stack (Windows)</td><td><b>Bus</b> (bus), <b>function</b> (function), <b>filter</b> (filter)</td><td>The USB host/hub driver is a bus driver; the disk driver is a function driver; antivirus and encryption drivers are filters</td></tr>
+    <tr><td>Dependence on hardware</td><td>A real device driver versus a <b>virtual</b> (software) driver</td><td>A VPN's virtual network adapter, VirtualBox drivers, a RAM disk</td></tr>
   </tbody></table></div>
 
   <figure class="fig">
-    <svg viewBox="0 0 680 250" role="img" aria-label="Windows drivers stake">
+    <svg viewBox="0 0 680 250" role="img" aria-label="The Windows driver stack">
       <g font-family="Nunito Sans, sans-serif" font-size="13">
-        <rect x="30" y="10" width="300" height="36" rx="9" fill="#60A5FA" fill-opacity=".18" stroke="#60A5FA"/><text x="180" y="33" text-anchor="middle" fill="currentColor">This is a list of programs that can be used to create an image.</text>
-        <rect x="30" y="58" width="300" height="36" rx="9" fill="#4ADE80" fill-opacity=".18" stroke="#4ADE80"/><text x="180" y="81" text-anchor="middle" fill="currentColor">The I/O manager → creates the IRP</text>
-        <rect x="30" y="106" width="300" height="32" rx="9" fill="#F472B6" fill-opacity=".18" stroke="#F472B6"/><text x="180" y="127" text-anchor="middle" fill="currentColor">Top filter (such as encryption)</text>
-        <rect x="30" y="144" width="300" height="32" rx="9" fill="#FB923C" fill-opacity=".22" stroke="#FB923C"/><text x="180" y="165" text-anchor="middle" fill="currentColor">The functional driver (disk / usb)</text>
-        <rect x="30" y="182" width="300" height="32" rx="9" fill="#A78BFA" fill-opacity=".2" stroke="#A78BFA"/><text x="180" y="203" text-anchor="middle" fill="currentColor">USB drive (USB hub / host)</text>
-        <rect x="30" y="220" width="300" height="26" rx="9" fill="#94A3B8" fill-opacity=".25" stroke="#94A3B8"/><text x="180" y="238" text-anchor="middle" fill="currentColor">The device: USB flash drive</text>
+        <rect x="30" y="10" width="300" height="36" rx="9" fill="#60A5FA" fill-opacity=".18" stroke="#60A5FA"/><text x="180" y="33" text-anchor="middle" fill="currentColor">Program: ReadFile("E:\\rasm.jpg")</text>
+        <rect x="30" y="58" width="300" height="36" rx="9" fill="#4ADE80" fill-opacity=".18" stroke="#4ADE80"/><text x="180" y="81" text-anchor="middle" fill="currentColor">I/O manager → creates an IRP</text>
+        <rect x="30" y="106" width="300" height="32" rx="9" fill="#F472B6" fill-opacity=".18" stroke="#F472B6"/><text x="180" y="127" text-anchor="middle" fill="currentColor">Upper filter (e.g. encryption)</text>
+        <rect x="30" y="144" width="300" height="32" rx="9" fill="#FB923C" fill-opacity=".22" stroke="#FB923C"/><text x="180" y="165" text-anchor="middle" fill="currentColor">Function driver (disk / usbstor)</text>
+        <rect x="30" y="182" width="300" height="32" rx="9" fill="#A78BFA" fill-opacity=".2" stroke="#A78BFA"/><text x="180" y="203" text-anchor="middle" fill="currentColor">Bus driver (USB hub / host)</text>
+        <rect x="30" y="220" width="300" height="26" rx="9" fill="#94A3B8" fill-opacity=".25" stroke="#94A3B8"/><text x="180" y="238" text-anchor="middle" fill="currentColor">Hardware: USB flash drive</text>
         <path d="M350,28 C420,28 420,230 350,232" fill="none" stroke="#FB923C" stroke-width="2.5" stroke-dasharray="6 4"/>
-        <text x="430" y="110" fill="currentColor">The IRP goes down the stack.</text>
-        <text x="430" y="128" fill="currentColor">each driver will do his / her job</text>
-        <text x="430" y="146" fill="currentColor">forward to the next; reply</text>
-        <text x="430" y="164" fill="currentColor">(IoCompleteRequest) is returned to the top</text>
+        <text x="430" y="110" fill="currentColor">The IRP travels down the stack,</text>
+        <text x="430" y="128" fill="currentColor">each driver does its job</text>
+        <text x="430" y="146" fill="currentColor">and passes it to the next; the response</text>
+        <text x="430" y="164" fill="currentColor">(IoCompleteRequest) travels back up</text>
       </g>
     </svg>
-    <figcaption><b>Figure 11.1 is shown below.</b> A driver stack that serves a single device in Windows</figcaption>
+    <figcaption><b>Figure 11.1.</b> The stack of drivers serving one device in Windows</figcaption>
   </figure>
 
-  <h3>Where do the drivers live?</h3>
+  <h3>Where do drivers live?</h3>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0">Windows</h4><p style="margin:0"><code>C:\Windows\System32\drivers\*.sys</code> driver files to be loaded; <code>C:\Windows\System32\DriverStore\FileRepository</code> Storage of installed driver packages (INF + files). List: <code>driverquery</code>, <code>pnputil /enum-drivers</code>.</p></div>
-    <div class="card"><h4 style="margin-top:0">Linux</h4><p style="margin:0"><code>/lib/modules/$(uname -r)/kernel/drivers/</code> Modules for the current kernel version. Loaded: <code>lsmod</code>and information: <code>modinfo</code>Loaded: <code>modprobe</code>, to remove: <code>modprobe -r</code>.</p></div>
+    <div class="card"><h4 style="margin-top:0">Windows</h4><p style="margin:0"><code>C:\Windows\System32\drivers\*.sys</code> are the loadable driver files; <code>C:\Windows\System32\DriverStore\FileRepository</code> is the store of installed driver packages (INF + files). List: <code>driverquery</code>, <code>pnputil /enum-drivers</code>.</p></div>
+    <div class="card"><h4 style="margin-top:0">Linux</h4><p style="margin:0"><code>/lib/modules/$(uname -r)/kernel/drivers/</code> holds the modules for the current kernel version. Loaded ones: <code>lsmod</code>; information: <code>modinfo</code>; load: <code>modprobe</code>, remove: <code>modprobe -r</code>.</p></div>
   </div>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash modinfo usb_storage (reduced sample output)</span></div><pre>$ modinfo usb_storage
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — modinfo usb_storage (abridged sample output)</span></div><pre>$ modinfo usb_storage
 filename:       /lib/modules/6.8.0-45-generic/kernel/drivers/usb/storage/usb-storage.ko.zst
 license:        GPL
 description:    USB Mass Storage driver for Linux
@@ -733,10 +733,10 @@ alias:          usb:v*p*d*dc*dsc*dic08isc06ip50in*
 depends:        usbcore
 intree:         Y
 name:           usb_storage</pre></div>
-  <p><code>alias</code> Note that this is a line indicating which devices the driver is compatible with. <code>ic08isc06ip50</code> USB interface class 08 (Mass Storage), subclass 06 (SCSI commands), protocol 50 (Bulk-Only Transport). i.e., the driver is not specific to a particular model, but to an entire <b>to class</b> is equal to.</p>
+  <p>Look at the <code>alias</code> line: it shows which devices this driver matches. <code>ic08isc06ip50</code> means USB interface class 08 (Mass Storage), subclass 06 (SCSI commands), protocol 50 (Bulk-Only Transport). So the driver matches not one particular model but a whole <b>class</b>.</p>
 
-  <h3>Simulator: Device dispatchers are</h3>
-  <p>Connect various devices to the computer. OT reads device ID and first looks for a specific match (VID:PID), then searches for a class-matched driver. If you can't find a driver, choose where to get one yourself Be careful!</p>
+  <h3>Simulator: Device Manager</h3>
+  <p>Connect various devices to the computer. The OS reads the device identifier and looks first for an exactly matching driver (VID:PID), then for one that matches by class. If no driver is found, choose for yourself where to get it — be careful!</p>
   <div class="card" id="m11-dm">
     <style>
       #m11-dm .m11d-g{display:grid;grid-template-columns:1fr 1.3fr;gap:14px}
@@ -756,7 +756,7 @@ name:           usb_storage</pre></div>
     <h4 style="margin-top:0">:ik-kompyuter: Device Manager — <span class="m11d-sc">0 / 5 devices working</span></h4>
     <div class="m11d-g">
       <div>
-        <b>Connect to USB port:</b>
+        <b>Connect to a USB port:</b>
         <div class="m11d-dev">
           <button class="btn sm" type="button" data-d="0">:ik-saqlash: SanDisk flash drive (0781:5567)</button>
           <button class="btn sm" type="button" data-d="1">:ik-klaviatura: Logitech keyboard (046D:C31C)</button>
@@ -766,15 +766,15 @@ name:           usb_storage</pre></div>
         </div>
       </div>
       <div>
-        <div class="m11d-tree">DESKTOP-OT11<br>&nbsp;Disk drives<br>&nbsp;Keyboards<br>&nbsp;... (connect the device)</div>
+        <div class="m11d-tree">DESKTOP-OT11<br>&nbsp;├ Disk drives<br>&nbsp;├ Keyboards<br>&nbsp;└ ... (connect a device)</div>
         <div class="m11d-act">
           <button class="btn sm" type="button" data-a="wu">:ik-globus: Search via Windows Update</button>
           <button class="btn sm" type="button" data-a="vendor">:ik-bino: From the manufacturer's website</button>
-          <button class="btn sm" type="button" data-a="random">:ik-ogoh: from the site free-drivers-download</button>
+          <button class="btn sm" type="button" data-a="random">:ik-ogoh: From the “free-drivers-download” site</button>
         </div>
       </div>
     </div>
-    <div class="m11d-log">The PnP manager is ready.</div>
+    <div class="m11d-log">The PnP manager is ready. Connect a device...</div>
   </div>
   <script>
   (function(){
@@ -827,24 +827,24 @@ name:           usb_storage</pre></div>
   </script></div>
 </section>
 
-<section class="sec" data-toc="Tasks of the driver" data-sub="Topic 11.2">
+<section class="sec" data-toc="Driver tasks" data-sub="Topic 11.2">
   <h2>The main tasks of installation drivers</h2>
-  <p class="lead-p">Configure the driver ' s tasks to <b>entry points</b> The entry point is the function that calls the OT driver: device found, file opened, reading, writing, download, sleep, device removed.</p>
+  <p class="lead-p">The easiest way to understand a driver's tasks is through its <b>entry points</b>. An entry point is a function through which the OS calls the driver: “device found”, “file opened”, “read”, “write”, “interrupt arrived”, “sleep”, “device removed”.</p>
 
-  <div class="table-wrap"><div class="cap">Table 11.2 - Tasks of the driver and their corresponding entry points</div>
-  <table><thead><tr><th>Task</th><th>Linux (as an example)</th><th>Windows (for example)</th><th>What to do</th></tr></thead><tbody>
-    <tr><td>Sign up</td><td><code>module_init</code>, <code>usb_register</code>, <code>pci_register_driver</code></td><td><code>DriverEntry</code></td><td>Telling the OT I serve such devices</td></tr>
-    <tr><td>Launch the installation</td><td><code>probe()</code></td><td><code>AddDevice</code>, <code>IRP_MN_START_DEVICE</code></td><td>Configure registers, allocate memory/DMA, and connect IRC</td></tr>
-    <tr><td>Open / close</td><td><code>open</code>, <code>release</code></td><td><code>IRP_MJ_CREATE</code>, <code>IRP_MJ_CLOSE</code></td><td>Permission and status checks, counters</td></tr>
-    <tr><td>Share data</td><td><code>read</code>, <code>write</code></td><td><code>IRP_MJ_READ</code>, <code>IRP_MJ_WRITE</code></td><td>Convert query to device commands, buffer</td></tr>
-    <tr><td>Special commands</td><td><code>unlocked_ioctl</code></td><td><code>IRP_MJ_DEVICE_CONTROL</code></td><td>Setup, request the status</td></tr>
-    <tr><td>Processing of disconnection</td><td><code>request_irq</code> + ISR, tasklet or workqueue</td><td>ISR + DPC is</td><td>Get data, wake up the queue</td></tr>
-    <tr><td>Power management</td><td><code>suspend</code> / <code>resume</code></td><td><code>IRP_MJ_POWER</code> (Cases of D0D3)</td><td>Sleep, wake up and save energy</td></tr>
-    <tr><td>Delete the file</td><td><code>remove()</code>, <code>module_exit</code></td><td><code>IRP_MN_REMOVE_DEVICE</code>, <code>Unload</code></td><td>Returns resources and frees memory</td></tr>
+  <div class="table-wrap"><div class="cap">Table 11.2. Driver tasks and the corresponding entry points</div>
+  <table><thead><tr><th>Task</th><th>Linux (example)</th><th>Windows (example)</th><th>What to do</th></tr></thead><tbody>
+    <tr><td>Sign up</td><td><code>module_init</code>, <code>usb_register</code>, <code>pci_register_driver</code></td><td><code>DriverEntry</code></td><td>Telling the OS “I serve these devices”</td></tr>
+    <tr><td>Initializing the device</td><td><code>probe()</code></td><td><code>AddDevice</code>, <code>IRP_MN_START_DEVICE</code></td><td>Configuring registers, allocating memory/DMA, hooking up the IRQ</td></tr>
+    <tr><td>Open / close</td><td><code>open</code>, <code>release</code></td><td><code>IRP_MJ_CREATE</code>, <code>IRP_MJ_CLOSE</code></td><td>Checking permissions and state, counters</td></tr>
+    <tr><td>Data exchange</td><td><code>read</code>, <code>write</code></td><td><code>IRP_MJ_READ</code>, <code>IRP_MJ_WRITE</code></td><td>Turning a request into device commands, buffering</td></tr>
+    <tr><td>Special commands</td><td><code>unlocked_ioctl</code></td><td><code>IRP_MJ_DEVICE_CONTROL</code></td><td>Configuration, status queries</td></tr>
+    <tr><td>Interrupt handling</td><td><code>request_irq</code> + ISR, tasklet/workqueue</td><td>ISR + DPC</td><td>Getting the data, waking the waiting process</td></tr>
+    <tr><td>Power management</td><td><code>suspend</code> / <code>resume</code></td><td><code>IRP_MJ_POWER</code> (states D0–D3)</td><td>Sleep, wake-up, saving energy</td></tr>
+    <tr><td>Removal</td><td><code>remove()</code>, <code>module_exit</code></td><td><code>IRP_MN_REMOVE_DEVICE</code>, <code>Unload</code></td><td>Returning resources, freeing memory</td></tr>
   </tbody></table></div>
 
   <h3>What does the simplest Linux driver look like?</h3>
-  <p>The following is a simplified virtual device driver code that returns "Hello, Andijon!" It doesn't work in the browser (the kernel has been compiled and you can see it here). <code>insmod</code> to see the target structure.</p>
+  <p>Below is simplified code of a driver for a virtual character device that returns “Salom, Andijon!” when read. It does not run in the browser (a kernel module is compiled and loaded with <code>insmod</code>); the goal is to see the structure.</p>
   <pre class="code"><span class="code-cap">salom_drv.c (simplified)</span><span class="tk">#include</span> &lt;linux/module.h&gt;
 <span class="tk">#include</span> &lt;linux/fs.h&gt;
 <span class="tk">#include</span> &lt;linux/miscdevice.h&gt;
@@ -871,18 +871,18 @@ name:           usb_storage</pre></div>
 module_init(salom_init);
 module_exit(salom_exit);
 MODULE_LICENSE(<span class="ts">"GPL"</span>);</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>Load and test the bash module (on a Linux VM)</span></div><pre>$ make
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — loading and testing the module (in a Linux VM)</span></div><pre>$ make
 $ sudo insmod salom_drv.ko
 $ ls -l /dev/salom
 crw------- 1 root root 10, 122 Nov 28 10:15 /dev/salom
 $ sudo cat /dev/salom
 Salom, Andijon!
 $ sudo rmmod salom_drv</pre></div>
-  <p>Please note: <code>cat</code> the command doesn ' t know anything about this device it is simple <code>open</code> and <code>read</code> And the OT is going to say <code>file_operations</code> The table below shows the <code>salom_read</code> It's the power of this idea that everything is a file. The minor number (122, here) is allocated dynamically and can be different in each system.</p>
+  <p>Note that the <code>cat</code> command knows nothing about this device: it just calls ordinary <code>open</code> and <code>read</code>. The OS finds exactly our <code>salom_read</code> function through the <code>file_operations</code> table. That is the power of the “everything is a file” idea. The minor number (122 here) is allocated dynamically and may differ from system to system.</p>
 
-  <h3>virtual driver in Python</h3>
-  <p>The kernel code cannot be executed in the browser, but we can model driver logic. The following class is a device marked on the memory buffer: <code>write</code> It adds information. <code>read</code> It reads from the current position. <code>ioctl</code> It's called a "dict" and it executes special commands.</p>
-  <div class="w-py" id="py-1" data-title="Device with virtual label" data-desc="Read the code, run it, and then try adding UPPER to ioctl.">
+  <h3>A “virtual driver” in Python</h3>
+  <p>Kernel code cannot be run in the browser, but we can model a driver's logic. The class below is a character device on top of an in-memory buffer: <code>write</code> appends data, <code>read</code> reads from the current position, <code>ioctl</code> carries out special commands. Run it and pay attention to the table (dict) of entry points.</p>
+  <div class="w-py" id="py-1" data-title="A virtual character device" data-desc="Read the code, run it, then try adding an “UPPER” command to ioctl.">
   <script type="text/plain" class="kod">
 class EchoQurilma:
     """Xotiradagi bufer ustidagi soddalashtirilgan belgili qurilma."""
@@ -924,9 +924,9 @@ print("BLINK ->", fops["ioctl"](f, "BLINK"))
   </script></div>
 
   <div class="boss">
-    <h3>Mini-task: driver dispatcher is</h3>
-    <p>Write a model of the device driver. The number of commands in the first row <code>k</code>, then <code>k</code> rows . The commands are: <code>write MATN</code> adds MATN to the buffer and <code>OK n</code> is (n number of added characters); <code>read N</code> Reads N characters from the current position (if complete <code>EOF</code>); <code>seek P</code> Sets the position of to P and <code>OK</code>; <code>ioctl SIZE</code> length of buffer <code>ioctl CLEAR</code> clears the buffer and position, <code>OK</code>; any other command <code>EINVAL</code>. <span class="xp">+ 40 XP</span></p>
-    <div class="w-py" id="py-2" data-title="Dispatcher of drivers" data-stdin="6\nwrite salom\nread 3\nread 10\nread 2\nioctl SIZE\nfoo">
+    <h3>Mini task: the driver dispatcher</h3>
+    <p>Write a model of a device driver. The first line holds the number of commands <code>k</code>, followed by <code>k</code> lines. Commands: <code>write MATN</code> appends the text MATN to the buffer and prints <code>OK n</code> (n is the number of characters added); <code>read N</code> reads and prints N characters from the current position (<code>EOF</code> if the end has been reached); <code>seek P</code> sets the position to P and prints <code>OK</code>; <code>ioctl SIZE</code> gives the buffer length; <code>ioctl CLEAR</code> clears the buffer and the position and prints <code>OK</code>; any other command gives <code>EINVAL</code>. <span class="xp">+40 XP</span></p>
+    <div class="w-py" id="py-2" data-title="Driver dispatcher" data-stdin="6\nwrite salom\nread 3\nread 10\nread 2\nioctl SIZE\nfoo">
     <script type="text/plain" class="kod">
 k = int(input())
 bufer = ""
@@ -968,28 +968,28 @@ for _ in range(k):
     </script></div>
   </div>
 
-  <h3>Fault management and power</h3>
-  <p>The actual devices are different: the cable comes out, the disk sector can't be read, the Wi-Fi signal is lost. <b>time-out</b> (2) multiple times in a temporary error <b>play it again</b>(3) the installation of: <b>to reset</b> and (4) is specific to the OT <b>the error code</b> returns (in Linux , this is <code>-EIO</code>, <code>-ETIMEDOUT</code>, <code>-ENODEV</code>The laptop driver switches the device to a low-power state when it is not in use: Windows has states from D0 (fully powered) to D3 (off).</p>
-  <div class="w-match" data-title="Which entry point of the event → driver is called?"><script type="application/json">
+  <h3>Error handling and power</h3>
+  <p>Real devices are “temperamental”: a cable comes loose, a disk sector cannot be read, the Wi-Fi signal drops. A good driver: (1) sets a <b>timeout</b> on every command; (2) on a temporary error <b>retries</b> several times; (3) tries to recover the device with a <b>reset</b>; (4) returns a precise <b>error code</b> to the OS (in Linux <code>-EIO</code>, <code>-ETIMEDOUT</code>, <code>-ENODEV</code>). On a laptop, the driver also puts an idle device into a low-power state: Windows has states from D0 (fully on) to D3 (off).</p>
+  <div class="w-match" data-title="Event → which driver entry point is called?"><script type="application/json">
   [["Flash drive connected to USB port","probe() / AddDevice"],["The program ran cat /dev/hello","open() va read()"],["The volume button is clicked","ioctl()"],["Network card received packet","ISR (processor of the decomposition)"],["Notebook cover is closed","suspend() / IRP_MJ_POWER"],["Drained from the flash drive","remove()"]]
   </script></div>
 </section>
 
-<section class="sec" data-toc="Driver and OT" data-sub="Topic 11.3">
+<section class="sec" data-toc="Driver and OS" data-sub="Topic 11.3">
   <h2>Operation of the device drivers with the operating system</h2>
-  <p class="lead-p">Now we're going to look at the entire life cycle, from device connection to being sucked out, how the OT and the driver interact, and a simple bit of software. <code>read()</code> How does it get to the driver?</p>
+  <p class="lead-p">Now let us look at the whole life cycle: how the OS and the driver “communicate” from the moment a device is connected until it is unplugged, and how an ordinary <code>read()</code> in a program reaches the driver.</p>
 
-  <h3>1 . Life cycle of the device and driver</h3>
+  <h3>1. The life cycle of a device and its driver</h3>
   <ol class="steps">
-    <li><div class="st-title">Enumeration of the data</div><p>The bus driver (USB host, PCI) detects the new device and reads its descriptor: VID, PID, class, subclass.</p></li>
-    <li><div class="st-title">List of identifiers</div><p>The OT builds a list of IDs for the device from most specific to most general: <code>USB\VID_0781&amp;PID_5567</code> → <code>USB\Class_08&amp;SubClass_06</code> → <code>USB\Class_08</code>.</p></li>
-    <li><div class="st-title">Select a Driver</div><p>Windows has the INF files, and Linux has the modules. <code>alias</code> It compares the rows of the modality. <b>Most accurate match</b> arrival is selected (digital signature, date and version are also taken into account).</p></li>
-    <li><div class="st-title">Upload and start</div><p>The module is loaded into memory, and its <code>probe</code>/<code>AddDevice</code> A function is called: allocates resources (IRC, memory, DMA).</p></li>
-    <li><div class="st-title">Declare the device</div><p>In Linux <code>udev</code> <code>/dev/sdb</code> In Windows, the device appears in Device Manager and is given a disk letter.</p></li>
-    <li><div class="st-title">Service</div><p>The software sends a request, the driver does it, and the interrupts are handled.</p></li>
-    <li><div class="st-title">Delete the file</div><p>When the unit is irrigated <code>remove</code> The module is called; when no other device uses it, the module is removed from memory.</p></li>
+    <li><div class="st-title">Detection (enumeration)</div><p>The bus driver (USB host, PCI) notices a new device and reads its descriptor: VID, PID, class, subclass.</p></li>
+    <li><div class="st-title">List of identifiers</div><p>The OS builds a list of IDs for the device, from the most specific to the most general: <code>USB\VID_0781&amp;PID_5567</code> → <code>USB\Class_08&amp;SubClass_06</code> → <code>USB\Class_08</code>.</p></li>
+    <li><div class="st-title">Choosing a driver</div><p>Windows compares INF files, and Linux compares the modules' <code>alias</code> (modalias) lines. The <b>most specific match</b> is chosen (digital signature, date and version are also taken into account).</p></li>
+    <li><div class="st-title">Loading and initialization</div><p>The module is loaded into memory and its <code>probe</code>/<code>AddDevice</code> function is called: resources (IRQ, memory, DMA) are allocated.</p></li>
+    <li><div class="st-title">Announcing the device</div><p>In Linux <code>udev</code> creates a node such as <code>/dev/sdb</code>; in Windows the device appears in Device Manager and gets a drive letter.</p></li>
+    <li><div class="st-title">Service</div><p>Programs send requests, the driver carries them out and handles interrupts.</p></li>
+    <li><div class="st-title">Removal</div><p>When the device is unplugged, <code>remove</code> is called; if no other device uses the module, it is unloaded from memory.</p></li>
   </ol>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>dmesg (standard output) when bash is connected to the flash</span></div><pre>[ 5321.104512] usb 1-2: new high-speed USB device number 7 using xhci_hcd
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash — dmesg when a flash drive is plugged in (sample output)</span></div><pre>[ 5321.104512] usb 1-2: new high-speed USB device number 7 using xhci_hcd
 [ 5321.253870] usb 1-2: New USB device found, idVendor=0781, idProduct=5567, bcdDevice= 1.00
 [ 5321.253877] usb 1-2: Product: Cruzer Blade
 [ 5321.253880] usb 1-2: Manufacturer: SanDisk
@@ -998,11 +998,11 @@ for _ in range(k):
 [ 5322.278963] scsi 6:0:0:0: Direct-Access     SanDisk  Cruzer Blade     1.00 PQ: 0 ANSI: 6
 [ 5322.280117] sd 6:0:0:0: [sdb] 30031872 512-byte logical blocks: (15.4 GB/14.3 GiB)
 [ 5322.297402] sd 6:0:0:0: [sdb] Attached SCSI removable disk</pre></div>
-  <p>Each row shows a step in the life cycle: host-controller driver (<code>xhci_hcd</code>) detected device → VID/PID read → <code>usb-storage</code> class driver is configured → SCSI layer disk drive (<code>sd</code>) <code>/dev/sdb</code> He said, "I'm not going to do that.</p>
+  <p>Each line shows one step of the life cycle: the host controller driver (<code>xhci_hcd</code>) detected the device → VID/PID were read → the <code>usb-storage</code> class driver was matched → through the SCSI layer the disk driver (<code>sd</code>) announced <code>/dev/sdb</code>.</p>
 
-  <h3>2 , Select the driver</h3>
-  <p>If the OT finds several compatible drivers, which one does it choose? <b>matches the ID that appears higher in the list of device IDs</b>Let's model this in Python.</p>
-  <div class="w-py" id="py-3" data-title="Select the most appropriate driver" data-desc="The first row is the device IDs (clearly separated by a generic, ), the second row is the number of drivers n, then the n rows are matching driver_names. Select the driver name that most closely matches the ID; with equal accuracy, it's the one that comes first in the list. If none of them match, you get Code 28: Driver not found." data-stdin="USB\VID_0781&amp;PID_5567|USB\Class_08&amp;SubClass_06|USB\Class_08\n3\nusbstor USB\Class_08&amp;SubClass_06\nsandisk_tool USB\VID_0781&amp;PID_5567\ngeneric USB\Class_08">
+  <h3>2. The rule for choosing a driver</h3>
+  <p>If the OS finds several matching drivers, which one does it choose? The main rule: <b>the one that matches the ID placed higher (more specific) in the device ID list</b>. We will model this in Python.</p>
+  <div class="w-py" id="py-3" data-title="Choosing the best matching driver" data-desc="The first line holds the device IDs (from specific to general, separated by |), the second line the number of drivers n, followed by n lines “drayver_nomi mos_ID” (driver name and matching ID). Print the name of the driver that matches the most specific ID; if equally specific, the one listed first. If none matches, print “Kod 28: drayver topilmadi”." data-stdin="USB\VID_0781&amp;PID_5567|USB\Class_08&amp;SubClass_06|USB\Class_08\n3\nusbstor USB\Class_08&amp;SubClass_06\nsandisk_tool USB\VID_0781&amp;PID_5567\ngeneric USB\Class_08">
   <script type="text/plain" class="kod">
 idlar = input().split("|")
 n = int(input())
@@ -1030,8 +1030,8 @@ for nom, mos in drayverlar:
 print(eng if eng else "Kod 28: drayver topilmadi")
   </script></div>
 
-  <h3>3. query path: from application to build</h3>
-  <p>The application is reading the image from a flash drive. one <code>read</code> Follow the call's progress step-by-step, select a country and click Next.</p>
+  <h3>3. The path of a request: from program to device</h3>
+  <p>A program is reading a picture from a flash drive. Follow step by step the path a single <code>read</code> call takes. Choose an OS and press “Next step”.</p>
   <div class="card" id="m11-path">
     <style>
       #m11-path .m11p-tabs{display:flex;gap:6px;margin-bottom:10px}
@@ -1047,7 +1047,7 @@ print(eng if eng else "Kod 28: drayver topilmadi")
     <div class="m11p-tabs"><button class="btn sm primary" type="button" data-os="win">Windows</button><button class="btn sm" type="button" data-os="lin">Linux</button>
       <button class="btn sm" type="button" style="margin-left:auto" data-x="next">:ik-oldinga: Next step</button><button class="btn sm" type="button" data-x="reset">:ik-takror: From the start</button></div>
     <div class="m11p-lay"></div>
-    <div class="m11p-msg">Click “Next step”.</div>
+    <div class="m11p-msg">Press “Next step”.</div>
   </div>
   <script>
   (function(){
@@ -1059,7 +1059,7 @@ print(eng if eng else "Kod 28: drayver topilmadi")
     var os='win', k=-1, lay=w.querySelector('.m11p-lay'), msg=w.querySelector('.m11p-msg');
     function draw(){ var d=P[os], n=d.L.length;
       lay.innerHTML=d.L.map(function(x,i){ var c=''; if(k>=n){c='up';} else if(i===k)c='on'; else if(i<k)c='up'; return '<div class="'+c+'"><b>'+x[0]+'</b><small class="m11p-k">'+x[1]+'</small></div>'; }).join('');
-      msg.innerHTML = k<0?'Click “Next step”.':(k<n?'<b>'+(k+1)+'-qadam.</b> '+d.M[k]:'<b>The answer came back up.</b> The entire journey takes anywhere from a few microseconds to milliseconds, depending largely on the device.');
+      msg.innerHTML = k<0?'Press “Next step”.':(k<n?'<b>'+(k+1)+'-qadam.</b> '+d.M[k]:'<b>The answer came back up.</b> The entire journey takes anywhere from a few microseconds to milliseconds, depending largely on the device.');
     }
     w.querySelectorAll('[data-os]').forEach(function(b){ b.addEventListener('click',function(){ os=b.getAttribute('data-os'); k=-1; w.querySelectorAll('[data-os]').forEach(function(x){x.classList.toggle('primary',x===b);}); draw(); }); });
     w.querySelector('[data-x=next]').addEventListener('click',function(){ if(k<P[os].L.length) k++; draw(); });
@@ -1068,13 +1068,13 @@ print(eng if eng else "Kod 28: drayver topilmadi")
   })();
   </script>
 
-  <h3>4.Sustainability, safety of the driver and system</h3>
+  <h3>4. Drivers, system stability and security</h3>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0">:ik-bosh-suyak: Kernel mode — great responsibility</h4><p style="margin:0">A single error in the kernel driver (such as accessing unallocated memory) can bring an entire system to a halt: In Windows, a BSOD (e.g., <code>DRIVER_IRQL_NOT_LESS_OR_EQUAL</code>In July 2024, a faulty content update of one security program (CrowdStrike Falcon) crashed its kernel mode driver, sending millions of Windows computers around the world to blue screens.</p></div>
-    <div class="card"><h4 style="margin-top:0">:ik-qalqon: Protective measures</h4><p style="margin:0"><b>Signed digitally</b>: 64-bit Windows will not load the kernel driver without a signature. <b>User mode drivers</b> (UMDF): error only stops the driver process. <b>Verified Driver</b> (<code>verifier.exe</code>In Linux, if Secure Boot is enabled, unsigned modules may not load.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-bosh-suyak: Kernel mode — great responsibility</h4><p style="margin:0">A single bug in a kernel driver (for example, accessing freed memory) stops the whole system: a BSOD in Windows (e.g. <code>DRIVER_IRQL_NOT_LESS_OR_EQUAL</code>), a kernel oops or panic in Linux. A vivid example: in July 2024 a faulty content update of one security program (CrowdStrike Falcon) crashed its kernel-mode driver and put millions of Windows computers around the world on the blue screen.</p></div>
+    <div class="card"><h4 style="margin-top:0">:ik-qalqon: Protective measures</h4><p style="margin:0"><b>Digital signature</b>: 64-bit Windows will not load an unsigned kernel driver. <b>User-mode drivers</b> (UMDF): a bug stops only the driver process. <b>Driver Verifier</b> (<code>verifier.exe</code>) stress-tests drivers. In Linux, with Secure Boot enabled, unsigned modules may fail to load.</p></div>
   </div>
-  <div class="callout warn"><span class="ct">Security</span><p>The driver is a valuable prize for attackers because it works with the kernel's privileges. In a BYOVD (Bring Your Own Vulnerable Driver) attack, an attacker installs and accesses the kernel through an old driver that has been legally signed but is vulnerable. So get the drivers only from official sources, update old ones and delete unnecessary ones.</p></div>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd driverquery (reduced sample output)</span></div><pre>C:\&gt; driverquery /fo table | more
+  <div class="callout warn"><span class="ct">Security</span><p>Because a driver runs with kernel privileges, it is a valuable target for attackers. In a “Bring Your Own Vulnerable Driver” (BYOVD) attack, the criminal installs a legitimately signed but vulnerable old driver and gets into the kernel through it. So get drivers only from official sources, update old ones and remove those you do not need.</p></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd — driverquery (abridged sample output)</span></div><pre>C:\&gt; driverquery /fo table | more
 Module Name  Display Name                 Driver Type   Link Date
 ============ ============================ ============= ======================
 ACPI         Microsoft ACPI Driver        Kernel
@@ -1083,34 +1083,34 @@ kbdhid       Keyboard HID Driver          Kernel
 Ntfs         Ntfs                         File System
 usbstor      USB Mass Storage Driver      Kernel
 WUDFRd       Windows Driver Foundation -  Kernel</pre></div>
-  <p><code>driverquery /v</code> Running/Stopped and file path of each driver <code>driverquery /si</code> and it's signed. <code>pnputil /enum-drivers</code> List of installed packages in DriverStore.</p>
+  <p><code>driverquery /v</code> shows each driver's state (Running/Stopped) and file path, while <code>driverquery /si</code> shows whether it is signed. <code>pnputil /enum-drivers</code> lists the packages installed in the DriverStore.</p>
 
-  <div class="w-order" data-title="After connecting to the flash drive until /dev/sdb appears" data-desc="Put the steps in the correct order."><script type="application/json">
+  <div class="w-order" data-title="From plugging in a flash drive to the appearance of /dev/sdb" data-desc="Put the steps in the correct order."><script type="application/json">
   ["The host controller driver detects a new device","The device descriptor is read: VID, PID, class","Search for a matching driver alias/INF","usb-storage moduli yuklanadi va probe() chaqiriladi","The disk driver registers the drive as a block device","creates the node udev /dev/sdb"]
   </script></div>
 </section>
 
 <section class="sec" data-toc="Common mistakes" data-sub="Warning">
   <h2>Common mistakes and misconceptions</h2>
-  <div class="table-wrap"><table><thead><tr><th>Wrong thought or action</th><th>Actually / True</th></tr></thead><tbody>
-    <tr><td>Driver The program on the disk that came with this device</td><td>Driver is a kernel module. For most devices, it already exists inside the OT (class drivers).</td></tr>
-    <tr><td>Install all Driver pack sites in one place</td><td>Unsigned or outdated, vulnerable drivers and adware. Windows Update and the manufacturer's site are legitimate sources.</td></tr>
-    <tr><td>The newest driver is always the best one</td><td>New versions sometimes bring new bugs, which is why the Device Manager has a Roll Back Driver.</td></tr>
-    <tr><td>Blue screen It is Windows fault</td><td>BSODs are often caused by third-party drivers or hardware failures.<code>C:\Windows\Minidump</code>) indicates the guilty driver.</td></tr>
-    <tr><td>Remove the flash drive safely without watering</td><td>The data in the cache/buffer may not have been written yet; the driver and file system cannot correctly complete the remove process.</td></tr>
-    <tr><td>Immediately infer that driver is missing if the device does not work on Linux</td><td>Previously <code>dmesg</code>, <code>lsusb</code>/<code>lspci -k</code> See if the device is detected, which driver it's attached to, whether there are errors.</td></tr>
+  <div class="table-wrap"><table><thead><tr><th>Misconception or mistake</th><th>In fact / the right way</th></tr></thead><tbody>
+    <tr><td>“A driver is the program on the disc that came with the device”</td><td>A driver is a kernel module. For many devices it is already inside the OS (class drivers).</td></tr>
+    <tr><td>Installing everything at once from “driver pack” sites</td><td>Risk of unsigned or old, vulnerable drivers and adware. Windows Update and the manufacturer's website are the right sources.</td></tr>
+    <tr><td>“The newest driver is always the best”</td><td>A new version sometimes brings a new bug. That is why Device Manager has “Roll Back Driver” (return to the previous version).</td></tr>
+    <tr><td>“The blue screen is Windows' fault”</td><td>BSODs are often caused by third-party drivers or faulty hardware. The error code and dump file (<code>C:\Windows\Minidump</code>) point to the guilty driver.</td></tr>
+    <tr><td>Pulling out a flash drive without “Safely Remove”</td><td>Data in the cache/buffer may not have been written yet; the driver and file system cannot complete the “remove” process properly.</td></tr>
+    <tr><td>Concluding at once that there is “no driver” when a device does not work in Linux</td><td>First look at <code>dmesg</code>, <code>lsusb</code>/<code>lspci -k</code>: has the device been detected, which driver is bound to it, are there errors.</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="minut"><h4>// REMEMBER IN 1 MINUTE</h4><ol>
-    <li>A driver is a kernel (sometimes user mode) module that controls the device.</li>
-    <li>Types: core/user mode; class/developer; thread/functional/filter; real or virtual.</li>
-    <li>The entry points are init/probe, open, read, write, ioctl, ISR, suspend/resume, remove.</li>
-    <li>PnP: identify → IDs → most accurately matching drivers → upload → probe → /dev or Device Manager.</li>
-    <li>The query path is: application → system call → I/O manager/VFS → file system → drivers stack → hardware; the response is returned by disconnection.</li>
-    <li>Core driver error = system-wide error; is protected by the signature, UMDF, Driver Verifier.</li>
+    <li>A driver is a kernel (sometimes user-mode) module that controls a device.</li>
+    <li>Types: kernel/user mode; class/vendor; bus/function/filter; real/virtual.</li>
+    <li>Entry points: init/probe, open, read, write, ioctl, ISR, suspend/resume, remove.</li>
+    <li>PnP: detection → IDs → most specific matching driver → loading → probe → /dev or Device Manager.</li>
+    <li>Request path: program → system call → I/O manager/VFS → file system → driver stack → hardware; the response returns via an interrupt.</li>
+    <li>A bug in a kernel driver = a failure of the whole system; signing, UMDF and Driver Verifier offer protection.</li>
   </ol></div>
   <div class="hayot">
     <div><span class="e">:ik-oyin:</span><b>Gamers</b>When a new game comes out, NVIDIA/AMD release “Game Ready” drivers — they contain optimizations made specifically for that game.</div>
@@ -1145,26 +1145,26 @@ WUDFRd       Windows Driver Foundation -  Kernel</pre></div>
 <section class="sec" data-toc="Review questions" data-sub="Q&A">
   <h2>Review questions</h2>
   <div class="qa-list">
-    <details class="qa"><summary>What is a device driver, and why is it written as a separate module?</summary><p>A software module that manages a specific device. Because it's a separate module, you can support new devices without reassembling the kernel and save memory when you don't need it.</p></details>
-    <details class="qa"><summary>How do core and user mode drivers differ?</summary><p>The kernel driver runs with full privileges, fast, but fails to crash the entire system. Safer in user-restricted mode than a separate process, but slower.</p></details>
-    <details class="qa"><summary>What is a classroom driver?</summary><p>A common driver for the whole class of devices: USB Mass Storage (usbstor), HID (keyboard, mouse), UVC (web camera), audio class.</p></details>
-    <details class="qa"><summary>What are the roles of the bus, functional and filter drivers in the Windows driver stack?</summary><p>The circuit driver detects the device and communicates through the circuit; the functional driver performs the main job of the device; the filter driver monitors or modifies requests.</p></details>
-    <details class="qa"><summary>Count the number of primary access points to a driver.</summary><p>init/DriverEntry, probe/AddDevice, open, release, read, write, ioctl, ISR, suspend/resume (power), remove/unload. :</p></details>
-    <details class="qa"><summary>Explain the Plug and Play process step by step.</summary><p>Detect → descriptor (VID/PID, class) → list of IDs → select the most accurately matching driver → load → probe → declare device (/dev, Device Manager).</p></details>
-    <details class="qa"><summary>How does read() in the program get to build?</summary><p>The system call → I/O manager (IRP) or VFS → file system (cache) → block/disk driver → functional driver → bus driver → hardware; the response is returned by disconnection.</p></details>
-    <details class="qa"><summary>What is ioctl for?</summary><p>For special commands that don't need to be read/written: set, request status, change mode.</p></details>
-    <details class="qa"><summary>How do driver errors affect the system, and what safeguards are in place?</summary><p>A kernel driver error will lead to a BSOD/kernel panic. Protection: digital signature, UMDF, Driver Verifier, Secure Boot, install only from official sources, Roll Back</p></details>
-    <details class="qa"><summary>What tools are available to view drivers on Windows and Linux?</summary><p>Windows: devmgmt.msc, driverquery, pnputil, msinfo32. Linux: lsmod, modinfo, lspci -k, lsusb, dmesg, udevadm.  command-line filters in the world.</p></details>
+    <details class="qa"><summary>What is a device driver and why is it written as a separate module?</summary><p>A software module that controls a particular device. Because it is a separate module, new devices can be supported without rebuilding the kernel, and memory is saved when it is not needed.</p></details>
+    <details class="qa"><summary>How do kernel-mode and user-mode drivers differ?</summary><p>A kernel driver runs with full privileges and is fast, but a bug brings down the whole system. A user-mode driver runs in a separate process with limited privileges: safer, but a little slower.</p></details>
+    <details class="qa"><summary>What is a class driver? Give examples.</summary><p>A common driver for a whole class of devices: USB Mass Storage (usbstor), HID (keyboard, mouse), UVC (webcam), the audio class.</p></details>
+    <details class="qa"><summary>What are the tasks of bus, function and filter drivers in the Windows driver stack?</summary><p>The bus driver detects the device and communicates over the bus; the function driver does the device's main work; a filter driver monitors or modifies requests.</p></details>
+    <details class="qa"><summary>List the main entry points of a driver.</summary><p>init/DriverEntry, probe/AddDevice, open, release, read, write, ioctl, ISR, suspend/resume (power), remove/Unload.</p></details>
+    <details class="qa"><summary>Explain the Plug and Play process step by step.</summary><p>Detection → descriptor (VID/PID, class) → list of IDs → choosing the most specific matching driver → loading → probe → announcing the device (/dev, Device Manager).</p></details>
+    <details class="qa"><summary>How does a read() in a program reach the device?</summary><p>System call → I/O manager (IRP) or VFS → file system (cache) → block/disk driver → function driver → bus driver → hardware; the response returns via an interrupt.</p></details>
+    <details class="qa"><summary>What is ioctl for?</summary><p>For special commands that do not fit read/write: configuration, status queries, changing modes.</p></details>
+    <details class="qa"><summary>How do driver bugs affect the system, and what protective measures exist?</summary><p>A kernel driver bug leads to a BSOD/kernel panic. Protection: digital signature, UMDF, Driver Verifier, Secure Boot, installing only from official sources, “Roll Back”.</p></details>
+    <details class="qa"><summary>What tools are there for viewing drivers in Windows and Linux?</summary><p>Windows: devmgmt.msc, driverquery, pnputil, msinfo32. Linux: lsmod, modinfo, lspci -k, lsusb, dmesg, udevadm.</p></details>
   </div>
 </section>
 
 <section class="sec" data-toc="Independent work" data-sub="Assignment">
   <h2>Independent work</h2>
-  <p>The subject of independent education in the science program is: <b>System calls</b> (6 hours). Learn from a driver interface perspective: the application only accesses the device through system calls (open, read, write, ioctl, close).</p>
+  <p>Independent work topic from the course syllabus: <b>“System calls”</b> (6 hours). Study it from the point of view of its link with drivers: a program accesses a device only through system calls (open, read, write, ioctl, close).</p>
   <ol class="num-list">
-    <li>On your computer <code>driverquery /v</code> (Windows) or <code>lsmod</code> + <code>lspci -k</code> (Linux) out of the result, select 10 drivers and make a table: name, function, type (core/user, class/developer).</li>
-    <li>Schematically trace the query path from application to installation for your device of choice, and write down which system call or driver function runs in each layer.</li>
-    <li>Extend the virtual driver model in this document: <code>ioctl UPPER</code> (capitalization of the buffer) and <code>ioctl STAT</code> (how many times read/write was called)</li>
+    <li>On your own computer, choose 10 drivers from the output of <code>driverquery /v</code> (Windows) or <code>lsmod</code> + <code>lspci -k</code> (Linux) and make a table: name, purpose, type (kernel/user, class/vendor).</li>
+    <li>For the device in your variant, draw a diagram of the request path from the program to the device and write which system call or driver function works at each layer.</li>
+    <li>Extend the “virtual driver” model from the lecture: add the commands <code>ioctl UPPER</code> (convert the buffer to upper case) and <code>ioctl STAT</code> (how many times read/write have been called).</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
   ["USB flash drive: from connection to read file (with dmesg/Event Viewer notes).",
@@ -1182,24 +1182,24 @@ WUDFRd       Windows Driver Foundation -  Kernel</pre></div>
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
-    <tr><td>The driver table is complete, correctly classified</td><td>1</td></tr>
-    <tr><td>The query path schema is correct, system calls are indicated</td><td>2</td></tr>
-    <tr><td>The Python model is extensible and works</td><td>1</td></tr>
-    <tr><td>Conclusion on security and stability</td><td>1</td></tr>
+    <tr><td>The driver table is complete and correctly classified</td><td>1</td></tr>
+    <tr><td>The request path diagram is correct and shows the system calls</td><td>2</td></tr>
+    <tr><td>The Python model is extended and works</td><td>1</td></tr>
+    <tr><td>A conclusion on security and stability is written</td><td>1</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Summary" data-sub="Wrap-up">
   <h2>Summary</h2>
   <div class="takeaways">
-    <div><b>The driver</b>A loadable module that manages the device is a translator between the OT and hardware.</div>
-    <div><b>Types of</b>Core/user mode, class/manufacturer, thread/functional/filter, and real/virtual.</div>
-    <div><b>Access points</b>Probe, open, read, write, ioctl, ISR, suspend/resume, and remove.</div>
-    <div><b>Plug and Play</b>The driver that best matches the VID/PID and class IDs is selected.</div>
-    <div><b>The path of the query</b>The system call → I/O manager/VFS → the file system → the drivers stack → the hardware.</div>
-    <div><b>All of the files</b>cat /dev/hello is a simple read () function, but inside the driver.</div>
-    <div><b>Stability</b>A kernel driver error causes the entire system to crash.</div>
-    <div><b>Security and Safety</b>Signature, official source, update and delete the unnecessary ones.</div>
+    <div><b>Driver</b>A loadable module that controls a device: a translator between the OS and the hardware.</div>
+    <div><b>Types</b>Kernel/user mode, class/vendor, bus/function/filter, real/virtual.</div>
+    <div><b>Entry points</b>probe, open, read, write, ioctl, ISR, suspend/resume, remove.</div>
+    <div><b>Plug and Play</b>The most specific matching driver is chosen by VID/PID and class IDs.</div>
+    <div><b>Request path</b>System call → I/O manager/VFS → file system → driver stack → hardware.</div>
+    <div><b>Everything is a file</b>cat /dev/salom is an ordinary read(), but inside it is a driver function.</div>
+    <div><b>Stability</b>A kernel driver bug stops the whole system.</div>
+    <div><b>Security</b>Signing, official sources, updates and removing what is not needed.</div>
   </div>
 </section>
 <section class="final" id="natija">

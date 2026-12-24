@@ -662,12 +662,12 @@ code{color:var(--accent)}
   </div>
   <div class="num">09</div>
 </header>
-<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can explain the concepts of file system, sector, block (cluster), metadata, superblock and space map</li><li>You can tell the difference between continuous, bound (FAT) and indexed (inode, extent) space allocations and their advantages and disadvantages.</li><li>You can calculate file size, wasted space and maximum file size based on inode indices and cluster size</li><li>You can describe FAT32, exFAT, NTFS, ext4, XFS, Btrfs, ZFS, APFS, ISO 9660/UDF, network and virtual file systems</li><li>Explain how journaling and copy-on-write protect data</li><li>You can choose the appropriate file system for a given situation based on</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Understanding the file system</li><li>Main types of file systems</li><li>Functions and differences of file systems</li></ol></div></div><div class="pyto"><p>Imagine the file system as a city land registry: disk acreage, blocks plots, files houses. The cadaster records which plot belongs to whom and which is vacant. If the ledger disappears, the houses are in place but no one knows who owns them!</p></div></section>
-<div class="hook"><b class="q">Why can't a 25 GB flash drive hold 6 GB of movies?</b><p>Your friend wanted to download a movie: 32GB of flash, 25GB of storage and 6GB of video. <i>The file is too large for the target file system</i>. The problem is not in the location fleshka <b>FAT32</b> formatted in a file system, where one file <b>4 GB or more</b> use it. <b>exFAT</b> or <b>NTFS</b>Today you're going to learn where these "invisible rules" come from, how files actually fit on a disk and why different devices choose different file systems.</p></div>
+<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can explain the concepts of file system, sector, block (cluster), metadata, superblock and space map</li><li>You can tell the difference between continuous, bound (FAT) and indexed (inode, extent) space allocations and their advantages and disadvantages.</li><li>You can calculate file size, wasted space and maximum file size based on inode indices and cluster size</li><li>You can describe FAT32, exFAT, NTFS, ext4, XFS, Btrfs, ZFS, APFS, ISO 9660/UDF, network and virtual file systems</li><li>Explain how journaling and copy-on-write protect data</li><li>You can choose the appropriate file system for a given situation based on</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Understanding the file system</li><li>Main types of file systems</li><li>Functions and differences of file systems</li></ol></div></div><div class="pyto"><p>Picture the file system as a city cadastre (land registry): the disk is the land, the blocks are plots, the files are houses. The cadastre records which plot belongs to whom and which is free. If the register is lost, the houses still stand, but nobody knows whose they are!</p></div></section>
+<div class="hook"><b class="q">Why won’t a 6 GB film fit on a flash drive with 25 GB free?</b><p>Your friend wanted to copy a film: the flash drive is 32 GB, 25 GB is free, and the film is 6 GB. Yet Windows firmly replies: <i>“The file is too large for the destination file system”</i>. The problem is not space: the flash drive is formatted with the <b>FAT32</b> file system, where a single file cannot exceed <b>4 GB</b>. Format it as <b>exFAT</b> or <b>NTFS</b> and the film fits easily. Today you will learn where these “invisible rules” come from, how files are really laid out inside a disk and why different devices choose different file systems.</p></div>
 
 <section class="sec" data-toc="Key terms" data-sub="Glossary">
   <h2>Key terms</h2>
-  <p class="lead-p">First, try to memorize the meaning of a term and then click on it to check.</p>
+  <p class="lead-p">First try to recall the meaning of the term yourself, then click the card to check.</p>
   <div class="w-flip" data-title="10 key terms"><script type="application/json">
   [
    {"t":"File system","d":"A set of rules that organizes, stores and retrieves data on a disk in the form of files and directories, and the part of IT that implements it."},
@@ -684,86 +684,86 @@ code{color:var(--accent)}
   </script></div>
 </section>
 
-<section class="sec" data-toc="Definition of the file system" data-sub="Topic 9.1">
+<section class="sec" data-toc="The concept of a file system" data-sub="Topic 9.1">
   <h2>Understanding the file system</h2>
-  <p class="lead-p">The disk automatically recognizes only the numbered block sequence: read block 42, write to block 1000. diploma.docx, pictures folder, read-only concepts are not present on the disk save them <b>file system</b> It creates.</p>
+  <p class="lead-p">By itself a disk knows only a row of numbered blocks: “read block 42”, “write to block 1000”. Notions such as “Diplom.docx”, a “Pictures” folder or “read-only” do not exist on the disk; they are created by the <b>file system</b>.</p>
 
-  <div class="callout def"><span class="ct">Definition</span><p><strong>The file system</strong> (file system, FS) to recover data from external memory <b>named files and directories</b> A file system is a method of organizing, allocating space to, finding, protecting and securely storing files in the form of a directory, as well as the software part of an operating system that implements it.</p></div>
+  <div class="callout def"><span class="ct">Definition</span><p>A <strong>file system</strong> (FS) is a way of organising data in external memory as <b>named files and directories</b>, allocating space to them, finding, protecting and reliably storing them, together with the part of the operating system software that implements it. In short, the file system is the translator between “a file name and a byte in it” and “a disk block number”.</p></div>
 
-  <p>When you save a picture in Telegram , the app will simply<code>photo_2026.jpg</code> The file system does the rest: it finds the empty blocks, marks them as busy, writes the bytes, remembers which blocks the file is in and adds a name to the directory.</p>
+  <p>When you save a picture in Telegram, the app simply tells the OS: “create the file <code>photo_2026.jpg</code> and write 2 MB”. The file system does the rest: it finds free blocks, marks them as used, writes the bytes, remembers which blocks hold the file and adds the name to a directory. When the file is opened tomorrow, it uses these records to gather the blocks back together.</p>
 
   <figure class="fig">
-    <svg viewBox="0 0 680 300" role="img" aria-label="Layers of file system">
+    <svg viewBox="0 0 680 300" role="img" aria-label="File system layers">
       <g font-family="Ubuntu Mono, monospace" font-size="14" text-anchor="middle">
-        <rect x="40" y="10" width="600" height="38" rx="10" fill="#FB923C" fill-opacity=".18" stroke="#FB923C"/><text x="340" y="34" fill="currentColor">Application: Telegram, Word, browser open(), read ((), write (()</text>
-        <rect x="40" y="60" width="600" height="38" rx="10" fill="#60A5FA" fill-opacity=".15" stroke="#60A5FA"/><text x="340" y="84" fill="currentColor">System calls Kernel gateway</text>
-        <rect x="40" y="110" width="600" height="38" rx="10" fill="#A78BFA" fill-opacity=".15" stroke="#A78BFA"/><text x="340" y="134" fill="currentColor">VFS virtual file system (a common interface for all FS)</text>
+        <rect x="40" y="10" width="600" height="38" rx="10" fill="#FB923C" fill-opacity=".18" stroke="#FB923C"/><text x="340" y="34" fill="currentColor">Application: Telegram, Word, browser  —  open(), read(), write()</text>
+        <rect x="40" y="60" width="600" height="38" rx="10" fill="#60A5FA" fill-opacity=".15" stroke="#60A5FA"/><text x="340" y="84" fill="currentColor">System calls: the door to the kernel</text>
+        <rect x="40" y="110" width="600" height="38" rx="10" fill="#A78BFA" fill-opacity=".15" stroke="#A78BFA"/><text x="340" y="134" fill="currentColor">VFS: virtual file system (a common interface for all file systems)</text>
         <rect x="40" y="160" width="140" height="38" rx="10" fill="#4ADE80" fill-opacity=".15" stroke="#4ADE80"/><text x="110" y="184" fill="currentColor">ext4</text>
         <rect x="193" y="160" width="140" height="38" rx="10" fill="#4ADE80" fill-opacity=".15" stroke="#4ADE80"/><text x="263" y="184" fill="currentColor">NTFS</text>
-        <rect x="347" y="160" width="140" height="38" rx="10" fill="#4ADE80" fill-opacity=".15" stroke="#4ADE80"/><text x="417" y="184" fill="currentColor">exFAT or FAT32</text>
-        <rect x="500" y="160" width="140" height="38" rx="10" fill="#4ADE80" fill-opacity=".15" stroke="#4ADE80"/><text x="570" y="184" fill="currentColor">tmpfs or NFS...</text>
+        <rect x="347" y="160" width="140" height="38" rx="10" fill="#4ADE80" fill-opacity=".15" stroke="#4ADE80"/><text x="417" y="184" fill="currentColor">exFAT / FAT32</text>
+        <rect x="500" y="160" width="140" height="38" rx="10" fill="#4ADE80" fill-opacity=".15" stroke="#4ADE80"/><text x="570" y="184" fill="currentColor">tmpfs, NFS…</text>
         <rect x="40" y="210" width="600" height="38" rx="10" fill="#FBBF24" fill-opacity=".15" stroke="#FBBF24"/><text x="340" y="234" fill="currentColor">Block layer + buffer cache + device driver</text>
-        <rect x="40" y="258" width="600" height="38" rx="10" fill="#94A3B8" fill-opacity=".2" stroke="#94A3B8"/><text x="340" y="282" fill="currentColor">Disk: SSD / HDD / flash drive numbered sectors only</text>
+        <rect x="40" y="258" width="600" height="38" rx="10" fill="#94A3B8" fill-opacity=".2" stroke="#94A3B8"/><text x="340" y="282" fill="currentColor">Disk: SSD / HDD / flash drive, just numbered sectors</text>
       </g>
     </svg>
-    <figcaption><b>Figure 9.1 is shown below.</b> A file system is the layer between an application and a disk. VFS shows all files in the same way, even though the application doesn't know which filesystem it runs on.</figcaption>
+    <figcaption><b>Figure 9.1.</b> The file system is a layer between the application and the disk. The application does not even know which file system is at work: VFS makes them all look the same.</figcaption>
   </figure>
 
   <h3>Sector, block and cluster</h3>
-  <p>The disk drive data <b>sectors</b> Because it's too expensive to keep track of each byte separately, the file system can consolidate multiple sectors. <b>the block</b> (In the Windows/FAT term <b>clustered</b>It's like assigning land in a city by square footage, not by square meters.</p>
-  <div class="table-wrap"><div class="cap">Table 9.1 Chain of memory units</div>
-  <table><thead><tr><th>Unit</th><th>Who decides</th><th>Regular size</th><th>Note</th></tr></thead><tbody>
-    <tr><td>Sector</td><td>The disk drive</td><td>512 B or 4 KiB</td><td>Physical sector on disks Advanced Format 4 KiB</td></tr>
-    <tr><td>Block or Cluster</td><td>File system (when formatting)</td><td>4 KiB (may be 164 KiB or larger)</td><td>Minimum space allocation unit</td></tr>
-    <tr><td>Page</td><td>OT memory management</td><td>4 KiB</td><td>Cache is handy when block = page (Lecture 7)</td></tr>
-    <tr><td>File</td><td>User / application name</td><td>0 bytes terabytes</td><td>Places in one or more blocks</td></tr>
+  <p>A disk device reads data in <b>sectors</b>. Keeping track of every byte separately would be too expensive, so the file system combines several sectors into a <b>block</b> (a <b>cluster</b> in Windows/FAT terms) and allocates space only in whole blocks. It is like a city handing out land not by the square metre but by the “sotix” (100 m²).</p>
+  <div class="table-wrap"><div class="cap">Table 9.1. The chain of storage units</div>
+  <table><thead><tr><th>Unit</th><th>Who defines it</th><th>Typical size</th><th>Note</th></tr></thead><tbody>
+    <tr><td>Sector</td><td>The disk device</td><td>512 B or 4 KiB</td><td>On “Advanced Format” disks the physical sector is 4 KiB</td></tr>
+    <tr><td>Block / cluster</td><td>The file system (at formatting time)</td><td>4 KiB (1–64 KiB and even larger is possible)</td><td>The smallest unit of space allocation</td></tr>
+    <tr><td>Page</td><td>OS memory management</td><td>4 KiB</td><td>If block = page, working with the cache is convenient (Lecture 7)</td></tr>
+    <tr><td>File</td><td>The user / application</td><td>0 bytes to terabytes</td><td>Stored in one or more blocks</td></tr>
   </tbody></table></div>
 
-  <div class="callout warn"><span class="ct">Fragmentation from within</span><p>100 bytes if the cluster is 4 KiB (4096 bytes) <code>.txt</code> file is also on disk <b>4096 bytes</b> This is the reason why in Windows, file properties have a double output of Size and Disk Size. The larger the cluster, the faster the large files are going to be, but the more small the amount of waste will increase.</p></div>
+  <div class="callout warn"><span class="ct">Internal fragmentation</span><p>If the cluster is 4 KiB (4096 bytes), even a 100-byte <code>.txt</code> file takes up <b>4096 bytes</b> on disk: 3996 bytes are wasted. That is why the file properties in Windows show two different values, “Size” and “Size on disk”. The larger the cluster, the faster large files are handled, but the more space is wasted when there are many small files.</p></div>
 
-  <h3>How does the file system fit inside the disk?</h3>
-  <p>Formatting (format) is the process of writing a blank file system's card to disk. While file systems vary, almost all have the following four components:</p>
+  <h3>How is a file system laid out on a disk?</h3>
+  <p>Formatting means writing the “skeleton” of an empty file system to a disk. Although file systems differ, almost all of them have the following four parts:</p>
   <figure class="fig">
-    <svg viewBox="0 0 680 150" role="img" aria-label="File system structure on disk">
+    <svg viewBox="0 0 680 150" role="img" aria-label="The on-disk layout of a file system">
       <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
-        <rect x="10" y="30" width="110" height="60" fill="#FB923C" fill-opacity=".3" stroke="#FB923C"/><text x="65" y="56" fill="currentColor">The superblock /</text><text x="65" y="74" fill="currentColor">loading sector</text>
+        <rect x="10" y="30" width="110" height="60" fill="#FB923C" fill-opacity=".3" stroke="#FB923C"/><text x="65" y="56" fill="currentColor">Superblock /</text><text x="65" y="74" fill="currentColor">boot sector</text>
         <rect x="120" y="30" width="110" height="60" fill="#FBBF24" fill-opacity=".3" stroke="#FBBF24"/><text x="175" y="56" fill="currentColor">Free space</text><text x="175" y="74" fill="currentColor">map</text>
-        <rect x="230" y="30" width="140" height="60" fill="#A78BFA" fill-opacity=".3" stroke="#A78BFA"/><text x="300" y="56" fill="currentColor">The metadata is:</text><text x="300" y="74" fill="currentColor">FAT / MFT / inodes are</text>
-        <rect x="370" y="30" width="300" height="60" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="520" y="64" fill="currentColor">Data field: file and directory blocks</text>
-        <text x="65" y="118" fill="currentColor" font-size="12">FS passport</text>
-        <text x="175" y="118" fill="currentColor" font-size="12">which block is empty?</text>
-        <text x="300" y="118" fill="currentColor" font-size="12">Where's the file?</text>
-        <text x="520" y="118" fill="currentColor" font-size="12">bytes themselves</text>
+        <rect x="230" y="30" width="140" height="60" fill="#A78BFA" fill-opacity=".3" stroke="#A78BFA"/><text x="300" y="56" fill="currentColor">Metadata:</text><text x="300" y="74" fill="currentColor">FAT / MFT / inodes</text>
+        <rect x="370" y="30" width="300" height="60" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="520" y="64" fill="currentColor">Data area: file and directory blocks</text>
+        <text x="65" y="118" fill="currentColor" font-size="12">the “FS passport”</text>
+        <text x="175" y="118" fill="currentColor" font-size="12">which block is free?</text>
+        <text x="300" y="118" fill="currentColor" font-size="12">where is the file?</text>
+        <text x="520" y="118" fill="currentColor" font-size="12">the bytes themselves</text>
       </g>
     </svg>
-    <figcaption><b>Figure 9.2 is shown below.</b> A simplified scheme. The actual ext4 disk is divided into block groups and stores copies of superblocks in multiple locations; in NTFS, even the space map can be stored as a simple file (<code>$Bitmap</code>).</figcaption>
+    <figcaption><b>Figure 9.2.</b> A simplified diagram. The real ext4 divides the disk into “block groups” and keeps copies of the superblock in several places; in NTFS even the free-space map is an ordinary file in the MFT (<code>$Bitmap</code>).</figcaption>
   </figure>
 
   <div class="grid c2">
     <div class="card"><h4 style="margin-top:0">:ik-hujjat: What does metadata consist of?</h4><ul>
-      <li>file type (ordinary file, directory, link, device)</li>
+      <li>file type (regular file, directory, link, device)</li>
       <li>size in bytes</li>
       <li>owner and group, permissions (rwx or ACL)</li>
-      <li>Timestamps: created, modified, last opened</li>
-      <li>number of links (hard link)</li>
-      <li>most important <b>where the data blocks are</b></li>
+      <li>timestamps: created, modified, last accessed</li>
+      <li>number of links (hard links)</li>
+      <li>most importantly, <b>where the data blocks are</b></li>
     </ul></div>
     <div class="card"><h4 style="margin-top:0">:ik-xarita: Keeping track of free space</h4>
-      <p><b>The bitmap</b>: 1 bit for each block, <code>0</code> is empty, <code>1</code> With 4 KiB blocks on a 1 TB disk, the map is only ~32 MB. ext4 and NTFS work that way.</p>
-      <p style="margin:0"><b>List of empty blocks</b>: empty blocks are linked in chains. In FAT, an empty cluster is simply a table <code>0</code> is defined by the value.</p></div>
+      <p><b>Bitmap</b>: 1 bit per block, <code>0</code> means free, <code>1</code> means used. For a 1 TB disk with 4 KiB blocks the map is only ~32 MB. ext4 and NTFS work this way.</p>
+      <p style="margin:0"><b>Free-block list</b>: free blocks are linked into a chain. In FAT a free cluster is simply marked in the table with the value <code>0</code>.</p></div>
   </div>
 
-  <h3>Space allocation methods: where are the file blocks written?</h3>
-  <p>One of the most important decisions a file system makes is what blocks to put in a file and how to remember them.</p>
-  <div class="table-wrap"><div class="cap">Table 9.2 - Methods of allocating space</div>
-  <table><thead><tr><th>Method</th><th>How to Be Remembered</th><th>Advantage</th><th>Drawback</th><th>Where</th></tr></thead><tbody>
-    <tr><td><b>Continuous</b> (contiguous)</td><td>In the catalog: starting block + length</td><td>Very fast sequential and random reading</td><td>External fragmentation; file is difficult to enlarge</td><td>CD or DVD (ISO 9660)</td></tr>
-    <tr><td><b>Linked</b> (linked, FAT)</td><td>Each block (or FAT table) points to the next block</td><td>Fragmentation doesn't get in the way, growth is easy</td><td>You must go through the beginning of a chain to get to the middle of the file; one corrupt index breaks the chain</td><td>FAT12/16/32 and exFAT</td></tr>
-    <tr><td><b>Indexed</b> (indexed, inode)</td><td>All the block numbers in a separate index block / inode</td><td>Go directly to any block</td><td>Additional index space; multi-step index for very large files</td><td>ext2/ext3, Unix FS</td></tr>
-    <tr><td><b>Extent is</b>and the</td><td>List of pairs Head + height (tree)</td><td>Large files can be written compactly, quickly</td><td>More complex algorithms</td><td>ext4, NTFS, XFS, Btrfs or APFS</td></tr>
+  <h3>Allocation methods: where are a file’s blocks written?</h3>
+  <p>The most important decision of a file system is which blocks to give a file and how to remember that. There are three classic methods, and modern systems mix them.</p>
+  <div class="table-wrap"><div class="cap">Table 9.2. Allocation methods</div>
+  <table><thead><tr><th>Method</th><th>How it is remembered</th><th>Advantage</th><th>Drawback</th><th>Where</th></tr></thead><tbody>
+    <tr><td><b>Contiguous</b></td><td>In the directory: starting block + length</td><td>Very fast sequential and random reads</td><td>External fragmentation; hard to enlarge a file</td><td>CD/DVD (ISO 9660)</td></tr>
+    <tr><td><b>Linked</b> (FAT)</td><td>Each block (or the FAT table) points to the next block</td><td>Fragmentation is no obstacle, growth is easy</td><td>To reach the middle of a file you must walk the chain from the start; one damaged pointer breaks the chain</td><td>FAT12/16/32, exFAT</td></tr>
+    <tr><td><b>Indexed</b> (inode)</td><td>All block numbers in a separate index block / inode</td><td>Direct access to any block</td><td>Extra space for the index; multilevel indexes for very large files</td><td>ext2/ext3, Unix FS</td></tr>
+    <tr><td><b>Extents</b></td><td>A list (tree) of “start + length” pairs</td><td>Large files are recorded compactly, fast</td><td>More complex algorithms</td><td>ext4, NTFS, XFS, Btrfs, APFS</td></tr>
   </tbody></table></div>
 
-  <p>There's a 40-block disk in the simulator below. Select the mode, create files, enlarge and delete them. <b>continuous</b> the file cannot be created even if there is enough space in the method (external fragmentation), <b>FAT</b>The file is then moved across the disk. <b>indexed</b> In this method, you spend an extra block of index on each file.</p>
+  <p>The simulator below has a disk of 40 blocks. Choose a method, then create, enlarge and delete files. Notice: with the <b>contiguous</b> method you may be unable to create a file even when there is enough free space (external fragmentation), in <b>FAT</b> a file gets “scattered” across the disk, and the <b>indexed</b> method spends an extra index block on every file.</p>
 
   <div class="card" id="m09-alloc">
     <style>
@@ -791,12 +791,12 @@ code{color:var(--accent)}
     </style>
     <h4 style="margin-top:0">:ik-kubik: Disk block simulator</h4>
     <div class="m09-bar">
-      <label>Method: <select class="m09-met" aria-label="Mode of allocation">
-        <option value="c">Continuous</option>
-        <option value="f">Linked FAT table</option>
-        <option value="i">Indexed inode / index block</option>
+      <label>Method: <select class="m09-met" aria-label="Allocation method">
+        <option value="c">Contiguous</option>
+        <option value="f">Linked: FAT table</option>
+        <option value="i">Indexed: inode / index block</option>
       </select></label>
-      <label>Block size: <input class="m09-n" type="number" min="1" max="12" value="4" aria-label="File size in blocks"></label>
+      <label>Size (blocks): <input class="m09-n" type="number" min="1" max="12" value="4" aria-label="File size in blocks"></label>
       <button class="btn sm primary m09-new" type="button">:ik-plus: Create a file</button>
     </div>
     <div class="m09-bar">
@@ -807,7 +807,7 @@ code{color:var(--accent)}
     <div class="m09-files"></div>
     <div class="m09-grid"></div>
     <div class="m09-st"></div>
-    <div class="m09-msg ok">Click the block or name of a file to select it.</div>
+    <div class="m09-msg ok">To select a file, click one of its blocks or its name.</div>
     <div class="m09-info"></div>
   </div>
   <script>
@@ -915,47 +915,47 @@ code{color:var(--accent)}
   })();
   </script>
 
-  <div class="callout tip"><span class="ct">Try it</span><p>1) Create a 7-block file in the Continuous method Even if there are enough empty blocks, does it still get an error? 2) Replace the method with FAT and do the same thing and see the chain of the new file. 3) In the Indexed method count how many blocks go for indexing.</p></div>
+  <div class="callout tip"><span class="ct">Try it</span><p>1) With the “Contiguous” method, create a 7-block file: is there an error even though there are enough free blocks? 2) Switch the method to “FAT”, do the same and look at the chain of the new file. 3) With the “Indexed” method, count how many blocks go on indexes.</p></div>
 
-  <h3>inode: Personal card for Unix file systems</h3>
-  <p>In classic Unix file systems such as ext2/ext3 , each file has one <b>inode is</b> It has 15 block pointers: <b>12 direct</b> (direct), <b>1 one-stage indirect</b> (single indirect represents the full block with indicators), <b>1 two-stage</b> and <b>1 three-stage</b>. Small files (most of them are tiny!) can be opened quickly only with direct pointers, while large files can be opened indirectly through blocks.</p>
+  <h3>inode: the “personal record card” of Unix file systems</h3>
+  <p>In classic Unix file systems such as ext2/ext3 every file is given one <b>inode</b>. It holds 15 block pointers: <b>12 direct</b>, <b>1 single indirect</b> (it points to a block full of pointers), <b>1 double indirect</b> and <b>1 triple indirect</b>. Small files (most files are small!) open quickly using only the direct pointers, while huge files go through the indirect blocks.</p>
   <figure class="fig">
-    <svg viewBox="0 0 680 230" role="img" aria-label="Scheme of inode indicators">
+    <svg viewBox="0 0 680 230" role="img" aria-label="inode pointer diagram">
       <g font-family="Ubuntu Mono, monospace" font-size="13">
         <rect x="20" y="15" width="170" height="205" rx="10" fill="#A78BFA" fill-opacity=".15" stroke="#A78BFA"/>
-        <text x="105" y="36" text-anchor="middle" fill="currentColor" font-weight="700">inode # 1234</text>
-        <text x="32" y="58" fill="currentColor">mode is -rw-r--r--</text>
+        <text x="105" y="36" text-anchor="middle" fill="currentColor" font-weight="700">inode #1234</text>
+        <text x="32" y="58" fill="currentColor">mode: -rw-r--r--</text>
         <text x="32" y="76" fill="currentColor">owner: aziz</text>
-        <text x="32" y="94" fill="currentColor">The size, the times...</text>
+        <text x="32" y="94" fill="currentColor">size, times…</text>
         <rect x="32" y="104" width="146" height="44" fill="#4ADE80" fill-opacity=".2" stroke="#4ADE80"/><text x="105" y="131" text-anchor="middle" fill="currentColor">12 direct</text>
         <rect x="32" y="152" width="146" height="20" fill="#60A5FA" fill-opacity=".2" stroke="#60A5FA"/><text x="105" y="167" text-anchor="middle" fill="currentColor">single indirect</text>
         <rect x="32" y="174" width="146" height="20" fill="#FBBF24" fill-opacity=".2" stroke="#FBBF24"/><text x="105" y="189" text-anchor="middle" fill="currentColor">double indirect</text>
         <rect x="32" y="196" width="146" height="20" fill="#FB7185" fill-opacity=".2" stroke="#FB7185"/><text x="105" y="211" text-anchor="middle" fill="currentColor">triple indirect</text>
         <line x1="178" y1="126" x2="250" y2="40" stroke="#4ADE80" stroke-width="2"/>
-        <rect x="250" y="22" width="120" height="34" rx="6" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="310" y="44" text-anchor="middle" fill="currentColor">blocks of data</text>
+        <rect x="250" y="22" width="120" height="34" rx="6" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="310" y="44" text-anchor="middle" fill="currentColor">data blocks</text>
         <line x1="178" y1="162" x2="250" y2="100" stroke="#60A5FA" stroke-width="2"/>
-        <rect x="250" y="82" width="120" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="310" y="104" text-anchor="middle" fill="currentColor">1024 indicator is</text>
+        <rect x="250" y="82" width="120" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="310" y="104" text-anchor="middle" fill="currentColor">1024 pointers</text>
         <line x1="370" y1="99" x2="430" y2="99" stroke="#60A5FA" stroke-width="2"/><rect x="430" y="82" width="110" height="34" rx="6" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="485" y="104" text-anchor="middle" fill="currentColor">data</text>
         <line x1="178" y1="184" x2="250" y2="160" stroke="#FBBF24" stroke-width="2"/>
-        <rect x="250" y="143" width="120" height="34" rx="6" fill="#FBBF24" fill-opacity=".25" stroke="#FBBF24"/><text x="310" y="165" text-anchor="middle" fill="currentColor">1024 indicator is</text>
+        <rect x="250" y="143" width="120" height="34" rx="6" fill="#FBBF24" fill-opacity=".25" stroke="#FBBF24"/><text x="310" y="165" text-anchor="middle" fill="currentColor">1024 pointers</text>
         <line x1="370" y1="160" x2="430" y2="160" stroke="#FBBF24" stroke-width="2"/><rect x="430" y="143" width="110" height="34" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="485" y="165" text-anchor="middle" fill="currentColor">1024 × 1024</text>
         <line x1="540" y1="160" x2="580" y2="160" stroke="#FBBF24" stroke-width="2"/><rect x="580" y="143" width="80" height="34" rx="6" fill="#4ADE80" fill-opacity=".25" stroke="#4ADE80"/><text x="620" y="165" text-anchor="middle" fill="currentColor">data</text>
-        <text x="250" y="212" fill="currentColor" font-size="12">4 KiB block, with a 4-byte pointer → 4096 / 4 = 1024 pointers in the block</text>
+        <text x="250" y="212" fill="currentColor" font-size="12">4 KiB block, 4-byte pointer → 4096 / 4 = 1024 pointers per block</text>
       </g>
     </svg>
-    <figcaption><b>Figure 9.3 is shown below.</b> inode indices: direct, one-, two- and three-step indirect blocks.</figcaption>
+    <figcaption><b>Figure 9.3.</b> inode pointers: direct, single, double and triple indirect blocks.</figcaption>
   </figure>
-  <p>Let's calculate (4 KB blocks, 4 bytes of pointers, 1024 pointers in one block):</p>
-  <div class="table-wrap"><div class="cap">Table 9.3 The volume that can be accessed through the inode</div>
-  <table><thead><tr><th>Indicator type</th><th>Number of blocks</th><th>Size</th></tr></thead><tbody>
-    <tr><td>12 direct</td><td>12</td><td>48 Kb</td></tr>
-    <tr><td>single indirect</td><td>1024</td><td>4 MB</td></tr>
-    <tr><td>double indirect</td><td>1024² = 1 048 576</td><td>4 as</td></tr>
-    <tr><td>triple indirect</td><td>10243 ≈ 1.07 billion</td><td>4 TiB is</td></tr>
+  <p>Let us calculate (4 KiB block, 4-byte pointer, 1024 pointers per block):</p>
+  <div class="table-wrap"><div class="cap">Table 9.3. The size addressable through an inode</div>
+  <table><thead><tr><th>Pointer type</th><th>Number of blocks</th><th>Size</th></tr></thead><tbody>
+    <tr><td>12 direct</td><td>12</td><td>48 KiB</td></tr>
+    <tr><td>single indirect</td><td>1024</td><td>4 MiB</td></tr>
+    <tr><td>double indirect</td><td>1024² = 1 048 576</td><td>4 GiB</td></tr>
+    <tr><td>triple indirect</td><td>1024³ ≈ 1.07 billion</td><td>4 TiB</td></tr>
   </tbody></table></div>
-  <p>That's ~4 TiB in theory. In a true ext2/ext3, other fields (such as 32-bit calculators) reduce the limit to 2 TiB per 4 KiB block of file. <b>ext4</b> instead of a block list <b>extent</b>uses: one extent represents up to 32,768 consecutive blocks (128 MB per 4 KiB block) in a single entry, an inode holds up to 4 extensions, and for most of them it builds an extent tree.</p>
+  <p>That is, ~4 TiB in theory. In the real ext2/ext3, other fields (for example, 32-bit counters) lower the limit: with 4 KiB blocks a file can be up to 2 TiB. <b>ext4</b> uses <b>extents</b> instead of a block list: one extent describes up to 32,768 consecutive blocks (128 MiB with 4 KiB blocks) in a single record, 4 extents fit inside the inode, and for more an extent tree is built.</p>
 
-  <div class="w-py" id="py-1" data-title="What index is used to find the logical block?" data-stdin="5000" data-desc="Enter the number of blocks (starting from 0) that you want a file to have: 5, 500, 5000, 2000000.The program tells you which part of the inode to go through and how many additional accesses to the disk.">
+  <div class="w-py" id="py-1" data-title="Through which pointer is a logical block found?" data-stdin="5000" data-desc="Enter which block of the file you need (counting from 0): 5, 500, 5000, 2000000. The program tells you which part of the inode must be used and how many extra disk accesses are needed.">
   <script type="text/plain" class="kod">
 BLOK = 4096          # blok hajmi, bayt
 P = BLOK // 4        # bitta blokdagi ko‘rsatkichlar soni (1024)
@@ -982,73 +982,73 @@ print("Fayl ofseti:", k * BLOK, "bayt")
   </script></div>
 </section>
 
-<section class="sec" data-toc="File system types" data-sub="Topic 9.2">
+<section class="sec" data-toc="Types of file systems" data-sub="Topic 9.2">
   <h2>Main types of file systems</h2>
-  <p class="lead-p">File systems are like cities: rural (FAT) is simple and universally understandable, megacities (NTFS, ext4) complex but safe and orderly, and smart cities (Btrfs, ZFS, APFS) monitor every change and reverse it.</p>
+  <p class="lead-p">File systems are like types of settlements: a village (FAT) is simple and understood everywhere, a metropolis (NTFS, ext4) is complex but safe and orderly, and a “smart city” (Btrfs, ZFS, APFS) controls every change and can roll it back. Let us meet the main “families”.</p>
 
-  <h3>1. FAT family: FAT12, FAT16, FAT32 and exFAT</h3>
-  <p><b>FAT</b> (File Allocation Table) The file system of MS-DOS and early Windows, developed in the late 1970s. <b>FAT12</b> (discettes) and <b>FAT16</b> (Hard disks, typically partitions up to 2 GB), <b>FAT32</b> FAT is very simple: it has no permissions and no logs. Due to its simplicity, it can be understood by almost any device television, car stereo, camera, game console .</p>
-  <div class="callout warn"><span class="ct">A well-known FAT32 limitation</span><p>In FAT32 the file size is in the directory entry <b>32 bits</b> are stored in the field, so a single file can have multiple <b>4 GB - 1 byte</b> (4 294 967 295 bytes). Although the partition size is theoretically around 2 TB (in a 512-byte sector), Windows itself does not support formatting partitions larger than 32 GB to FAT32.</p></div>
-  <p><b>exFAT</b> (Extended FAT, Microsoft, 2006) Designed for flash drives and memory cards: no 4 GB limitation (theoretical file size is 16 EiB), large clusters, bitmaps for free space. The SDXC memory card standard requires exFAT. Windows, macOS and modern Linux (from kernel 5.4) can read and write it. But exFAT doesn't have logs or permissions either Pulling the plug Without removing it safely can break it.</p>
+  <h3>1. The FAT family: FAT12, FAT16, FAT32 and exFAT</h3>
+  <p><b>FAT</b> (File Allocation Table) is the file system of MS-DOS and early Windows that appeared in the late 1970s. The number in the name is the number of bits in each FAT table entry: <b>FAT12</b> (floppy disks), <b>FAT16</b> (hard disks, usually partitions up to 2 GB), <b>FAT32</b> (1996, Windows 95 OSR2; in practice 28 bits are used for the cluster number). FAT is very simple: it has neither permissions nor a journal. Thanks to this simplicity almost any device understands it: TVs, car stereos, cameras, game consoles.</p>
+  <div class="callout warn"><span class="ct">The famous limit of FAT32</span><p>In FAT32 the file size is stored in a <b>32-bit</b> field of the directory entry, so a single file can be at most <b>4 GiB − 1 byte</b> (4,294,967,295 bytes). Although the partition size is theoretically about 2 TB (with 512-byte sectors), Windows itself does not offer to format a partition larger than 32 GB as FAT32.</p></div>
+  <p><b>exFAT</b> (Extended FAT, Microsoft, 2006) was designed for flash drives and memory cards: no 4 GB limit (theoretical file size 16 EiB), large clusters, a bitmap for free space. The SDXC memory card standard requires exFAT. Windows, macOS and modern Linux (from kernel 5.4) read and write it. But exFAT has no journal or permissions either: pulling out a flash drive without “safely removing” it can corrupt it.</p>
 
-  <h3>2. NTFS The main file system of Windows</h3>
-  <p><b>NTFS</b> The New Technology File System, which was released in 1993 with Windows NT 3.1, is still the standard file system on a Windows hard drive. <b>MFT</b> (Master File Table): typically 1 KB of data for each file and directory. Everything files in NTFS: even the MFT itself (<code>$MFT</code>), space map (<code>$Bitmap</code>) and the journal (<code>$LogFile</code>) are also custom files.</p>
+  <h3>2. NTFS, the main file system of Windows</h3>
+  <p><b>NTFS</b> (New Technology File System) appeared in 1993 with Windows NT 3.1 and is still the standard file system of the Windows system disk today. Its heart is the <b>MFT</b> (Master File Table): a record, usually 1 KiB, for every file and directory. In NTFS “everything is a file”: even the MFT itself (<code>$MFT</code>), the free-space map (<code>$Bitmap</code>) and the journal (<code>$LogFile</code>) are special files.</p>
   <div class="grid c2">
     <div class="card"><h4 style="margin-top:0">:ik-qalqon: NTFS features</h4><ul style="margin:0">
-      <li>the metadata <b>recording</b> Fast recovery in the event of a power outage</li>
-      <li><b>ACL</b> (Access Control List) Detailed permissions for each user/group</li>
-      <li>file compression and <b>EFS</b> encryption; the entire disk is encrypted by BitLocker</li>
-      <li>hard/symbolic links and disk quotas</li>
-      <li>too small files can be stored in the MFT record itself</li>
+      <li>metadata <b>journaling</b>: fast recovery after a power cut</li>
+      <li><b>ACL</b> (Access Control List): detailed permissions for every user or group</li>
+      <li>file compression and <b>EFS</b> encryption; the whole disk is encrypted by BitLocker</li>
+      <li>disk quotas, hard and symbolic links</li>
+      <li>very small files can be stored in the MFT record itself</li>
     </ul></div>
     <div class="card"><h4 style="margin-top:0">:ik-ogoh: Limitations</h4><ul style="margin:0">
-      <li>macOS normally only reads NTFS (requires additional writing software)</li>
-      <li>devices such as televisions, car stereos often don't understand NTFS</li>
-      <li>weight for flashcards: the journal provides additional memory to the flash drive</li>
-      <li>Linux can read and write NTFS (from kernel 5.15 <code>ntfs3</code> driver), but it is not used as a system disk</li>
+      <li>macOS usually only reads NTFS (extra software is needed for writing)</li>
+      <li>devices such as TVs and car stereos often do not understand NTFS</li>
+      <li>“heavy” for flash drives: the journal adds extra writes to flash memory</li>
+      <li>Linux can read and write NTFS (the <code>ntfs3</code> driver from kernel 5.15) but does not use it as a system disk</li>
     </ul></div>
   </div>
 
-  <h3>3. ext family: ext2, ext3, ext4 The native language of Linux</h3>
-  <p><b>ext2</b> (1993) had the classic inode and block group structure, but no journal: after an unexpected deletion <code>fsck</code> It would scan the entire hard drive remotely. <b>ext3</b> (2001) to which <b>the journal</b> He said, "I'm not going to die". <b>ext4</b> (2008), and <b>extent</b>ext4 is the most widely used version of ext4, which has led to more extensions, delayed allocation, larger volumes and faster checking. The majority of Ubuntu, Debian, and Android devices use ext4.</p>
-  <div class="table-wrap"><div class="cap">Table 9.4 . Key features of ext4 (in a 4 KiB block)</div>
-  <table><thead><tr><th>Indicator</th><th>Value</th></tr></thead><tbody>
-    <tr><td>Maximum file size</td><td>16 TiB is</td></tr>
-    <tr><td>Maximum file system size</td><td>1 EI (theoretical; current tools are less limiting)</td></tr>
+  <h3>3. The ext family: ext2, ext3, ext4, the “mother tongue” of Linux</h3>
+  <p><b>ext2</b> (1993) had the classic structure of inodes and block groups but no journal: after an unexpected shutdown, <code>fsck</code> spent a long time checking the whole disk. <b>ext3</b> (2001) added a <b>journal</b> to it. <b>ext4</b> (2008) brought <b>extents</b>, delayed allocation, larger capacities and faster checking. Ubuntu, Debian and a large share of Android devices use ext4.</p>
+  <div class="table-wrap"><div class="cap">Table 9.4. Main characteristics of ext4 (with 4 KiB blocks)</div>
+  <table><thead><tr><th>Characteristic</th><th>Value</th></tr></thead><tbody>
+    <tr><td>Maximum file size</td><td>16 TiB</td></tr>
+    <tr><td>Maximum file system size</td><td>1 EiB (theoretical; actual tools impose a smaller limit)</td></tr>
     <tr><td>File name length</td><td>255 bytes</td></tr>
-    <tr><td>inode size</td><td>typically 256 bytes</td></tr>
+    <tr><td>inode size</td><td>usually 256 bytes</td></tr>
     <tr><td>Permissions</td><td>POSIX (rwx: owner / group / others) + ACL</td></tr>
-    <tr><td>Journaling modes</td><td>journal, ordered (standard), writeback</td></tr>
+    <tr><td>Journaling modes</td><td>journal, ordered (default), writeback</td></tr>
   </tbody></table></div>
 
-  <h3>4. for large servers: XFS, Btrfs, ZFS</h3>
+  <h3>4. For large servers: XFS, Btrfs, ZFS</h3>
   <div class="grid c3">
-    <div class="feature"><div class="ic">X is</div><h4>XFS</h4><p>In 1993, SGI, a company that specializes in parallel processing of very large files and disks, introduced Red Hat Enterprise Linux 7 as the standard file system.</p></div>
-    <div class="feature"><div class="ic">B. Other</div><h4>Btrfs</h4><p>B-tree FS. Copy-on-write, <b>the snapshot</b>Checksums for files, data and metadata, multiple disk joining. standard since Fedora 33, also the core in openSUSE.</p></div>
-    <div class="feature"><div class="ic">Z is</div><h4>ZFS</h4><p>2005 by Sun Microsystems. File system and disk manager combined: RAID-Z, snapshot, checksum, compression. It is popular in NAS (data storage servers), FreeBSD, and TrueNAS.</p></div>
+    <div class="feature"><div class="ic">X is</div><h4>XFS</h4><p>1993, by SGI. Strong at parallel work with very large files and disks. The default file system since Red Hat Enterprise Linux 7.</p></div>
+    <div class="feature"><div class="ic">B. Other</div><h4>Btrfs</h4><p>“B-tree FS”. Copy-on-write, <b>snapshots</b>, checksums for data and metadata, combining several disks. The default since Fedora 33 and also the main one in openSUSE.</p></div>
+    <div class="feature"><div class="ic">Z is</div><h4>ZFS</h4><p>2005, Sun Microsystems. A file system and volume manager in one: RAID-Z, snapshots, checksums, compression. Popular on storage servers (NAS), in FreeBSD and TrueNAS.</p></div>
   </div>
 
   <h3>5. Apple and mobile devices: APFS, HFS+, F2FS</h3>
-  <p><b>APFS</b> (Apple File System) since 2017 is the standard on iPhone (iOS 10.3) and Mac (macOS High Sierra). It's designed for SSD: copy-on-write, snapshot (MacOS updates and Time Machine use this), built-in encryption, instant file cloning. Before that, Macs had <b>HFS+</b> On Android , you can typically <b>ext4</b>, while some manufacturers have flash memory <b>F2FS</b> It also supports Flash-Friendly File System (Samsung 2012).</p>
+  <p><b>APFS</b> (Apple File System) has been the standard on iPhone (iOS 10.3) and Mac (macOS High Sierra) since 2017. It is designed for SSDs: copy-on-write, snapshots (used by macOS updates and Time Machine), built-in encryption, instant file copying (clone). Before it, Macs used <b>HFS+</b>. Android usually uses <b>ext4</b>, and some manufacturers use <b>F2FS</b> (Flash-Friendly File System, Samsung, 2012), which is adapted to flash memory.</p>
 
-  <h3>6. Optical disks, networking and virtual file systems</h3>
-  <div class="table-wrap"><div class="cap">Table 9.5 Specific file systems</div>
-  <table><thead><tr><th>Type</th><th>Examples</th><th>Separate with what</th></tr></thead><tbody>
-    <tr><td>Optical disc</td><td>ISO 9660 (CD), UDF (DVD, Blu-ray) and the like</td><td>It is written basically once; files are loaded continuously. <code>.iso</code> file exact copy of such disk</td></tr>
-    <tr><td>Network (network)</td><td>NFS (Unix/Linux), SMB/CIFS (Windows Common folder) and the like</td><td>The files are on another computer, and the operating system displays them over the network as a local disk</td></tr>
-    <tr><td>The virtual (psevdo)</td><td><code>/proc</code> (procfs), and <code>/sys</code> (sysfs)</td><td>No disk! Displays kernel data in the following file format: <code>cat /proc/cpuinfo</code></td></tr>
-    <tr><td>In Memory</td><td>and tmpfs (<code>/dev/shm</code>, most systems <code>/tmp</code>)</td><td>Files in RAM very fast, but disappear when the computer is turned off and on</td></tr>
-    <tr><td>In user mode (FUSE)</td><td>sshfs, rclone mount</td><td>A simple application acts as a file system: for example, a folder in the cloud appears to be a disk</td></tr>
+  <h3>6. Optical discs, network and virtual file systems</h3>
+  <div class="table-wrap"><div class="cap">Table 9.5. “Special” file systems</div>
+  <table><thead><tr><th>Type</th><th>Examples</th><th>What makes it special</th></tr></thead><tbody>
+    <tr><td>Optical disc</td><td>ISO 9660 (CD), UDF (DVD, Blu-ray)</td><td>Mostly written once; files are placed contiguously. An <code>.iso</code> file is an exact copy of such a disc</td></tr>
+    <tr><td>Network</td><td>NFS (Unix/Linux), SMB/CIFS (Windows “shared folder”)</td><td>The files are on another computer; the OS presents them over the network like a “local disk”</td></tr>
+    <tr><td>Virtual (pseudo)</td><td><code>/proc</code> (procfs), <code>/sys</code> (sysfs)</td><td>Not on the disk! Shows kernel data in the form of files: <code>cat /proc/cpuinfo</code></td></tr>
+    <tr><td>In-memory</td><td>tmpfs (<code>/dev/shm</code>, <code>/tmp</code> on many systems)</td><td>Files are in RAM: very fast, but lost when the computer is restarted</td></tr>
+    <tr><td>User-space (FUSE)</td><td>sshfs, rclone mount</td><td>An ordinary program acts as a file system: for example, a cloud folder appears as a disk</td></tr>
   </tbody></table></div>
 
-  <div class="callout info"><span class="ct">VFS all-inclusive layer</span><p>In the Linux kernel <b>VFS</b> (Virtual File System) provides a common interface to all file systems: <code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>VFS works with superblock, inode, dentry (catalog entry) and file objects, and each specific file system provides its own functions for these objects. <code>cp</code> command from exFAT to ext4, <code>/proc</code>In Windows, the I/O manager and file system drivers perform a similar function.</p></div>
+  <div class="callout info"><span class="ct">VFS: the layer that unites them all</span><p>The <b>VFS</b> (Virtual File System) in the Linux kernel gives all file systems a common interface: <code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>. VFS works with “superblock”, “inode”, “dentry” (directory entry) and “file” objects, and each particular file system supplies its own functions for these objects. That is why the <code>cp</code> command works the same from exFAT on a flash drive to ext4, or from <code>/proc</code> to tmpfs. In Windows a similar job is done by the I/O manager and file system drivers.</p></div>
 
-  <h3>Journaling and copy-on-write: what happens when the power goes out?</h3>
-  <p>Adding a new block to the file is not a single action, but rather several separate entries: occupying the block on the space map, writing the data itself, and then writing the block number and new volume to the inode. If electricity switches between these entries, the file system <b>is not appropriate</b> There are three possible solutions:</p>
+  <h3>Journaling and copy-on-write: what happens if the power goes off?</h3>
+  <p>Adding a new block to a file is not one operation but several separate writes: marking the block as used in the free-space map, writing the data itself, and writing the block number and new size into the inode. If the power fails between these writes, the file system is left in an <b>inconsistent</b> state. There are three solutions:</p>
   <ul>
-    <li><b>Checking tool</b> (<code>fsck</code>, <code>chkdsk</code>It's reliable, but very slow on a large disk.</li>
-    <li><b>Logging</b> first logs what I want to do, then commit, then changes are applied to the main location. When reloading only the log is read: confirmed transactions are repeated and incomplete ones are discarded. ext3/ext4, NTFS, XFS</li>
-    <li><b>Copy-on-write</b> old blocks are not overwritten; the new version is written to a new location and atomically replaces one star index at the end. Btrfs, ZFS, APFS. Bonus: if you save older versions it's ready <b>the snapshot</b>.</li>
+    <li><b>A checking tool</b> (<code>fsck</code>, <code>chkdsk</code>) examines the whole disk at reboot and fixes contradictions. Reliable, but very slow on a large disk.</li>
+    <li><b>Journaling</b>: first “what I am going to do” is written to the journal, then a commit record, and then the changes are applied to their main place. At reboot only the journal is read: committed transactions are replayed, unfinished ones are discarded. ext3/ext4, NTFS, XFS.</li>
+    <li><b>Copy-on-write</b>: old blocks are not overwritten; the new version is written to a new place, and at the end a single “root” pointer is replaced atomically. Btrfs, ZFS, APFS. Bonus: keep the old versions and you have a ready <b>snapshot</b>.</li>
   </ul>
 
   <div class="card" id="m09-jur">
@@ -1066,8 +1066,8 @@ print("Fayl ofseti:", k * BLOK, "bayt")
       #m09-jur .m09-tog button.on{background:var(--accent);color:#fff}
     </style>
     <h4 style="margin-top:0">:ik-ogoh: The “Power cut!” experiment</h4>
-    <p style="margin-top:0">Select the mode, Next step start writing to a file and click on Talk Off! at any time. Then Reload What state will the filesystem wake up in?</p>
-    <div class="m09-tog"><button type="button" class="on" data-m="0">Without log (ext2, FAT)</button><button type="button" data-m="1">Log (ext4 or NTFS)</button></div>
+    <p style="margin-top:0">Choose a mode, start writing a file with “Next step”, and press “Power off!” at any moment. Then “Reboot”: in what state will the file system wake up?</p>
+    <div class="m09-tog"><button type="button" class="on" data-m="0">No journal (ext2, FAT)</button><button type="button" data-m="1">Journaled (ext4, NTFS)</button></div>
     <ol class="m09-steps"></ol>
     <div class="m09-jb">
       <button class="btn sm primary m09-step" type="button">:ik-oldinga: Next step</button>
@@ -1116,46 +1116,46 @@ print("Fayl ofseti:", k * BLOK, "bayt")
   })();
   </script>
 
-  <div class="callout note"><span class="ct">What is the magazine defending?</span><p>Most systems only use the standard mode <b>the metadata</b> is logged (ex4 ' s <code>ordered</code> log file system ensures that blocks of data are written before metadata . <b>the structure of</b> It's important to remember that the data is stored for a long period of time, but it can be lost in the last few seconds. <code>fsync()</code> It's called a hard disk drive.</p></div>
+  <div class="callout note"><span class="ct">What does the journal protect?</span><p>By default most systems journal only the <b>metadata</b> (and the <code>ordered</code> mode of ext4 guarantees that data blocks are written before the metadata). So the journal keeps the file system <b>structure</b> intact, but the text being written in the last few seconds may still be lost. That is why programs force important data to disk with the <code>fsync()</code> call.</p></div>
 
-  <div class="w-match" data-title="File system and its properties"><script type="application/json">
+  <div class="w-match" data-title="A file system and its feature"><script type="application/json">
   [["FAT32","Plain, without logs, file ≤ 4 GiB"],["exFAT","Flash and SDXC cards, up to 4 GB"],["NTFS","MFT, ACL, log Windows system drive"],["ext4","inode, extent, journal The Linux standard is"],["APFS","Copy-on-write, snapshot iPhone and Mac"],["ZFS","File system and disk manager in one, RAID-Z"],["procfs","No disk, core data is in file view"]]
   </script></div>
 </section>
 
-<section class="sec" data-toc="Roles and Differences" data-sub="Topic 9.3">
+<section class="sec" data-toc="Tasks and differences" data-sub="Topic 9.3">
   <h2>Functions and differences of file systems</h2>
-  <p class="lead-p">All file systems perform the same basic tasks, but they do them differently - some are simple, others reliable, and still others fast. Knowing the differences can help you make the right choices when it comes to both formatting your flash drive and configuring your server.</p>
+  <p class="lead-p">All file systems perform the same basic tasks, but they solve them differently: some are simple, some reliable, some fast. Knowing the differences helps you choose correctly both when formatting a flash drive and when setting up a server.</p>
 
-  <h3>Main functions of the file system</h3>
+  <h3>The main tasks of a file system</h3>
   <div class="grid c3">
-    <div class="feature"><div class="ic">1</div><h4>Name and Locate</h4><p>Convert file name and path to block numbers: <code>C:\Diplom\ish.docx</code> → Blocks 1024, 1025, and 7310.</p></div>
-    <div class="feature"><div class="ic">2</div><h4>Allocating space</h4><p>Finding the empty blocks, putting them in a file, retrieving them when deleted, reducing fragmentation.</p></div>
-    <div class="feature"><div class="ic">3</div><h4>Metadata</h4><p>Save and update data such as volume, times, owner, type.</p></div>
+    <div class="feature"><div class="ic">1</div><h4>Naming and lookup</h4><p>Turning a file name and path into block numbers: <code>C:\Diplom\ish.docx</code> → blocks 1024, 1025, 7310.</p></div>
+    <div class="feature"><div class="ic">2</div><h4>Space allocation</h4><p>Finding free blocks, giving them to a file, taking them back on deletion, reducing fragmentation.</p></div>
+    <div class="feature"><div class="ic">3</div><h4>Metadata</h4><p>Storing and updating information such as size, times, owner and type.</p></div>
     <div class="feature"><div class="ic">4</div><h4>Protection</h4><p>Controlling who can read, write and execute: rwx, ACL, encryption.</p></div>
-    <div class="feature"><div class="ic">5</div><h4>Reliability</h4><p>Recovery from failure: the journal, copy-on-write, checksum, and backup superblocks.</p></div>
-    <div class="feature"><div class="ic">6</div><h4>Performance</h4><p>Caching, read-ahead, extensions, compact storage of small files.</p></div>
+    <div class="feature"><div class="ic">5</div><h4>Reliability</h4><p>Recovery after failures: journal, copy-on-write, checksums, backup superblocks.</p></div>
+    <div class="feature"><div class="ic">6</div><h4>Performance</h4><p>Caching, read-ahead, extents, compact storage of small files.</p></div>
   </div>
-  <p>In addition , modern file systems <b>and quotas</b> (the boundary of the space allocated to the user), <b>the snapshot</b>and <b>squeezed</b>, <b>deduplication</b> (saving the same blocks once) and when multiple processes write to one file at a time <b>locking</b> It's also used for locking.</p>
+  <p>Beyond this, modern file systems also handle <b>quotas</b> (a limit on the space given to a user), <b>snapshots</b>, <b>compression</b>, <b>deduplication</b> (storing identical blocks once) and <b>locking</b> when several processes write to one file at the same time.</p>
 
-  <h3>Smoothing table</h3>
-  <div class="table-wrap"><div class="cap">Table 9.6 Most common file systems</div>
-  <table><thead><tr><th>Property</th><th>FAT32</th><th>exFAT</th><th>NTFS</th><th>ext4</th><th>APFS</th><th>Btrfs / ZFS</th></tr></thead><tbody>
-    <tr><td>Max. file size</td><td>4 GiB - 1 B</td><td>16 EB (theoretical)</td><td>16 TiB to PB (depending on cluster and Windows version)</td><td>16 TiB is</td><td>8 EI</td><td>16 EI</td></tr>
-    <tr><td>Newspaper / CoW</td><td>no</td><td>no</td><td>jurnal</td><td>jurnal</td><td>CoW</td><td>CoW</td></tr>
-    <tr><td>Permissions</td><td>no</td><td>no</td><td>ACL</td><td>POSIX + ACL is used</td><td>POSIX + ACL is used</td><td>POSIX + ACL is used</td></tr>
-    <tr><td>Snapshot</td><td>no</td><td>no</td><td>through shadow copies (VSS)</td><td>no (via the LVM)</td><td>bor</td><td>bor</td></tr>
-    <tr><td>Checksum (for reference)</td><td>no</td><td>no</td><td>no</td><td>metadata only</td><td>metadata only</td><td>bor</td></tr>
-    <tr><td>Windows</td><td>read/write</td><td>read/write</td><td>main</td><td>not (via WSL)</td><td>no</td><td>no</td></tr>
-    <tr><td>macOS</td><td>read/write</td><td>read/write</td><td>read-only</td><td>no</td><td>main</td><td>not (ZFS additional)</td></tr>
+  <h3>Comparison table</h3>
+  <div class="table-wrap"><div class="cap">Table 9.6. The most common file systems</div>
+  <table><thead><tr><th>Feature</th><th>FAT32</th><th>exFAT</th><th>NTFS</th><th>ext4</th><th>APFS</th><th>Btrfs / ZFS</th></tr></thead><tbody>
+    <tr><td>Max. file size</td><td>4 GiB − 1 B</td><td>16 EiB (theoretical)</td><td>From 16 TiB up to petabytes (depends on the cluster size and Windows version)</td><td>16 TiB</td><td>8 EiB</td><td>16 EiB</td></tr>
+    <tr><td>Journal / CoW</td><td>no</td><td>no</td><td>jurnal</td><td>jurnal</td><td>CoW</td><td>CoW</td></tr>
+    <tr><td>Permissions</td><td>no</td><td>no</td><td>ACL</td><td>POSIX + ACL</td><td>POSIX + ACL</td><td>POSIX + ACL</td></tr>
+    <tr><td>Snapshot</td><td>no</td><td>no</td><td>via shadow copies (VSS)</td><td>no (via LVM)</td><td>bor</td><td>bor</td></tr>
+    <tr><td>Checksum (for data)</td><td>no</td><td>no</td><td>no</td><td>metadata only</td><td>metadata only</td><td>bor</td></tr>
+    <tr><td>Windows</td><td>read/write</td><td>read/write</td><td>main</td><td>no (via WSL)</td><td>no</td><td>no</td></tr>
+    <tr><td>macOS</td><td>read/write</td><td>read/write</td><td>read-only</td><td>no</td><td>main</td><td>no (ZFS as an add-on)</td></tr>
     <tr><td>Linux</td><td>read/write</td><td>read/write</td><td>read/write</td><td>main</td><td>limited</td><td>bor</td></tr>
-    <tr><td>Regular location</td><td>old flask, with automagnitola</td><td>flash drive, SD card</td><td>The Windows drive</td><td>Linux and Android</td><td>iPhone or Mac</td><td>the server, NAS</td></tr>
+    <tr><td>Typical use</td><td>old flash drives, car stereos</td><td>flash drives, SD cards</td><td>Windows disk</td><td>Linux, Android</td><td>iPhone, Mac</td><td>servers, NAS</td></tr>
   </tbody></table></div>
-  <div class="callout tip"><span class="ct">The Universal Markup Policy</span><p>If you want to use Flash on Windows, macOS and Linux at the same time <b>exFAT</b>. For very old equipment (automatic magnets, old TVs) <b>FAT32</b> (but files should be smaller than 4 GB). If you only need the flash drive for Windows and want a log <b>NTFS</b>.</p></div>
+  <div class="callout tip"><span class="ct">The universal flash drive rule</span><p>If you want to use a flash drive equally on Windows, macOS and Linux, choose <b>exFAT</b>. For a very old device (a car stereo, an old TV) choose <b>FAT32</b> (but keep files smaller than 4 GB). If the flash drive is for Windows only and you need a journal, choose <b>NTFS</b>.</p></div>
 
-  <h3>Mount: How does the file system mount?</h3>
-  <p>To use the file system , transfer it to OT <b>connect</b> Windows has to mount every partition. <b>the letter</b> gives: <code>C:</code>, <code>D:</code>, flesh <code>E:</code>And in Linux , we have a single tree: everything . <code>/</code> (root), the other disks connect to some catalog of this tree: fleshka <code>/media/aziz/FLESHKA</code>, second disk <code>/data</code>. Here are the commands to view file systems on both systems:</p>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>This is Aziz @ Ubuntu:</span></div><pre>$ lsblk -f
+  <h3>Mounting: how is a file system “attached”?</h3>
+  <p>To use a file system, you have to <b>mount</b> it in the OS. Windows gives each partition a <b>letter</b>: <code>C:</code>, <code>D:</code>, a flash drive <code>E:</code>. Linux has a single tree: everything starts at <code>/</code> (the root), and other disks are mounted onto a directory of this tree: a flash drive at <code>/media/aziz/FLESHKA</code>, a second disk at <code>/data</code>. Below are the commands for viewing file systems in both:</p>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>aziz@ubuntu: ~</span></div><pre>$ lsblk -f
 NAME   FSTYPE   LABEL     UUID                                 MOUNTPOINTS
 sda
 ├─sda1 vfat               4C1A-2F0B                            /boot/efi
@@ -1183,19 +1183,19 @@ Supports Named Streams
 C:\&gt; chkdsk E:
 The type of the file system is FAT32.
 ...</pre></div>
-  <p>Please note: <code>lsblk</code> section of EFI on output <code>vfat</code> is the name of the FAT family in Linux. The UEFI standard requires a FAT file system for EFI System Partition, so even on a Linux computer there will be a small FAT32 partition.</p>
+  <p>Note that in the <code>lsblk</code> output the EFI partition is shown as <code>vfat</code>, which is Linux’s name for the FAT family. The UEFI standard requires exactly the FAT file system for the boot partition (EFI System Partition), so even a Linux computer has a small FAT32 partition. You will practise partitioning and formatting disks in Lab works 7 and 8.</p>
 
-  <div class="table-wrap"><div class="cap">Table 9.7 . Basic tools for working with file systems</div>
+  <div class="table-wrap"><div class="cap">Table 9.7. The main tools for working with file systems</div>
   <table><thead><tr><th>Task</th><th>Windows</th><th>Linux</th></tr></thead><tbody>
-    <tr><td>Formatting (create an FS)</td><td><code>format E: /FS:exFAT</code>, Disk management</td><td><code>mkfs.ext4 /dev/sdb1</code>, <code>mkfs.exfat</code></td></tr>
-    <tr><td>Check and fix</td><td><code>chkdsk C: /f</code></td><td><code>fsck /dev/sdb1</code> (without being touched!)</td></tr>
-    <tr><td>Connect / Disconnect</td><td>automatic writing of letters <code>mountvol</code></td><td><code>mount</code>, <code>umount</code>, <code>/etc/fstab</code></td></tr>
-    <tr><td>View the data</td><td><code>fsutil fsinfo</code>, the properties window</td><td><code>df -T</code>, <code>lsblk -f</code>, <code>tune2fs -l</code></td></tr>
-    <tr><td>List of supported FS</td><td>—</td><td><code>cat /proc/filesystems</code></td></tr>
+    <tr><td>Formatting (creating an FS)</td><td><code>format E: /FS:exFAT</code>, “Disk Management”</td><td><code>mkfs.ext4 /dev/sdb1</code>, <code>mkfs.exfat</code></td></tr>
+    <tr><td>Checking and repairing</td><td><code>chkdsk C: /f</code></td><td><code>fsck /dev/sdb1</code> (while unmounted!)</td></tr>
+    <tr><td>Mounting / unmounting</td><td>automatic drive letter assignment, <code>mountvol</code></td><td><code>mount</code>, <code>umount</code>, <code>/etc/fstab</code></td></tr>
+    <tr><td>Viewing information</td><td><code>fsutil fsinfo</code>, the properties window</td><td><code>df -T</code>, <code>lsblk -f</code>, <code>tune2fs -l</code></td></tr>
+    <tr><td>List of supported file systems</td><td>—</td><td><code>cat /proc/filesystems</code></td></tr>
   </tbody></table></div>
 
-  <h3>Exercise: Select the appropriate file system</h3>
-  <p>Now, test your knowledge by choosing the best file system for each situation.</p>
+  <h3>Exercise: choose the right file system for the situation</h3>
+  <p>Now test your knowledge in practice. For each situation choose the most suitable file system: the explanation appears immediately.</p>
   <div class="card" id="m09-tanla">
     <style>
       #m09-tanla .m09-sc{font-size:1.05rem;font-weight:600;margin:6px 0 12px;min-height:3em}
@@ -1277,16 +1277,16 @@ The type of the file system is FAT32.
 
 <section class="sec" data-toc="Common mistakes" data-sub="Warning">
   <h2>Common mistakes</h2>
-  <div class="table-wrap"><table><thead><tr><th>Misconception or action</th><th>In fact</th><th>The correct path</th></tr></thead><tbody>
-    <tr><td>There's room in the flash drive, so it can hold any file</td><td>A single file in FAT32 cannot be larger than 4 GB</td><td>Format to exFAT or NTFS for large files (remove old data!)</td></tr>
-    <tr><td>Deleted file disappeared from disk</td><td>Only metadata changes, blocks are marked empty and bytes remain</td><td>Delete confidential data with special tools or encrypt the disk</td></tr>
-    <tr><td>Accelerated formatting cleans the disk</td><td>Quick format writes only new empty file system structure</td><td>Full formatting or overwriting tool for full cleanup</td></tr>
-    <tr><td>Drain the flash drive without safe removal</td><td>Cache entries will not be saved to disk; no log in FAT/exFAT structural failure</td><td>Safe release or <code>umount</code>/<code>eject</code></td></tr>
-    <tr><td>In the Connected Section <code>fsck</code> start up</td><td>Repairing the current file system may damage it</td><td>Previously <code>umount</code>, then <code>fsck</code> (or from recovery mode)</td></tr>
-    <tr><td>No need to back up if you have a logged FS</td><td>Protects the log structure, not from disk failure or random deletion</td><td>3-2-1 rule: three copies, two different carriers, one elsewhere</td></tr>
-    <tr><td>Large cluster = always good</td><td>If there are too many small files, internal fragmentation will eat up space</td><td>Select the cluster by file type (usually standard 4 KiB is acceptable)</td></tr>
+  <div class="table-wrap"><table><thead><tr><th>Misconception or action</th><th>In fact</th><th>The right way</th></tr></thead><tbody>
+    <tr><td>“There is space on the flash drive, so any file will fit”</td><td>In FAT32 a single file cannot exceed 4 GiB</td><td>For large files format it as exFAT or NTFS (copy your data off first!)</td></tr>
+    <tr><td>“A deleted file has disappeared from the disk”</td><td>Only the metadata changes and the blocks are marked “free”; the bytes remain</td><td>Erase confidential data with special tools or encrypt the disk</td></tr>
+    <tr><td>“A quick format wipes the disk”</td><td>Quick format only writes a new empty file system structure</td><td>For complete wiping use a full format or an overwriting tool</td></tr>
+    <tr><td>Pulling out a flash drive without “safely removing” it</td><td>Cached writes never reach the disk; FAT/exFAT have no journal, so the structure gets corrupted</td><td>“Safely Remove” or <code>umount</code>/<code>eject</code></td></tr>
+    <tr><td>Running <code>fsck</code> on a mounted partition</td><td>“Repairing” a file system in use can damage it</td><td>First <code>umount</code>, then <code>fsck</code> (or from recovery mode)</td></tr>
+    <tr><td>“With a journaling FS you don’t need a backup”</td><td>The journal protects the structure, not against disk failure or accidental deletion</td><td>The 3-2-1 rule: 3 copies, 2 different media, 1 kept elsewhere</td></tr>
+    <tr><td>A large cluster is always better</td><td>With many small files, internal fragmentation eats up space</td><td>Choose the cluster size by the type of files (usually the default 4 KiB is best)</td></tr>
   </tbody></table></div>
-  <div class="w-py" id="py-2" data-bug data-title="Finding the error: space counter" data-desc="The program should read the bitmap (0 blank, 1 item) and output the number and percentage of blank blocks as Blank: 7 blocks (70.0%) Find and fix 3 errors in the code." data-stdin="0011010000">
+  <div class="w-py" id="py-2" data-bug data-title="Find the bug: the free space counter" data-desc="The program must read a bitmap (0 = free, 1 = used) and print the number and percentage of free blocks in the form «Bo‘sh: 7 blok (70.0%)». There are 3 bugs in the code: find and fix them." data-stdin="0011010000">
   <script type="text/plain" class="kod">
 b = input().strip()
 bosh = b.count(1)
@@ -1305,11 +1305,11 @@ print(f"Bo‘sh: {bosh} blok ({foiz:.1f}%)")
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="minut"><h4>// REMEMBER IN 1 MINUTE</h4><ol>
-    <li>File system file name and byte disk block translator. <b>blocks (clusters) are</b> is divided by .</li>
-    <li>On the disk: superblock/loading sector → space map → metadata (FAT, MFT, inodes) → data.</li>
-    <li>Reserving space: <b>continuous</b> (fast, but fragmented), <b>FAT-chain</b> (flexible, slow random appeal), <b>indexed / inode</b>, <b>extent</b>and so on.</li>
-    <li>FAT32 file is ≤ 4 GiB − 1 B; exFAT for the flash drive; NTFS Windows; ext4 Linux; APFS Apple; Btrfs/ZFS CoW and checksum.</li>
-    <li>It preserves the entire file system structure when a log or CoW goes down, but it doesn't replace the backup.</li>
+    <li>A file system is the translator “file name and byte” ↔ “disk block”. Space is allocated only in whole <b>blocks (clusters)</b>.</li>
+    <li>On disk: superblock/boot sector → free-space map → metadata (FAT, MFT, inodes) → data.</li>
+    <li>Allocation: <b>contiguous</b> (fast but fragments), <b>FAT chain</b> (flexible, slow random access), <b>indexed/inode</b>, <b>extents</b>.</li>
+    <li>FAT32: file ≤ 4 GiB − 1 B; exFAT: for flash drives; NTFS: Windows; ext4: Linux; APFS: Apple; Btrfs/ZFS: CoW and checksums.</li>
+    <li>A journal or CoW keeps the file system structure intact when the power fails, but it does not replace a backup.</li>
   </ol></div>
   <div class="hayot">
     <div><span class="e">:ik-telefon:</span><b>Your phone</b>Android uses ext4 or F2FS, the iPhone uses APFS. Apps don't know this: the VFS and drivers do all the work.</div>
@@ -1326,11 +1326,11 @@ print(f"Bo‘sh: {bosh} blok ({foiz:.1f}%)")
   </script></div>
 </section>
 
-<section class="sec" data-toc="Code assignments" data-sub="Practice">
-  <h2>Code assignments</h2>
+<section class="sec" data-toc="Coding tasks" data-sub="Practice">
+  <h2>Coding tasks</h2>
   <p class="lead-p">We will model the file system's “internal bookkeeping” in Python. Write <code>input()</code> without a prompt, make the output match the sample, then click the <b>:ik-tekshir: Check</b> button.</p>
 
-  <div class="w-py" id="py-3" data-title="1 . Clusters and Waste" data-desc="Enter the file size (byte) and cluster size (byte). Subtract how many bytes the file will occupy in the last cluster and how many bytes it will waste in the next. A 0-byte file won't occupy a cluster." data-stdin="10000\n4096">
+  <div class="w-py" id="py-3" data-title="1. Clusters and waste" data-desc="The file size (bytes) and cluster size (bytes) are given. Print how many clusters the file takes and how many bytes are wasted in the last cluster. A 0-byte file takes no cluster." data-stdin="10000\n4096">
   <script type="text/plain" class="kod">
 hajm = int(input())
 klaster = int(input())
@@ -1346,7 +1346,7 @@ print(f"Klasterlar: {n}")
 print(f"Isrof: {n * klaster - hajm} bayt")
   </script></div>
 
-  <div class="w-py" id="py-4" data-title="2 . Across the FAT chain" data-desc="In row 1, the FAT table (starting with cluster 0 and probel): -1 end of file (EOF), 0 empty cluster. In row 2, the initial cluster of the file. Print chain as 2 -> 5 -> 3 -> EOF. If the chain goes to an empty cluster, type ERROR at the end; if it ends in a loop, type HALLA." data-stdin="0 0 5 -1 0 3\n2">
+  <div class="w-py" id="py-4" data-title="2. Following the FAT chain" data-desc="Line 1 gives the FAT table (starting from cluster 0, separated by spaces): -1 means end of file (EOF), 0 a free cluster. Line 2 gives the file’s first cluster. Print the chain in the form «2 -> 5 -> 3 -> EOF». If the chain leads to a free cluster, put «XATO» at the end; if it falls into a loop, write «HALQA»." data-stdin="0 0 5 -1 0 3\n2">
   <script type="text/plain" class="kod">
 fat = list(map(int, input().split()))
 start = int(input())
@@ -1376,7 +1376,7 @@ while True:
 print(" -> ".join(qism))
   </script></div>
 
-  <div class="w-py" id="py-5" data-title="3.Does FAT32 support the flash drive?" data-desc="The number of files is first n, then in n rows subtract num_size_in_bytes. For each file subtract either nom:contained or nom:not-contained (FAT32 limit: 4294967295 bytes), and finally subtract Non-contained: k" data-stdin="3\nkino.mkv 6442450944\nrasm.jpg 2048000\nubuntu.iso 4294967295">
+  <div class="w-py" id="py-5" data-title="3. Will it fit on a FAT32 flash drive?" data-desc="First comes the number of files n, then n lines of “name size_in_bytes”. For each file print «nom: sig‘adi» or «nom: sig‘maydi» with the file name in place of «nom» (FAT32 limit: 4294967295 bytes), and at the end print «Sig‘maydigan: k»." data-stdin="3\nkino.mkv 6442450944\nrasm.jpg 2048000\nubuntu.iso 4294967295">
   <script type="text/plain" class="kod">
 n = int(input())
 CHEGARA = 4 * 1024**3 - 1
@@ -1396,7 +1396,7 @@ for _ in range(n):
 print(f"Sig‘maydigan: {k}")
   </script></div>
 
-  <div class="w-py" id="py-6" data-title="4. the maximum file size over inode" data-desc="Enter the block size (byte), index size (byte) and number of direct pointers. there are 1 more single, 1 double, and 1 triple indirect inode. output the maximum number of blocks and volume in bytes." data-stdin="1024\n4\n12">
+  <div class="w-py" id="py-6" data-title="4. Maximum file size through an inode" data-desc="The block size (bytes), pointer size (bytes) and number of direct pointers are given. The inode also has 1 single, 1 double and 1 triple indirect pointer. Print the maximum number of blocks and the size in bytes." data-stdin="1024\n4\n12">
   <script type="text/plain" class="kod">
 blok = int(input())
 p = int(input())
@@ -1416,7 +1416,7 @@ print(f"Hajm: {bloklar * blok} bayt")
 
   <div class="boss">
     <h3>Boss level: First-fit and Best-fit</h3>
-    <p>In a continuous space allocation, the file system chooses the free space with different strategies. <b>First-fit</b> of sufficient length <b>the first</b> the empty interval; <b>Best-fit</b> among sufficient <b>the shortest</b> (equal to the previous one). Enter a bitmap (0 space, 1 item) and k number of blocks required. Subtract the initial block number for both strategies; if no spaces are found <code>-1</code>. <span class="xp">+ 50 of XP</span></p>
+    <p>In contiguous allocation the file system chooses a free run using different strategies. <b>First-fit</b> takes the <b>first</b> free run that is long enough; <b>Best-fit</b> takes the <b>shortest</b> of those that are long enough (if equal, the earlier one). A bitmap (0 = free, 1 = used) and the number of blocks needed, k, are given. Print the starting block number for both strategies; if there is no room, print <code>-1</code>. <span class="xp">+50 XP</span></p>
     <div class="w-py" id="py-7" data-title="First-fit and Best-fit" data-stdin="0001000000100\n2" data-rows="14">
     <script type="text/plain" class="kod">
 b = input().strip()
@@ -1475,26 +1475,26 @@ print(f"Best-fit: {best}")
 <section class="sec" data-toc="Review questions" data-sub="Q&A">
   <h2>Review questions</h2>
   <div class="qa-list">
-    <details class="qa"><summary>What is a file system and what are its functions?</summary><p>The rules and part of the OT that organize data on a disk in the form of named files and directories. Functions: naming and locating, space allocation, storage metadata, protection (permissions), reliability and performance.</p></details>
-    <details class="qa"><summary>What's the difference between a sector, block and cluster?</summary><p>Sector The smallest read/write unit of a disk drive (512 B or 4 KiB). Block (cluster in FAT/NTFS) A file system space allocation unit, consisting of several sectors (usually 4 KiB).</p></details>
-    <details class="qa"><summary>What is internal and external fragmentation?</summary><p>The inner is the unused space in the last block of a file (slack). The outer is broken up into many small spaces, so that no large sequential space can be found (in continuous space allocation).</p></details>
-    <details class="qa"><summary>Compare continuous, linked and indexed space partitioning.</summary><p>Continuous is fast, but has problems with fragmentation and growth. Fat (FAT) uses any free block, but random access is slow and risky to break the chain. Indexed (inode) directly accesses any block, but requires extra space for indexing.</p></details>
-    <details class="qa"><summary>What data is stored in an inode, and why doesn't it have a file name?</summary><p>Type, permissions, owner, size, timestamps, number of links and block indexes (or extensions). The name is stored in the directory record so one file can be given multiple names (hard link).</p></details>
-    <details class="qa"><summary>What's the difference between FAT32 and exFAT?</summary><p>FAT32 file ≤ 4 GB, very wide compatibility (old devices). exFAT supports modern OT for flash and SDXC cards without the 4 GB limit. Neither has logs or permissions.</p></details>
-    <details class="qa"><summary>List the basic capabilities of NTFS.</summary><p>This includes MFT, metadata journaling, ACL permissions, compression and EFS encryption, quotas, hard/symbolic links, large sizes.</p></details>
-    <details class="qa"><summary>How does journaling work, and what does it protect?</summary><p>Changes are first logged, then COMMITed, and then applied to the primary location. Confirmed transactions are replicated after a failure, unfinished ones are discarded. Protects file system structure integrity, no backup is overwritten.</p></details>
-    <details class="qa"><summary>What are the advantages of copy-on-write file systems?</summary><p>The old data is not overwritten, so the structure remains intact in a failure; snapshots and clones are almost free of charge; with checksum it is possible to detect only just breaches (Btrfs, ZFS, APFS).</p></details>
-    <details class="qa"><summary>What is VFS and why do we need it?</summary><p>The abstraction layer in the Linux kernel: provides a single system call interface for all file systems (ext4, exFAT, NFS, procfs...) so that applications can run without knowing which FS is being used.</p></details>
+    <details class="qa"><summary>What is a file system, and what tasks does it perform?</summary><p>The rules and part of the OS that organise the data on a disk as named files and directories. Its tasks: naming and lookup, space allocation, tracking free space, storing metadata, protection (permissions), reliability and performance.</p></details>
+    <details class="qa"><summary>What is the difference between a sector, a block and a cluster?</summary><p>A sector is the smallest read/write unit of a disk device (512 B or 4 KiB). A block (a cluster in FAT/NTFS) is the unit in which the file system allocates space; it consists of several sectors (usually 4 KiB).</p></details>
+    <details class="qa"><summary>What are internal and external fragmentation?</summary><p>Internal: unused space in the last block of a file (slack). External: free space is split into many small gaps, so no large contiguous area can be found (in contiguous allocation).</p></details>
+    <details class="qa"><summary>Compare contiguous, linked and indexed allocation.</summary><p>Contiguous: fast, but has fragmentation and growth problems. Linked (FAT): uses any free block, but random access is slow and a broken chain is a risk. Indexed (inode): direct access to any block, but extra space is needed for the index.</p></details>
+    <details class="qa"><summary>What information is stored in an inode, and why does it not contain the file name?</summary><p>Type, permissions, owner, size, timestamps, link count and block pointers (or extents). The name is stored in the directory entry, which is why one file can be given several names (hard links).</p></details>
+    <details class="qa"><summary>What is the difference between FAT32 and exFAT? When is each chosen?</summary><p>FAT32: files ≤ 4 GiB, very wide compatibility (old devices). exFAT: no 4 GB limit, for flash drives and SDXC cards, supported by modern OSs. Neither has a journal or permissions.</p></details>
+    <details class="qa"><summary>List the main features of NTFS.</summary><p>MFT, metadata journaling, ACL permissions, compression and EFS encryption, quotas, hard/symbolic links, large capacities.</p></details>
+    <details class="qa"><summary>How does journaling work, and what does it protect?</summary><p>Changes are first written to the journal, then a COMMIT, and then applied to their main place. After a failure, committed transactions are replayed and unfinished ones discarded. It protects the integrity of the file system structure and does not replace a backup.</p></details>
+    <details class="qa"><summary>What are the advantages of copy-on-write file systems?</summary><p>Old data is not overwritten, so the structure stays intact after a failure; snapshots and clones are almost free; together with checksums, “silent corruption” can be detected (Btrfs, ZFS, APFS).</p></details>
+    <details class="qa"><summary>What is VFS, and why is it needed?</summary><p>An abstraction layer in the Linux kernel: it provides a single system call interface for all file systems (ext4, exFAT, NFS, procfs…). Applications work without knowing which FS is in use.</p></details>
   </div>
 </section>
 
 <section class="sec" data-toc="Independent work" data-sub="Assignment">
   <h2>Independent work</h2>
-  <p>The subject of independent education in the science program is: <b>File systems</b> (6 hours) Perform the following and prepare a report:</p>
+  <p>Independent-work topic from the course syllabus: <b>“File systems”</b> (6 hours). Do the following and prepare a report:</p>
   <ol class="num-list">
-    <li>Identify the file system of all partitions on your computer and phone (Windows: Disk Management or <code>fsutil fsinfo volumeinfo C:</code>and Linux: <code>lsblk -f</code>, <code>df -T</code>; phone: settings or app information). Write the result on a table.</li>
-    <li>Compare the Size of a small text file on a flash drive and the size on a disk, and explain the difference in cluster size.</li>
-    <li>Perform the task according to your choice (analysis + Python program if needed).</li>
+    <li>Identify the file system of every partition on your computer and phone (Windows: “Disk Management” or <code>fsutil fsinfo volumeinfo C:</code>; Linux: <code>lsblk -f</code>, <code>df -T</code>; phone: settings or an app’s information). Record the results in a table.</li>
+    <li>Compare the “Size” and “Size on disk” of a small text file on a flash drive and explain the difference using the cluster size.</li>
+    <li>Complete the task for your variant (analysis, plus a Python program if required).</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
   ["FAT32 va exFAT: tuzilishi, cheklovlari va qo‘llanish sohalarini solishtiring; 5 GB faylni fleshkaga yozish bo‘yicha amaliy tavsiya yozing.",
@@ -1512,24 +1512,24 @@ print(f"Best-fit: {best}")
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
-    <tr><td>The subject is fully and factually correctly covered (figures depend on the source)</td><td>2</td></tr>
-    <tr><td>Schema/table or a running Python program exists</td><td>1</td></tr>
-    <tr><td>Results of practical monitoring on own computer/phone</td><td>1</td></tr>
-    <tr><td>Summary and list of cited publications</td><td>1</td></tr>
+    <tr><td>The topic is covered completely and factually correctly (figures are backed by sources)</td><td>2</td></tr>
+    <tr><td>A diagram/table or a working Python program is included</td><td>1</td></tr>
+    <tr><td>Results of practical observation on the student’s own computer/phone are presented</td><td>1</td></tr>
+    <tr><td>A conclusion and a list of references</td><td>1</td></tr>
   </tbody></table></div>
 </section>
 
 <section class="sec" data-toc="Summary" data-sub="Wrap-up">
   <h2>Summary</h2>
   <div class="takeaways">
-    <div><b>The file system</b>A translator and a register that binds names and bytes to disk blocks.</div>
-    <div><b>Block or Cluster</b>A unit of space allocation; small files have internal fragmentation.</div>
-    <div><b>Setting up</b>Superblock → space map → metadata (FAT, MFT, inode) → data.  block names.</div>
-    <div><b>Allocating space</b>Continuous, FAT-chained, indexed (inode), extent each with its own compromise.</div>
-    <div><b>FAT or exFAT</b>Simple and universal; in FAT32 the file is ≤ 4 GiB − 1 B, exFAT for flashcards.</div>
-    <div><b>NTFS / ext4</b>Logged, authorized heavy systems: the Windows and Linux standard.</div>
-    <div><b>CoW systems</b>Btrfs, ZFS, APFS: snapshot, checksum, and resilience to failure.</div>
-    <div><b>The correct selection</b>The FS is selected based on device, OT compatibility, file size and reliability requirements.</div>
+    <div><b>File system</b>A translator and cadastre linking names and bytes to disk blocks.</div>
+    <div><b>Block / cluster</b>The unit of space allocation; small files cause internal fragmentation.</div>
+    <div><b>Layout</b>Superblock → free-space map → metadata (FAT, MFT, inode) → data.</div>
+    <div><b>Allocation</b>Contiguous, FAT chain, indexed (inode), extent: each with its own trade-off.</div>
+    <div><b>FAT / exFAT</b>Simple and universal; in FAT32 a file is ≤ 4 GiB − 1 B, exFAT is for flash drives.</div>
+    <div><b>NTFS / ext4</b>“Heavy” journaling systems with permissions: the standard of Windows and Linux.</div>
+    <div><b>CoW systems</b>Btrfs, ZFS, APFS: snapshots, checksums, resilience to failures.</div>
+    <div><b>The right choice</b>An FS is chosen according to the device, OS compatibility, file size and reliability requirements.</div>
   </div>
 </section>
 <section class="final" id="natija">
