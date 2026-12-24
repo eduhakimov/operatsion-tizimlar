@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lab 17 Modeling the operation of MMU Paging and TLB Operating systems</title>
-<meta name="description" content="In lesson 7, you saw that each virtual address is converted to a physical address by the page table. But if for every reference, we had to first read the table from memory, the program would run twice as slow (five times slower than in a four-level table). Today's processor has an MMU block and its pocket ">
+<title>Lab work 17. Modeling how MMU paging and the TLB work — Operating Systems</title>
+<meta name="description" content="In Lecture 7 you saw that every virtual address is turned into a physical one through a page table. But if the table had to be read from memory first for every access, programs would run twice as slowly (with a 4-level table, five times!).">
 <meta name="author" content="Hakimov Bahtiyorjon Muzaffar o‘g‘li">
 <link rel="canonical" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html">
 <meta name="theme-color" content="#F3F8FC">
@@ -631,11 +631,11 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A17", "kind": "laboratoriya", "num": 17, "prog": "ot", "title": "Modeling the operation of MUM Paging and TLB", "lead": "You saw in lesson 7 that each virtual address is converted to a physical address by the page table, but if for every reference you had to first read the table from memory, it would be twice as slow. <b>MMU</b> block and its pocket book <b>TLB</b> You'll see how it works in the simulator, translate the addresses manually and into code, calculate the effective call time, and eventually write a full MMU simulator.", "duration": "2 academic hours (80 minutes)", "goals": ["You can decompose the virtual address into a page number (VPN) and an offset, and you can determine bit widths from the size of the page.", "You can translate the page table address to detect page faults and segmentation errors", "you can calculate the indexes for a multi-level page table (32-bit 10+10+12, x86-64 9+9+9+9+12)", "You can find the hit ratio by modeling TLB hit/miss on LRU and FIFO exchange policies.", "You can calculate the effective response time (EAT) formula to estimate the effect of TLB", "You can write a CPM simulator that combines the TLB, page layout and frame switching"], "plan": ["Modeling the operation of MUM Paging and TLB"], "file": "17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A17", "kind": "laboratoriya", "num": 17, "prog": "ot", "title": "Modeling how MMU paging and the TLB work", "lead": "In Lecture 7 you saw that every virtual address is turned into a physical one through a page table. But if the table had to be read from memory first for every access, programs would run twice as slowly (with a 4-level table, five times!). Today you will watch in a simulator how the processor's <b>MMU</b> unit and its “pocket notebook”, the <b>TLB</b>, work, translate addresses by hand and in code, calculate the effective access time and finally write a complete MMU simulator.", "duration": "2 academic hours (80 minutes)", "goals": ["You can decompose the virtual address into a page number (VPN) and an offset, and you can determine bit widths from the size of the page.", "You can translate the page table address to detect page faults and segmentation errors", "you can calculate the indexes for a multi-level page table (32-bit 10+10+12, x86-64 9+9+9+9+12)", "You can find the hit ratio by modeling TLB hit/miss on LRU and FIFO exchange policies.", "You can calculate the effective response time (EAT) formula to estimate the effect of TLB", "You can write a CPM simulator that combines the TLB, page layout and frame switching"], "plan": ["Modeling how MMU paging and the TLB work"], "file": "17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="Contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-  <a class="brand" href="../index.html"><span class="logo">⚙</span><span>Operating systems</span></a>
-  <span class="crumb">/ Laboratory work / Lab work 17</span>
+  <a class="brand" href="../index.html"><span class="logo">⚙</span><span>Operating Systems</span></a>
+  <span class="crumb">/ Lab work / Lab work 17</span>
   <div class="actions">
     <a class="icon-btn" href="../index.html" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
     <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch color theme" title="Dark / light mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -651,18 +651,18 @@ code{color:var(--accent)}
 </aside>
 <main>
 <header class="hero">
-  <span class="kicker">Laboratory work · Operating systems</span>
-  <h1>Modeling the operation of MUM Paging and TLB</h1>
-  <p class="lead">You saw in lesson 7 that each virtual address is converted to a physical address by the page table, but if for every reference you had to first read the table from memory, it would be twice as slow. <b>MMU</b> block and its pocket book <b>TLB</b> You'll see how it works in the simulator, translate the addresses manually and into code, calculate the effective call time, and eventually write a full MMU simulator.</p>
+  <span class="kicker">Lab work · Operating systems</span>
+  <h1>Modeling how MMU paging and the TLB work</h1>
+  <p class="lead">In Lecture 7 you saw that every virtual address is turned into a physical one through a page table. But if the table had to be read from memory first for every access, programs would run twice as slowly (with a 4-level table, five times!). Today you will watch in a simulator how the processor's <b>MMU</b> unit and its “pocket notebook”, the <b>TLB</b>, work, translate addresses by hand and in code, calculate the effective access time and finally write a complete MMU simulator.</p>
   <div class="meta">
-    <span class="chip">- two books: <b>Laboratory work 17</b></span>
+    <span class="chip">:ik-kitob: <b>Lab work 17</b></span>
     <span class="chip">⏱ <b>2 academic hours (80 minutes)</b></span>
-    <span class="chip">🏙 <b>Simulators of OT</b> · terminal</span>
-    <span class="chip">Each address two parts</span>
+    <span class="chip">🏙 <b>OS simulators</b> · terminal</span>
+    <span class="chip">⚡ Every address has two parts</span>
   </div>
   <div class="num">17</div>
 </header>
-<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can decompose the virtual address into a page number (VPN) and an offset, and you can determine bit widths from the size of the page.</li><li>You can translate the page table address to detect page faults and segmentation errors</li><li>you can calculate the indexes for a multi-level page table (32-bit 10+10+12, x86-64 9+9+9+9+12)</li><li>You can find the hit ratio by modeling TLB hit/miss on LRU and FIFO exchange policies.</li><li>You can calculate the effective response time (EAT) formula to estimate the effect of TLB</li><li>You can write a CPM simulator that combines the TLB, page layout and frame switching</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Modeling the operation of MUM Paging and TLB</li></ol></div></div><div class="pyto"><p>In city parlance, the virtual address is written as 3-mavze, 2687 house. The page table is a whole city directory (large, slow), and TLB is the last few addresses that the driver remembers (small, lightning fast). Every time the driver flips through the directory, delivery will be delayed!</p></div></section>
+<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>You can decompose the virtual address into a page number (VPN) and an offset, and you can determine bit widths from the size of the page.</li><li>You can translate the page table address to detect page faults and segmentation errors</li><li>you can calculate the indexes for a multi-level page table (32-bit 10+10+12, x86-64 9+9+9+9+12)</li><li>You can find the hit ratio by modeling TLB hit/miss on LRU and FIFO exchange policies.</li><li>You can calculate the effective response time (EAT) formula to estimate the effect of TLB</li><li>You can write a CPM simulator that combines the TLB, page layout and frame switching</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Modeling how MMU paging and the TLB work</li></ol></div></div><div class="pyto"><p>In city parlance, the virtual address is written as 3-mavze, 2687 house. The page table is a whole city directory (large, slow), and TLB is the last few addresses that the driver remembers (small, lightning fast). Every time the driver flips through the directory, delivery will be delayed!</p></div></section>
 <div class="hook"><b class="q">The same program, the same data -- why is it 10 times slower in some way?</b><p>A student walked around a 1024x1024 table in two different ways, row-by-row and column-by-column. The result was the same, with the same number of steps, but the second method took significantly longer to complete. One reason is that caches and <b>TLB</b>The problem is that when you go row-by-row, the addresses are clustered on a single page, and when you go column-by-column, each reference goes to a new page.</p></div>
 
 <section class="sec" data-toc="Key terms" data-sub="Glossary">
@@ -685,11 +685,11 @@ code{color:var(--accent)}
   <h2>About the lab work</h2>
   <div class="grid c2">
     <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Aim of the work</h4><p>Studying the process of converting a virtual address to a physical address based on paging by MMU, using a software model to study the functioning of TLB cache and its impact on system performance; developing skills in address translation, TLB exchange policies and effective access time calculation.</p></div>
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Equipment and software</h4><ul><li>Computer and browser (simulator and Python environment on this page)</li><li>This is optional: Linux (VM) <code>getconf without page</code>, <code>/proc/meminfo is used</code>, <code>Perf stat -e dTLB-load-misses is not supported</code></li><li>Calculator (software mode: hex/bin)</li><li>Concept of the 7th report (memory management)</li></ul></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Equipment and software</h4><ul><li>Computer and browser (simulator and Python environment on this page)</li><li>This is optional: Linux (VM) <code>getconf PAGESIZE</code>, <code>/proc/meminfo</code>, <code>perf stat -e dTLB-load-misses</code></li><li>Calculator (software mode: hex/bin)</li><li>Summary of Lecture 7 (memory management)</li></ul></div>
   </div>
   <h3>Procedure</h3>
   <ol class="steps">
-    <li><div class="st-title">Theory note</div><p>The address structure, the PTE bits, the EAT formula.</p></li>
+    <li><div class="st-title">Theory notes</div><p>The address structure, the PTE bits, the EAT formula.</p></li>
     <li><div class="st-title">Sample assignments 13</div><p>Manual translation of addresses, a TLB simulator, an EAT and a multilevel spreadsheet.</p></li>
     <li><div class="st-title">Locality experience</div><p>Measure the TLB hit ratio in row-to-row and column-to-column rotation.</p></li>
     <li><div class="st-title">Independent assignments 1–7 and Boss</div><p>Each one goes through the Verify button.</p></li>
@@ -705,19 +705,19 @@ code{color:var(--accent)}
   </ul>
 </section>
 
-<section class="sec" data-toc="Theory note" data-sub="Review">
-  <h2>Theory note</h2>
+<section class="sec" data-toc="Theory notes" data-sub="Review">
+  <h2>Theory notes</h2>
   <div class="table-wrap"><div class="cap">Table 17.1: Basic formulas</div>
   <table><thead><tr><th>Quantity</th><th>Formula</th><th>Example (4 KB page)</th></tr></thead><tbody>
-    <tr><td>Offset bits</td><td><code>k = log2 ((page size)</code></td><td>log2 4096 is 12</td></tr>
-    <tr><td>VPN</td><td><code>VA &gt;&gt; and k</code> or <code>PA // page</code></td><td>0 by 3A7F &gt;&gt; 12 = 0x3</td></tr>
-    <tr><td>Offset</td><td><code>VA &amp; (page - 1)</code> or <code>and % page</code></td><td>0 by 3A7F &amp; 0xFFF = 0xA7F</td></tr>
-    <tr><td>Physical Location</td><td><code>(square &lt;&lt; k) offset</code></td><td>frame 5 → 0x5A7F</td></tr>
+    <tr><td>Offset bits</td><td><code>k = log₂(sahifa o‘lchami)</code></td><td>log2 4096 is 12</td></tr>
+    <tr><td>VPN</td><td><code>VA &gt;&gt; k</code> or <code>VA // sahifa</code></td><td>0 by 3A7F &gt;&gt; 12 = 0x3</td></tr>
+    <tr><td>Offset</td><td><code>VA &amp; (sahifa − 1)</code> or <code>VA % sahifa</code></td><td>0 by 3A7F &amp; 0xFFF = 0xA7F</td></tr>
+    <tr><td>Physical Location</td><td><code>(kadr &lt;&lt; k) | offset</code></td><td>frame 5 → 0x5A7F</td></tr>
     <tr><td>One-level table size</td><td><code>2^(VA bits − k) × the size of PTE</code></td><td>32-bit, 4 byte PTE: 220 × 4 = 4 MB</td></tr>
-    <tr><td>EAT (first degree)</td><td><code>h·(ε + m) + (1 − h) ·(ε + 2m)</code></td><td>where h = 0.98, ε = 20, m = 100 → 122 ns</td></tr>
-    <tr><td>EAT (level k)</td><td><code>h·(ε + m) + (1 − h) ·(ε + (k+1)·m)</code></td><td>Missing table + 1 request for information</td></tr>
+    <tr><td>EAT (first degree)</td><td><code>h·(ε + m) + (1 − h)·(ε + 2m)</code></td><td>where h = 0.98, ε = 20, m = 100 → 122 ns</td></tr>
+    <tr><td>EAT (level k)</td><td><code>h·(ε + m) + (1 − h)·(ε + (k+1)·m)</code></td><td>Missing table + 1 request for information</td></tr>
   </tbody></table></div>
-  <p>Here it is <code>and h</code> TLB hit ratio, <code>ε</code> TLB search time, <code>and m</code> time of a single memory access. Page fault time (in milliseconds!) is not included in this formula it is considered separately.</p>
+  <p>Here it is <code>h</code> TLB hit ratio, <code>ε</code> TLB search time, <code>m</code> time of a single memory access. Page fault time (in milliseconds!) is not included in this formula it is considered separately.</p>
   <figure class="fig">
     <svg viewBox="0 0 680 150" role="img" aria-label="The x86-64 virtual address structure">
       <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
@@ -742,16 +742,16 @@ code{color:var(--accent)}
 </section>
 
 <section class="sec" data-toc="CMI and TLB model" data-sub="17.1 , and">
-  <h2>Modeling the operation of MUM Paging and TLB</h2>
+  <h2>Modeling how MMU paging and the TLB work</h2>
   <p class="lead-p">First we translate the address manually, then we run it step-by-step in a simulator, and then we calculate performance.</p>
 
   <h3>Model assignment 1: Manually translate the address</h3>
-  <p><b>Condition:</b> 16 bit virtual addresses, page size is 4 KB. VPN 3 → frame 5 in the table of pages <code>0 by 3A7F</code> What is the physical location?</p>
+  <p><b>Condition:</b> 16 bit virtual addresses, page size is 4 KB. VPN 3 → frame 5 in the table of pages <code>0x3A7F</code> What is the physical location?</p>
   <ol class="steps">
     <li><div class="st-title">Distribute the bits</div><p>4 KB = 212 → offset 12 bits. 16 − 12 = 4 bits for the VPN (16 pages).</p></li>
-    <li><div class="st-title">Switch to two</div><p><code>0 by 3A7F</code> = <code>0011 1010 0111 1111</code>. The first 4 bits <code>0011</code> = VPN 3, the remaining 12 bits <code>1010 0111 1111</code> = offset is 0xA7F (2687).</p></li>
+    <li><div class="st-title">Switch to two</div><p><code>0x3A7F</code> = <code>0011 1010 0111 1111</code>. The first 4 bits <code>0011</code> = VPN 3, the remaining 12 bits <code>1010 0111 1111</code> = offset is 0xA7F (2687).</p></li>
     <li><div class="st-title">Draw a square from the table</div><p>PTE[3]: valid = 1, frame = 5. page fault if the value is 0</p></li>
-    <li><div class="st-title">Collect physical location</div><p><code>(5 &lt;&lt; 12) is 0xA7F .</code> = <code>0x5000 + 0xA7F is</code> = <code>0x5A7F</code>On a hexagonal 4 KB page, that's just replacing the first number!</p></li>
+    <li><div class="st-title">Collect physical location</div><p><code>(5 &lt;&lt; 12) | 0xA7F</code> = <code>0x5000 + 0xA7F</code> = <code>0x5A7F</code>On a hexagonal 4 KB page, that's just replacing the first number!</p></li>
   </ol>
   <div class="w-py" id="py-1" data-title="Verify the translation with bit actions" data-desc="Run it, and then change to 0x7FF4. VPN 7 → frame 3, what's the result?">
   <script type="text/plain" class="kod">
@@ -912,7 +912,7 @@ else:
   <ol class="steps">
     <li><div class="st-title">Hit time</div><p>TLB + data is 20 + 100 = 120 ns.</p></li>
     <li><div class="st-title">Miss time</div><p>TLB + table + data is 20 + 100 + 100 = 220 ns.</p></li>
-    <li><div class="st-title">Average</div><p>h = 0.80: 0.8·120 + 0.2·220 is equal to 96 + 44 <b>140 ns</b> (40% deceleration). h = 0.98: 0.98·120 + 0.02·220 is equal to 117.6 + 4.4 <b>122 seconds</b>.</p></li>
+    <li><div class="st-title">Mean</div><p>h = 0.80: 0.8·120 + 0.2·220 is equal to 96 + 44 <b>140 ns</b> (40% deceleration). h = 0.98: 0.98·120 + 0.02·220 is equal to 117.6 + 4.4 <b>122 seconds</b>.</p></li>
     <li><div class="st-title">with a 4-level table</div><p>Miss = 20 + 4·100 + 100 = 520 ns. h = 0.98: 117.6 + 10.4 = 128 ns. The higher the hit ratio, the less noticeable is the grade number.</p></li>
   </ol>
 
@@ -958,7 +958,7 @@ for nom, gen in [("Qatorma-qator", qatorma_qator), ("Ustunma-ustun", ustunma_ust
   <div class="callout tip"><span class="ct">Conclusion</span><p>In row-by-row rotation, only the first reference to each page is missed (64 misses), while the remaining 1023 are hits. In column-by-column rotation, however, every reference lands on a different page and the 16-item TLB cannot hold 64 pages almost all misses. This is why it's recommended in C, Python (NumPy) and other languages to rotate large arrays in order of memory location.</p></div>
 
   <h3>Multilevel table indexes</h3>
-  <p>In 32-bit x86 (without PAE), the address is divided into 10 + 10 + 12 bits: page catalog index, page table index, offset. <code>0x00403004 is</code>: upper 10 bits = 1, middle 10 bits = 3, offset = 0x004. i.e., the 4th byte of the frame in entry 3 of the table shown in entry 1 of the catalogue</p>
+  <p>In 32-bit x86 (without PAE), the address is divided into 10 + 10 + 12 bits: page catalog index, page table index, offset. <code>0x00403004</code>: upper 10 bits = 1, middle 10 bits = 3, offset = 0x004. i.e., the 4th byte of the frame in entry 3 of the table shown in entry 1 of the catalogue</p>
   <div class="w-py" id="py-3" data-title="Separate the Indexes" data-desc="For x86-64, try replacing the width with [9, 9, 9, 9, 12] and the address with 0x7F3A12345678.">
   <script type="text/plain" class="kod">
 kengliklar = [10, 10, 12]
@@ -982,9 +982,9 @@ print(f"Offset: 0x{offset:X}")
   </script></div>
 </section>
 
-<section class="sec" data-toc="Independent assignments" data-sub="Practice">
-  <h2>Independent assignments</h2>
-  <p class="lead-p">7 tasks in easy → difficult order. <code>input()</code> write the hex address without invitation text. <code>0x…</code> is inserted as: <code>int ((s, 16)</code> He reads them.</p>
+<section class="sec" data-toc="Independent tasks" data-sub="Practice">
+  <h2>Independent tasks</h2>
+  <p class="lead-p">7 tasks in easy → difficult order. <code>input()</code> write the hex address without invitation text. <code>0x…</code> is inserted as: <code>int(s, 16)</code> He reads them.</p>
 
   <div class="w-py" id="py-4" data-title="1. Share location" data-desc="Enter the page size (a power of 2) and the virtual address (a decimal number). Extract three lines: Offset bits: k, VPN: v, Offset: o." data-stdin="4096\n20000">
   <script type="text/plain" class="kod">
@@ -1153,9 +1153,9 @@ print("Kerakli darajalar:", (vpn_bit + b - 1) // b)
 <section class="sec" data-toc="Common mistakes" data-sub="Warning">
   <h2>Common mistakes</h2>
   <div class="table-wrap"><table><thead><tr><th>Error</th><th>Consequence</th><th>Correct answer</th></tr></thead><tbody>
-    <tr><td><code>k = page.bit_length (()</code></td><td>4096 equals 13 one-bit error</td><td><code>page.bit_length (()) - 1</code> or <code>math.log2 is</code></td></tr>
-    <tr><td><code>offset = and &amp; page</code></td><td>Allocates only one bit</td><td><code>and &amp; (page 1)</code> mask (mask)</td></tr>
-    <tr><td><code>and personnel &lt;&lt; k + off</code></td><td>In Python <code>+</code> priority of <code>&lt;&lt;</code> higher than: <code>and personnel &lt;&lt; (k + off)</code></td><td><code>(square &lt;&lt; k) off</code></td></tr>
+    <tr><td><code>k = sahifa.bit_length()</code></td><td>4096 equals 13 one-bit error</td><td><code>sahifa.bit_length() - 1</code> or <code>math.log2</code></td></tr>
+    <tr><td><code>offset = va &amp; sahifa</code></td><td>Allocates only one bit</td><td><code>va &amp; (sahifa - 1)</code> mask (mask)</td></tr>
+    <tr><td><code>kadr &lt;&lt; k + off</code></td><td>In Python <code>+</code> priority of <code>&lt;&lt;</code> higher than: <code>kadr &lt;&lt; (k + off)</code></td><td><code>(kadr &lt;&lt; k) | off</code></td></tr>
     <tr><td>Count TLB miss as page fault</td><td>EAT and statistics are incorrect</td><td>Miss page walk; fault only when valid = 0</td></tr>
     <tr><td>Do not cancel the TLB entry when replacing a frame</td><td>Old translation points to another page data corruption</td><td>Delete the TLB record of a frame when it is removed (TLB shootdown)</td></tr>
     <tr><td>Receive only one additional application for a miss in EAT</td><td>Time is underestimated in a multilevel table</td><td>at the level of k miss = ε + (k + 1) · m</td></tr>
@@ -1188,14 +1188,14 @@ print(f"0x{pa:04X}")
   <h2>Boss level</h2>
   <div class="boss">
     <h3>Boss level: full-featured MMU simulator</h3>
-    <p>Line 1: <code>page_size tlb_volume number of frames</code>. Line 2: n , then n references: <code>R 0x1A3F</code> or <code>W 0x2010</code>. Blank page table at the top (paging by demand). Rules:</p>
+    <p>Line 1: <code>sahifa_o‘lchami tlb_hajmi kadrlar_soni</code>. Line 2: n , then n references: <code>R 0x1A3F</code> or <code>W 0x2010</code>. Blank page table at the top (paging by demand). Rules:</p>
     <ul>
       <li>TLB LRU. Hit → <code>HIT</code>.</li>
       <li>No TLB, but PTE is valid → <code>MISS</code>, the translation is added to TLB.</li>
       <li>PTE is not valid → <code>FAULT</code>: the smallest number of free frames is taken; if there are no free frames, <b>earliest uploaded</b> the page is removed (FIFO) its PTE number will be cancelled, the TLB record deleted if it's iflos (dirty, written to it) write counter +1.</li>
-      <li><code>W is</code> The page becomes dirty after the request.</li>
+      <li><code>W</code> The page becomes dirty after the request.</li>
     </ul>
-    <p>For each request: <code>R 0x1A3F is&gt; Faulted 0x0A3F</code> And then there's the last one, which is called "Action". <code>TLB hit: h/n (xx.x%)</code>, <code>Page fault: f</code>, <code>Write to disk: d</code>. <span class="xp">+ 60 XP</span></p>
+    <p>For each request: <code>R 0x1A3F -&gt; FAULT 0x0A3F</code> And then there's the last one, which is called "Action". <code>TLB hit: h/n (xx.x%)</code>, <code>Page fault: f</code>, <code>Diskka yozish: d</code>. <span class="xp">+ 60 XP</span></p>
     <div class="w-py" id="py-12" data-title="Simulator of the CMI" data-rows="18" data-stdin="4096 2 2\n6\nR 0x1A3F\nW 0x1A40\nR 0x2000\nR 0x3004\nR 0x1000\nR 0x2FFF">
     <script type="text/plain" class="kod">
 from collections import OrderedDict, deque
@@ -1324,7 +1324,7 @@ print("Diskka yozish:", yozish)
 <section class="sec" data-toc="Summary" data-sub="Wrap-up">
   <h2>Summary</h2>
   <div class="takeaways">
-    <div><b>Manzil = VPN + offset</b>Offset bitlari = log₂(sahifa); tarjimada faqat VPN kadrga almashadi.</div>
+    <div><b>Address = VPN + offset</b>Offset bits = log₂(page); in translation only the VPN is replaced by the frame.</div>
     <div><b>Bit actions</b>VPN = and &gt;&gt; k, offset = and &amp; (page − 1), PA = (square) &lt;&lt; (Laughter) Offset.</div>
     <div><b>TLB</b>The cache of the final translations; a high hit rate even in small volumes due to locality.</div>
     <div><b>Miss ≠ fault</b>Miss page walk (ns), fault the OT processor, possibly a disk (ms).</div>
@@ -1343,8 +1343,8 @@ print("Diskka yozish:", yozish)
   <div class="notes-box"></div>
   <div class="row" style="margin-top:16px"><button class="btn sm" id="resetBtn" type="button">↻ Clear results</button></div>
 </section>
-<nav class="pager"><a class="prev" href="16_TCP_IP_orqali_socket_dasturlash_client_server.html"><small>← Previous lesson</small><b>Lab 16 - Programming of sockets through TCP/IP (client-server)</b></a><a class="next" href="18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html"><small>Next class →</small><b>Lab work 18. Linux ACL, root/regular user roles, sudo, and chmod</b></a></nav>
-<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · Based on the science program of Operating Systems (OPT12606) · Andijan State University <a href="../index.html">Course page</a> · <a href="https://eduhakimov.github.io/?lang=en" rel="author">: home: Home page · eduhakimov.github.io</a></footer>
+<nav class="pager"><a class="prev" href="16_TCP_IP_orqali_socket_dasturlash_client_server.html"><small>← Previous lesson</small><b>Lab work 16. Socket programming over TCP/IP (client-server)</b></a><a class="next" href="18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html"><small>Next lesson →</small><b>Lab work 18. Linux ACL, root/regular user roles, sudo, chmod</b></a></nav>
+<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · Based on the “Operating Systems” course syllabus (OPT12606) · Andijan State University · <a href="../index.html">Course page</a> · <a href="https://eduhakimov.github.io/?lang=en" rel="author">:ik-uy: Home · eduhakimov.github.io</a></footer>
 </main>
 </div>
 <button class="icon-btn to-top" type="button" aria-label="Back to top">↑</button>

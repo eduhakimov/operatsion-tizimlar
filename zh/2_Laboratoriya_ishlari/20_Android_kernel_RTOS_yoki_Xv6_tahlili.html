@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>实验室20：分析Android内核，RTOS或Xv6的操作系统</title>
-<meta name="description" content="在整个课程中，我们从外界看到了OT：命令，任务管理器和终端.今天我们将揭开盖子：学习核心 Xv6 系统调用如何逐步从用户程序到核心，为什么RTOS规划者不能减速汽车车">
+<title>实验课 20. Android kernel、RTOS 或 Xv6 分析 — 操作系统</title>
+<meta name="description" content="整个课程中我们一直从“外部”观察操作系统——通过命令、Task Manager和终端。今天我们打开引擎盖：在教学内核Xv6中一步步追踪系统调用从用户程序到内核走过的路径，在模拟器中检验为什么RTOS调度程序不会“耽误”汽车刹车，并通过adb分析你的Android手机内核。">
 <meta name="author" content="Hakimov Bahtiyorjon Muzaffar o‘g‘li">
 <link rel="canonical" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html">
 <meta name="theme-color" content="#F3F8FC">
@@ -631,11 +631,11 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A20", "kind": "laboratoriya", "num": 20, "prog": "ot", "title": "Android kernel, RTOS, yoki Xv6 tahlili", "lead": "Butun kurs davomida OT’ni «tashqaridan» — buyruqlar, Task Manager, terminal orqali — ko‘rdik. Bugun kapotni ochamiz: o‘quv yadrosi <b>Xv6</b>da tizim chaqirig‘i foydalanuvchi dasturidan yadrogacha qanday yo‘l bosishini qadamma-qadam kuzatamiz, <b>RTOS</b> rejalashtiruvchisi nega avtomobil tormozini «kechiktirmasligini» simulyatorda sinaymiz va <b>Android</b> telefoningiz yadrosini adb orqali tahlil qilamiz.", "duration": "2 个学时（80 分钟）", "goals": ["Linux/Android, RTOS (FreeRTOS) va Xv6 yadrolarini arxitektura, rejalashtirish va qo‘llanish sohasi bo‘yicha solishtira olasiz", "Xv6’ni QEMU’da yig‘ib, ishga tushirib, uning manba kodidagi asosiy fayllarni topa olasiz", "tizim chaqirig‘ining yo‘lini (usys.S → ecall → trampoline → usertrap → syscall → sys_*) registrlar darajasida tushuntira olasiz", "Xv6’ga yangi tizim chaqirig‘i qo‘shish uchun qaysi fayllarni o‘zgartirish kerakligini bila olasiz", "qat’iy ustuvorlikli (RM), EDF va Round Robin rejalashtirishni muddat (deadline) nuqtai nazaridan baholay olasiz", "Android yadrosi versiyasi, Binder va lmkd kabi o‘ziga xos qismlarini adb orqali tahlil qila olasiz", "Python’da syscall jadvali, RTOS javob vaqti tahlili va mini-yadro dispetcherini yoza olasiz"], "plan": ["Android kernel, RTOS, yoki Xv6 tahlili"], "file": "20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A20", "kind": "laboratoriya", "num": 20, "prog": "ot", "title": "Android kernel、RTOS 或 Xv6 分析", "lead": "整个课程中我们一直从“外部”观察操作系统——通过命令、Task Manager和终端。今天我们打开引擎盖：在教学内核<b>Xv6</b>中一步步追踪系统调用从用户程序到内核走过的路径，在模拟器中检验为什么<b>RTOS</b>调度程序不会“耽误”汽车刹车，并通过adb分析你的<b>Android</b>手机内核。", "duration": "2 个学时（80 分钟）", "goals": ["能够从架构、调度和应用领域比较Linux/Android、RTOS（FreeRTOS）和Xv6内核", "能够在QEMU中编译并运行Xv6，找到其源码中的主要文件", "能够在寄存器层面解释系统调用的路径（usys.S → ecall → trampoline → usertrap → syscall → sys_*）", "知道向Xv6添加新系统调用需要修改哪些文件", "能够从截止时间（deadline）的角度评价固定优先级（RM）、EDF和Round Robin调度", "能够通过adb分析Android内核版本以及Binder、lmkd等特有部分", "能够用Python编写syscall表、RTOS响应时间分析和迷你内核分派器"], "plan": ["Android kernel、RTOS 或 Xv6 分析"], "file": "20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
-  <span class="crumb">/ 实验室工作 / 20</span>
+  <span class="crumb">/ 实验课 / 实验课 20</span>
   <div class="actions">
     <a class="icon-btn" href="../index.html" aria-label="首页" title="首页"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
     <button class="icon-btn" id="themeBtn" type="button" aria-label="切换颜色主题" title="深色 / 浅色模式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -651,18 +651,18 @@ code{color:var(--accent)}
 </aside>
 <main>
 <header class="hero">
-  <span class="kicker">实验室工作 · 操作系统</span>
-  <h1>Android kernel, RTOS, yoki Xv6 tahlili</h1>
-  <p class="lead">Butun kurs davomida OT’ni «tashqaridan» — buyruqlar, Task Manager, terminal orqali — ko‘rdik. Bugun kapotni ochamiz: o‘quv yadrosi <b>Xv6</b>da tizim chaqirig‘i foydalanuvchi dasturidan yadrogacha qanday yo‘l bosishini qadamma-qadam kuzatamiz, <b>RTOS</b> rejalashtiruvchisi nega avtomobil tormozini «kechiktirmasligini» simulyatorda sinaymiz va <b>Android</b> telefoningiz yadrosini adb orqali tahlil qilamiz.</p>
+  <span class="kicker">实验课 · 操作系统</span>
+  <h1>Android kernel、RTOS 或 Xv6 分析</h1>
+  <p class="lead">整个课程中我们一直从“外部”观察操作系统——通过命令、Task Manager和终端。今天我们打开引擎盖：在教学内核<b>Xv6</b>中一步步追踪系统调用从用户程序到内核走过的路径，在模拟器中检验为什么<b>RTOS</b>调度程序不会“耽误”汽车刹车，并通过adb分析你的<b>Android</b>手机内核。</p>
   <div class="meta">
-    <span class="chip">：双册： <b>实验室工作20</b></span>
-    <span class="chip">⏱ <b>2个学术小时 （80分钟）</b></span>
-    <span class="chip">🏙 <b>在线模拟器</b> · 终端</span>
-    <span class="chip">打开盖子</span>
+    <span class="chip">:ik-kitob: <b>实验课 20</b></span>
+    <span class="chip">⏱ <b>2 学时（80 分钟）</b></span>
+    <span class="chip">🏙 <b>操作系统模拟器</b> · 终端</span>
+    <span class="chip">⚡ 打开引擎盖</span>
   </div>
   <div class="num">20</div>
 </header>
-<section class="sec" data-toc="目标与计划" data-no="★"><h2>课程目标与计划</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">学完本课后，你将…</h4><ul class="clean"><li>Linux/Android, RTOS (FreeRTOS) va Xv6 yadrolarini arxitektura, rejalashtirish va qo‘llanish sohasi bo‘yicha solishtira olasiz</li><li>Xv6’ni QEMU’da yig‘ib, ishga tushirib, uning manba kodidagi asosiy fayllarni topa olasiz</li><li>tizim chaqirig‘ining yo‘lini (usys.S → ecall → trampoline → usertrap → syscall → sys_*) registrlar darajasida tushuntira olasiz</li><li>Xv6’ga yangi tizim chaqirig‘i qo‘shish uchun qaysi fayllarni o‘zgartirish kerakligini bila olasiz</li><li>qat’iy ustuvorlikli (RM), EDF va Round Robin rejalashtirishni muddat (deadline) nuqtai nazaridan baholay olasiz</li><li>Android yadrosi versiyasi, Binder va lmkd kabi o‘ziga xos qismlarini adb orqali tahlil qila olasiz</li><li>Python’da syscall jadvali, RTOS javob vaqti tahlili va mini-yadro dispetcherini yoza olasiz</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">计划（依据课程大纲）</h4><ol class="plan"><li>Android kernel, RTOS, yoki Xv6 tahlili</li></ol></div></div><div class="pyto"><p>在这个实验室里，有一个很好的想法： <b>任何OT核心这些表和队列</b>在Xv6中，这是系统调用的时间表;在RTOS中是优先排列任务清单;在Android中是 oom_score_adj 的进程顺序. 找到这个表格，你就明白了它的核心.</p></div></section>
+<section class="sec" data-toc="目标与计划" data-no="★"><h2>课程目标与计划</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">学完本课后，你将…</h4><ul class="clean"><li>能够从架构、调度和应用领域比较Linux/Android、RTOS（FreeRTOS）和Xv6内核</li><li>能够在QEMU中编译并运行Xv6，找到其源码中的主要文件</li><li>能够在寄存器层面解释系统调用的路径（usys.S → ecall → trampoline → usertrap → syscall → sys_*）</li><li>知道向Xv6添加新系统调用需要修改哪些文件</li><li>能够从截止时间（deadline）的角度评价固定优先级（RM）、EDF和Round Robin调度</li><li>能够通过adb分析Android内核版本以及Binder、lmkd等特有部分</li><li>能够用Python编写syscall表、RTOS响应时间分析和迷你内核分派器</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">计划（依据课程大纲）</h4><ol class="plan"><li>Android kernel、RTOS 或 Xv6 分析</li></ol></div></div><div class="pyto"><p>在这个实验室里，有一个很好的想法： <b>任何OT核心这些表和队列</b>在Xv6中，这是系统调用的时间表;在RTOS中是优先排列任务清单;在Android中是 oom_score_adj 的进程顺序. 找到这个表格，你就明白了它的核心.</p></div></section>
 <div class="hook"><b class="q">你的手机，汽车车和麻省理工学院学生所学习的计算机有什么共同之处？</b><p>这三者都有一个核心，这三个都在排序过程 （任务） 并回答"现在谁在工作？"的问题. 安卓的Linux内核试图"公平"，汽车中的RTOS则说："停止任务必须在2毫秒之内完成，显示屏应该等待"，而Xv6则将整个核心编写成几千行，可以在一周内完全读取.今天我们将揭开这三个.</p></div>
 
 <section class="sec" data-toc="关键术语" data-sub="术语表">
@@ -683,16 +683,16 @@ code{color:var(--accent)}
   </script></div>
 </section>
 
-<section class="sec" data-toc="工作流程" data-sub="实验室">
+<section class="sec" data-toc="操作步骤" data-sub="实验室">
   <h2>关于实验课</h2>
   <div class="grid c2">
     <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: 实验目的</h4><p style="margin:0">实践分析了三种类型的OT核心：学习Xv6，实时RTOS （FreeRTOS） 和移动Android （Linux）：组装和启动Xv6，了解系统调用时间表和调用路径，知道如何添加新的syscall;根据期限评估RTOS计划. 通过adb检查Android设备的内核.</p></div>
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: 设备与软件</h4><p style="margin:0">在实验室4 <b>如何使用Ubuntu</b> VM （或WSL 2）： <code>开始</code>, <code>构建至关重要</code>, <code>这里是 system-misc</code>, <code>这是一个 gcc-riscv64-linux-gnu</code>在Android智能手机和USB线上，在PC上 <b>在 Android SDK Platform-Tools 中</b> （adb）. 对于RTOS：此页面上的模拟器，可选的是沃克维的ESP32 （FreeRTOS） 项目. Python 3.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: 设备与软件</h4><p style="margin:0">在实验室4 <b>如何使用Ubuntu</b> VM （或WSL 2）： <code>git</code>, <code>build-essential</code>, <code>qemu-system-misc</code>, <code>gcc-riscv64-linux-gnu</code>在Android智能手机和USB线上，在PC上 <b>在 Android SDK Platform-Tools 中</b> （adb）. 对于RTOS：此页面上的模拟器，可选的是沃克维的ESP32 （FreeRTOS） 项目. Python 3.</p></div>
   </div>
   <h3>执行步骤</h3>
   <ol class="num-list">
     <li>阅读理论注释：三核对照表 （10分钟）.</li>
-    <li>下载Xv6，安装，在QEMU上运行; <code>这里</code>, <code>没有回复</code>使用Ctrl-p查看进程列表 （20分钟）.</li>
+    <li>下载Xv6，安装，在QEMU上运行; <code>ls</code>, <code>echo</code>使用Ctrl-p查看进程列表 （20分钟）.</li>
     <li>在"Syscall路径"视觉化器中，跟踪至少4个调用到最后;练习添加新的syscall的顺序.</li>
     <li>在RTOS模拟器中 ，比较三个算法并查找时间漏洞 （15分钟）.</li>
     <li>在Android手机上检查核心版本，Binder设备和内存状态 （15分钟）.</li>
@@ -700,10 +700,10 @@ code{color:var(--accent)}
   </ol>
   <h3>报告格式</h3>
   <ul class="checklist">
-    <li data-pts="1">职称; 在科创板工作 （<code>这里</code> 结果和Ctrl-p进程列表） 的截图</li>
-    <li data-pts="1"><code>如何使用syscall</code> 图表 syscall 的数据 ， <code>写入</code> 用你自己的话写出呼叫路径的图</li>
+    <li data-pts="1">职称; 在科创板工作 （<code>ls</code> 结果和Ctrl-p进程列表） 的截图</li>
+    <li data-pts="1"><code>kernel/syscall.h</code> 图表 syscall 的数据 ， <code>write</code> 用你自己的话写出呼叫路径的图</li>
     <li data-pts="1">RTOS模拟器：至少2个组的RM，EDF和RR结果表 （U，时间违规）</li>
-    <li data-pts="1">安卓系统： <code>标签： r</code>在Android版本中， <code>/dev/binder* 没有</code> 清单， <code>/proc/meminfo 在线存储</code> 3 个行 （屏幕图）</li>
+    <li data-pts="1">安卓系统： <code>uname -r</code>在Android版本中， <code>/dev/binder*</code> 清单， <code>/proc/meminfo</code> 3 个行 （屏幕图）</li>
     <li data-pts="1">总结：三个核心的区别和它们各自的作用 （57句）</li>
   </ul>
 </section>
@@ -715,7 +715,7 @@ code{color:var(--accent)}
   <table><thead><tr><th>标准</th><th>安卓 （Linux 核心）</th><th>RTOS （FreeRTOS， Zephyr） 提供了一个</th><th>Xv6 （RISC-V） 在</th></tr></thead><tbody>
     <tr><td>目的</td><td>智能手机，平板电脑，电视：多个应用程序，节省电力</td><td>微控制器： 保证响应时间</td><td>培训：充分理解核心</td></tr>
     <tr><td>架构</td><td>单核 + 可装载模块</td><td>小核图书馆，与附件合并为一个文件</td><td>小单体核</td></tr>
-    <tr><td>学时</td><td>数千万行代码</td><td>几万行，几个KB的ROM</td><td>几千行</td></tr>
+    <tr><td>容量</td><td>数千万行代码</td><td>几万行，几个KB的ROM</td><td>几千行</td></tr>
     <tr><td>规划</td><td>公平规划 （CFS / EEVDF） + 实时类</td><td>时间段具有明确的优先级，有先决性;</td><td>简单的Round Robin：每次定时器停机后的 yield</td></tr>
     <tr><td>用户/核心分离</td><td>有 （MMU，页面虚拟内存）</td><td>通常不存在 （没有MMU; 只有MPU）</td><td>这里是 （RISC-V Sv39 页面）</td></tr>
     <tr><td>IPC</td><td>绑定器，插座，管道，共享内存</td><td>队列，交通信号， mutex，事件组</td><td>pipe</td></tr>
@@ -733,13 +733,13 @@ code{color:var(--accent)}
         <rect x="560" y="38" width="170" height="30" rx="6" fill="#fff" stroke="#60A5FA"/><text x="645" y="58" fill="#1E3A8A">return a0 = 6</text>
         <rect x="350" y="98" width="190" height="34" rx="6" fill="rgba(167,139,250,.18)" stroke="#A78BFA"/><text x="445" y="120" fill="#6D28D9">板： uservec / userret 在线下载</text>
         <rect x="30" y="162" width="150" height="30" rx="6" fill="#fff" stroke="#FB923C"/><text x="105" y="182" fill="#9A3412">usertrap()</text>
-        <rect x="210" y="162" width="200" height="30" rx="6" fill="#fff" stroke="#FB923C"/><text x="310" y="182" fill="#9A3412">syscall（）： 调用电话的时间</text>
+        <rect x="210" y="162" width="200" height="30" rx="6" fill="#fff" stroke="#FB923C"/><text x="310" y="182" fill="#9A3412">syscall()： 调用电话的时间</text>
         <rect x="440" y="162" width="150" height="30" rx="6" fill="#fff" stroke="#FB923C"/><text x="515" y="182" fill="#9A3412">sys_write()</text>
         <rect x="610" y="162" width="120" height="30" rx="6" fill="#fff" stroke="#FB923C"/><text x="670" y="182" fill="#9A3412">usertrapret()</text>
         <path d="M150 53H176M330 53H356M430 60L440 96M350 118L120 160M180 177H206M410 177H436M590 177H606M670 162L540 130M540 106L640 70" stroke="#EA580C" stroke-width="1.6" fill="none" marker-end="url(#a20ar)"/>
       </g>
     </svg>
-    <figcaption><b>图 20.1 这里</b> 在Xv6 <code>写入</code> 系统调用路径：数字返回a7，参数返回a0a2，结果返回a0</figcaption>
+    <figcaption><b>图 20.1 这里</b> 在Xv6 <code>write</code> 系统调用路径：数字返回a7，参数返回a0a2，结果返回a0</figcaption>
   </figure>
   <div class="w-tf" data-title="热身：5 个想法"><script type="application/json">
   [{"s":"Android ilovasi Linux yadrosida alohida jarayon sifatida, o‘zining UID’i bilan ishlaydi.","a":true,"e":"Android har bir ilovaga alohida Linux foydalanuvchi identifikatori (UID) beradi — ilovalar bir-birining fayllarini ko‘rmaydi (12- va 18-laboratoriyalardagi huquqlar mavzusi)."},
@@ -751,31 +751,45 @@ code{color:var(--accent)}
 </section>
 
 <section class="sec" data-toc="核分析" data-sub="主题 20.1">
-  <h2>Android kernel, RTOS, yoki Xv6 tahlili</h2>
+  <h2>Android kernel、RTOS 或 Xv6 分析</h2>
   <p class="lead-p">科普课题列出了三个核心. 我们将分析所有三种：基本的应用程序 Xv6 （含全部源代码），然后是RTOS规划和Android核心. 你可以在报告中与老师商定其中一个更深入地介绍.</p>
 
   <h3>样本任务 1.组装和启动Xv6</h3>
   <ol class="steps">
-    <li><div class="st-title">设置工具</div><p>在 Ubuntu 上 ， RISC-V 编译器和 QEMU： <code>sudo apt install git build-essential gdb-multiarch kemu-system-misc gcc-riscv64-linux-gnu binutils-riskv64-linux</code>.</p></li>
-    <li><div class="st-title">获取源代码</div><p><code>git 克隆 https：//github.com/mit-pdos/xv6-riscv.git 在线下载</code>. 两个主要目录： <code>核心/</code> （核） 和 <code>使用者/</code> （用户应用程序：sh，ls，cat，echo等）</p></li>
-    <li><div class="st-title">组建并运行</div><p><code>这里是</code> 核心和文件系统图像 （<code>这里是 fs.img</code>） 收集并运行在KEMU中. <code>$</code> 标志着Xv6的外.</p></li>
-    <li><div class="st-title">观察</div><p><code>这里</code> 文件 （README 和应用程序）; <b>在线中</b> 将核进程列表 （procdump） 输出： <b>在Ctrl-a中</b>， 然后 <b>在</b>.</p></li>
+    <li><div class="st-title">设置工具</div><p>在 Ubuntu 上 ， RISC-V 编译器和 QEMU： <code>sudo apt install git build-essential gdb-multiarch qemu-system-misc gcc-riscv64-linux-gnu binutils-riscv64-linux-gnu</code>.</p></li>
+    <li><div class="st-title">获取源代码</div><p><code>git clone https://github.com/mit-pdos/xv6-riscv.git</code>. 两个主要目录： <code>kernel/</code> （核） 和 <code>user/</code> （用户应用程序：sh，ls，cat，echo等）</p></li>
+    <li><div class="st-title">组建并运行</div><p><code>make qemu</code> 核心和文件系统图像 （<code>fs.img</code>） 收集并运行在KEMU中. <code>$</code> 标志着Xv6的外.</p></li>
+    <li><div class="st-title">观察</div><p><code>ls</code> 文件 （README 和应用程序）; <b>在线中</b> 将核进程列表 （procdump） 输出： <b>在Ctrl-a中</b>， 然后 <b>在</b>.</p></li>
   </ol>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  xv6-riscv 这里</span></div><pre>学生@ubuntu：~$ git clone https：//github.com/mit-pdos/xv6-riscv.git 学生@ubuntu &amp;&amp; 让kemu ... xv6 内核正在启动 init： starting sh $ ls . 1 1 1024 README 2 2 2305 cat 2 3 ... $ echo 在线xv6 在线xv6 $                         &lt;- Ctrl-p 已被点击 1 sleep init 2 sleep sh</pre></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  xv6-riscv 这里</span></div><pre>talaba@ubuntu:~$ git clone https://github.com/mit-pdos/xv6-riscv.git
+talaba@ubuntu:~$ cd xv6-riscv &amp;&amp; make qemu
+...
+xv6 kernel is booting
+
+init: starting sh
+$ ls
+.              1 1 1024
+README         2 2 2305
+cat            2 3 ...
+$ echo salom xv6
+salom xv6
+$                         &lt;- Ctrl-p bosildi
+1 sleep  init
+2 sleep  sh</pre></div>
   <div class="table-wrap"><div class="cap">表 20.2 . Xv6 源代码中的基本文件</div>
   <table><thead><tr><th>文件</th><th>作用</th><th>课程主题</th></tr></thead><tbody>
-    <tr><td><code>如何使用proc.c</code>, <code>% . h 的</code></td><td>结构 proc，情况 （UNUSED， USED， SLEEPING， RUNNABLE， RUNNING， ZOMBIE），叉，退出，等待，调度器）</td><td>第3 ，第5报告;</td></tr>
-    <tr><td><code>没有任何问题</code>, <code>台 . S</code></td><td>陷，故障，用户转换</td><td>讲座 10</td></tr>
-    <tr><td><code>在 kernel/syscall.c 中</code>, <code>syscall.h 的时间</code></td><td>系统调用时间表和调控员</td><td>第四次报告</td></tr>
-    <tr><td><code>如何使用vm.c</code>, <code>kalloc.c 的时间</code></td><td>页表，物理页面分离</td><td>第七报告;第十七段</td></tr>
-    <tr><td><code>在 kernel/fs.c</code>, <code>bio.c 没有</code>, <code>在log.c</code></td><td>编辑器，目录，缓冲区，期刊</td><td>第八十九报告;第十三讲</td></tr>
-    <tr><td><code>核心/ 旋锁</code>, <code>在 sleeplock.c</code></td><td>锁和同步</td><td>讲座 6</td></tr>
-    <tr><td><code>需要使用</code>, <code>virtio_disk.c 在</code></td><td>控制台和磁盘驱动器</td><td>第十一报告</td></tr>
+    <tr><td><code>kernel/proc.c</code>, <code>proc.h</code></td><td>结构 proc，情况 （UNUSED， USED， SLEEPING， RUNNABLE， RUNNING， ZOMBIE），叉，退出，等待，调度器）</td><td>第3、5讲；第15次实验</td></tr>
+    <tr><td><code>kernel/trap.c</code>, <code>trampoline.S</code></td><td>陷，故障，用户转换</td><td>讲座 10</td></tr>
+    <tr><td><code>kernel/syscall.c</code>, <code>syscall.h</code></td><td>系统调用时间表和调控员</td><td>讲座 4</td></tr>
+    <tr><td><code>kernel/vm.c</code>, <code>kalloc.c</code></td><td>页表，物理页面分离</td><td>第七报告;第十七段</td></tr>
+    <tr><td><code>kernel/fs.c</code>, <code>bio.c</code>, <code>log.c</code></td><td>编辑器，目录，缓冲区，期刊</td><td>第八十九报告;第十三讲</td></tr>
+    <tr><td><code>kernel/spinlock.c</code>, <code>sleeplock.c</code></td><td>锁和同步</td><td>讲座 6</td></tr>
+    <tr><td><code>kernel/uart.c</code>, <code>virtio_disk.c</code></td><td>控制台和磁盘驱动器</td><td>讲座 11</td></tr>
   </tbody></table></div>
 
   <h3>范例任务2 . 系统调用时间表</h3>
-  <p><code>如何使用syscall</code> 文件中的每一次呼叫的号码， <code>在 kernel/syscall.c 中</code> 在这里 ，我们有连接数字与函数的矩阵：</p>
-  <pre class="code"><span class="code-cap">kernel/syscall.c (qisqartirilgan)</span><span class="tk">static</span> uint64 (*syscalls[])(<span class="tk">void</span>) = {
+  <p><code>kernel/syscall.h</code> 文件中的每一次呼叫的号码， <code>kernel/syscall.c</code> 在这里 ，我们有连接数字与函数的矩阵：</p>
+  <pre class="code"><span class="code-cap">kernel/syscall.c（缩略版）</span><span class="tk">static</span> uint64 (*syscalls[])(<span class="tk">void</span>) = {
 [SYS_fork]    sys_fork,     <span class="tc">//  1</span>
 [SYS_exit]    sys_exit,     <span class="tc">//  2</span>
 [SYS_wait]    sys_wait,     <span class="tc">//  3</span>
@@ -820,13 +834,13 @@ code{color:var(--accent)}
       #a20-sc td.ch{color:var(--accent);font-weight:700}
       #a20-sc .a20-mode{font:700 1.1rem var(--f-mono)}
     </style>
-    <h4 style="margin-top:0">：ik-code： Xv6： syscall路径可视化器</h4>
+    <h4 style="margin-top:0">:ik-kod: Xv6：syscall路径可视化工具</h4>
     <div class="a20-top">
       <select aria-label="系统调用"></select>
       <button class="btn sm primary a20-next" type="button">下一步 →</button>
-      <button class="btn sm a20-auto" type="button">： 运行： 自动</button>
+      <button class="btn sm a20-auto" type="button">:ik-ijro: 自动</button>
       <button class="btn sm a20-reset" type="button">↻ 从头开始</button>
-      <span>模式： <span class="a20-mode">它是</span></span>
+      <span>模式： <span class="a20-mode">U</span></span>
     </div>
     <div class="a20-lanes">
       <div class="a20-lane" style="background:rgba(96,165,250,.06)"><h5>用户 （U模式）</h5><div class="a20-box" data-k="0">程序： C 的调用</div><div class="a20-box" data-k="1">使用者/usys.S</div><div class="a20-box" data-k="8">返回： a0 的结果</div></div>
@@ -887,8 +901,8 @@ code{color:var(--accent)}
   </script>
 
   <h3>模拟任务 3. 在 Xv6 中添加新系统调用</h3>
-  <p><b>条件：</b> <code>hello()</code> 添加一个调用符：它会在核心控制台上写下"，核！ <code>使用者/hello.c</code> 写一个程序.</p>
-  <pre class="code"><span class="code-cap">o‘zgarishlar (diff ko‘rinishida)</span><span class="tc">// kernel/syscall.h</span>
+  <p><b>条件：</b> <code>hello()</code> 添加一个调用符：它会在核心控制台上写下"，核！ <code>user/hello.c</code> 写一个程序.</p>
+  <pre class="code"><span class="code-cap">改动内容（diff 形式）</span><span class="tc">// kernel/syscall.h</span>
 <span class="tk">#define</span> SYS_hello  <span class="tn">22</span>
 <span class="tc">// kernel/syscall.c</span>
 <span class="tk">extern</span> uint64 sys_hello(<span class="tk">void</span>);
@@ -953,11 +967,11 @@ vTaskStartScheduler();</pre>
       #a20-rt .a20-c.x{background:rgba(220,38,38,.85)!important}
       #a20-rt .a20-sum{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:.95rem}
     </style>
-    <h4 style="margin-top:0">： 两个小时： RTOS计划模拟器</h4>
+    <h4 style="margin-top:0">:ik-soat: RTOS调度模拟器</h4>
     <div class="a20-ctl">
       <label>组合： <select class="a20-pre"><option value="0">汽车区块</option><option value="1">无人机 （U = 0.971）</option><option value="2">智能手表</option><option value="3">超载 （U） &gt; 1)</option></select></label>
       <label>算法： <select class="a20-alg"><option value="rm">坚定优先</option><option value="edf">EDF  最短时间</option><option value="rr">RR  轮回赛</option></select></label>
-      <button class="btn sm primary a20-go" type="button">： 模拟</button>
+      <button class="btn sm primary a20-go" type="button">:ik-ijro: 仿真</button>
     </div>
     <div class="a20-tk"></div>
     <div class="a20-g"></div>
@@ -1008,12 +1022,22 @@ vTaskStartScheduler();</pre>
 
   <h3>模范任务 5 . 通过 adb 来分析 Android 内核</h3>
   <ol class="steps">
-    <li><div class="st-title">程序员模式</div><p>在电话上 <i>设置 → 电话信息 → 构建号码</i> 按7次，然后 <i>用于开发人员</i> 在本文中 <b>使用 USB 进行修复</b>在电脑上打开Platform-Tools并使用 <code>adb devices 的时间</code> 确认连接 （通过电话询问）.</p></li>
-    <li><div class="st-title">核心版本</div><p><code>adb shell uname -r （一个字符）</code> 和第 <code>在 /proc/version 中使用 shell</code>结果可能会显示Linux核心版本 （例如5.10，5.15，6.1...） 和GKI符号，如android12-...，android14-....</p></li>
-    <li><div class="st-title">特定于 Android 的部件</div><p><code>adb shell ls -l /dev/binder /dev/hwbinder /dev/vndbinder 编辑器的时间</code> 绑定器 IPC 设备 <code>adb shell getprop ro.build.version.release 没有任何文件</code> 安卓版本</p></li>
-    <li><div class="st-title">进程和内存</div><p><code>adb shell ps -A 没有</code> 所有流程 （PID 1 <code>这里是 init</code>，然后 <code>一个</code>, <code>system_server</code>…). <code>在 /proc/meminfo 里面</code> MemTotal，MemAvailable. 打开和关闭应用程序并观察它如何变化.</p></li>
+    <li><div class="st-title">程序员模式</div><p>在电话上 <i>设置 → 电话信息 → 构建号码</i> 按7次，然后 <i>用于开发人员</i> 在本文中 <b>使用 USB 进行修复</b>在电脑上打开Platform-Tools并使用 <code>adb devices</code> 确认连接 （通过电话询问）.</p></li>
+    <li><div class="st-title">核心版本</div><p><code>adb shell uname -r</code> 和第 <code>adb shell cat /proc/version</code>结果可能会显示Linux核心版本 （例如5.10，5.15，6.1...） 和GKI符号，如android12-...，android14-....</p></li>
+    <li><div class="st-title">特定于 Android 的部件</div><p><code>adb shell ls -l /dev/binder /dev/hwbinder /dev/vndbinder</code> 绑定器 IPC 设备 <code>adb shell getprop ro.build.version.release</code> 安卓版本</p></li>
+    <li><div class="st-title">进程和内存</div><p><code>adb shell ps -A</code> 所有流程 （PID 1 <code>init</code>，然后 <code>zygote</code>, <code>system_server</code>…). <code>adb shell cat /proc/meminfo</code> MemTotal，MemAvailable. 打开和关闭应用程序并观察它如何变化.</p></li>
   </ol>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd  adb （结果因设备而异）</span></div><pre>C:\platform-tools&gt; adb devices 附加的设备列表 R58N12ABCDE 设备 C：\ platform-tools&gt; adb shell uname -r 5.15.xxx-android14-... 在 C：\platform-tools 中使用&gt; adb shell getprop ro.build.version.release 14 在 C：\ platform-tools 中使用&gt; adb shell ps -A 找出 /i " init zygote system_server" root 1 0 ... init root 712 1 ... zygote64 system 1504 712 ... 系统服务器</pre></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd  adb （结果因设备而异）</span></div><pre>C:\platform-tools&gt; adb devices
+List of devices attached
+R58N12ABCDE     device
+C:\platform-tools&gt; adb shell uname -r
+5.15.xxx-android14-...
+C:\platform-tools&gt; adb shell getprop ro.build.version.release
+14
+C:\platform-tools&gt; adb shell ps -A | findstr /i "init zygote system_server"
+root        1     0 ...  init
+root      712     1 ...  zygote64
+system   1504   712 ...  system_server</pre></div>
   <div class="w-match" data-title="安卓架构： 部分和功能"><script type="application/json">
   [["Linux yadrosi (GKI)","jarayonlar, xotira, drayverlar — barcha qurilmalar uchun umumiy yadro obrazi"],
    ["Binder","ilova va tizim xizmatlari o‘rtasidagi IPC (yadro drayveri /dev/binder)"],
@@ -1233,7 +1257,7 @@ else:
         print(f"Yetarli emas: {bosh} < {chegara}")
   </script></div>
 
-  <div class="w-py" id="py-7" data-title="7 ， 代码生成器用于新syscall" data-desc="1-qator: jadvaldagi oxirgi raqam (Xv6’da 21). Keyin yangi chaqiruv nomlari (END gacha). Uch blok chiqaring: (1) har biri uchun «#define SYS_nom N» (N ketma-ket); (2) bo‘sh qator va «[SYS_nom] sys_nom,» qatorlari; (3) bo‘sh qator va usys.pl uchun «entry(&quot;nom&quot;);» qatorlari." data-stdin="21\nhello\ngetppid\nEND">
+  <div class="w-py" id="py-7" data-title="7 ， 代码生成器用于新syscall" data-desc="第1行：表中最后一个编号（Xv6中为21）。然后是新系统调用的名称（直到END为止）。输出三个代码块：（1）对每个名称输出«#define SYS_名称 N»（N依次递增）；（2）一个空行和若干«[SYS_名称] sys_名称,»行；（3）一个空行和供usys.pl使用的若干«entry(&quot;名称&quot;);»行。" data-stdin="21\nhello\ngetppid\nEND">
   <script type="text/plain" class="kod">
 oxirgi = int(input())
 yangi = []
@@ -1266,9 +1290,9 @@ for n in yangi:
 <section class="sec" data-toc="常见错误" data-sub="注意">
   <h2>常见错误</h2>
   <div class="table-wrap"><table><thead><tr><th>错误</th><th>后果</th><th>正确答案</th></tr></thead><tbody>
-    <tr><td>简单的Xv6 <code>这里</code> 试图与此组合</td><td>未识别的选项，x86代码</td><td>在 RISC-V 交叉编译器： <code>这是一个 gcc-riscv64-linux-gnu</code></td></tr>
-    <tr><td>仅使用新syscall <code>syscall.h 的时间</code> 添加到</td><td>unknown sys call 22 或链接错误</td><td>所有的 7 个位置： syscall.h/.c，sysproc.c，usys.pl，user.h，程序，Makefile</td></tr>
-    <tr><td>没有应用程序添加到 Makefile 中的 UPROGS</td><td>在Xv6 <code>exec hello 失败了</code></td><td><code>$U/_hello\</code> 一行</td></tr>
+    <tr><td>简单的Xv6 <code>gcc</code> 试图与此组合</td><td>未识别的选项，x86代码</td><td>在 RISC-V 交叉编译器： <code>gcc-riscv64-linux-gnu</code></td></tr>
+    <tr><td>仅使用新syscall <code>syscall.h</code> 添加到</td><td>unknown sys call 22 或链接错误</td><td>所有的 7 个位置： syscall.h/.c，sysproc.c，usys.pl，user.h，程序，Makefile</td></tr>
+    <tr><td>没有应用程序添加到 Makefile 中的 UPROGS</td><td>在Xv6 <code>exec hello failed</code></td><td><code>$U/_hello\</code> 一行</td></tr>
     <tr><td>尝试使用Ctrl- C退出EMU</td><td>信号进入Xv6</td><td>Ctrl-a，然后是x</td></tr>
     <tr><td>在RTOS中，优先级是随机的而不是"重要性的".</td><td>打破了短期任务的时间</td><td>RM： 周期越短 ，优先级就越高;分析响应时间</td></tr>
     <tr><td>共有资源的二进制交通信号</td><td>优先级的反转</td><td>具有优先继承的 mutex</td></tr>
@@ -1302,11 +1326,11 @@ else:
     <h3>管理层： mini-Xv6 的syscall调节器</h3>
     <p>第十六条 <code>syscall()</code> 在Python中建模一个函数：数字 → 函数词典 （表），过程表和完成的标志. <span class="xp">+ 70 个XP</span></p>
     <ul>
-      <li>初始进程： PID 1 <code>这里是 init</code> （sz = 12288）， PID 2 在 <code>在</code> （sz=16384） 下一个PID是3. <code>标签 = 0</code>.</li>
-      <li>每个行 <code>标号 [参数]</code> （到END）. 每个行经过处理后 <code>没有ticks</code> 1 ga oshadi.</li>
+      <li>初始进程： PID 1 <code>init</code> （sz = 12288）， PID 2 在 <code>sh</code> （sz=16384） 下一个PID是3. <code>ticks = 0</code>.</li>
+      <li>每个行 <code>pid raqam [argument]</code> （到END）. 每个行经过处理后 <code>ticks</code> 1 ga oshadi.</li>
       <li>如果表中没有 PID： <code>pid P： 没有进程</code>. 如果这个过程被杀了，它会在陷入困境时脱离： <code>pid P： 已被杀，已经退出</code> （将从表中删除，不会执行调用）</li>
-      <li>1 <b>没有分叉</b>： 复制新的 PID，名称和 sz → a0 = 新的 PID. 2 <b>退出时间</b>： 进程关闭 → <code>pid P： 退出</code>. 6 <b>杀死一个</b>（pid）： 如果有，则 killed = True，否则 a0 = 0. <b>这里是getpid</b> → 第12页 <b>这里</b>（n）： a0 = 旧的 sz，如果 sz += n; &lt; a0 = −1 的值为 0 ，则 sz 不变. <b>上线时间</b> 没有任何问题.</li>
-      <li>已成功调用： <code>pid P： 名字 -> a0 = V</code>. 没有表中的数字： 前 <code>P 进程名： 不知 sys调用 N</code>， 然后 <code>pid P: ? -> a0 = -1</code>.</li>
+      <li>1 <b>没有分叉</b>： 复制新的 PID，名称和 sz → a0 = 新的 PID. 2 <b>退出时间</b>： 进程关闭 → <code>pid P: exit</code>. 6 <b>杀死一个</b>（pid）： 如果有，则 killed = True，否则 a0 = 0. <b>这里是getpid</b> → 第12页 <b>这里</b>（n）： a0 = 旧的 sz，如果 sz += n; &lt; a0 = −1 的值为 0 ，则 sz 不变. <b>上线时间</b> 没有任何问题.</li>
+      <li>已成功调用： <code>pid P: nom -> a0 = V</code>. 没有表中的数字： 前 <code>P nom_jarayon: unknown sys call N</code>， 然后 <code>pid P: ? -> a0 = -1</code>.</li>
     </ul>
     <div class="w-py" id="py-9" data-title="mini-Xv6 控制器" data-rows="24" data-stdin="2 11\n2 1\n3 12 4096\n3 12 -1000\n2 14\n2 6 3\n3 11\n3 11\n2 99\nEND">
     <script type="text/plain" class="kod">
@@ -1380,7 +1404,7 @@ while True:
 
 <section class="sec" data-toc="巩固" data-sub="练习">
   <h2>巩固</h2>
-  <div class="w-quiz" data-title="5 个问题"><script type="application/json">
+  <div class="w-quiz" data-title="5个问题"><script type="application/json">
   [{"q":"Xv6’da yadro syscall raqamini qayerdan oladi?","o":["Trapframe’dagi a7 registridan","Stekning tepasidan","Fayl deskriptoridan","Taymer uzilishidan"],"a":0,"e":"usys.S stub’i raqamni a7 ga yozadi, uservec uni trapframe’ga saqlaydi, syscall() o‘qiydi."},
    {"q":"RTOS’ning umumiy maqsadli OT’dan asosiy farqi?","o":["Javob vaqti oldindan kafolatlanadi (deterministik)","Har doim ko‘proq xotira ishlatadi","Grafik interfeysi bor","Faqat bitta vazifa bajaradi"],"a":0,"e":"Real vaqt — bu tezlik emas, kafolatlangan o‘z vaqtidalik."},
    {"q":"Rate Monotonic qoidasiga ko‘ra kim yuqori ustuvorlik oladi?","o":["Davri eng qisqa vazifa","Bajarilish vaqti eng uzun vazifa","Birinchi yaratilgan vazifa","Muddati eng uzoq vazifa"],"a":0,"e":"RM — statik qoida: qisqa davr → yuqori ustuvorlik."},
@@ -1393,14 +1417,14 @@ while True:
   <h2>复习题</h2>
   <div class="qa-list">
     <details class="qa"><summary>什么是Xv6？它为什么会出现呢？</summary><p>麻省理工学院的学习小组：一个小型核心，它将Unix V6的想法重写为现代C语言中的RISC-V （原来是x86） 来读取整个核心源代码，以在实时代码中学习进程，内存，文件系统和陷.</p></details>
-    <details class="qa"><summary>在 xv6 中，系统调用会通过哪些阶段？</summary><p>C 函数 → usys.S stub （<code>利 a7 ， N</code>; <code>这样</code>） → 跳板上的uservec （将记录保存到trapframe） → usertrap（） （scause = 8，epc += 4） → syscall（） （<code>这里是 syscalls[a7]</code>） → sys_* → 结果a0ga → usertrapret/userret → sret.</p></details>
+    <details class="qa"><summary>在 xv6 中，系统调用会通过哪些阶段？</summary><p>C 函数 → usys.S stub （<code>li a7, N</code>; <code>ecall</code>） → 跳板上的uservec （将记录保存到trapframe） → usertrap() （scause = 8，epc += 4） → syscall() （<code>syscalls[a7]()</code>） → sys_* → 结果a0ga → usertrapret/userret → sret.</p></details>
     <details class="qa"><summary>如何读取核心用户参数？</summary><p>通过 argint， argaddr， argstr， argfd函数从 trapframe 中的 a0a5 注册表中检查; 如果地址是  copyin/copyinstr，则通过用户内存.</p></details>
     <details class="qa"><summary>哪些文件会被转换为添加新的系统调用到xv6？</summary><p>这里有 kernel/syscall.h，  Kernel / syscall.c， kernel / sysproc.c （或 sysfile.c）， user / usys.pl， user / user.h， 新用户程序和 Makefile （UPROGS）.</p></details>
     <details class="qa"><summary>在实时视角下，RM，EDF和Round Robin有什么不同？</summary><p>RM 为静态优先 （短周期优先），保证到LiuLeyland边界. EDF 是动态，最近时间优先，U ≤ 1时最优. RR 是公平的，但不考虑期限，因此与严格实时无关.</p></details>
     <details class="qa"><summary>什么是优先级的反转，我们如何解决这个问题？</summary><p>高优先级的任务会等待低优先级的资源，而中间优先级的任务则占据处理器. 解决方案是优先继承或优先级上限协议 （priority inheritance）.</p></details>
     <details class="qa"><summary>如何让Android核心与普通的Linux核心有所不同？</summary><p>主要是 Linux LTS 核心; 还有 Android 固有的附加功能 （Binder，内存和电源管理特性） 和 GKI 模式：通用核心图像 + 生产模块. 在缺少内存的情况下，lmkd 将根据 oom_score_adj 关闭背景进程.</p></details>
     <details class="qa"><summary>为什么 FreeRTOS 经常无法将用户模式和核心模式分开？</summary><p>许多微控制器没有MMU;RTOS与应用程序组装成一个程序，并牺牲了保护边界以获得最小的延迟.如果有MPU，则会使用部分保护.</p></details>
-    <details class="qa"><summary>如何通过adb获取有关Android核心的信息？</summary><p><code>标签： r</code>, <code>/proc/版本</code> 核心版本; <code>这里是getprop</code> 安卓版本; <code>ps -A</code> 过程; <code>/proc/meminfo 在线存储</code> 内存; <code>/dev/binder* 没有</code> IPC设备</p></details>
+    <details class="qa"><summary>如何通过adb获取有关Android核心的信息？</summary><p><code>uname -r</code>, <code>/proc/version</code> 核心版本; <code>getprop</code> 安卓版本; <code>ps -A</code> 过程; <code>/proc/meminfo</code> 内存; <code>/dev/binder*</code> IPC设备</p></details>
   </div>
 </section>
 
@@ -1434,7 +1458,7 @@ while True:
   <h2>小结</h2>
   <div class="takeaways">
     <div><b>三个核心 三个目标</b>Android/Linux 多个应用程序和公平性，RTOS 保证寿命，Xv6 易懂.</div>
-    <div><b>时间表</b>a7 = 数字，a0a5 = 参数，a0=结果; <code>syscalls[num]（） 没有</code>.</div>
+    <div><b>时间表</b>a7 = 数字，a0a5 = 参数，a0=结果; <code>syscalls[num]()</code>.</div>
     <div><b>陷路径</b>usys.S → ecall → uservec → usertrap → syscall → sys_* → userret → sret 在此位置上，您可以使用</div>
     <div><b>新的 syscall</b>7 个位置：syscall.h/.c，sysproc.c，usys.pl，user.h，程序，Makefile 这里是我们使用的</div>
     <div><b>实时时间</b>RM： 短周期列; U ≤ n（2<sup>1 / n 的</sup> - 1） 保证;否则回应时间分析. EDF  U ≤ 1</div>
@@ -1452,8 +1476,8 @@ while True:
   <div class="notes-box"></div>
   <div class="row" style="margin-top:16px"><button class="btn sm" id="resetBtn" type="button">↻ 清除成绩</button></div>
 </section>
-<nav class="pager"><a class="prev" href="19_Docker_bilan_virtual_muhit_yaratish.html"><small>← 上一个课</small><b>实验室19：使用Docker创建虚拟环境</b></a><a class="next" href="21_Eski_tizim_migratsiya_amaliyoti.html"><small>下一个课 →</small><b>实验室工作21.旧系统迁移的做法</b></a></nav>
-<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · 基于"操作系统"科研计划 （OPT12606） · 安迪жан州立大学 <a href="../index.html">课程页面</a> · <a href="https://eduhakimov.github.io/?lang=zh" rel="author">： 首页 · eduhakimov.github.io</a></footer>
+<nav class="pager"><a class="prev" href="19_Docker_bilan_virtual_muhit_yaratish.html"><small>← 上一课</small><b>实验课 19. 使用 Docker 创建虚拟环境</b></a><a class="next" href="21_Eski_tizim_migratsiya_amaliyoti.html"><small>下一课 →</small><b>实验课 21. 旧系统迁移实践</b></a></nav>
+<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · 依据《操作系统》课程大纲（OPT12606） · 安集延国立大学 · <a href="../index.html">课程主页</a> · <a href="https://eduhakimov.github.io/?lang=zh" rel="author">:ik-uy: 首页 · eduhakimov.github.io</a></footer>
 </main>
 </div>
 <button class="icon-btn to-top" type="button" aria-label="返回顶部">↑</button>

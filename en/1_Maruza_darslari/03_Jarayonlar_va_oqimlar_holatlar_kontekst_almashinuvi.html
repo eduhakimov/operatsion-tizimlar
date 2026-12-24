@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Report 3: Processes and flows &amp; threads): states, context switching Operating systems</title>
-<meta name="description" content="On your laptop, you have 15 tabs open in Chrome, Telegram, Spotify and VS Code. And on the CPU, let's say 8 cores. How does it look like over 300 operations are happening at once? The answer is processes, streams, and context switching thousands of times per second.">
+<title>Lecture 3. Processes and threads (processes &amp; threads): states, context switching — Operating Systems</title>
+<meta name="description" content="On your laptop 15 tabs in Chrome, Telegram, Spotify and VS Code are open. The processor has, say, 8 cores. How can more than 300 “jobs” seem to run at the same time? The answer is processes, threads and context switching that happens thousands of times a second.">
 <meta name="author" content="Hakimov Bahtiyorjon Muzaffar o‘g‘li">
 <link rel="canonical" href="https://eduhakimov.github.io/operatsion-tizimlar/en/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html">
 <meta name="theme-color" content="#F3F8FC">
@@ -631,11 +631,11 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "M03", "kind": "maruza", "num": 3, "prog": "ot", "title": "Processes & threads: states, context switching", "lead": "On your laptop, you have 15 tabs in Chrome, Telegram, Spotify and VS Code open, while the CPU has, let's say, 8 cores. <b>processes</b>, <b>flows</b> and thousands of times per second <b>context switch</b>In this tutorial, you'll run the lifecycle of a process in a state machine simulator and calculate the cost of changing context.", "duration": "2 academic hours (80 minutes)", "goals": ["You can distinguish between the concepts of application, process and flow, and explain how a process is organized in memory (code, data, heap, stack).", "You can list the contents of a process control block (PCB)", "You can use the five main states of a process and the transitions between them (admit, dispatch, timeout, wait, wakeup, exit)", "You can read R, S, D, T, Z status codes in Linux through ps and /proc", "Explain the steps of context switching and its direct and indirect costs", "You can model the state machine, context switching efficiency and Round Robin queue in Python."], "plan": ["Understanding Process and Flow", "The main circumstances of the proceedings", "Context switching and its importance"], "file": "03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "M03", "kind": "maruza", "num": 3, "prog": "ot", "title": "Processes & threads: states, context switching", "lead": "On your laptop 15 tabs in Chrome, Telegram, Spotify and VS Code are open. The processor has, say, 8 cores. How can more than 300 “jobs” seem to run at the same time? The answer is <b>processes</b>, <b>threads</b> and <b>context switching</b> that happens thousands of times a second. In this lesson you will steer a process's “life path” yourself in a state machine simulator and calculate the cost of a context switch.", "duration": "2 academic hours (80 minutes)", "goals": ["You can distinguish between the concepts of application, process and flow, and explain how a process is organized in memory (code, data, heap, stack).", "You can list the contents of a process control block (PCB)", "You can use the five main states of a process and the transitions between them (admit, dispatch, timeout, wait, wakeup, exit)", "You can read R, S, D, T, Z status codes in Linux through ps and /proc", "Explain the steps of context switching and its direct and indirect costs", "You can model the state machine, context switching efficiency and Round Robin queue in Python."], "plan": ["Understanding Process and Flow", "The main circumstances of the proceedings", "Context switching and its importance"], "file": "03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="Contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-  <a class="brand" href="../index.html"><span class="logo">⚙</span><span>Operating systems</span></a>
-  <span class="crumb">/ Lesson of the lecture / Lecture 3</span>
+  <a class="brand" href="../index.html"><span class="logo">⚙</span><span>Operating Systems</span></a>
+  <span class="crumb">/ Lecture / Lecture 3</span>
   <div class="actions">
     <a class="icon-btn" href="../index.html" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
     <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch color theme" title="Dark / light mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -651,14 +651,14 @@ code{color:var(--accent)}
 </aside>
 <main>
 <header class="hero">
-  <span class="kicker">Lecture Lesson · Operating systems</span>
+  <span class="kicker">Lecture · Operating systems</span>
   <h1>Processes and flows &amp; threads: states, context switching</h1>
-  <p class="lead">On your laptop, you have 15 tabs in Chrome, Telegram, Spotify and VS Code open, while the CPU has, let's say, 8 cores. <b>processes</b>, <b>flows</b> and thousands of times per second <b>context switch</b>In this tutorial, you'll run the lifecycle of a process in a state machine simulator and calculate the cost of changing context.</p>
+  <p class="lead">On your laptop 15 tabs in Chrome, Telegram, Spotify and VS Code are open. The processor has, say, 8 cores. How can more than 300 “jobs” seem to run at the same time? The answer is <b>processes</b>, <b>threads</b> and <b>context switching</b> that happens thousands of times a second. In this lesson you will steer a process's “life path” yourself in a state machine simulator and calculate the cost of a context switch.</p>
   <div class="meta">
-    <span class="chip">- two books: <b>Report number three</b></span>
+    <span class="chip">:ik-kitob: <b>Lecture 3</b></span>
     <span class="chip">⏱ <b>2 academic hours (80 minutes)</b></span>
-    <span class="chip">🏙 <b>Simulators of OT</b> · terminal</span>
-    <span class="chip">One intersection, thousands of cars</span>
+    <span class="chip">🏙 <b>OS simulators</b> · terminal</span>
+    <span class="chip">⚡ One crossroads, thousands of cars</span>
   </div>
   <div class="num">03</div>
 </header>
@@ -709,7 +709,7 @@ code{color:var(--accent)}
       <ul>
         <li><b>The code (text)</b> Machine commands of the program, read-only.</li>
         <li><b>The data</b> global and static variables.</li>
-        <li><b>Heap (heap)</b> Dynamic memory that the application requests during execution (lists in Python, C <code>and malloc</code>It goes up.</li>
+        <li><b>Heap (heap)</b> Dynamic memory that the application requests during execution (lists in Python, C <code>malloc</code>It goes up.</li>
         <li><b>The stack</b> function calls, local variables and return addresses.</li>
       </ul>
       <p>Each process <b>to its own address field</b> owner: One tab of Chrome cannot see the memory in another tab. This isolation is provided by the CPU and processor's Memory Management Unit (MMU).</p>
@@ -727,7 +727,7 @@ code{color:var(--accent)}
     <tr><td>Scheduling information</td><td>priority, CPU time spent</td><td>Deciding who to assign a queue to</td></tr>
     <tr><td>The memory data</td><td>index of page table, segments</td><td>Reset the process address space</td></tr>
     <tr><td>I/O and files</td><td>list of open files, sockets</td><td>Close resources when the process is finished</td></tr>
-    <tr><td>Account information</td><td>run time, CPU usage</td><td>Task Manager and <code>head</code> from here</td></tr>
+    <tr><td>Account information</td><td>run time, CPU usage</td><td>Task Manager and <code>top</code> from here</td></tr>
   </tbody></table></div>
 
   <h3>Flows: one process several hands</h3>
@@ -738,15 +738,15 @@ code{color:var(--accent)}
         <rect x="10" y="10" width="300" height="170" rx="14" fill="none" stroke="#94A3B8"/>
         <text x="160" y="30" fill="currentColor" font-weight="700">One-stream process</text>
         <rect x="30" y="42" width="80" height="30" rx="6" fill="#34D399" fill-opacity=".25" stroke="#34D399"/><text x="70" y="62" fill="currentColor">kod</text>
-        <rect x="120" y="42" width="80" height="30" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="160" y="62" fill="currentColor">ma’lumot</text>
-        <rect x="210" y="42" width="80" height="30" rx="6" fill="#A78BFA" fill-opacity=".25" stroke="#A78BFA"/><text x="250" y="62" fill="currentColor">fayllar</text>
+        <rect x="120" y="42" width="80" height="30" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="160" y="62" fill="currentColor">data</text>
+        <rect x="210" y="42" width="80" height="30" rx="6" fill="#A78BFA" fill-opacity=".25" stroke="#A78BFA"/><text x="250" y="62" fill="currentColor">files</text>
         <rect x="100" y="85" width="120" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="160" y="105" fill="currentColor">registers and stacks</text>
         <path d="M160 125 q 12 10 0 20 q -12 10 0 20" stroke="#FB923C" stroke-width="3" fill="none"/>
         <rect x="370" y="10" width="300" height="170" rx="14" fill="none" stroke="#94A3B8"/>
         <text x="520" y="30" fill="currentColor" font-weight="700">Multi-stream process</text>
         <rect x="390" y="42" width="80" height="30" rx="6" fill="#34D399" fill-opacity=".25" stroke="#34D399"/><text x="430" y="62" fill="currentColor">kod</text>
-        <rect x="480" y="42" width="80" height="30" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="520" y="62" fill="currentColor">ma’lumot</text>
-        <rect x="570" y="42" width="80" height="30" rx="6" fill="#A78BFA" fill-opacity=".25" stroke="#A78BFA"/><text x="610" y="62" fill="currentColor">fayllar</text>
+        <rect x="480" y="42" width="80" height="30" rx="6" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="520" y="62" fill="currentColor">data</text>
+        <rect x="570" y="42" width="80" height="30" rx="6" fill="#A78BFA" fill-opacity=".25" stroke="#A78BFA"/><text x="610" y="62" fill="currentColor">files</text>
         <rect x="385" y="85" width="85" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="427" y="105" fill="currentColor" font-size="11">reg + steak 1</text>
         <rect x="478" y="85" width="85" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="520" y="105" fill="currentColor" font-size="11">reg + steak 2</text>
         <rect x="571" y="85" width="85" height="30" rx="6" fill="#FB923C" fill-opacity=".25" stroke="#FB923C"/><text x="613" y="105" fill="currentColor" font-size="11">reg + steak 3</text>
@@ -768,7 +768,7 @@ code{color:var(--accent)}
   <div class="callout tip"><span class="ct">Why does Chrome take up so much memory?</span><p>Chrome separates tabs and plugins for security and stability <b>process</b>If one site goes down, the other tabs don't go down. The cost is each process gets its own address space, which means more RAM.It's a trade-off in design.</p></div>
 
   <h3>Terminal: View processes and streams on Linux</h3>
-  <p>This is a Ubuntu terminal simulator. type a command or press a button. <code>help ...</code> is a list of commands. This is the exact set of commands that will work in real Linux (or WSL).</p>
+  <p>This is a Ubuntu terminal simulator. type a command or press a button. <code>help</code> is a list of commands. This is the exact set of commands that will work in real Linux (or WSL).</p>
   <div class="card" id="m03-term" style="padding:0;overflow:hidden">
     <style>
       #m03-term .m03-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#2C001E;color:#E8D9E3;font:600 12px var(--f-mono)}
@@ -779,7 +779,7 @@ code{color:var(--accent)}
       #m03-term .m03-btns{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;background:var(--surface-2)}
       #m03-term .m03-btns button{font:600 12px var(--f-mono);padding:4px 8px;border-radius:7px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);cursor:pointer}
     </style>
-    <div class="m03-bar">I have seen this .</div>
+    <div class="m03-bar">:ik-terminal: talaba@ot-lab: ~</div>
     <div class="m03-scr" aria-live="polite">Ubuntu 24.04 LTS is a process simulator. help list of commands.
 </div>
     <div class="m03-ln"><span><b>student @ ot-lab</b>:<i>~</i>$</span><input aria-label="bash command" spellcheck="false" autocomplete="off"></div>
@@ -839,11 +839,11 @@ code{color:var(--accent)}
     <svg viewBox="0 0 700 260" role="img" aria-label="Five-step model of the process">
       <defs><marker id="m03ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#FB923C"/></marker></defs>
       <g font-family="Nunito Sans, sans-serif" font-size="13" text-anchor="middle">
-        <rect x="10" y="40" width="110" height="46" rx="23" fill="#94A3B8" fill-opacity=".25" stroke="#94A3B8"/><text x="65" y="68" fill="currentColor" font-weight="700">Yangi</text>
-        <rect x="200" y="40" width="120" height="46" rx="23" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="260" y="68" fill="currentColor" font-weight="700">Tayyor</text>
+        <rect x="10" y="40" width="110" height="46" rx="23" fill="#94A3B8" fill-opacity=".25" stroke="#94A3B8"/><text x="65" y="68" fill="currentColor" font-weight="700">New</text>
+        <rect x="200" y="40" width="120" height="46" rx="23" fill="#60A5FA" fill-opacity=".25" stroke="#60A5FA"/><text x="260" y="68" fill="currentColor" font-weight="700">Ready</text>
         <rect x="420" y="40" width="140" height="46" rx="23" fill="#34D399" fill-opacity=".25" stroke="#34D399"/><text x="490" y="68" fill="currentColor" font-weight="700">Running</text>
-        <rect x="600" y="40" width="90" height="46" rx="23" fill="#FB7185" fill-opacity=".25" stroke="#FB7185"/><text x="645" y="68" fill="currentColor" font-weight="700">Tugagan</text>
-        <rect x="300" y="190" width="140" height="46" rx="23" fill="#FBBF24" fill-opacity=".25" stroke="#FBBF24"/><text x="370" y="218" fill="currentColor" font-weight="700">Kutish</text>
+        <rect x="600" y="40" width="90" height="46" rx="23" fill="#FB7185" fill-opacity=".25" stroke="#FB7185"/><text x="645" y="68" fill="currentColor" font-weight="700">Terminated</text>
+        <rect x="300" y="190" width="140" height="46" rx="23" fill="#FBBF24" fill-opacity=".25" stroke="#FBBF24"/><text x="370" y="218" fill="currentColor" font-weight="700">Waiting</text>
         <g stroke="#FB923C" stroke-width="2" fill="none" marker-end="url(#m03ar)">
           <line x1="120" y1="63" x2="198" y2="63"/>
           <path d="M320 52 Q 370 20 418 52"/>
@@ -858,7 +858,7 @@ code{color:var(--accent)}
           <text x="370" y="112">timeout (timer)</text>
           <text x="580" y="55">exit</text>
           <text x="515" y="150">wait (I/O request)</text>
-          <text x="245" y="150">wakeup (I/O tugadi)</text>
+          <text x="245" y="150">wakeup (I/O finished)</text>
         </g>
       </g>
     </svg>
@@ -900,7 +900,7 @@ code{color:var(--accent)}
       #m03-fsm .m03-mis{margin-top:10px;display:grid;gap:4px;font-size:.92rem}
       #m03-fsm .m03-mis div.ok{color:var(--ok);font-weight:700}
     </style>
-    <h4 style="margin-top:0">: two-machine: state machine 1 core, 4 processes</h4>
+    <h4 style="margin-top:0">:ik-mashina: State machine — 1 core, 4 processes</h4>
     <div class="m03-top">
       <div><table><thead><tr><th>PID</th><th>Program</th><th>Status</th></tr></thead><tbody class="m03-tb"></tbody></table></div>
       <div>
@@ -918,8 +918,8 @@ code{color:var(--accent)}
   <script>
   (function(){
     var w=document.getElementById('m03-fsm'); if(!w) return;
-    var SN=['Yangi','Tayyor','Bajarilmoqda','Kutish','Tugagan'];
-    var EV=[['admit','admit',0,1],['dispatch','dispatch',1,2],['timeout','timeout',2,1],['wait','wait (I/O)',2,3],['wakeup','wakeup (I/O tugadi)',3,1],['exit','exit',2,4]];
+    var SN=['New','Ready','Bajarilmoqda','Waiting','Terminated'];
+    var EV=[['admit','admit',0,1],['dispatch','dispatch',1,2],['timeout','timeout',2,1],['wait','wait (I/O)',2,3],['wakeup','wakeup (I/O finished)',3,1],['exit','exit',2,4]];
     var P,sel,run,last,cs,ready,log,did;
     function reset(){P=[{id:101,n:'telegram'},{id:102,n:'spotify'},{id:103,n:'python3 hisob.py'},{id:104,n:'chrome'}].map(function(x){x.s=0;return x;});sel=0;run=-1;last=-1;cs=0;ready=[];log=[];did={wait:0,term:0};draw();msg('Select the action, then click event.','');}
     var tb=w.querySelector('.m03-tb'), m=w.querySelector('.m03-msg');
@@ -967,14 +967,14 @@ code{color:var(--accent)}
   </script>
 
   <h3>Real cases in Linux</h3>
-  <p>In the real world, situations are called a little bit differently and more. <code>psh</code> and <code>head</code> In the STAT/S column of commands , you will see the following letters:</p>
+  <p>In the real world, situations are called a little bit differently and more. <code>ps</code> and <code>top</code> In the STAT/S column of commands , you will see the following letters:</p>
   <div class="table-wrap"><div class="cap">Table 3.4 Linux process state codes are</div>
   <table><thead><tr><th>Code</th><th>Name</th><th>Compatibility in the five-state model</th></tr></thead><tbody>
-    <tr><td><code>R is</code></td><td>Running or runnable</td><td>Running <b>or</b> Ready (Linux will not separate them)</td></tr>
-    <tr><td><code>S is</code></td><td>Interruptible sleep wakeable waiting</td><td>Waiting (e.g., network or keyboard)</td></tr>
-    <tr><td><code>D. Other</code></td><td>Uninterruptible sleep uninterrupted waiting</td><td>Waiting (usually disk or device I/O)</td></tr>
-    <tr><td><code>T by</code></td><td>Stopped stopped (Ctrl+Z or SIGSTOP)</td><td>Suspended status</td></tr>
-    <tr><td><code>Z is</code></td><td>Zombie is dead</td><td>Finished, but the parent has not yet received an exit code</td></tr>
+    <tr><td><code>R</code></td><td>Running or runnable</td><td>Running <b>or</b> Ready (Linux will not separate them)</td></tr>
+    <tr><td><code>S</code></td><td>Interruptible sleep wakeable waiting</td><td>Waiting (e.g., network or keyboard)</td></tr>
+    <tr><td><code>D</code></td><td>Uninterruptible sleep uninterrupted waiting</td><td>Waiting (usually disk or device I/O)</td></tr>
+    <tr><td><code>T</code></td><td>Stopped stopped (Ctrl+Z or SIGSTOP)</td><td>Suspended status</td></tr>
+    <tr><td><code>Z</code></td><td>Zombie is dead</td><td>Finished, but the parent has not yet received an exit code</td></tr>
   </tbody></table></div>
   <div class="callout warn"><span class="ct">Zombie and orphan processes</span><p>When the process is finished , its PCB will not be deleted immediately: parent process <code>wait()</code> And the first thing that you do is call up and get the exit code for your child. <b>the zombie</b> Z. If the parent terminates before the child, the child <b>orphans</b> (orphan) and will be given <code>systemd</code> (PID 1) absorbs.15 In the laboratory work <code>fork()</code> and <code>wait()</code> And you can see it in action.</p></div>
 
@@ -1005,7 +1005,7 @@ code{color:var(--accent)}
   <div class="callout info"><span class="ct">Flow switching is cheaper</span><p>When switching between two streams of the same process, the address space is not changed: page layout and TLB are preserved, while cache is also more hot. Therefore web servers and games prefer to distribute work between streams rather than processes.</p></div>
 
   <h3>Laboratory: quantum and replacement cost</h3>
-  <p>For each process <b>and q</b> ms quant is given, each replacement <b>and c</b> The share of useful work (efficiency) = <code>q / (q + c)</code>But if you make the quantum very large, when there are n processes, the user queue is going to be <code>(n − 1) · c)</code> Scroll through the sliders to find the golden mean.</p>
+  <p>For each process <b>and q</b> ms quant is given, each replacement <b>and c</b> The share of useful work (efficiency) = <code>q / (q + c)</code>But if you make the quantum very large, when there are n processes, the user queue is going to be <code>(n − 1)·(q + c)</code> Scroll through the sliders to find the golden mean.</p>
   <div class="card" id="m03-cs">
     <style>
       #m03-cs .m03-sl{display:grid;grid-template-columns:150px 1fr 90px;gap:8px;align-items:center;margin:6px 0}
@@ -1018,7 +1018,7 @@ code{color:var(--accent)}
       #m03-cs .m03-k b{display:block;font:700 1.35rem var(--f-mono)}
       #m03-cs .m03-verd{margin-top:10px;padding:9px 12px;border-radius:12px;border:1px solid var(--line-2)}
     </style>
-    <h4 style="margin-top:0">: ic-hour: Context replacement calculator</h4>
+    <h4 style="margin-top:0">:ik-soat: Context switch calculator</h4>
     <div class="m03-sl"><span>Quantum q (ms) is</span><input type="range" class="m03-q" min="1" max="100" value="10"><span class="m03-v m03-qv"></span></div>
     <div class="m03-sl"><span>Switch c (ms)</span><input type="range" class="m03-c" min="1" max="50" value="5"><span class="m03-v m03-cv"></span></div>
     <div class="m03-sl"><span>Number of operations n</span><input type="range" class="m03-n" min="2" max="40" value="10"><span class="m03-v m03-nv"></span></div>
@@ -1054,9 +1054,9 @@ code{color:var(--accent)}
   <h3>Measure the change of context</h3>
   <div class="table-wrap"><div class="cap">Table 3.5 - Tools for tracking exchanges</div>
   <table><thead><tr><th>Tool</th><th>What it shows</th></tr></thead><tbody>
-    <tr><td><code>state of affairs 1</code> (Linux) This is</td><td><code>and cs</code> column Changes in context per second across the system</td></tr>
-    <tr><td><code>/proc/PID or status</code></td><td><code>voluntary_ctxt_switches</code> (process has been put on hold) and <code>nonvoluntary_ctxt_switches</code> (forcibly suspended)</td></tr>
-    <tr><td><code>pidstat -w 1 is</code> (sysstat package)</td><td>Second-to-second conversions for each process</td></tr>
+    <tr><td><code>vmstat 1</code> (Linux) This is</td><td><code>cs</code> column Changes in context per second across the system</td></tr>
+    <tr><td><code>/proc/PID/status</code></td><td><code>voluntary_ctxt_switches</code> (process has been put on hold) and <code>nonvoluntary_ctxt_switches</code> (forcibly suspended)</td></tr>
+    <tr><td><code>pidstat -w 1</code> (sysstat package)</td><td>Second-to-second conversions for each process</td></tr>
     <tr><td>Windows: Performance is monitored</td><td>Additional columns in the System → Context Switches/sec counter; Task Manager → Details</td></tr>
   </tbody></table></div>
 
@@ -1090,9 +1090,9 @@ code{color:var(--accent)}
     <li>Context switching: save → select → upload; cost directly (μs) and indirectly (cache, TLB).</li>
   </ol></div>
   <div class="hayot">
-    <div><span class="e">The music:</span><b>Spotify</b>The audio stream is given a higher priority so that the music doesn't get interrupted, and it often has short runs.</div>
-    <div><span class="e">: two-three:</span><b>Games</b>Graphics, physics, sound and network are separate streams; they run in parallel on a multi-core processor.</div>
-    <div><span class="e">The second globe:</span><b>Browsing</b>Each tab is a separate process: if one site goes down, the others go on.</div>
+    <div><span class="e">:ik-musiqa:</span><b>Spotify</b>So that the music does not stutter, the audio thread gets a higher priority and runs often, in short bursts.</div>
+    <div><span class="e">:ik-oyin:</span><b>Games</b>Graphics, physics, sound and networking are separate threads; on a multi-core processor they run in parallel.</div>
+    <div><span class="e">:ik-globus:</span><b>Browser</b>Each tab is a separate process: if one site crashes, the others keep working.</div>
   </div>
   <div class="w-tf" data-title="True or false?"><script type="application/json">
   [{"s":"In a single-core processor, two processes can be running at the same time.","a":false,"e":"One nucleus is one current flowing at a time."},
@@ -1105,7 +1105,7 @@ code{color:var(--accent)}
 
 <section class="sec" data-toc="Python lab" data-sub="Practice">
   <h2>Python Lab: Modeling the processes</h2>
-  <p class="lead-p">The four tasks: the state machine, switching efficiency, round robin rotation and <code>psh</code> I'm going to analyze the output. <code>input()</code> write it without a prompt, like in the sample output, and then <b>Checking out</b>You can click on it.</p>
+  <p class="lead-p">The four tasks: the state machine, switching efficiency, round robin rotation and <code>ps</code> I'm going to analyze the output. <code>input()</code> write it without a prompt, like in the sample output, and then <b>Checking out</b>You can click on it.</p>
 
   <div class="w-py" id="py-1" data-title="Example: state machine with dictionary" data-desc="The table of transitions is stored in the dictionary: (state, event) → new state. Try editing the list of events.">
   <script type="text/plain" class="kod">
@@ -1232,16 +1232,16 @@ if son["Z"] > 0:
   </script></div>
 </section>
 
-<section class="sec" data-toc="Final test" data-sub="Review">
+<section class="sec" data-toc="Final test" data-sub="Assessment">
   <h2>Final test</h2>
   <div class="w-quiz" data-title="Final test for Lecture 3"><script type="application/json">
   [{"q":"Jarayon nima?","o":["The running program: code, data, resources and processor state","The .exe file on the disk","A single processor core","Foydalanuvchi paroli"],"a":0,"e":"The program is passive, the process is active."},
    {"q":"What are the flows of a process not?","o":["Stakes and registers","Kodni","Global ma’lumotlarni","Ochiq fayllarni"],"a":0,"e":"Each stream has its own stack and registers."},
    {"q":"What isn't stored on a PCB?","o":["Drawing of the user ' s desktop","PID and status","Registries and Program Calculator","List of open files"],"a":0,"e":"A PCB is the data needed to control a process."},
-   {"q":"The process you're running asks the disk to read it.","o":["Kutish","Tayyor","Tugagan","Yangi"],"a":0,"e":"wait: Running → Waiting"},
-   {"q":"The expected I/O is over. Where does the process go?","o":["Tayyor","Bajarilmoqda","Tugagan","Yangi"],"a":0,"e":"wakeup: Kutish → Tayyor; protsessorni hali dispetcher berishi kerak."},
+   {"q":"The process you're running asks the disk to read it.","o":["Waiting","Ready","Terminated","New"],"a":0,"e":"wait: Running → Waiting"},
+   {"q":"The expected I/O is over. Where does the process go?","o":["Ready","Bajarilmoqda","Terminated","New"],"a":0,"e":"wakeup: Kutish → Tayyor; protsessorni hali dispetcher berishi kerak."},
    {"q":"What is the most common cause of Running → Standby?","o":["Timer break (quantum is up)","Fayl o‘qilishi","Jarayonning tugashi","Jarayonning yaratilishi"],"a":0,"e":"timeout is a preemptive stop."},
-   {"q":"In Linux <code>psh</code> and the <code>Z is</code> what does it mean?","o":["Zombie: over, but the parent didn't get the exit code","Uxlayotgan","To‘xtatilgan","Fastest process"],"a":0,"e":"Ota-jarayon wait() chaqirishi kerak."},
+   {"q":"In Linux <code>ps</code> and the <code>Z</code> what does it mean?","o":["Zombie: over, but the parent didn't get the exit code","Uxlayotgan","To‘xtatilgan","Fastest process"],"a":0,"e":"Ota-jarayon wait() chaqirishi kerak."},
    {"q":"What is the first thing you do in context switching?","o":["Save the context of the current process to the PCB","Load new process registers","Diskni formatlash","Request permission from the user"],"a":0,"e":"Save → select → upload"},
    {"q":"Why is it cheaper to switch between the streams?","o":["Address field (table of pages, TLB) does not change","No registers in the streams","Streams run on disk","The flows are quantum-free"],"a":0,"e":"The flows within a process in a single memory map."},
    {"q":"q = 4 ms, c = 1 ms bo‘lsa, samaradorlik q/(q+c) qancha?","o":["80%","75%","96%","25%"],"a":0,"e":"4 / 5 = 0.8."}]
@@ -1268,7 +1268,7 @@ if son["Z"] > 0:
   <h2>Independent work</h2>
   <p>The subject of independent education in the science program is: <b>Processes and threads</b> (6 hours)</p>
   <ol class="num-list">
-    <li>On your PC, run the application of your choice. In Windows, use Task Manager → Details (add Threads to columns) or in Linux/WSL <code>ps -o is pid,nlwp,stat,cmd</code> and <code>Cat /proc/PID or status</code> And then you can use that data to figure out what's going on, the number of flows and their status.</li>
+    <li>On your PC, run the application of your choice. In Windows, use Task Manager → Details (add Threads to columns) or in Linux/WSL <code>ps -o pid,nlwp,stat,cmd</code> and <code>cat /proc/PID/status</code> And then you can use that data to figure out what's going on, the number of flows and their status.</li>
     <li>Observe the application in different modes (idle / active running / file loading) and record how state and context switches change.</li>
     <li>Describe your observations with a five-state model and prepare a 1-page report (with screenshots).</li>
   </ol>
@@ -1306,8 +1306,8 @@ if son["Z"] > 0:
   <div class="notes-box"></div>
   <div class="row" style="margin-top:16px"><button class="btn sm" id="resetBtn" type="button">↻ Clear results</button></div>
 </section>
-<nav class="pager"><a class="prev" href="02_Operatsion_tizimlarning_rivojlanish_tarixi.html"><small>← Previous lesson</small><b>Report 2: The history of operating systems development</b></a><a class="next" href="04_Operatsion_tizimning_tuzilishi_va_asosiy_qismlari.html"><small>Next class →</small><b>Report No. 4 - Structure and main components of the operating system</b></a></nav>
-<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · Based on the science program of Operating Systems (OPT12606) · Andijan State University <a href="../index.html">Course page</a> · <a href="https://eduhakimov.github.io/?lang=en" rel="author">: home: Home page · eduhakimov.github.io</a></footer>
+<nav class="pager"><a class="prev" href="02_Operatsion_tizimlarning_rivojlanish_tarixi.html"><small>← Previous lesson</small><b>Lecture 2. History of the development of operating systems</b></a><a class="next" href="04_Operatsion_tizimning_tuzilishi_va_asosiy_qismlari.html"><small>Next lesson →</small><b>Lecture 4. Structure and main components of an operating system</b></a></nav>
+<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · Based on the “Operating Systems” course syllabus (OPT12606) · Andijan State University · <a href="../index.html">Course page</a> · <a href="https://eduhakimov.github.io/?lang=en" rel="author">:ik-uy: Home · eduhakimov.github.io</a></footer>
 </main>
 </div>
 <button class="icon-btn to-top" type="button" aria-label="Back to top">↑</button>

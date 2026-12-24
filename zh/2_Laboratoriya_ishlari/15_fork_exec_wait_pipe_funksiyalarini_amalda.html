@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>15 实验室工作. fork （）， exec （）， wait （）， pipe （）） 在实际操作中</title>
-<meta name="description" content="在终端中，我们输入ls.wc -l，然后按Enter键，它会同时执行四个系统调用： pipe （）， fork （） 两个子进程，在每个进程上加载ls和WC的exec （），等待 （） 等待它们完成. ">
+<title>实验课 15. fork()、exec()、wait()、pipe() 函数的实际应用 — 操作系统</title>
+<meta name="description" content="当你在终端输入ls | wc -l并按下Enter时，bash瞬间跳起一支由四个系统调用组成的“舞蹈”：用pipe()打开管道，两次调用fork()生成子进程，在每个子进程中用exec()加载ls和wc，然后用wait()等待两者结束。">
 <meta name="author" content="Hakimov Bahtiyorjon Muzaffar o‘g‘li">
 <link rel="canonical" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html">
 <meta name="theme-color" content="#F3F8FC">
@@ -631,11 +631,11 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A15", "kind": "laboratoriya", "num": 15, "prog": "ot", "title": "fork(), exec(), wait(), pipe() funksiyalarini amalda", "lead": "Terminalda <code>ls | wc -l</code> deb yozib Enter bosganingizda bash bir zumda to‘rtta tizim chaqiruvi «raqsi»ni ijro etadi: <b>pipe()</b> bilan quvur ochadi, ikki marta <b>fork()</b> qilib bola jarayonlar tug‘diradi, ularning har birida <b>exec()</b> bilan ls va wc ni yuklaydi, so‘ng <b>wait()</b> bilan ikkalasining tugashini kutadi. Bu laboratoriyada shu to‘rt funksiyani C va Python’dagi haqiqiy kod va terminal natijalari orqali o‘rganasiz, fork daraxti va quvur (pipe) simulyatorlarida sinaysiz, keyin jarayonlar daraxti, wait tartibi, chiqish holati va chegaralangan bufer modellarini Python’da o‘zingiz yozasiz.", "duration": "2 个学时（80 分钟）", "goals": ["fork() qaytaradigan qiymatlarni (ota: bola PID, bola: 0, xato: −1) va jarayonlar daraxti qanday o‘sishini tushuntira olasiz", "你可以预测给定的代码会产生多少进程 ，以及它会输出多少行", "exec() oilasi jarayon tasvirini almashtirishini va fork + exec + wait andozasi (shell qanday ishlashi)ni izohlay olasiz", "wait()/waitpid() orqali bola chiqish holatini (WIFEXITED, WEXITSTATUS, signallar) o‘qiy olasiz, zombi va yetim jarayonlarni farqlay olasiz", "pipe() va dup2() bilan jarayonlar o‘rtasida ma’lumot uzatishni, quvurni chegaralangan bufer (ishlab chiqaruvchi–iste’molchi) sifatida tushuntira olasiz", "Linux’da C va Python (os.fork, os.pipe) dasturlarini kompilyatsiya qilib ishga tushira va natijasini tahlil qila olasiz"], "plan": ["fork(), exec(), wait(), pipe() funksiyalarini amalda"], "file": "15_fork_exec_wait_pipe_funksiyalarini_amalda.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A15", "kind": "laboratoriya", "num": 15, "prog": "ot", "title": "fork()、exec()、wait()、pipe() 函数的实际应用", "lead": "当你在终端输入<code>ls | wc -l</code>并按下Enter时，bash瞬间跳起一支由四个系统调用组成的“舞蹈”：用<b>pipe()</b>打开管道，两次调用<b>fork()</b>生成子进程，在每个子进程中用<b>exec()</b>加载ls和wc，然后用<b>wait()</b>等待两者结束。本实验课中你将通过C和Python的真实代码与终端输出学习这四个函数，在fork树和管道（pipe）模拟器中试验，再亲自用Python编写进程树、wait顺序、退出状态和有界缓冲区的模型。", "duration": "2 个学时（80 分钟）", "goals": ["能够解释fork()的返回值（父进程：子进程PID，子进程：0，出错：−1）以及进程树是如何生长的", "你可以预测给定的代码会产生多少进程 ，以及它会输出多少行", "能够说明exec()系列函数会替换进程映像，以及fork + exec + wait模式（shell的工作方式）", "能够通过wait()/waitpid()读取子进程的退出状态（WIFEXITED、WEXITSTATUS、信号），并区分僵尸进程和孤儿进程", "能够解释如何用pipe()和dup2()在进程间传递数据，以及管道作为有界缓冲区（生产者–消费者）的原理", "能够在Linux中编译并运行C和Python（os.fork、os.pipe）程序，并分析结果"], "plan": ["fork()、exec()、wait()、pipe() 函数的实际应用"], "file": "15_fork_exec_wait_pipe_funksiyalarini_amalda.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
-  <span class="crumb">/ 实验室工作 / 15</span>
+  <span class="crumb">/ 实验课 / 实验课 15</span>
   <div class="actions">
     <a class="icon-btn" href="../index.html" aria-label="首页" title="首页"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
     <button class="icon-btn" id="themeBtn" type="button" aria-label="切换颜色主题" title="深色 / 浅色模式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -651,42 +651,42 @@ code{color:var(--accent)}
 </aside>
 <main>
 <header class="hero">
-  <span class="kicker">实验室工作 · 操作系统</span>
-  <h1>fork(), exec(), wait(), pipe() funksiyalarini amalda</h1>
-  <p class="lead">Terminalda <code>ls | wc -l</code> deb yozib Enter bosganingizda bash bir zumda to‘rtta tizim chaqiruvi «raqsi»ni ijro etadi: <b>pipe()</b> bilan quvur ochadi, ikki marta <b>fork()</b> qilib bola jarayonlar tug‘diradi, ularning har birida <b>exec()</b> bilan ls va wc ni yuklaydi, so‘ng <b>wait()</b> bilan ikkalasining tugashini kutadi. Bu laboratoriyada shu to‘rt funksiyani C va Python’dagi haqiqiy kod va terminal natijalari orqali o‘rganasiz, fork daraxti va quvur (pipe) simulyatorlarida sinaysiz, keyin jarayonlar daraxti, wait tartibi, chiqish holati va chegaralangan bufer modellarini Python’da o‘zingiz yozasiz.</p>
+  <span class="kicker">实验课 · 操作系统</span>
+  <h1>fork()、exec()、wait()、pipe() 函数的实际应用</h1>
+  <p class="lead">当你在终端输入<code>ls | wc -l</code>并按下Enter时，bash瞬间跳起一支由四个系统调用组成的“舞蹈”：用<b>pipe()</b>打开管道，两次调用<b>fork()</b>生成子进程，在每个子进程中用<b>exec()</b>加载ls和wc，然后用<b>wait()</b>等待两者结束。本实验课中你将通过C和Python的真实代码与终端输出学习这四个函数，在fork树和管道（pipe）模拟器中试验，再亲自用Python编写进程树、wait顺序、退出状态和有界缓冲区的模型。</p>
   <div class="meta">
-    <span class="chip">：双册： <b>实验室工作</b></span>
-    <span class="chip">⏱ <b>2个学术小时 （80分钟）</b></span>
-    <span class="chip">🏙 <b>在线模拟器</b> · 终端</span>
-    <span class="chip">进程家族</span>
+    <span class="chip">:ik-kitob: <b>实验课 15</b></span>
+    <span class="chip">⏱ <b>2 学时（80 分钟）</b></span>
+    <span class="chip">🏙 <b>操作系统模拟器</b> · 终端</span>
+    <span class="chip">⚡ 进程家族</span>
   </div>
   <div class="num">15</div>
 </header>
-<section class="sec" data-toc="目标与计划" data-no="★"><h2>课程目标与计划</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">学完本课后，你将…</h4><ul class="clean"><li>fork() qaytaradigan qiymatlarni (ota: bola PID, bola: 0, xato: −1) va jarayonlar daraxti qanday o‘sishini tushuntira olasiz</li><li>你可以预测给定的代码会产生多少进程 ，以及它会输出多少行</li><li>exec() oilasi jarayon tasvirini almashtirishini va fork + exec + wait andozasi (shell qanday ishlashi)ni izohlay olasiz</li><li>wait()/waitpid() orqali bola chiqish holatini (WIFEXITED, WEXITSTATUS, signallar) o‘qiy olasiz, zombi va yetim jarayonlarni farqlay olasiz</li><li>pipe() va dup2() bilan jarayonlar o‘rtasida ma’lumot uzatishni, quvurni chegaralangan bufer (ishlab chiqaruvchi–iste’molchi) sifatida tushuntira olasiz</li><li>Linux’da C va Python (os.fork, os.pipe) dasturlarini kompilyatsiya qilib ishga tushira va natijasini tahlil qila olasiz</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">计划（依据课程大纲）</h4><ol class="plan"><li>fork(), exec(), wait(), pipe() funksiyalarini amalda</li></ol></div></div><div class="pyto"><p>重要提醒： Python 在浏览器中无法创建进程 <code>os.fork()</code> 没有.所以我们不需要真正的C和Python代码， <b>实际终端结果</b> 在浏览器中 ，我们可以看到 （你在Linux VM上运行） <b>进行模拟</b> 在城市语言中，fork是双胞胎的诞生，exec是孩子选择职业的决定，wait是父母等待他们的孩子，而 pipe则是两座房子之间的气管.</p></div></section>
+<section class="sec" data-toc="目标与计划" data-no="★"><h2>课程目标与计划</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">学完本课后，你将…</h4><ul class="clean"><li>能够解释fork()的返回值（父进程：子进程PID，子进程：0，出错：−1）以及进程树是如何生长的</li><li>你可以预测给定的代码会产生多少进程 ，以及它会输出多少行</li><li>能够说明exec()系列函数会替换进程映像，以及fork + exec + wait模式（shell的工作方式）</li><li>能够通过wait()/waitpid()读取子进程的退出状态（WIFEXITED、WEXITSTATUS、信号），并区分僵尸进程和孤儿进程</li><li>能够解释如何用pipe()和dup2()在进程间传递数据，以及管道作为有界缓冲区（生产者–消费者）的原理</li><li>能够在Linux中编译并运行C和Python（os.fork、os.pipe）程序，并分析结果</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">计划（依据课程大纲）</h4><ol class="plan"><li>fork()、exec()、wait()、pipe() 函数的实际应用</li></ol></div></div><div class="pyto"><p>重要提醒： Python 在浏览器中无法创建进程 <code>os.fork()</code> 没有.所以我们不需要真正的C和Python代码， <b>实际终端结果</b> 在浏览器中 ，我们可以看到 （你在Linux VM上运行） <b>进行模拟</b> 在城市语言中，fork是双胞胎的诞生，exec是孩子选择职业的决定，wait是父母等待他们的孩子，而 pipe则是两座房子之间的气管.</p></div></section>
 <div class="hook"><b class="q">一个 <code>fork()</code> 为什么会有两次回复？</b><p>一个函数只会被调用一次，并且返回一次. <code>fork()</code> 只有一个，但 <b>在两个过程中</b> 结果是：一个父亲的孩子患有PID，而一个新生儿 <b>0</b> 接下来，它们都来自同一个代码，相同的变量副本，但现在它们独立地运行. 如果我们循环调用这个调用的话呢？ 10次分叉1024个进程. 所以今天第一条规则是： <b>在循环中小心使用fork</b>.</p></div>
 
 <section class="sec" data-toc="关于实验课" data-sub="说明">
   <h2>关于实验课</h2>
   <div class="grid c2">
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: 实验目的</h4><p style="margin:0">通过C和Python程序实践学习UNIX/Linux中创建和管理进程的基本系统调用 fork （），exec （），wait （），waitpid （），以及过程间通信工具 pipe （），并分析其结果，并编写模型机制.</p></div>
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: 设备与软件</h4><p style="margin:0">在Linux （Ubuntu） 虚拟机或WSL中： <code>这里</code> (<code>sudo apt 安装 构建-必需</code>), <code>python3 没有</code>, <code>这里</code>, <code>这里是pstree</code>, <code>压力</code>; 文本编辑器 （纳米，VS Code）. 此页面的分叉树可视化工具，管模拟器和Python插件 （用于模拟）.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: 实验目的</h4><p style="margin:0">通过C和Python程序实践学习UNIX/Linux中创建和管理进程的基本系统调用 fork()，exec()，wait()，waitpid()，以及过程间通信工具 pipe()，并分析其结果，并编写模型机制.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: 设备与软件</h4><p style="margin:0">在Linux （Ubuntu） 虚拟机或WSL中： <code>gcc</code> (<code>sudo apt install build-essential</code>), <code>python3</code>, <code>ps</code>, <code>pstree</code>, <code>strace</code>; 文本编辑器 （纳米，VS Code）. 此页面的分叉树可视化工具，管模拟器和Python插件 （用于模拟）.</p></div>
   </div>
-  <div class="callout warn"><b>Xavfsizlik texnikasi.</b> Hech qachon «fork bomb» (cheksiz o‘z-o‘zini ko‘paytiruvchi kod, masalan <code>:(){ :|:&amp; };:</code> yoki <code>while(1) fork();</code>) ishga tushirmang — tizim bir necha soniyada qotib qoladi. Sikldagi fork’lar sonini kichik saqlang (n ≤ 4). Sinovdan oldin terminalda jarayonlar sonini cheklang: <code>ulimit -u 200</code>. Tajribalarni faqat o‘quv VM’ida bajaring. Har bir fork’dan keyin bola <code>exit</code>/<code>_exit</code> bilan tugashini va ota <code>wait</code> qilishini tekshiring — aks holda zombi va «adashgan» jarayonlar qoladi.</div>
+  <div class="callout warn"><b>安全须知。</b>切勿运行“fork炸弹”（无限自我复制的代码，例如<code>:(){ :|:&amp; };:</code>或<code>while(1) fork();</code>）——系统几秒内就会卡死。循环中的fork次数要保持较小（n ≤ 4）。测试前在终端限制进程数：<code>ulimit -u 200</code>。只在学习用的VM中做实验。确认每次fork之后子进程以<code>exit</code>/<code>_exit</code>结束，且父进程调用<code>wait</code>——否则会残留僵尸进程和“失控”进程。</div>
   <h3>执行步骤</h3>
   <ol class="num-list">
     <li>理论提醒：过程生命周期，四个系统调用和返回值 （10分钟）.</li>
-    <li>典型任务1：fork（）  在C和Python中，PID/PPID是输出顺序;在叉树可视化器中有8个默认.</li>
-    <li>模拟任务2：exec（） 和wait（） / waitpid（）  退出状态，尸和孤儿进程.</li>
-    <li>样本作业3： pipe（） 和 dup2 （（））  父母与子女的关系和 <code>ls. wc-l 在</code> 管道模拟器;手工组装管道</li>
+    <li>典型任务1：fork()  在C和Python中，PID/PPID是输出顺序;在叉树可视化器中有8个默认.</li>
+    <li>模拟任务2：exec() 和wait() / waitpid()  退出状态，尸和孤儿进程.</li>
+    <li>样本作业3： pipe() 和 dup2 （（））  父母与子女的关系和 <code>ls | wc -l</code> 管道模拟器;手工组装管道</li>
     <li>独立任务 （7个模拟），Boss level （shell输送系统调用），强化;将报告发送到Discord上的课件帖子.</li>
   </ol>
   <h3>报告格式</h3>
   <ul class="checklist">
-    <li data-pts="1">标题：姓名，团队名称，工作日期; OT和gcc/python版本 （<code>标签： r</code>, <code>在 gcc --version 中</code>)</li>
+    <li data-pts="1">标题：姓名，团队名称，工作日期; OT和gcc/python版本 （<code>uname -r</code>, <code>gcc --version</code>)</li>
     <li data-pts="2">在您的电脑上看到 fork1.c，exec_wait.c，pipe1.c 的文本和结果 （屏幕图），并附带 PID</li>
     <li data-pts="1">叉树：至少为3个默认绘制的树和计算过程数</li>
-    <li data-pts="1">尸进程的经验： <code>ps -o pid，ppid，stat，cmd 没有一个</code> 结果和注释</li>
-    <li data-pts="2"><code>ls. wc-l 在</code> 在C版的手工版本和 <code>这样 -f</code> 一段时间</li>
+    <li data-pts="1">尸进程的经验： <code>ps -o pid,ppid,stat,cmd</code> 结果和注释</li>
+    <li data-pts="2"><code>ls | wc -l</code> 在C版的手工版本和 <code>strace -f</code> 一段时间</li>
     <li data-pts="1">模拟Python （7/7） 和Boss级别的结果</li>
   </ul>
 </section>
@@ -702,7 +702,7 @@ code{color:var(--accent)}
    {"t":"退出状态","d":"waitpid返回的整数：WIFEXITED/WEXITSTATUS 简单结束和代码，以 WIFSIGNALED/WTERMSIG 信号结束."},
    {"t":"Zombi (defunct)","d":"Tugagan, lekin otasi hali wait qilmagan jarayon. Resurslari bo‘shatilgan, faqat jarayonlar jadvalidagi yozuvi qolgan (ps’da STAT = Z)."},
    {"t":"孤儿过程 （orphan）","d":"它的前代已经完成了. init （PID 1） 或subreaper将其保存，然后 wait."},
-   {"t":"pipe()","d":"一边核缓冲： <code>fd[0] 时间</code> 学习能力 <code>fd[1] 没有</code> 写字端. 在Linux上，默存容量为64KB."},
+   {"t":"pipe()","d":"一边核缓冲： <code>fd[0]</code> 学习能力 <code>fd[1]</code> 写字端. 在Linux上，默存容量为64KB."},
    {"t":"Fayl deskriptori va dup2()","d":"Ochiq faylning butun son raqami: 0 — stdin, 1 — stdout, 2 — stderr. <code>dup2(a, b)</code> b ni a ning nusxasiga aylantiradi (qayta yo‘naltirish)."},
    {"t":"欧盟经济合作基金和西格皮普","d":"Barcha yozish uchlari yopilsa, o‘quvchi read() da 0 (EOF) oladi. Barcha o‘qish uchlari yopilgan quvurga yozish — SIGPIPE/EPIPE."}
   ]
@@ -734,15 +734,15 @@ code{color:var(--accent)}
   </figure>
   <div class="table-wrap"><div class="cap">表 15.1. 四个系统调用和返回值</div>
   <table><thead><tr><th>调用时间</th><th>在成功中</th><th>出错时</th><th>Python 等价写法</th></tr></thead><tbody>
-    <tr><td><code>在 pid_t fork （中空）</code></td><td>父亲  儿童 PID （&gt; 0）， 孩子 0</td><td>-1 （例如，过程的边界）</td><td><code>os.fork()</code></td></tr>
-    <tr><td><code>execlp （（文件， arg0， ...， NULL）</code></td><td><b>不会返回</b> 运行新的应用程序</td><td>-1 （没有找到文件等）</td><td><code>os.execlp()</code>, <code>os.execvp()</code></td></tr>
-    <tr><td><code>时间 （int * status）</code></td><td>已结束的儿童PID</td><td>-1 （没有孩子： ECHILD）</td><td><code>os.wait()</code></td></tr>
-    <tr><td><code>没有一个字符 &amp;状态 （opts）</code></td><td>选择的孩子PID （可能是WNOHANG）</td><td>−1</td><td><code>os.waitpid()</code></td></tr>
-    <tr><td><code>int pipe （（int fd[2]） 在线播放</code></td><td>0; fd[0] 读，fd[1] 写</td><td>−1</td><td><code>r，w = os.pipe （（） 在线输入</code></td></tr>
-    <tr><td><code>int dup2 （（int 旧，int 新）</code></td><td>新的描述符号</td><td>−1</td><td><code>os.dup2()</code></td></tr>
+    <tr><td><code>pid_t fork(void)</code></td><td>父亲  儿童 PID （&gt; 0）， 孩子 0</td><td>-1 （例如，过程的边界）</td><td><code>os.fork()</code></td></tr>
+    <tr><td><code>execlp(fayl, arg0, …, NULL)</code></td><td><b>不会返回</b> 运行新的应用程序</td><td>-1 （没有找到文件等）</td><td><code>os.execlp()</code>, <code>os.execvp()</code></td></tr>
+    <tr><td><code>pid_t wait(int *status)</code></td><td>已结束的儿童PID</td><td>-1 （没有孩子： ECHILD）</td><td><code>os.wait()</code></td></tr>
+    <tr><td><code>pid_t waitpid(pid, &amp;status, opts)</code></td><td>选择的孩子PID （可能是WNOHANG）</td><td>−1</td><td><code>os.waitpid()</code></td></tr>
+    <tr><td><code>int pipe(int fd[2])</code></td><td>0; fd[0] 读，fd[1] 写</td><td>−1</td><td><code>r, w = os.pipe()</code></td></tr>
+    <tr><td><code>int dup2(int eski, int yangi)</code></td><td>新的描述符号</td><td>−1</td><td><code>os.dup2()</code></td></tr>
   </tbody></table></div>
-  <p>孩子从父亲那里继承了什么？ <b>复制写入</b> 页面只会在别人写时被复制），开放文件描述符 （所以pipe可以用！），当前目录，环境变量. 有什么区别：PID，PPID，fork（）返回的值，预期信号和资源计数器.</p>
-  <div class="w-tf" data-title="热身：4 个想法"><script type="application/json">
+  <p>孩子从父亲那里继承了什么？ <b>复制写入</b> 页面只会在别人写时被复制），开放文件描述符 （所以pipe可以用！），当前目录，环境变量. 有什么区别：PID，PPID，fork()返回的值，预期信号和资源计数器.</p>
+  <div class="w-tf" data-title="热身：4个要点"><script type="application/json">
   [{"s":"fork() bolada 0 qaytaradi, chunki bolaning PID’i 0 ga teng.","a":false,"e":"Bolaning PID’i oddiy musbat son (getpid() bilan ko‘rish mumkin). 0 — faqat «sen bolasan» degan belgi."},
    {"s":"exec() muvaffaqiyatli bo‘lsa, undan keyingi qatorlar bajarilmaydi.","a":true,"e":"Jarayon tasviri butunlay almashadi; keyingi kod faqat exec xato bilan qaytganda ishlaydi."},
    {"s":"如果孩子改变了这个变量，父亲的值也会改变.","a":false,"e":"Har birida xotira nusxasi; o‘zgarish faqat o‘ziga ta’sir qiladi. Ma’lumot almashish uchun pipe kabi IPC kerak."},
@@ -751,8 +751,8 @@ code{color:var(--accent)}
 </section>
 
 <section class="sec" data-toc="叉，执行器，等待" data-sub="主题 15.1">
-  <h2>fork(), exec(), wait(), pipe() funksiyalarini amalda</h2>
-  <p class="lead-p">每个示例任务都需要先写出实际的代码，然后在Linux中使用该代码，再用解释和模拟器. <code>~/lab15 没有</code> 您会有不同的 PID，这是正常的.</p>
+  <h2>fork()、exec()、wait()、pipe() 函数的实际应用</h2>
+  <p class="lead-p">每个示例任务都需要先写出实际的代码，然后在Linux中使用该代码，再用解释和模拟器. <code>~/lab15</code> 您会有不同的 PID，这是正常的.</p>
 
   <h3>模拟任务 1. fork （（）：一个调用两个返回</h3>
   <pre class="code"><span class="code-cap">fork1.c</span><span class="tk">#include</span> &lt;stdio.h&gt;
@@ -772,16 +772,31 @@ code{color:var(--accent)}
     }
     <span class="tk">return</span> <span class="tn">0</span>;
 }</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  Ubuntu VM （每次PID都不同）</span></div><pre>$ gcc -Wall fork1.c -o fork1 在线服务 &amp;&amp; ./fork1 开始：PID=4021 父亲：PID=4021，子女：PID=4022 子女：PID =4022，PPID=4021， fork （（（） 返回0 父母：孩子结束 $ ./fork1开始： PID=4025 子女：PID= 4026，PPID=4025， fork （（）） 返回0 父父：PID=4025 ，孩子：PID=4026 父母：孩子结束</pre></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  Ubuntu VM （每次PID都不同）</span></div><pre>$ gcc -Wall fork1.c -o fork1 &amp;&amp; ./fork1
+Boshlandi: PID=4021
+Ota: PID=4021, bola PID=4022
+Bola: PID=4022, PPID=4021, fork() qaytardi 0
+Ota: bola tugadi
+$ ./fork1
+Boshlandi: PID=4025
+Bola: PID=4026, PPID=4025, fork() qaytardi 0
+Ota: PID=4025, bola PID=4026
+Ota: bola tugadi</pre></div>
   <p>我们已经运行了两次，  parent 和 child 的顺序不同！ 在分叉之后，我们可以确定哪个进程是第一个执行的. <b>规划人员</b> 应用程序不应该依赖它.但是，爸：孩子已经完成了总是最后一个因为他 <code>wait()</code> 现在，我们</p>
-  <pre class="code"><span class="code-cap">fork1.py 在同一个Python （Linux，而不是浏览器！）</span><span class="tk">导入的</span> 这里
+  <pre class="code"><span class="code-cap">fork1.py — 同样的程序用 Python 实现（在 Linux 上运行，不是在浏览器中！）</span><span class="tk">import</span> os
 
-<span class="tb">打印</span>(<span class="ts">"已经开始，PID"</span>， os.getpid （）， flush= 没有<span class="tk">真正的</span>） pid = os.fork （（） 在
-<span class="tk">如果</span> 这里是 pid == <span class="tn">0</span>:
-    <span class="tb">打印</span>(<span class="ts">f"孩子：PID={os.getpid}，PPID={os. getppid}"</span>） 时间._exit<span class="tn">7</span>)                                   <span class="tc"># 孩子的代码是7</span>
-<span class="tk">其他</span>： _，状态 = os.waitpid（pid， <span class="tn">0</span>)
-    <span class="tb">打印</span>(<span class="ts">f"父亲：孩子 {pid} 已结束，代码是{os.waitstatus_to_exitcode （状态） }"</span>)</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  python3 fork1.py 在线下载</span></div><pre>$ python3 fork1.py 开始，PID 5210 孩子： PID=5211，PPID=5210 父亲： 孩子：5211 结束，代码7</pre></div>
+<span class="tb">print</span>(<span class="ts">"Boshlandi, PID"</span>, os.getpid(), flush=<span class="tk">True</span>)
+pid = os.fork()
+<span class="tk">if</span> pid == <span class="tn">0</span>:
+    <span class="tb">print</span>(<span class="ts">f"Bola: PID={os.getpid()}, PPID={os.getppid()}"</span>)
+    os._exit(<span class="tn">7</span>)                                   <span class="tc"># bola 7 kodi bilan chiqadi</span>
+<span class="tk">else</span>:
+    _, holat = os.waitpid(pid, <span class="tn">0</span>)
+    <span class="tb">print</span>(<span class="ts">f"Ota: bola {pid} tugadi, kod {os.waitstatus_to_exitcode(holat)}"</span>)</pre>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  python3 fork1.py 在线下载</span></div><pre>$ python3 fork1.py
+Boshlandi, PID 5210
+Bola: PID=5211, PPID=5210
+Ota: bola 5211 tugadi, kod 7</pre></div>
 
   <h3>叉树可视化器</h3>
   <p>选择一个默认的，首先要确定进程数量 <b>自己预言</b>然后画一棵树. 模拟器按着这个顺序运行：每个过程都在走到最后，然后是下一个孩子 （实际系统中的顺序可能不同，但树和数量是一样的）.</p>
@@ -795,13 +810,13 @@ code{color:var(--accent)}
       #a15-fk .a15f-out{font-family:var(--f-mono);font-size:.82rem;background:var(--code-bg);color:#D6E2F5;border-radius:10px;padding:8px 10px;max-height:150px;overflow:auto;white-space:pre-wrap;margin-top:8px}
       #a15-fk .a15f-res{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--surface-2);font-size:.92rem}
     </style>
-    <h4 style="margin-top:0">： 二元树： 叉树</h4>
+    <h4 style="margin-top:0">:ik-daraxt: fork树</h4>
     <div class="a15f-g">
       <div>
         <label>默认： <select class="a15f-s"></select></label>
         <label class="a15f-nl" style="margin-left:8px">时间 = <input type="number" class="a15f-n" min="1" max="5" value="3" style="width:60px"></label>
         <pre class="code a15f-code"></pre>
-        <div class="row" style="gap:6px;display:flex;flex-wrap:wrap;align-items:center"><label>您的预测： <input type="number" class="a15f-p" min="1" max="64" style="width:70px"> 一个过程</label><button class="btn sm primary a15f-go" type="button">：ik-ijro： 绘制树</button></div>
+        <div class="row" style="gap:6px;display:flex;flex-wrap:wrap;align-items:center"><label>您的预测： <input type="number" class="a15f-p" min="1" max="64" style="width:70px"> 一个过程</label><button class="btn sm primary a15f-go" type="button">:ik-ijro: 绘制进程树</button></div>
         <div class="a15f-res">预测并点击.</div>
       </div>
       <div><svg class="a15f-svg" viewBox="0 0 520 300"></svg><div class="a15f-out"></div></div>
@@ -876,27 +891,31 @@ code{color:var(--accent)}
         <span class="tb">printf</span>(<span class="ts">"Bola %d signal bilan o‘ldirildi: %d\n"</span>, pid, WTERMSIG(status));
     <span class="tk">return</span> <span class="tn">0</span>;
 }</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  gcc exec_wait.c -o exec_wait 在线服务器 &amp;&amp; ./exec_wait 在</span></div><pre>$ ./exec_wait ls： cannot access '/yoq_papka'： 没有这样的文件或目录 4310 的孩子已经完成了，输出代码是 2 $ echo $？ 0</pre></div>
-  <p>exec 已成功 （ls 被找到），所以 <code>在 perror</code> 没有执行. <code>这里</code> 由于没有找到文件 ，输出了 2 的代码 <code>WEXITSTATUS</code> 没有人知道. <code>"ls"</code> 没有替换 <code>"lss"</code> 可以写下： <code>execlp： 没有这样的文件或目录</code> 和代码127 （shell 中的 command not found 也是 127）.</p>
-  <div class="callout info"><span class="ct">exec 家庭名称</span><p><b>l 年份</b> 参数以列表形式： <code>execl （（"/bin/ls"， "ls"， "-l"， NULL） 没有任何值</code>; <b>在</b> 大 （向量）： <code>execv （（"/bin/ls"， arg） 没有</code>; <b>时间</b> 应用程序搜索 PATH： <code>execlp（"ls"， ...） 在一个文件中</code>; <b>这里</b> 环境变量单独提供： <code>没有 execve</code> （真实系统调用; 其余是其上的库函数）.</p></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  gcc exec_wait.c -o exec_wait 在线服务器 &amp;&amp; ./exec_wait 在</span></div><pre>$ ./exec_wait
+ls: cannot access '/yoq_papka': No such file or directory
+Bola 4310 tugadi, chiqish kodi 2
+$ echo $?
+0</pre></div>
+  <p>exec 已成功 （ls 被找到），所以 <code>perror</code> 没有执行. <code>ls</code> 由于没有找到文件 ，输出了 2 的代码 <code>WEXITSTATUS</code> 没有人知道. <code>"ls"</code> 没有替换 <code>"lss"</code> 可以写下： <code>execlp: No such file or directory</code> 和代码127 （shell 中的 command not found 也是 127）.</p>
+  <div class="callout info"><span class="ct">exec 家庭名称</span><p><b>l 年份</b> 参数以列表形式： <code>execl("/bin/ls", "ls", "-l", NULL)</code>; <b>在</b> 大 （向量）： <code>execv("/bin/ls", argv)</code>; <b>时间</b> 应用程序搜索 PATH： <code>execlp("ls", …)</code>; <b>这里</b> 环境变量单独提供： <code>execve</code> （真实系统调用; 其余是其上的库函数）.</p></div>
   <h4>尸和孤儿过程</h4>
-  <pre class="code"><span class="code-cap">zombi.c — ota wait qilmaydi</span><span class="tk">int</span> main(<span class="tk">void</span>) {
+  <pre class="code"><span class="code-cap">zombi.c — 父进程不调用 wait</span><span class="tk">int</span> main(<span class="tk">void</span>) {
     <span class="tk">if</span> (fork() == <span class="tn">0</span>) _exit(<span class="tn">0</span>);   <span class="tc">/* bola darhol tugaydi */</span>
     sleep(<span class="tn">30</span>);                    <span class="tc">/* ota 30 s davomida wait qilmaydi */</span>
     <span class="tk">return</span> <span class="tn">0</span>;
 }</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  . / 尸体 &amp; 然后 ps</span></div><pre>$ . / 尸体 &amp;
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  . / 尸体 &amp; 然后 ps</span></div><pre>$ ./zombi &amp;
 [1] 4410
 $ ps -o pid,ppid,stat,cmd
     PID    PPID STAT CMD
    3120    3015 Ss   bash
    4410    3120 S    ./zombi
-   4411    4410 Z    [zombi] &lt;已关闭&gt;
-   4415 3120 R+ ps-o pid，ppid，stat，cmd 没有</pre></div>
-  <p><code>没有Z</code> 和第 <code>&lt;已关闭&gt;</code> 尸. 它不会吞CPU和内存，但会占用进程表中的空间;如果有成千上万的尸聚集在一起，就无法创建新的进程了. 30秒后，父亲结束了，尸变成了一个孤儿， init （PID 1） 将其保存并立即清除. 相反，如果父亲首先完成任务，那么仍然在工作的孩子 <b>没有</b> 它的PPID会变为1 （或是系统d的"subreaper过程"）.</p>
+   4411    4410 Z    [zombi] &lt;defunct&gt;
+   4415    3120 R+   ps -o pid,ppid,stat,cmd</pre></div>
+  <p><code>Z</code> 和第 <code>&lt;defunct&gt;</code> 尸. 它不会吞CPU和内存，但会占用进程表中的空间;如果有成千上万的尸聚集在一起，就无法创建新的进程了. 30秒后，父亲结束了，尸变成了一个孤儿， init （PID 1） 将其保存并立即清除. 相反，如果父亲首先完成任务，那么仍然在工作的孩子 <b>没有</b> 它的PPID会变为1 （或是系统d的"subreaper过程"）.</p>
 
   <h3>典型任务 3. pipe （（）：过程间的管道</h3>
-  <pre class="code"><span class="code-cap">pipe1.c — ota yozadi, bola o‘qiydi</span><span class="tk">int</span> fd[<span class="tn">2</span>];
+  <pre class="code"><span class="code-cap">pipe1.c — 父进程写，子进程读</span><span class="tk">int</span> fd[<span class="tn">2</span>];
 pipe(fd);                                   <span class="tc">/* fd[0] — o‘qish, fd[1] — yozish */</span>
 <span class="tk">if</span> (fork() == <span class="tn">0</span>) {
     close(fd[<span class="tn">1</span>]);                            <span class="tc">/* bola yozmaydi */</span>
@@ -911,9 +930,12 @@ close(fd[<span class="tn">0</span>]);                                <span class
 write(fd[<span class="tn">1</span>], m, strlen(m));
 close(fd[<span class="tn">1</span>]);                                <span class="tc">/* MUHIM: bolaga EOF signali */</span>
 wait(NULL);</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  ./pipe1 在</span></div><pre>$ ./pipe1 安地日纳曼根 费尔干</pre></div>
-  <h4><code>ls. wc-l 在</code> 手动组装</h4>
-  <pre class="code"><span class="code-cap">konveyer.c — shell aynan shunday qiladi</span><span class="tk">int</span> fd[<span class="tn">2</span>];
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  ./pipe1 在</span></div><pre>$ ./pipe1
+Andijon
+Namangan
+Farg‘ona</pre></div>
+  <h4><code>ls | wc -l</code> 手动组装</h4>
+  <pre class="code"><span class="code-cap">konveyer.c — shell 正是这样做的</span><span class="tk">int</span> fd[<span class="tn">2</span>];
 pipe(fd);
 <span class="tk">if</span> (fork() == <span class="tn">0</span>) {                     <span class="tc">/* 1-bola: ls */</span>
     dup2(fd[<span class="tn">1</span>], STDOUT_FILENO);            <span class="tc">/* stdout -> quvurning yozish uchi */</span>
@@ -929,7 +951,21 @@ pipe(fd);
 }
 close(fd[<span class="tn">0</span>]); close(fd[<span class="tn">1</span>]);           <span class="tc">/* ota ham ikkala uchni yopadi! */</span>
 wait(NULL); wait(NULL);</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  . / 输送机和压力 （缩减）</span></div><pre>$ ls exec_wait exec_wait.c fork1 fork1.c fork1.py 输送机输送机.c pipe1 pipe1.c $ ./conveyer 9 $ strace -f -e trace=pipe2，clone，dup2，execve，wait4 ./输送机2&gt;&amp;1 grep -v '^9' execve（"./conveyer"， ["./conveyer"]， 0x7ffd...） = 0 pipe2 （（[3， 4]， 0） = 0 clone（child_stack=NULL， flags=CLONE_CHILD_CLEARTID的CLONE_CHILTIDSETTIDSIGCHLD， ...） = 4501 clone（child-stack=N， flags=CLOLE_CHILD_ CLEARTID的CLORE_CHILD_SETTID的SIGCHLD， ...， N = 4502 [pid4501] dup24， 1） = 1 [pid4501] execve"usrbin/lslsls"， 0pid"， 0x7ffd ...） = 0 dup22， 2） = 0 dup30， 3） = 4502 [pid2502] execve"/wc/usrwid"， 4） = 4504 "， wait" （0， 1）， 5） = 450 "等待 （n = 0，1）</pre></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash  . / 输送机和压力 （缩减）</span></div><pre>$ ls
+exec_wait  exec_wait.c  fork1  fork1.c  fork1.py  konveyer  konveyer.c  pipe1  pipe1.c
+$ ./konveyer
+9
+$ strace -f -e trace=pipe2,clone,dup2,execve,wait4 ./konveyer 2&gt;&amp;1 | grep -v '^9'
+execve("./konveyer", ["./konveyer"], 0x7ffd...) = 0
+pipe2([3, 4], 0)                        = 0
+clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, ...) = 4501
+clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, ...) = 4502
+[pid  4501] dup2(4, 1)                  = 1
+[pid  4501] execve("/usr/bin/ls", ["ls"], 0x7ffd...) = 0
+[pid  4502] dup2(3, 0)                  = 0
+[pid  4502] execve("/usr/bin/wc", ["wc", "-l"], 0x7ffd...) = 0
+wait4(-1, NULL, 0, NULL)                = 4501
+wait4(-1, NULL, 0, NULL)                = 4502</pre></div>
   <p>注意： 现代的滑鼠 <code>fork()</code> 在核心层面 <code>clone()</code> 系统调用 <code>pipe()</code> 其他 <code>pipe2()</code> 在 Linux 上 ， 管道容量为 65536 byte 的默认值; 完全是输入式的 <b>已被禁用</b>，空管中的学生也会被屏蔽，这很经典. <b>有界缓冲区</b> （制造商消费者） 问题. 在4096字节的PIPE_BUF中，记录是原子性的：不会与其他记录混杂.</p>
 
   <h3>管道模拟器： 有界缓冲区</h3>
@@ -948,7 +984,7 @@ wait(NULL); wait(NULL);</pre>
       #a15-pp .a15p-tube i.f{background:var(--accent);border-style:solid;border-color:var(--accent)}
       #a15-pp .a15p-log{font-family:var(--f-mono);font-size:.8rem;background:var(--code-bg);color:#D6E2F5;border-radius:10px;padding:8px 10px;max-height:130px;overflow:auto;white-space:pre-wrap}
     </style>
-    <h4 style="margin-top:0">：ik-strelka： pipe（）  内核缓冲器</h4>
+    <h4 style="margin-top:0">:ik-strelka: pipe()——内核中的缓冲区</h4>
     <div class="a15p-row">
       <label>电路： <b class="a15p-cv">8</b> <input type="range" min="2" max="16" value="8" class="a15p-cap"></label>
       <label>写入速度： <b class="a15p-wv">2</b> <input type="range" min="0" max="4" value="2" class="a15p-w"></label>
@@ -956,7 +992,7 @@ wait(NULL); wait(NULL);</pre>
       <label><input type="checkbox" class="a15p-leak"> 没有关闭父 fd[1]</label>
     </div>
     <div class="a15p-pipe"><div class="a15p-end a15p-we">作者：<br><small>ls → fd[1] 没有</small></div><div class="a15p-tube"></div><div class="a15p-end a15p-re">学生名<br><small>fd[0] → wc</small></div></div>
-    <div class="row" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm primary a15p-go" type="button">：ik-执行： 开始 / 暂停</button><button class="btn sm a15p-cw" type="button">close（fd[1]） 写作结束</button><button class="btn sm a15p-cr" type="button">close（fd[0]）  已经结束</button><button class="btn sm a15p-rs" type="button">:ik-takror: 从头开始</button></div>
+    <div class="row" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm primary a15p-go" type="button">:ik-ijro: 开始/暂停</button><button class="btn sm a15p-cw" type="button">close（fd[1]） 写作结束</button><button class="btn sm a15p-cr" type="button">close（fd[0]）  已经结束</button><button class="btn sm a15p-rs" type="button">:ik-takror: 从头开始</button></div>
     <div class="a15p-log">就绪。</div>
   </div>
   <script>
@@ -1065,7 +1101,7 @@ for b, o in daraxt:
     print(f"{b} <- {o}")
   </script></div>
 
-  <div class="w-py" id="py-3" data-title="3. wait （等待） 返回的顺序是什么？" data-desc="第1行：n. 然后 n 行 PID 时间代码 孩子在此时 （ms） 中用该代码结束. 最后一行：父亲多次 wait （（）. wait （） 将返回最早完成且尚未清除的孩子 （同时，小 PID ）. 每个调用中，等待 （） -> PID p，代码 c （t=time） 或如果没有孩子剩下来，等待 （） -> -1 （ECHILD） . 最后没有被清除的是： Zombie： p1 p2 ... （按关闭顺序） 或 Zombie：无." data-stdin="3\n4022 300 0\n4023 100 1\n4024 300 2\n2">
+  <div class="w-py" id="py-3" data-title="3. wait （等待） 返回的顺序是什么？" data-desc="第1行：n. 然后 n 行 PID 时间代码 孩子在此时 （ms） 中用该代码结束. 最后一行：父亲多次 wait （（）. wait() 将返回最早完成且尚未清除的孩子 （同时，小 PID ）. 每个调用中，等待 （） -> PID p，代码 c （t=time） 或如果没有孩子剩下来，等待 （） -> -1 （ECHILD） . 最后没有被清除的是： Zombie： p1 p2 ... （按关闭顺序） 或 Zombie：无." data-stdin="3\n4022 300 0\n4023 100 1\n4024 300 2\n2">
   <script type="text/plain" class="kod">
 n = int(input())
 bolalar = [tuple(map(int, input().split())) for _ in range(n)]
@@ -1155,7 +1191,7 @@ for p in sorted(ppid):
     print(p, ppid[p], holat[p])
   </script></div>
 
-  <div class="w-py" id="py-6" data-title="6. pipe（） 的行为模型" data-desc="第1行：管道容量C （字节）. 第二行：k. 接下来是 k 操作：write n， read n， close_w， clise_r. 规则：写入：如果读端关闭，写入：EPIPE （SIGPIPE） ; 如果写入封闭，写入：EBADF;否则 m = min （（n，空白），写成：m = n → write：n byte，0 &lt; m 在 &lt; n → write： m字节，剩下的 BLOK （完整） ，m = 0 → wrise： BLOK （完完全） . read 如果有缓冲区，那么读： m字节 （m=min（n，就有）;空和写入端关闭 → read： 0 （EOF） ;空和打开 → read： BLOK （空） . close_w/close_r → close：写入端关闭 / close：截取端关闭.最后在 Buffer 中： u byt." data-stdin="10\n7\nwrite 6\nwrite 6\nread 3\nread 20\nread 1\nclose_w\nread 1">
+  <div class="w-py" id="py-6" data-title="6. pipe() 的行为模型" data-desc="第1行：管道容量C （字节）. 第二行：k. 接下来是 k 操作：write n， read n， close_w， clise_r. 规则：写入：如果读端关闭，写入：EPIPE （SIGPIPE） ; 如果写入封闭，写入：EBADF;否则 m = min （（n，空白），写成：m = n → write：n byte，0 &lt; m 在 &lt; n → write： m字节，剩下的 BLOK （完整） ，m = 0 → wrise： BLOK （完完全） . read 如果有缓冲区，那么读： m字节 （m=min（n，就有）;空和写入端关闭 → read： 0 （EOF） ;空和打开 → read： BLOK （空） . close_w/close_r → close：写入端关闭 / close：截取端关闭.最后在 Buffer 中： u byt." data-stdin="10\n7\nwrite 6\nwrite 6\nread 3\nread 20\nread 1\nclose_w\nread 1">
   <script type="text/plain" class="kod">
 C = int(input())
 k = int(input())
@@ -1245,13 +1281,13 @@ print(f"Yozuvchi blok: {yb}, O‘quvchi blok: {ob}")
 <section class="sec" data-toc="常见错误" data-sub="注意">
   <h2>常见错误</h2>
   <div class="table-wrap"><table><thead><tr><th>错误</th><th>后果</th><th>正确答案</th></tr></thead><tbody>
-    <tr><td>不检查fork（） 的结果 （−1）</td><td>在进程边界中 ，程序将继续认为它是 ota</td><td><code>if (pid &lt; 0) { perror("fork"); … }</code></td></tr>
+    <tr><td>不检查fork() 的结果 （−1）</td><td>在进程边界中 ，程序将继续认为它是 ota</td><td><code>if (pid &lt; 0) { perror("fork"); … }</code></td></tr>
     <tr><td>没有 exit/_exit 的孩子</td><td>孩子也会继续使用父代码，并进行更多的分叉.</td><td>孩子在工作结束时 <code>_exit()</code> 或使用exec</td></tr>
     <tr><td>父亲没有等待</td><td>收集尸进程</td><td>每个分叉一个等待/waitpid （或 SIGCHLD 处理器）</td></tr>
-    <tr><td>在分叉之前不释放 stdout 缓冲区</td><td>在文件中重复行列</td><td><code>fflush （（stdout） 是一个</code> / <code>flush=True</code></td></tr>
-    <tr><td>在exec后等待代码开</td><td>逻辑错误：只有在 exec 失败时才会运行</td><td>在exec之后只处理错误 <code>已删除 （127）</code></td></tr>
+    <tr><td>在分叉之前不释放 stdout 缓冲区</td><td>在文件中重复行列</td><td><code>fflush(stdout)</code> / <code>flush=True</code></td></tr>
+    <tr><td>在exec后等待代码开</td><td>逻辑错误：只有在 exec 失败时才会运行</td><td>在exec之后只处理错误 <code>_exit(127)</code></td></tr>
     <tr><td>不需要封闭管道端</td><td>学生无法启动应用程序</td><td>立即关闭每个进程都不使用的节点</td></tr>
-    <tr><td>返回超过 255 的退出代码 （<code>退出 （在300）</code>)</td><td>父 300 个 &amp; 得到 0xFF = 44</td><td>代码为0255; 0成功</td></tr>
+    <tr><td>返回超过 255 的退出代码 （<code>exit(300)</code>)</td><td>父 300 个 &amp; 得到 0xFF = 44</td><td>代码为0255; 0成功</td></tr>
   </tbody></table></div>
 </section>
 
@@ -1259,8 +1295,8 @@ print(f"Yozuvchi blok: {yb}, O‘quvchi blok: {ob}")
   <h2>Boss level</h2>
   <div class="boss">
     <h3>总裁级别： shell输送器的系统调用</h3>
-    <p>您自己的小 <code>这里是cmd1. cmd2.</code> 在执行 String 的过程中 ， 列出系统调用的具体内容 （如 String List）. <span class="xp">+ 70 个XP</span></p>
-    <p><b>规则：</b> 命令： <code> | </code> 首先是N−1个管道： k-管 （0以上） 的描述符 <code>[3+2k, 4+2k]</code> → <code>pipe （）） 是一个&gt; [a, b]</code>. 然后 ，对于每个命令i （从0）： <code>叉子 （） -&gt; P （命令）</code>， P = 101 + i; 子行有 2 个空位的偏移： i &gt; 如果是0 <code>  [P] dup2(oldingi_quvur_o‘qish, 0)</code>; 在 &lt; 如果N−1 <code>  [P] dup2(joriy_quvur_yozish, 1)</code>; 如果是管道 <code>  [P] close(barcha quvur deskriptorlari vergul va bo‘sh joy bilan)</code>; <code>  [P] exec(buyruq)</code>. 末尾为： 如果有管道 <code>关闭</code>， 然后 <code>等待 （xN）</code>.</p>
+    <p>您自己的小 <code>cmd1 | cmd2 | … | cmdN</code> 在执行 String 的过程中 ， 列出系统调用的具体内容 （如 String List）. <span class="xp">+ 70 个XP</span></p>
+    <p><b>规则：</b>各命令用<code> | </code>分隔。首先建立N−1个管道：第k个管道（从0开始）的描述符为<code>[3+2k, 4+2k]</code> → <code>pipe() -&gt; [a, b]</code>。然后对每条命令i（从0开始）：<code>fork() -&gt; P（命令）</code>，P = 101 + i；子进程各行缩进2个空格：若i &gt; 0，则<code>  [P] dup2(oldingi_quvur_o‘qish, 0)</code>；若i &lt; N−1，则<code>  [P] dup2(joriy_quvur_yozish, 1)</code>；若存在管道，则<code>  [P] close(所有管道描述符，用逗号和空格分隔)</code>；<code>  [P] exec(命令)</code>。最后是父进程：若存在管道，则<code>close(…)</code>，然后<code>wait() xN</code>。</p>
     <div class="w-py" id="py-8" data-title="迷你外输送机" data-stdin="ls -l | grep txt | wc -l" data-rows="16">
     <script type="text/plain" class="kod">
 buyruqlar = [b.strip() for b in input().split("|")]
@@ -1292,17 +1328,17 @@ if quvurlar:
     print(f"close({hammasi})")
 print(f"wait() x{N}")
     </script></div>
-    <p><b>需要检查的是：</b> 在 Linux 上使用结果 <code>strace -f -e trace=pipe2，clone，dup2，close，execve，wait4 bash-c'ls. wc -l 这是一个非常好的方法</code> 真正的bash有时会以不同的顺序创建管道 （每次分叉之前一个） 并且基本上是相同的.</p>
+    <p><b>需要检查的是：</b> 在 Linux 上使用结果 <code>strace -f -e trace=pipe2,clone,dup2,close,execve,wait4 bash -c 'ls | wc -l'</code> 真正的bash有时会以不同的顺序创建管道 （每次分叉之前一个） 并且基本上是相同的.</p>
   </div>
 </section>
 
 <section class="sec" data-toc="巩固" data-sub="练习">
   <h2>巩固</h2>
-  <div class="w-quiz" data-title="5 个问题"><script type="application/json">
+  <div class="w-quiz" data-title="5个问题"><script type="application/json">
   [{"q":"<code>fork(); fork(); fork();</code> dan keyin jami nechta jarayon bo‘ladi?","o":["8","3","6","4"],"a":0,"e":"Har bir fork jarayonlar sonini ikki baravar oshiradi: 2³ = 8."},
    {"q":"fork() bola jarayonda nimani qaytaradi?","o":["0","Bola PID’ini","Ota PID’ini","−1"],"a":0,"e":"Bolada 0; otada bola PID’i; xatoda −1."},
    {"q":"execlp(\"ls\", \"ls\", NULL) muvaffaqiyatli bajarildi. Undan keyingi printf nima qiladi?","o":["永远不会执行","在ls之后执行","在ls之前运行","Xato beradi"],"a":0,"e":"已用ls替换过程图像，没有旧代码."},
-   {"q":"在ps的stat列中，Z 是...","o":["尸：结束了，但父亲没有等待.","Uxlayotgan jarayon","Yuqori ustuvorlik","Yetim jarayon"],"a":0,"e":"&lt;已关闭&gt; 这里可以看到."},
+   {"q":"在ps的stat列中，Z 是...","o":["尸：结束了，但父亲没有等待.","Uxlayotgan jarayon","Yuqori ustuvorlik","Yetim jarayon"],"a":0,"e":"&lt;defunct&gt; 这里可以看到."},
    {"q":"Quvurdan o‘qiyotgan jarayon qachon EOF (read() = 0) oladi?","o":["当管道的所有写入端都关闭并释放缓冲区时","Bufer bo‘shaganda","当作者关闭一次，其他的都打开了","Hech qachon"],"a":0,"e":"如果剩下一个打开的字符， 会等待."}]
   </script></div>
 </section>
@@ -1312,9 +1348,9 @@ print(f"wait() x{N}")
   <div class="qa-list">
     <details class="qa"><summary>如何使用fork，它返回的是什么？</summary><p>复制当前进程 （copy-on-write）. 将孩子的 PID 返回给父，将 0 返回给子，如果错误是 -1，两者都会在分叉后的行中继续.</p></details>
     <details class="qa"><summary>一个孩子从父亲那里得到什么？</summary><p>存储副本，开放文件描述符，当前目录，环境变量，信号处理器; PID，PPID和分叉值不同.</p></details>
-    <details class="qa"><summary>exec （） 家庭会做什么，为什么它不会成功？</summary><p>将进程图像 （代码，数据，插件） 替换为新的程序;保存PID. 因为旧的代码已经丢失了，没有可回收空间.</p></details>
+    <details class="qa"><summary>exec() 家庭会做什么，为什么它不会成功？</summary><p>将进程图像 （代码，数据，插件） 替换为新的程序;保存PID. 因为旧的代码已经丢失了，没有可回收空间.</p></details>
     <details class="qa"><summary>如何执行这个命令？</summary><p>fork → 在子上 （如果需要，请使用 dup2 重定向） exec → 在父上 wait; 输出代码为 $？</p></details>
-    <details class="qa"><summary>什么是等待和等待的区别？</summary><p>wait（） 可以等待任意一个已结束的孩子; waitpid （（）） 允许你在不用WNOHANG等待的情况下检查具体PID.</p></details>
+    <details class="qa"><summary>什么是等待和等待的区别？</summary><p>wait() 可以等待任意一个已结束的孩子; waitpid （（）） 允许你在不用WNOHANG等待的情况下检查具体PID.</p></details>
     <details class="qa"><summary>如何分析出口的状态？</summary><p>妻子 → WEXITSTATUS （0255）; 女人 → 暖气; 女人 → 停电. 例如，139 = SIGSEGV + 核心倾倒.</p></details>
     <details class="qa"><summary>尸和孤儿过程是如何形成的？</summary><p>尸生了孩子，父亲还没有等待.孤儿的父亲在孩子出生之前就死了;他被init （PID 1） 收养了.</p></details>
     <details class="qa"><summary>管子是如何工作的，为什么我们需要关闭不必要的末端？</summary><p>核心是一个单边的缓冲器，读取 fd[0]，写入 fd[1].留下一个打开的笔记端会让读者在没有 EOF 的情况下等待;而一个打开的阅读端则会阻止记录员进入 SIGPIPE.</p></details>
@@ -1325,7 +1361,7 @@ print(f"wait() x{N}")
 
 <section class="sec" data-toc="自主学习" data-sub="任务">
   <h2>自主学习</h2>
-  <p>科目课程中的自主教育专题包括： <b>地区间对话 （IPC）</b> 和第 <b>系统呼叫</b> （每次6小时）. 您的程序可以在C语言中编写 （或者Linux上的Python） <code>这里</code> 在虚拟机中运行，并将结果 <code>这里</code>/<code>这里是pstree</code>/<code>压力</code> 分析和绘制一个过程树图.</p>
+  <p>科目课程中的自主教育专题包括： <b>地区间对话 （IPC）</b> 和第 <b>系统呼叫</b> （每次6小时）. 您的程序可以在C语言中编写 （或者Linux上的Python） <code>os</code> 在虚拟机中运行，并将结果 <code>ps</code>/<code>pstree</code>/<code>strace</code> 分析和绘制一个过程树图.</p>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
   ["Ota 3 ta bola yaratsin; har bir bola o‘z raqamini va PID’ini chiqarib, raqami bilan chiqsin; ota barcha chiqish kodlarini yig‘ib chiqarsin.",
    "让孩子计算一到N的数字，然后通过管子给父亲发送结果.",
@@ -1353,7 +1389,7 @@ print(f"wait() x{N}")
   <h2>小结</h2>
   <div class="takeaways">
     <div><b>fork()</b>一个调用两个返回：父亲为PID，孩子为0，误差为-1.</div>
-    <div><b>Daraxt</b>n ta ketma-ket fork → 2ⁿ jarayon; && va || shartli fork’larni cheklaydi.</div>
+    <div><b>进程树</b>连续n次fork → 2ⁿ个进程；&&和||会限制条件fork。</div>
     <div><b>exec()</b>覆盖图像，保存PID; 不能返回成功.</div>
     <div><b>wait()</b>孩子的状态，并清除了一个尸; WEXITSTATUS，WTERMSIG.</div>
     <div><b>尸和一个孤儿</b>尸没有等待;孤儿没有父亲，收养了init.</div>
@@ -1371,8 +1407,8 @@ print(f"wait() x{N}")
   <div class="notes-box"></div>
   <div class="row" style="margin-top:16px"><button class="btn sm" id="resetBtn" type="button">↻ 清除成绩</button></div>
 </section>
-<nav class="pager"><a class="prev" href="14_Vazifalar_dispetcheri_Task_Manager_bilan_ishlash.html"><small>← 上一个课</small><b>实验室工作14：与任务管理员 （Task Manager） 的操作</b></a><a class="next" href="16_TCP_IP_orqali_socket_dasturlash_client_server.html"><small>下一个课 →</small><b>实验室工作16：通过TCP/IP编程套接口 （客户端-服务器）</b></a></nav>
-<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · 基于"操作系统"科研计划 （OPT12606） · 安迪жан州立大学 <a href="../index.html">课程页面</a> · <a href="https://eduhakimov.github.io/?lang=zh" rel="author">： 首页 · eduhakimov.github.io</a></footer>
+<nav class="pager"><a class="prev" href="14_Vazifalar_dispetcheri_Task_Manager_bilan_ishlash.html"><small>← 上一课</small><b>实验课 14. 使用任务管理器（Task Manager）</b></a><a class="next" href="16_TCP_IP_orqali_socket_dasturlash_client_server.html"><small>下一课 →</small><b>实验课 16. 基于 TCP/IP 的 socket 编程（client-server）</b></a></nav>
+<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · 依据《操作系统》课程大纲（OPT12606） · 安集延国立大学 · <a href="../index.html">课程主页</a> · <a href="https://eduhakimov.github.io/?lang=zh" rel="author">:ik-uy: 首页 · eduhakimov.github.io</a></footer>
 </main>
 </div>
 <button class="icon-btn to-top" type="button" aria-label="返回顶部">↑</button>

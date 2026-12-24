@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Лабораторная работа No 17 . Моделирование функционирования ПЭГУ и РЛП Операционные системы</title>
-<meta name="description" content="В уроке 7 вы увидели, что каждый виртуальный адрес может быть преобразован в физический адрес через таблицу страниц. Но если для каждого обращения сначала нужно прочитать таблицу из памяти, программа будет работать вдвое медленнее (в 4-уровневой таблице пятикратно!). ">
+<title>Лабораторная работа 17. Моделирование работы MMU Paging и TLB — Операционные системы</title>
+<meta name="description" content="В лекции 7 вы видели, что каждый виртуальный адрес превращается в физический через таблицу страниц. Но если бы при каждом обращении таблицу сначала приходилось читать из памяти, программа работала бы вдвое медленнее (а при 4-уровневой таблице — впятеро!).">
 <meta name="author" content="Hakimov Bahtiyorjon Muzaffar o‘g‘li">
 <link rel="canonical" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html">
 <meta name="theme-color" content="#F3F8FC">
@@ -631,11 +631,11 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A17", "kind": "laboratoriya", "num": 17, "prog": "ot", "title": "Моделирование функционирования Пэгинга СМУ и ТЛБ", "lead": "В уроке 7 вы увидели, что каждый виртуальный адрес может быть преобразован в физический адрес с помощью таблицы страниц. Но если для каждого обращения нужно сначала прочитать таблицу из памяти, программа будет работать в два раза медленнее (в четырехмерной таблице пятикратная!). <b>MMU</b> блок и его карманная книга <b>TLB</b> Вы смотрите на симуляторе, как они работают, вручную переводить адреса и код, вычисляете эффективное время обращения, и в конце концов пишите полный симулятор MMU.", "duration": "2 академических часа (80 минут)", "goals": ["Вы можете разделить виртуальный адрес на номер страницы (VPN) и офсет, определить битовую ширину по размеру страницы", "переводить адрес по таблице страниц и распознавать ошибки сегментации", "вы можете рассчитать индексы для многоуровневой таблицы страниц (32-битная 10+10+12, x86-64 9+9+9+9+12)", "Вы можете найти соотношение хитов, моделируя TLB hit/miss в LRU и FIFO обменных политиках", "Вы можете рассчитать эффективное время обращения (EAT) по формуле и оценить влияние TLB", "Вы можете записать симулятор CPM, который включает в себя TLB , страничную таблицу и кадровую замену"], "plan": ["Моделирование функционирования Пэгинга СМУ и ТЛБ"], "file": "17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A17", "kind": "laboratoriya", "num": 17, "prog": "ot", "title": "Моделирование работы MMU Paging и TLB", "lead": "В лекции 7 вы видели, что каждый виртуальный адрес превращается в физический через таблицу страниц. Но если бы при каждом обращении таблицу сначала приходилось читать из памяти, программа работала бы вдвое медленнее (а при 4-уровневой таблице — впятеро!). Сегодня вы проследите в симуляторе, как работают блок процессора <b>MMU</b> и его «записная книжка» — <b>TLB</b>, будете переводить адреса вручную и в коде, посчитаете эффективное время доступа и в конце напишете полный симулятор MMU.", "duration": "2 академических часа (80 минут)", "goals": ["Вы можете разделить виртуальный адрес на номер страницы (VPN) и офсет, определить битовую ширину по размеру страницы", "переводить адрес по таблице страниц и распознавать ошибки сегментации", "вы можете рассчитать индексы для многоуровневой таблицы страниц (32-битная 10+10+12, x86-64 9+9+9+9+12)", "Вы можете найти соотношение хитов, моделируя TLB hit/miss в LRU и FIFO обменных политиках", "Вы можете рассчитать эффективное время обращения (EAT) по формуле и оценить влияние TLB", "Вы можете записать симулятор CPM, который включает в себя TLB , страничную таблицу и кадровую замену"], "plan": ["Моделирование работы MMU Paging и TLB"], "file": "17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="Содержание"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>Операционные системы</span></a>
-  <span class="crumb">/ Лабораторное дело / Лабораторное дело No 17</span>
+  <span class="crumb">/ Лабораторная работа / Лабораторная работа 17</span>
   <div class="actions">
     <a class="icon-btn" href="../index.html" aria-label="Главная" title="Главная"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
     <button class="icon-btn" id="themeBtn" type="button" aria-label="Сменить цветовую тему" title="Тёмный / светлый режим"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -652,17 +652,17 @@ code{color:var(--accent)}
 <main>
 <header class="hero">
   <span class="kicker">Лабораторная работа · Операционные системы</span>
-  <h1>Моделирование функционирования Пэгинга СМУ и ТЛБ</h1>
-  <p class="lead">В уроке 7 вы увидели, что каждый виртуальный адрес может быть преобразован в физический адрес с помощью таблицы страниц. Но если для каждого обращения нужно сначала прочитать таблицу из памяти, программа будет работать в два раза медленнее (в четырехмерной таблице пятикратная!). <b>MMU</b> блок и его карманная книга <b>TLB</b> Вы смотрите на симуляторе, как они работают, вручную переводить адреса и код, вычисляете эффективное время обращения, и в конце концов пишите полный симулятор MMU.</p>
+  <h1>Моделирование работы MMU Paging и TLB</h1>
+  <p class="lead">В лекции 7 вы видели, что каждый виртуальный адрес превращается в физический через таблицу страниц. Но если бы при каждом обращении таблицу сначала приходилось читать из памяти, программа работала бы вдвое медленнее (а при 4-уровневой таблице — впятеро!). Сегодня вы проследите в симуляторе, как работают блок процессора <b>MMU</b> и его «записная книжка» — <b>TLB</b>, будете переводить адреса вручную и в коде, посчитаете эффективное время доступа и в конце напишете полный симулятор MMU.</p>
   <div class="meta">
-    <span class="chip">: двухкнига: <b>Лабораторная работа No 17</b></span>
+    <span class="chip">:ik-kitob: <b>Лабораторная работа 17</b></span>
     <span class="chip">⏱ <b>2 академических часа (80 минут)</b></span>
-    <span class="chip">🏙 <b>Симуляторы ОТ</b> · терминал</span>
-    <span class="chip">Каждый адрес две части</span>
+    <span class="chip">🏙 <b>Симуляторы ОС</b> · терминал</span>
+    <span class="chip">⚡ Каждый адрес — из двух частей</span>
   </div>
   <div class="num">17</div>
 </header>
-<section class="sec" data-toc="Цели и план" data-no="★"><h2>Цели и план урока</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">К концу урока вы…</h4><ul class="clean"><li>Вы можете разделить виртуальный адрес на номер страницы (VPN) и офсет, определить битовую ширину по размеру страницы</li><li>переводить адрес по таблице страниц и распознавать ошибки сегментации</li><li>вы можете рассчитать индексы для многоуровневой таблицы страниц (32-битная 10+10+12, x86-64 9+9+9+9+12)</li><li>Вы можете найти соотношение хитов, моделируя TLB hit/miss в LRU и FIFO обменных политиках</li><li>Вы можете рассчитать эффективное время обращения (EAT) по формуле и оценить влияние TLB</li><li>Вы можете записать симулятор CPM, который включает в себя TLB , страничную таблицу и кадровую замену</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">План (по рабочей программе)</h4><ol class="plan"><li>Моделирование функционирования Пэгинга СМУ и ТЛБ</li></ol></div></div><div class="pyto"><p>На городском языке: виртуальный адрес 3-мавзе, дом 2687 . Страничная таблица целый справочник города (большой, медленный), а TLB - последние несколько адресов, запомненных водителем (малый, молниеносный). Каждый раз, когда водитель пролистывает справку, доставка задерживается!</p></div></section>
+<section class="sec" data-toc="Цели и план" data-no="★"><h2>Цели и план урока</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">К концу урока вы…</h4><ul class="clean"><li>Вы можете разделить виртуальный адрес на номер страницы (VPN) и офсет, определить битовую ширину по размеру страницы</li><li>переводить адрес по таблице страниц и распознавать ошибки сегментации</li><li>вы можете рассчитать индексы для многоуровневой таблицы страниц (32-битная 10+10+12, x86-64 9+9+9+9+12)</li><li>Вы можете найти соотношение хитов, моделируя TLB hit/miss в LRU и FIFO обменных политиках</li><li>Вы можете рассчитать эффективное время обращения (EAT) по формуле и оценить влияние TLB</li><li>Вы можете записать симулятор CPM, который включает в себя TLB , страничную таблицу и кадровую замену</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">План (по рабочей программе)</h4><ol class="plan"><li>Моделирование работы MMU Paging и TLB</li></ol></div></div><div class="pyto"><p>На городском языке: виртуальный адрес 3-мавзе, дом 2687 . Страничная таблица целый справочник города (большой, медленный), а TLB - последние несколько адресов, запомненных водителем (малый, молниеносный). Каждый раз, когда водитель пролистывает справку, доставка задерживается!</p></div></section>
 <div class="hook"><b class="q">То же программное обеспечение, та же информация - почему в 10 раз медленнее?</b><p>Ученик перевернул таблицу размером 1024х1024 двумя способами: ряд-ряд и столбец-столбец. Результат был одинаковым, с тем же количеством действий, но второй способ работал значительно медленнее. <b>TLB</b>Если вы перемещаетесь по строкам, то получаете только одну страницу с адресами, а если вы перемещаетесь в столбцах, то каждый адрес переходит на новую страницу.</p></div>
 
 <section class="sec" data-toc="Ключевые понятия" data-sub="Глоссарий">
@@ -681,11 +681,11 @@ code{color:var(--accent)}
   </script></div>
 </section>
 
-<section class="sec" data-toc="О лабораторной работе" data-sub="Вход">
+<section class="sec" data-toc="О лабораторной работе" data-sub="Введение">
   <h2>О лабораторной работе</h2>
   <div class="grid c2">
     <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Цель работы</h4><p>Изучение процесса перевода виртуального адреса на физический адрес (paging) с помощью программной модели, функционирования кеша TLB и его влияния на производительность системы; формирование навыков переводчика адресов, политики обмена TLB и эффективного расчета времени обращения.</p></div>
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">Оборудование и программы</h4><ul><li>Компьютер и браузер (симулятор на этой странице и среда Python)</li><li>Необязательно: Linux (VM) <code>getconf без страницы</code>, <code>/proc/meminfo (по умолчанию)</code>, <code>perf stat -e dTLB-load-misses (по умолчанию)</code></li><li>Калькулятор (режим программирования: hex / bin)</li><li>Конспект доклада No 7 (управление памятью)</li></ul></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Оборудование и программы</h4><ul><li>Компьютер и браузер (симулятор на этой странице и среда Python)</li><li>Необязательно: Linux (VM) <code>getconf PAGESIZE</code>, <code>/proc/meminfo</code>, <code>perf stat -e dTLB-load-misses</code></li><li>Калькулятор (режим программирования: hex / bin)</li><li>Конспект лекции 7 (управление памятью)</li></ul></div>
   </div>
   <h3>Порядок выполнения</h3>
   <ol class="steps">
@@ -709,15 +709,15 @@ code{color:var(--accent)}
   <h2>Теоретическая справка</h2>
   <div class="table-wrap"><div class="cap">Таблица 17.1 . Основные формулы</div>
   <table><thead><tr><th>Величина</th><th>Формула</th><th>Пример (страница 4 КБ)</th></tr></thead><tbody>
-    <tr><td>Оффсетные биты</td><td><code>k = log2 (размер страницы)</code></td><td>лог2 4096 = 12</td></tr>
-    <tr><td>VPN</td><td><code>VA &gt;&gt; к</code> либо <code>ВА // страница</code></td><td>0x3A7F &gt;&gt; 12 = 0х3</td></tr>
-    <tr><td>Оффсет</td><td><code>VA &amp; (страница - 1)</code> либо <code>Страница ВА %</code></td><td>0x3A7F &amp; 0xFFF = 0xA7F</td></tr>
-    <tr><td>Физическое местоположение</td><td><code>(кв . &lt;&lt; k) офсет</code></td><td>кадр 5 → 0x5A7F</td></tr>
+    <tr><td>Оффсетные биты</td><td><code>k = log₂(sahifa o‘lchami)</code></td><td>лог2 4096 = 12</td></tr>
+    <tr><td>VPN</td><td><code>VA &gt;&gt; k</code> либо <code>VA // sahifa</code></td><td>0x3A7F &gt;&gt; 12 = 0х3</td></tr>
+    <tr><td>Оффсет</td><td><code>VA &amp; (sahifa − 1)</code> либо <code>VA % sahifa</code></td><td>0x3A7F &amp; 0xFFF = 0xA7F</td></tr>
+    <tr><td>Физическое местоположение</td><td><code>(kadr &lt;&lt; k) | offset</code></td><td>кадр 5 → 0x5A7F</td></tr>
     <tr><td>Размер таблицы одного уровня</td><td><code>2^(бит ВА − к) × размер PTE</code></td><td>32-битный, 4-байтовый PTE: 220 × 4 = 4 МБ</td></tr>
-    <tr><td>ЕАТ (один уровень)</td><td><code>h·(ε + m) + (1 − h) ·(ε + 2m)</code></td><td>h = 0.98, ε = 20, m = 100 → 122 нс</td></tr>
-    <tr><td>ЕАТ (к уровень)</td><td><code>h·(ε + m) + (1 − h) ·(ε + (k+1) · m)</code></td><td>Мисс да к та таблица + 1 обращение с информацией</td></tr>
+    <tr><td>ЕАТ (один уровень)</td><td><code>h·(ε + m) + (1 − h)·(ε + 2m)</code></td><td>h = 0.98, ε = 20, m = 100 → 122 нс</td></tr>
+    <tr><td>ЕАТ (к уровень)</td><td><code>h·(ε + m) + (1 − h)·(ε + (k+1)·m)</code></td><td>Мисс да к та таблица + 1 обращение с информацией</td></tr>
   </tbody></table></div>
-  <p>Здесь <code>с ~ ~ ~</code> TLB hit ratio, <code>ε</code> Время поиска TLB, <code>м . ~ ~ ~ 1</code> время обращения к одной памяти. Время ошибки страницы (миллисекунд!) не входит в эту формулу рассматривается отдельно.</p>
+  <p>Здесь <code>h</code> TLB hit ratio, <code>ε</code> Время поиска TLB, <code>m</code> время обращения к одной памяти. Время ошибки страницы (миллисекунд!) не входит в эту формулу рассматривается отдельно.</p>
   <figure class="fig">
     <svg viewBox="0 0 680 150" role="img" aria-label="Структура виртуального адреса x86-64">
       <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
@@ -733,7 +733,7 @@ code{color:var(--accent)}
     </svg>
     <figcaption><b>Рисунок 17.1 .</b> 4 уровня обхода в x86-64: 9+9+9+9+12 битов</figcaption>
   </figure>
-  <div class="w-tf" data-title="Разминка: 4 утверждения"><script type="application/json">
+  <div class="w-tf" data-title="Разминка: 4 мысли"><script type="application/json">
   [{"s":"Если размер страницы составляет 4 КБ, то нижний бит виртуального адреса будет офсетом в 12 битов.","a":true,"e":"2¹² = 4096."},
    {"s":"TLB miss всегда означает page fault.","a":false,"e":"TLB miss — faqat tarjima keshda yo‘q. Sahifa xotirada bo‘lishi mumkin: page walk bilan topiladi. Page fault — PTE da valid = 0."},
    {"s":"Оффсет не меняется в процессе перевода.","a":true,"e":"Только VPN будет заменен на кадровый номер, и сдвиг внутри страницы останется прежним."},
@@ -742,7 +742,7 @@ code{color:var(--accent)}
 </section>
 
 <section class="sec" data-toc="Модель ССМ и ЛПБ" data-sub="Работа 17.1">
-  <h2>Моделирование функционирования Пэгинга СМУ и ТЛБ</h2>
+  <h2>Моделирование работы MMU Paging и TLB</h2>
   <p class="lead-p">Сначала мы переводим адрес вручную, затем просматриваем его пошагово на симуляторе и рассчитываем производительность.</p>
 
   <h3>Типовое задание 1 . Ручной перевод адреса</h3>
@@ -751,7 +751,7 @@ code{color:var(--accent)}
     <li><div class="st-title">Распределить биты</div><p>4 КБ = 212 → офсет 12 бит . 16 − 12 = 4 бит для VPN (16 страниц).</p></li>
     <li><div class="st-title">Переключить на двойное</div><p><code>0x3A7F</code> = <code>0011 1010 0111 1111</code>Первые 4 бита <code>0011</code> = VPN 3, оставшиеся 12 бит <code>1010 0111 1111</code> = офсет 0xA7F (2687).</p></li>
     <li><div class="st-title">Получить квадрат из таблицы</div><p>PTE[3]: valid = 1, кадр = 5. Если valid = 0, то page fault.</p></li>
-    <li><div class="st-title">Собрать физическое местоположение</div><p><code>(5 &lt;&lt; 12) 0xA7F</code> = <code>0x5000 + 0xA7F</code> = <code>0x5A7F</code>На странице 4 КБ в гектаре это просто первое число!</p></li>
+    <li><div class="st-title">Собрать физическое местоположение</div><p><code>(5 &lt;&lt; 12) | 0xA7F</code> = <code>0x5000 + 0xA7F</code> = <code>0x5A7F</code>На странице 4 КБ в гектаре это просто первое число!</p></li>
   </ol>
   <div class="w-py" id="py-1" data-title="Проверка перевода с помощью битовых операций" data-desc="Запустите его, затем измените на 0x7FF4. VPN 7 → кадр 3 - каков результат?">
   <script type="text/plain" class="kod">
@@ -912,7 +912,7 @@ else:
   <ol class="steps">
     <li><div class="st-title">Время попадания</div><p>TLB + данные: 20 + 100 = 120 нс.</p></li>
     <li><div class="st-title">Мисс-время</div><p>TLB + таблица + данные: 20 + 100 + 100 = 220 нс.</p></li>
-    <li><div class="st-title">Средний</div><p>h = 0,80: 0.8·120 + 0.2·220 = 96 + 44 = <b>140 нс</b> (замедление на 40%) h = 0.98: 0.98·120 + 0.02·220 = 117.6 + 4.4 = <b>122 нс</b>.</p></li>
+    <li><div class="st-title">Среднее</div><p>h = 0,80: 0.8·120 + 0.2·220 = 96 + 44 = <b>140 нс</b> (замедление на 40%) h = 0.98: 0.98·120 + 0.02·220 = 117.6 + 4.4 = <b>122 нс</b>.</p></li>
     <li><div class="st-title">с 4-уровневой таблицей</div><p>Мисс = 20 + 4·100 + 100 = 520 нс. h = 0.98: 117.6 + 10.4 = 128 нс. Чем выше коэффициент попадания, тем меньше количество баллов заметно.</p></li>
   </ol>
 
@@ -958,7 +958,7 @@ for nom, gen in [("Qatorma-qator", qatorma_qator), ("Ustunma-ustun", ustunma_ust
   <div class="callout tip"><span class="ct">Итоги</span><p>В рядовом вращении только первое обращение на каждую страницу будет пропущено (64 промаха), остальные 1023 - хиты. В столбцовом же обращении каждое обращение попадает на другую страницу, и 16 записей TLB не могут удержать 64 страницы почти все miss. Поэтому в C, Python (NumPy) и других языках рекомендуется вращать большие массивы по расположению в памяти.</p></div>
 
   <h3>Индексы многоуровневых таблиц</h3>
-  <p>В 32-битном x86 (без PAE) адрес делится на 10 + 10 + 12 бит: индекс каталога страниц, индекс таблицы страниц, офсет. <code>0x00403004 (по умолчанию)</code>: верхний 10 бит = 1, средний 10 бит = 3, офсет = 0x004. То есть 4-й байт кадра в таблице, указанной в записи 1 каталога.</p>
+  <p>В 32-битном x86 (без PAE) адрес делится на 10 + 10 + 12 бит: индекс каталога страниц, индекс таблицы страниц, офсет. <code>0x00403004</code>: верхний 10 бит = 1, средний 10 бит = 3, офсет = 0x004. То есть 4-й байт кадра в таблице, указанной в записи 1 каталога.</p>
   <div class="w-py" id="py-3" data-title="Разделение индексов" data-desc="Для x86-64 попробуйте заменить ширину на [9, 9, 9, 9, 12] и адрес на 0x7F3A12345678.">
   <script type="text/plain" class="kod">
 kengliklar = [10, 10, 12]
@@ -977,14 +977,14 @@ print(f"Offset: 0x{offset:X}")
   <div class="w-trials" data-title="Предскажите результат заранее"><script type="application/json">
   [{"t":"Размер страницы и офсет","task":"<p>Размер страницы 2 КБ. Виртуальный адрес 32 бита</p>","predict":{"q":"Сколько бит составляют офсет и VPN?","o":["offset 11, VPN 21","offset 12, VPN 20","offset 10, VPN 22","offset 2, VPN 30"],"a":0},"result":"offset 11 бит, VPN 21 бит","why":"2 KB = 2¹¹ bayt → 11 bit offset, qolgan 32 − 11 = 21 bit — sahifa raqami."},
    {"t":"Влияние на коэффициент попадания","task":"<p>ε = 0 (TLB vaqtini hisobga olmaymiz), m = 100 ns, bir darajali jadval. h 0.90 dan 0.99 ga oshdi.</p>","predict":{"q":"Насколько снизится ЕАЭС?","o":["110 → 101 ns","200 → 110 ns","110 → 100 ns","O‘zgarmaydi"],"a":0},"result":"110 ns → 101 ns","why":"0.9·100 + 0.1·200 = 110; 0.99·100 + 0.01·200 = 101."},
-   {"t":"Контекстный обмен и ОКР","task":"<p>OT перешел из процесса A в процесс B. В записях TLB нет идентификатора процесса (ASID/PCID).</p>","predict":{"q":"Что делать с ТБЛ?","o":["Полностью очистить (флюш)","Ничего записи общие","Удалить только последнюю запись","Удвоение объемов"],"a":0},"result":"Очистка (поток) TLB","why":"Перевод VPN 5 → кадр 9 для A недействителен для B. Если это ASID/PCID, записи определяются процессом и не требуют очистки.","more":"Поэтому смена контекста увеличивает количество промахов TLB в следующие несколько микросекунд (доклад 3)."},
+   {"t":"Контекстный обмен и ОКР","task":"<p>OT перешел из процесса A в процесс B. В записях TLB нет идентификатора процесса (ASID/PCID).</p>","predict":{"q":"Что делать с ТБЛ?","o":["Полностью очистить (флюш)","Ничего записи общие","Удалить только последнюю запись","Удвоение объемов"],"a":0},"result":"Очистка (поток) TLB","why":"Перевод VPN 5 → кадр 9 для A недействителен для B. Если это ASID/PCID, записи определяются процессом и не требуют очистки.","more":"Поэтому переключение контекста увеличивает число промахов TLB в следующие несколько микросекунд (лекция 3)."},
    {"t":"Jadval hajmi","task":"<p>32-битный адрес, 4 КБ страницы, PTE 4 байта.</p>","predict":{"q":"Сколько места занимает таблица для каждого процесса?","o":["4 MB","4 KB","1 MB","16 MB"],"a":0},"result":"4 MB","why":"2²⁰ yozuv × 4 bayt = 4 MB. 100 ta jarayon — 400 MB faqat jadvallarga! Shuning uchun ko‘p darajali jadvallar ishlatiladi: ishlatilmagan qismlar uchun jadval yaratilmaydi."}]
   </script></div>
 </section>
 
 <section class="sec" data-toc="Самостоятельные задания" data-sub="Практика">
   <h2>Самостоятельные задания</h2>
-  <p class="lead-p">Семь заданий в порядке от простого до сложного. <code>input()</code> Введите адрес без текста приглашения. <code>0х ...</code> вводится в виде: <code>(пункт 16)</code> Он читает их.</p>
+  <p class="lead-p">Семь заданий в порядке от простого до сложного. <code>input()</code> Введите адрес без текста приглашения. <code>0x…</code> вводится в виде: <code>int(s, 16)</code> Он читает их.</p>
 
   <div class="w-py" id="py-4" data-title="1 . Совместное использование" data-desc="Введите размер страницы (уровня 2) и виртуальный адрес (десятичная цифра). Выберите три строки: Офсетные биты: k, VPN: v, Offset: o." data-stdin="4096\n20000">
   <script type="text/plain" class="kod">
@@ -1153,9 +1153,9 @@ print("Kerakli darajalar:", (vpn_bit + b - 1) // b)
 <section class="sec" data-toc="Частые ошибки" data-sub="Предупреждение">
   <h2>Частые ошибки</h2>
   <div class="table-wrap"><table><thead><tr><th>Ошибка</th><th>Последствие</th><th>Правильный ответ</th></tr></thead><tbody>
-    <tr><td><code>k = page.bit_length (()</code></td><td>4096 будет 13 ошибка в один бит</td><td><code>страница.bit_length() - 1</code> либо <code>math.log2</code></td></tr>
-    <tr><td><code>offset = и &amp; страницы</code></td><td>Выделить только один бит</td><td><code>и ~ ~ ~ статьями &amp; (страница 1)</code> маска (маска)</td></tr>
-    <tr><td><code>кадры &lt;&lt; k + выключение</code></td><td>В Python <code>+</code> приоритетности <code>&lt;&lt;</code> выше: <code>кадры &lt;&lt; (к + выключение)</code></td><td><code>(кв . &lt;&lt; k) выключено</code></td></tr>
+    <tr><td><code>k = sahifa.bit_length()</code></td><td>4096 будет 13 ошибка в один бит</td><td><code>sahifa.bit_length() - 1</code> либо <code>math.log2</code></td></tr>
+    <tr><td><code>offset = va &amp; sahifa</code></td><td>Выделить только один бит</td><td><code>va &amp; (sahifa - 1)</code> маска (маска)</td></tr>
+    <tr><td><code>kadr &lt;&lt; k + off</code></td><td>В Python <code>+</code> приоритетности <code>&lt;&lt;</code> выше: <code>kadr &lt;&lt; (k + off)</code></td><td><code>(kadr &lt;&lt; k) | off</code></td></tr>
     <tr><td>Считать ошибку TLB page fault</td><td>ИСО и статистика неверны</td><td>Miss page walk; fault только если valid = 0</td></tr>
     <tr><td>Не отменять запись TLB при замене кадра</td><td>Старый перевод указывает на другую страницу повреждает данные</td><td>Удалить запись TLB при выводе кадров (TLB shootdown)</td></tr>
     <tr><td>Получение только одного дополнительного обращения за помощью в EAT</td><td>Время недооценено в многоуровневой таблице</td><td>на уровне k miss = ε + (k + 1) · m</td></tr>
@@ -1188,14 +1188,14 @@ print(f"0x{pa:04X}")
   <h2>Boss level</h2>
   <div class="boss">
     <h3>Boss level: полноценный симулятор MMO</h3>
-    <p>Строка 1: <code>размер страницы tlb_volume количество кадров</code>. Строка 2: n , затем n обращений: <code>R 0x1A3F</code> либо <code>W 0x2010</code>. Пустая таблица страниц в начале (страницы по запросу). Правила:</p>
+    <p>Строка 1: <code>sahifa_o‘lchami tlb_hajmi kadrlar_soni</code>. Строка 2: n , затем n обращений: <code>R 0x1A3F</code> либо <code>W 0x2010</code>. Пустая таблица страниц в начале (страницы по запросу). Правила:</p>
     <ul>
       <li>TLB LRU. Hit → <code>HIT</code>.</li>
       <li>Нет ТЛБ, но PTE valid → <code>MISS</code>, перевод добавляется в TLB.</li>
       <li>PTE недействителен → <code>FAULT</code>принимается вакантный кадр с наименьшей цифрой: при отсутствии вакантных кадров <b>самые ранние загрузки</b> страница (FIFO) удаляется ее PTE-номер аннулируется, запись TLB удаляется, если она iflos (dirty, написанная на ней) счетчик записи на диск +1.</li>
-      <li><code>W (показать)</code> После обращения страница становится грязной.</li>
+      <li><code>W</code> После обращения страница становится грязной.</li>
     </ul>
-    <p>За каждый обращение: <code>R 0x1A3F -&gt; FAULT 0x0A3F</code> (Действие, ВА, состояние, ПА в шестизначном большом шрифте с четырьмя знаками) И наконец: <code>TLB hit: h/n (xx.x%)</code>, <code>Ошибка страницы: f</code>, <code>Запись на диск: d</code>. <span class="xp">+ 60 ОК</span></p>
+    <p>За каждый обращение: <code>R 0x1A3F -&gt; FAULT 0x0A3F</code> (Действие, ВА, состояние, ПА в шестизначном большом шрифте с четырьмя знаками) И наконец: <code>TLB hit: h/n (xx.x%)</code>, <code>Page fault: f</code>, <code>Diskka yozish: d</code>. <span class="xp">+ 60 ОК</span></p>
     <div class="w-py" id="py-12" data-title="Симулятор ССМ" data-rows="18" data-stdin="4096 2 2\n6\nR 0x1A3F\nW 0x1A40\nR 0x2000\nR 0x3004\nR 0x1000\nR 0x2FFF">
     <script type="text/plain" class="kod">
 from collections import OrderedDict, deque
@@ -1324,7 +1324,7 @@ print("Diskka yozish:", yozish)
 <section class="sec" data-toc="Итоги" data-sub="Завершение">
   <h2>Итоги</h2>
   <div class="takeaways">
-    <div><b>Manzil = VPN + offset</b>Offset bitlari = log₂(sahifa); tarjimada faqat VPN kadrga almashadi.</div>
+    <div><b>Адрес = VPN + offset</b>Число бит смещения = log₂(страница); при трансляции на номер кадра меняется только VPN.</div>
     <div><b>Битовые действия</b>VPN = и &gt;&gt; k, offset = и &amp; (страница - 1), PA = (квадрат) &lt;&lt; k) Офсет.</div>
     <div><b>TLB</b>Кэш последнего перевода; высокий коэффициент попадания даже в небольших объемах из-за локализации.</div>
     <div><b>Miss ≠ fault</b>Miss page walk (ns), fault ОТ-процессор, возможно диск (ms).</div>
@@ -1343,8 +1343,8 @@ print("Diskka yozish:", yozish)
   <div class="notes-box"></div>
   <div class="row" style="margin-top:16px"><button class="btn sm" id="resetBtn" type="button">↻ Сбросить результаты</button></div>
 </section>
-<nav class="pager"><a class="prev" href="16_TCP_IP_orqali_socket_dasturlash_client_server.html"><small>← Предыдущий урок</small><b>Лабораторная работа 16. программирование сокетов через TCP/IP (клиент-сервер)</b></a><a class="next" href="18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html"><small>Следующий урок →</small><b>Лабораторная работа 18. Linux ACL, роли root/regular user, sudo, chmod</b></a></nav>
-<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · На основе программы науки " Операционные системы " (OPT12606) · Андижанский государственный университет · <a href="../index.html">Страница курса</a> · <a href="https://eduhakimov.github.io/?lang=ru" rel="author">Дом: Главная страница eduhakimov.github.io</a></footer>
+<nav class="pager"><a class="prev" href="16_TCP_IP_orqali_socket_dasturlash_client_server.html"><small>← Предыдущее занятие</small><b>Лабораторная работа 16. Программирование сокетов через TCP/IP (client-server)</b></a><a class="next" href="18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html"><small>Следующее занятие →</small><b>Лабораторная работа 18. Linux ACL, роли root/regular user, sudo, chmod</b></a></nav>
+<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · По программе курса «Операционные системы» (OPT12606) · Андижанский государственный университет · <a href="../index.html">Страница курса</a> · <a href="https://eduhakimov.github.io/?lang=ru" rel="author">:ik-uy: Главная · eduhakimov.github.io</a></footer>
 </main>
 </div>
 <button class="icon-btn to-top" type="button" aria-label="Наверх">↑</button>

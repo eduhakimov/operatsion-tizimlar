@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>第17实验室工作：模拟MMU页面和TLD运行 操作系统</title>
-<meta name="description" content="在第7讲中，你看到每个虚拟地址通过页面表转换为实体地址.但是如果每一个访问都需要首先从内存中读取该表，那么程序的运行速度将是4倍 （在 4 位数表上五倍！） 的两倍. 今天，处理器的 MMU 块和它的&quot;点头&quot;. ">
+<title>实验课 17. 模拟 MMU Paging 和 TLB 的工作 — 操作系统</title>
+<meta name="description" content="在第7讲中你看到，每个虚拟地址都通过页表转换成物理地址。但如果每次访问都要先从内存读页表，程序就会慢一倍（4级页表则慢五倍！）。今天你将在模拟器中观察处理器的MMU单元及其“随身小本”——TLB是如何工作的，手工和用代码进行地址转换，计算有效访问时间，最后编写一个完整的MMU模拟器。">
 <meta name="author" content="Hakimov Bahtiyorjon Muzaffar o‘g‘li">
 <link rel="canonical" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html">
 <meta name="theme-color" content="#F3F8FC">
@@ -631,11 +631,11 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A17", "kind": "laboratoriya", "num": 17, "prog": "ot", "title": "模拟MMU页面和TLB的运行", "lead": "在第7讲中，我们看到了每个虚拟地址通过页面表转换为实体地址.但是如果每次访问都需要首先从内存中读取该表，那么程序运行速度将会加倍 （在 4 位数表上是 5 位数！）. <b>MMU</b> 区块及其钱包 <b>TLB</b> 在模拟器上观察它如何运行，手动翻译地址和代码，计算有效访问时间，最后写完整的 MMU 模拟器.", "duration": "2 个学时（80 分钟）", "goals": ["您可以将虚拟地址分为页面号码 （VPN） 和偏移 （offset），并从页面大小中确定位宽度", "通过翻译页表地址，可以识别page fault和分段错误", "您可以计算多层页表 （32位10+10+12，x86-64 9+9+9+9+12） 的索引", "您可以将TLB的命中/失败率模拟为LRU和FIFO交换策略，从而找到命中比.", "您可以使用有效治疗时间 （EAT） 的公式来计算 TLB 的影响", "您可以编写一个结合了 TLB，页表和代码模拟器的 CPM"], "plan": ["模拟MMU页面和TLB的运行"], "file": "17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A17", "kind": "laboratoriya", "num": 17, "prog": "ot", "title": "模拟 MMU Paging 和 TLB 的工作", "lead": "在第7讲中你看到，每个虚拟地址都通过页表转换成物理地址。但如果每次访问都要先从内存读页表，程序就会慢一倍（4级页表则慢五倍！）。今天你将在模拟器中观察处理器的<b>MMU</b>单元及其“随身小本”——<b>TLB</b>是如何工作的，手工和用代码进行地址转换，计算有效访问时间，最后编写一个完整的MMU模拟器。", "duration": "2 个学时（80 分钟）", "goals": ["您可以将虚拟地址分为页面号码 （VPN） 和偏移 （offset），并从页面大小中确定位宽度", "通过翻译页表地址，可以识别page fault和分段错误", "您可以计算多层页表 （32位10+10+12，x86-64 9+9+9+9+12） 的索引", "您可以将TLB的命中/失败率模拟为LRU和FIFO交换策略，从而找到命中比.", "您可以使用有效治疗时间 （EAT） 的公式来计算 TLB 的影响", "您可以编写一个结合了 TLB，页表和代码模拟器的 CPM"], "plan": ["模拟 MMU Paging 和 TLB 的工作"], "file": "17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
-  <span class="crumb">/ 实验室工作 / 17号</span>
+  <span class="crumb">/ 实验课 / 实验课 17</span>
   <div class="actions">
     <a class="icon-btn" href="../index.html" aria-label="首页" title="首页"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
     <button class="icon-btn" id="themeBtn" type="button" aria-label="切换颜色主题" title="深色 / 浅色模式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -651,23 +651,23 @@ code{color:var(--accent)}
 </aside>
 <main>
 <header class="hero">
-  <span class="kicker">实验室工作 · 操作系统</span>
-  <h1>模拟MMU页面和TLB的运行</h1>
-  <p class="lead">在第7讲中，我们看到了每个虚拟地址通过页面表转换为实体地址.但是如果每次访问都需要首先从内存中读取该表，那么程序运行速度将会加倍 （在 4 位数表上是 5 位数！）. <b>MMU</b> 区块及其钱包 <b>TLB</b> 在模拟器上观察它如何运行，手动翻译地址和代码，计算有效访问时间，最后写完整的 MMU 模拟器.</p>
+  <span class="kicker">实验课 · 操作系统</span>
+  <h1>模拟 MMU Paging 和 TLB 的工作</h1>
+  <p class="lead">在第7讲中你看到，每个虚拟地址都通过页表转换成物理地址。但如果每次访问都要先从内存读页表，程序就会慢一倍（4级页表则慢五倍！）。今天你将在模拟器中观察处理器的<b>MMU</b>单元及其“随身小本”——<b>TLB</b>是如何工作的，手工和用代码进行地址转换，计算有效访问时间，最后编写一个完整的MMU模拟器。</p>
   <div class="meta">
-    <span class="chip">：双册： <b>实验室工作</b></span>
-    <span class="chip">⏱ <b>2个学术小时 （80分钟）</b></span>
-    <span class="chip">🏙 <b>在线模拟器</b> · 终端</span>
-    <span class="chip">每个地址  两个部分</span>
+    <span class="chip">:ik-kitob: <b>实验课 17</b></span>
+    <span class="chip">⏱ <b>2 学时（80 分钟）</b></span>
+    <span class="chip">🏙 <b>操作系统模拟器</b> · 终端</span>
+    <span class="chip">⚡ 每个地址分两部分</span>
   </div>
   <div class="num">17</div>
 </header>
-<section class="sec" data-toc="目标与计划" data-no="★"><h2>课程目标与计划</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">学完本课后，你将…</h4><ul class="clean"><li>您可以将虚拟地址分为页面号码 （VPN） 和偏移 （offset），并从页面大小中确定位宽度</li><li>通过翻译页表地址，可以识别page fault和分段错误</li><li>您可以计算多层页表 （32位10+10+12，x86-64 9+9+9+9+12） 的索引</li><li>您可以将TLB的命中/失败率模拟为LRU和FIFO交换策略，从而找到命中比.</li><li>您可以使用有效治疗时间 （EAT） 的公式来计算 TLB 的影响</li><li>您可以编写一个结合了 TLB，页表和代码模拟器的 CPM</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">计划（依据课程大纲）</h4><ol class="plan"><li>模拟MMU页面和TLB的运行</li></ol></div></div><div class="pyto"><p>在城市语言中，虚拟地址是3号奇迹，2687号房子. 页表是整个城市的目录 （大，慢），而TLB则是司机记住的最后几个地址 （小，闪电般快速）. 每次驾驶员翻阅该目录时，交付都会延迟！</p></div></section>
+<section class="sec" data-toc="目标与计划" data-no="★"><h2>课程目标与计划</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">学完本课后，你将…</h4><ul class="clean"><li>您可以将虚拟地址分为页面号码 （VPN） 和偏移 （offset），并从页面大小中确定位宽度</li><li>通过翻译页表地址，可以识别page fault和分段错误</li><li>您可以计算多层页表 （32位10+10+12，x86-64 9+9+9+9+12） 的索引</li><li>您可以将TLB的命中/失败率模拟为LRU和FIFO交换策略，从而找到命中比.</li><li>您可以使用有效治疗时间 （EAT） 的公式来计算 TLB 的影响</li><li>您可以编写一个结合了 TLB，页表和代码模拟器的 CPM</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">计划（依据课程大纲）</h4><ol class="plan"><li>模拟 MMU Paging 和 TLB 的工作</li></ol></div></div><div class="pyto"><p>在城市语言中，虚拟地址是3号奇迹，2687号房子. 页表是整个城市的目录 （大，慢），而TLB则是司机记住的最后几个地址 （小，闪电般快速）. 每次驾驶员翻阅该目录时，交付都会延迟！</p></div></section>
 <div class="hook"><b class="q">同一个程序，同样的数据为什么要慢10倍？</b><p>这位学生用两种方法来翻阅1024×1024的表格：行-列和列-列.结果相同，操作数量相同，但第二个方法比较慢.其中一个原因是切符和 <b>TLB</b>顺序排行会让每个地址都集中在一个页面上，而顺序列排行则将每一条链接分开到新的页面上. 今天你会测量这点在你的模拟器中.</p></div>
 
 <section class="sec" data-toc="关键术语" data-sub="术语表">
   <h2>关键术语</h2>
-  <div class="w-flip" data-title="8 个术语"><script type="application/json">
+  <div class="w-flip" data-title="8个术语"><script type="application/json">
   [
    {"t":"存储管理单元 （MMU）","d":"处理器中的硬件块将每个虚拟地址转换为实体地址，并检查访问权限."},
    {"t":"VPN 和 抵消","d":"虚拟地址的顶部位是虚拟页面号码 （VPN），底部位是页面内移动.每4KB页面的移动为12比特."},
@@ -681,11 +681,11 @@ code{color:var(--accent)}
   </script></div>
 </section>
 
-<section class="sec" data-toc="关于实验课" data-sub="入口">
+<section class="sec" data-toc="关于实验课" data-sub="导论">
   <h2>关于实验课</h2>
   <div class="grid c2">
     <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: 实验目的</h4><p>通过软件模型，研究MMU将虚拟地址转换为物理地址 （页面），使用LBT缓存的运行及其对系统性能的影响;培养地址翻译，LBT交换政策和有效访问时间计算技能.</p></div>
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: 设备与软件</h4><ul><li>计算机和浏览器 （此页面的模拟器和Python环境）</li><li>可选： Linux （VM） <code>getconf 没有页面</code>, <code>/proc/meminfo 在线存储</code>, <code>perf stat -e dTLB-load-misses 没有一个</code></li><li>计算器 （程序员模式： hex/bin）</li><li>第7讲 （记忆管理）</li></ul></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: 设备与软件</h4><ul><li>计算机和浏览器 （此页面的模拟器和Python环境）</li><li>可选： Linux （VM） <code>getconf PAGESIZE</code>, <code>/proc/meminfo</code>, <code>perf stat -e dTLB-load-misses</code></li><li>计算器 （程序员模式： hex/bin）</li><li>第7讲 （记忆管理）</li></ul></div>
   </div>
   <h3>执行步骤</h3>
   <ol class="steps">
@@ -709,15 +709,15 @@ code{color:var(--accent)}
   <h2>理论提示</h2>
   <div class="table-wrap"><div class="cap">表17.1 基本公式</div>
   <table><thead><tr><th>数量级</th><th>公式</th><th>例子 （4 KB页）</th></tr></thead><tbody>
-    <tr><td>偏移位</td><td><code>k = log2 （页面大小）</code></td><td>log2 4096 = 12 没有</td></tr>
-    <tr><td>VPN</td><td><code>VA &gt;&gt; k 在</code> 或根据 <code>页面：</code></td><td>时间： 0x3A7F &gt;&gt; 12 = 0x3</td></tr>
-    <tr><td>在位</td><td><code>VA &amp; （页面-1）</code> 或根据 <code>页面的%</code></td><td>时间： 0x3A7F &amp; 0xFFF = 0xA7F 在</td></tr>
-    <tr><td>物理位置</td><td><code>（平方 &lt;&lt; k） 偏移</code></td><td>图像 5 → 0x5A7F</td></tr>
-    <tr><td>一级表的大小</td><td><code>2^（VA 位 − k） × PTE 的大小</code></td><td>32 位，4 字节 PTE： 220 × 4 = 4 MB</td></tr>
-    <tr><td>EAT （一级）</td><td><code>h·(ε + m) + (1 − h) ·(ε + 2m)</code></td><td>h = 0.98， ε = 20， m = 100 → 122 个小时</td></tr>
-    <tr><td>营养安全 （k级）</td><td><code>h·(ε + m) + (1 − h) ·(ε + (k+1) ·m)</code></td><td>一个表 + 1 条信息请求</td></tr>
+    <tr><td>偏移位</td><td><code>k = log₂(sahifa o‘lchami)</code></td><td>log2 4096 = 12 没有</td></tr>
+    <tr><td>VPN</td><td><code>VA &gt;&gt; k</code> 或根据 <code>VA // sahifa</code></td><td>时间： 0x3A7F &gt;&gt; 12 = 0x3</td></tr>
+    <tr><td>在位</td><td><code>VA &amp; (sahifa − 1)</code> 或根据 <code>VA % sahifa</code></td><td>时间： 0x3A7F &amp; 0xFFF = 0xA7F 在</td></tr>
+    <tr><td>物理位置</td><td><code>(kadr &lt;&lt; k) | offset</code></td><td>图像 5 → 0x5A7F</td></tr>
+    <tr><td>一级表的大小</td><td><code>2^(VA bitlari − k) × PTE o‘lchami</code></td><td>32 位，4 字节 PTE： 220 × 4 = 4 MB</td></tr>
+    <tr><td>EAT （一级）</td><td><code>h·(ε + m) + (1 − h)·(ε + 2m)</code></td><td>h = 0.98， ε = 20， m = 100 → 122 个小时</td></tr>
+    <tr><td>营养安全 （k级）</td><td><code>h·(ε + m) + (1 − h)·(ε + (k+1)·m)</code></td><td>一个表 + 1 条信息请求</td></tr>
   </tbody></table></div>
-  <p>在这里 <code>在</code> TLB 的命中率 <code>ε</code> TLB 的搜索时间， <code>m 在</code> 单个内存的访问时间.页面故障时间 （毫秒！） 不包括在这个公式中，它是独立计算的.</p>
+  <p>在这里 <code>h</code> TLB 的命中率 <code>ε</code> TLB 的搜索时间， <code>m</code> 单个内存的访问时间.页面故障时间 （毫秒！） 不包括在这个公式中，它是独立计算的.</p>
   <figure class="fig">
     <svg viewBox="0 0 680 150" role="img" aria-label="x86-64 虚拟地址结构">
       <g font-family="Ubuntu Mono, monospace" font-size="13" text-anchor="middle">
@@ -733,7 +733,7 @@ code{color:var(--accent)}
     </svg>
     <figcaption><b>17.1 图</b> 在 x86-64 中进行 4 位排序： 9+9+9+9+12 比特</figcaption>
   </figure>
-  <div class="w-tf" data-title="热身：4 个想法"><script type="application/json">
+  <div class="w-tf" data-title="热身：4个要点"><script type="application/json">
   [{"s":"如果页面大小为 4 KB，虚拟地址的最低 12 位将会偏移.","a":true,"e":"2¹² = 4096."},
    {"s":"TLB miss 总是表示页错.","a":false,"e":"TLB miss — faqat tarjima keshda yo‘q. Sahifa xotirada bo‘lishi mumkin: page walk bilan topiladi. Page fault — PTE da valid = 0."},
    {"s":"在翻译过程中，对位不会改变.","a":true,"e":"只是把VPN换成一个号，而页面中的滑动就会保持原样."},
@@ -742,16 +742,16 @@ code{color:var(--accent)}
 </section>
 
 <section class="sec" data-toc="货币基金组织和TLB模型" data-sub="17.1 项">
-  <h2>模拟MMU页面和TLB的运行</h2>
+  <h2>模拟 MMU Paging 和 TLB 的工作</h2>
   <p class="lead-p">首先我们手动翻译地址，然后在模拟器上逐步查看它，然后计算效率.</p>
 
   <h3>样本任务 1. 手动翻译地址</h3>
-  <p><b>条件：</b> 16位虚拟地址，页面大小为4KB. 页表中的VPN 3 →  5. 虚拟地址 <code>时间： 0x3A7F</code> 哪个物理位置是最合适的？</p>
+  <p><b>条件：</b> 16位虚拟地址，页面大小为4KB. 页表中的VPN 3 →  5. 虚拟地址 <code>0x3A7F</code> 哪个物理位置是最合适的？</p>
   <ol class="steps">
     <li><div class="st-title">分布位数</div><p>4KB=212 → 偏移 12位. 16 − 12 = 4位对于VPN （16页）.</p></li>
-    <li><div class="st-title">转换为二次</div><p><code>时间： 0x3A7F</code> = <code>0011 1010 0111 1111</code>. 前4位 <code>0011</code> = VPN 3，剩下的12位 <code>1010 0111 1111</code> = 0xA7F （2687） 的偏移</p></li>
+    <li><div class="st-title">转换为二次</div><p><code>0x3A7F</code> = <code>0011 1010 0111 1111</code>. 前4位 <code>0011</code> = VPN 3，剩下的12位 <code>1010 0111 1111</code> = 0xA7F （2687） 的偏移</p></li>
     <li><div class="st-title">从表中取出一个方程</div><p>PTE[3]：有效=1，=5. 如果有效=0，则是页面故障.</p></li>
-    <li><div class="st-title">收集物理位置</div><p><code>(5 &lt;&lt; 12) 0xA7F</code> = <code>0x5000 + 0xA7F 在</code> = <code>0x5A7F 时间</code>在每一个4KB的页面上，这只是更换第一位数字！</p></li>
+    <li><div class="st-title">收集物理位置</div><p><code>(5 &lt;&lt; 12) | 0xA7F</code> = <code>0x5000 + 0xA7F</code> = <code>0x5A7F</code>在每一个4KB的页面上，这只是更换第一位数字！</p></li>
   </ol>
   <div class="w-py" id="py-1" data-title="用比特操作验证翻译" data-desc="运行它，然后将其改为0x7FF4. 如果VPN是7 →图像3，结果会是什么？">
   <script type="text/plain" class="kod">
@@ -912,7 +912,7 @@ else:
   <ol class="steps">
     <li><div class="st-title">冲击时间</div><p>TLB + 数据： 20 + 100 = 120 个小时.</p></li>
     <li><div class="st-title">错过时间</div><p>TLB + 表格 + 数据： 20 + 100 + 100 = 220 ns.</p></li>
-    <li><div class="st-title">中等</div><p>h = 0.80：0.8·120 + 0.2·220 = 96 + 44 = 没有 <b>140 秒的时间</b> （40% 的减速）. h = 0.98：0.98·120 + 0.02·220 = 117.6 + 4.4 = <b>122 个小时</b>.</p></li>
+    <li><div class="st-title">平均值</div><p>h = 0.80：0.8·120 + 0.2·220 = 96 + 44 = 没有 <b>140 秒的时间</b> （40% 的减速）. h = 0.98：0.98·120 + 0.02·220 = 117.6 + 4.4 = <b>122 个小时</b>.</p></li>
     <li><div class="st-title">带有4级表</div><p>小姐 = 20 + 4·100 + 100 = 520 ns. h = 0.98： 117.6 + 10.4 = 128 ns. 击中率越高，等级数就会变得越小.</p></li>
   </ol>
 
@@ -958,7 +958,7 @@ for nom, gen in [("Qatorma-qator", qatorma_qator), ("Ustunma-ustun", ustunma_ust
   <div class="callout tip"><span class="ct">小结</span><p>在串行旋转中，每个页面只会有第一个引用被遗漏 （64个错过），其余的1023个是hit. 而在列回滚中，每个请求都会落到另一个页面上，并且16条记录的TLB无法保持64个页面几乎所有的miss. 因此，在C语言，Python （NumPy） 和其它语言中，建议将大数组按内存位置排序旋转. 巨大的页面 （2MB） 也是增加TLB覆盖的方法.</p></div>
 
   <h3>多级表索引</h3>
-  <p>在 32 位 x86 （没有PAE） 中，地址被分为 10 + 10 + 12 位：页目录索引，页表索引，偏移. 例如， <code>时间：</code>上10位=1，中10位=3，偏移=0x004，即图表第1条中的第4个字节.</p>
+  <p>在 32 位 x86 （没有PAE） 中，地址被分为 10 + 10 + 12 位：页目录索引，页表索引，偏移. 例如， <code>0x00403004</code>上10位=1，中10位=3，偏移=0x004，即图表第1条中的第4个字节.</p>
   <div class="w-py" id="py-3" data-title="分离索引" data-desc="为 x86-64，请将宽度替换为 [9， 9， 9， 12]，并将地址替换为 0x7F3A12345678.">
   <script type="text/plain" class="kod">
 kengliklar = [10, 10, 12]
@@ -984,7 +984,7 @@ print(f"Offset: 0x{offset:X}")
 
 <section class="sec" data-toc="自主任务" data-sub="实践">
   <h2>自主任务</h2>
-  <p class="lead-p">七个任务，按顺序轻易→难. <code>input()</code> 在没有邀请文本的情况下，输入 hex 地址 <code>这是一个0x...</code> 输入的是： <code>时间：</code> 他会读它们.</p>
+  <p class="lead-p">七个任务，按顺序轻易→难. <code>input()</code> 在没有邀请文本的情况下，输入 hex 地址 <code>0x…</code> 输入的是： <code>int(s, 16)</code> 他会读它们.</p>
 
   <div class="w-py" id="py-4" data-title="1. 分享地址" data-desc="输入页面大小 （二次数） 和虚拟地址 （十进制）. 输出三行： 偏移位： k， VPN： v， 偏移： o." data-stdin="4096\n20000">
   <script type="text/plain" class="kod">
@@ -1153,9 +1153,9 @@ print("Kerakli darajalar:", (vpn_bit + b - 1) // b)
 <section class="sec" data-toc="常见错误" data-sub="注意">
   <h2>常见错误</h2>
   <div class="table-wrap"><table><thead><tr><th>错误</th><th>后果</th><th>正确答案</th></tr></thead><tbody>
-    <tr><td><code>k = 页面.bit_length （（）</code></td><td>4096 是 13  一位误差</td><td><code>页面.bit_length （） - 1</code> 或根据 <code>math.log2 在</code></td></tr>
-    <tr><td><code>偏移 = 和 &amp; 页面</code></td><td>只有一个位分离</td><td><code>和第 &amp; （第 1 页）</code> 面具 （口罩）</td></tr>
-    <tr><td><code>人员 &lt;&lt; k + 关闭</code></td><td>在Python中 <code>+</code> 优先权 <code>&lt;&lt;</code> 超过： <code>人员 &lt;&lt; （k + 关闭）</code></td><td><code>（平方 &lt;&lt; k） 关闭</code></td></tr>
+    <tr><td><code>k = sahifa.bit_length()</code></td><td>4096 是 13  一位误差</td><td><code>sahifa.bit_length() - 1</code> 或根据 <code>math.log2</code></td></tr>
+    <tr><td><code>offset = va &amp; sahifa</code></td><td>只有一个位分离</td><td><code>va &amp; (sahifa - 1)</code> 面具 （口罩）</td></tr>
+    <tr><td><code>kadr &lt;&lt; k + off</code></td><td>在Python中 <code>+</code> 优先权 <code>&lt;&lt;</code> 超过： <code>kadr &lt;&lt; (k + off)</code></td><td><code>(kadr &lt;&lt; k) | off</code></td></tr>
     <tr><td>将 TLB miss 视为页面故障</td><td>EAT 和统计错误</td><td>只有当valid = 0 的时候 Miss  page walk; fault</td></tr>
     <tr><td>在更换时不取消 TLB 记录</td><td>旧的翻译将转到另一个页面 数据丢失</td><td>删除镜头的TLB记录 （TLB shootdown）</td></tr>
     <tr><td>在EAT中只获得一个额外的申请</td><td>在多级表中 ，时间被低估</td><td>在k级 miss = ε + （k + 1） · m</td></tr>
@@ -1188,14 +1188,14 @@ print(f"0x{pa:04X}")
   <h2>Boss level</h2>
   <div class="boss">
     <h3>总裁级：一个完整的GPU模拟器</h3>
-    <p>一行： <code>页面_大小 tlb_体积图像数</code>. 2行： n，然后是n个申请： <code>时间：</code> 或根据 <code>时间：</code>. 页表头是空的 （按需求排序）. 规则：</p>
+    <p>一行： <code>sahifa_o‘lchami tlb_hajmi kadrlar_soni</code>. 2行： n，然后是n个申请： <code>R 0x1A3F</code> 或根据 <code>W 0x2010</code>. 页表头是空的 （按需求排序）. 规则：</p>
     <ul>
       <li>TLB  LRU. Hit → 在线 <code>HIT</code>.</li>
       <li>没有TLB，但PTE valid → <code>MISS</code>翻译将被添加到 TLB 中.</li>
       <li>不有效的PTE → <code>FAULT</code>： 最小数值的空; 如果没有空， <b>最早加载的</b> 页面 （FIFO） 将被删除，它的 PTE 号码将被取消，TLB 记录将被删除，如果它是iflos （dirty，写入），则磁盘的写入计数器+1. 新页面会加载并加入到TLB.</li>
-      <li><code>在W</code> 这样一来，页面会变得很脏.</li>
+      <li><code>W</code> 这样一来，页面会变得很脏.</li>
     </ul>
-    <p>每个请求： <code>R 0x1A3F 是一个&gt; 错误的是 0x0A3F</code> 现在，我们来看一下这个例子. <code>TLB hit： h/n （xx.x%） 没有</code>, <code>页错： f</code>, <code>写入： d</code>. <span class="xp">+ 60 XP 的时间</span></p>
+    <p>每个请求： <code>R 0x1A3F -&gt; FAULT 0x0A3F</code> 现在，我们来看一下这个例子. <code>TLB hit: h/n (xx.x%)</code>, <code>Page fault: f</code>, <code>Diskka yozish: d</code>. <span class="xp">+ 60 XP 的时间</span></p>
     <div class="w-py" id="py-12" data-title="模拟器的 MTU" data-rows="18" data-stdin="4096 2 2\n6\nR 0x1A3F\nW 0x1A40\nR 0x2000\nR 0x3004\nR 0x1000\nR 0x2FFF">
     <script type="text/plain" class="kod">
 from collections import OrderedDict, deque
@@ -1267,7 +1267,7 @@ print("Diskka yozish:", yozish)
 
 <section class="sec" data-toc="巩固" data-sub="练习">
   <h2>巩固</h2>
-  <div class="w-quiz" data-title="5 个问题"><script type="application/json">
+  <div class="w-quiz" data-title="5个问题"><script type="application/json">
   [{"q":"Sahifa 4 KB, VA = 0x5ABC, PTE[5] = kadr 2. Fizik manzil?","o":["0x2ABC","0x5ABC","0x2000","0x0ABC"],"a":0,"e":"VPN 5 →  2， 0xABC 的偏移没有变化."},
    {"q":"h = 0.9, ε = 10 ns, m = 100 ns, bir darajali jadval. EAT?","o":["120 ns","110 ns","200 ns","101 ns"],"a":0,"e":"0.9·110 + 0.1·210 = 99 + 21 = 120 ns."},
    {"q":"TLB miss bo‘ldi, PTE da valid = 1. Nima sodir bo‘ladi?","o":["通过Page walk查找图像并更新TLB","页面故障中断","Jarayon to‘xtatiladi","从磁盘上加载页面"],"a":0,"e":"页面在内存中只是没有翻译缓存."},
@@ -1324,7 +1324,7 @@ print("Diskka yozish:", yozish)
 <section class="sec" data-toc="小结" data-sub="总结">
   <h2>小结</h2>
   <div class="takeaways">
-    <div><b>Manzil = VPN + offset</b>Offset bitlari = log₂(sahifa); tarjimada faqat VPN kadrga almashadi.</div>
+    <div><b>地址 = VPN + offset</b>页内偏移位数 = log₂(页大小)；地址转换时只把VPN换成页框号。</div>
     <div><b>位操作</b>VPN = 和 &gt;&gt; k，偏移 = 和 &amp; （页 - 1）， PA = （平方） &lt;&lt; k） 抵消.</div>
     <div><b>TLB</b>最后的翻译缓存;由于本地化，即使小规模也具有较高的访问率.</div>
     <div><b>≠ 错误</b>错过页面步行 （ns），故障OT处理器，可能是磁盘 （ms）.</div>
@@ -1343,8 +1343,8 @@ print("Diskka yozish:", yozish)
   <div class="notes-box"></div>
   <div class="row" style="margin-top:16px"><button class="btn sm" id="resetBtn" type="button">↻ 清除成绩</button></div>
 </section>
-<nav class="pager"><a class="prev" href="16_TCP_IP_orqali_socket_dasturlash_client_server.html"><small>← 上一个课</small><b>实验室工作16：通过TCP/IP编程套接口 （客户端-服务器）</b></a><a class="next" href="18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html"><small>下一个课 →</small><b>实验室18工作. Linux ACL，root/regular用户角色，sudo，chmod</b></a></nav>
-<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · 基于"操作系统"科研计划 （OPT12606） · 安迪жан州立大学 <a href="../index.html">课程页面</a> · <a href="https://eduhakimov.github.io/?lang=zh" rel="author">： 首页 · eduhakimov.github.io</a></footer>
+<nav class="pager"><a class="prev" href="16_TCP_IP_orqali_socket_dasturlash_client_server.html"><small>← 上一课</small><b>实验课 16. 基于 TCP/IP 的 socket 编程（client-server）</b></a><a class="next" href="18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html"><small>下一课 →</small><b>实验课 18. Linux ACL、root/regular user 角色、sudo、chmod</b></a></nav>
+<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · 依据《操作系统》课程大纲（OPT12606） · 安集延国立大学 · <a href="../index.html">课程主页</a> · <a href="https://eduhakimov.github.io/?lang=zh" rel="author">:ik-uy: 首页 · eduhakimov.github.io</a></footer>
 </main>
 </div>
 <button class="icon-btn to-top" type="button" aria-label="返回顶部">↑</button>

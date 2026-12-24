@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lab work 20 - Analysis of the Android kernel, RTOS, or Xv6 Operating systems</title>
-<meta name="description" content="Throughout this course, we've seen IT from the outside through commands, Task Manager, and terminals. Today we're going to uncover how a kernel Xv6 system call travels step-by-step from the user program to the kernel, why an RTOS scheduler doesn't slow down your car">
+<title>Lab work 20. Analysis of the Android kernel, an RTOS, or Xv6 — Operating Systems</title>
+<meta name="description" content="Throughout the course we have looked at the OS “from outside” — through commands, Task Manager and the terminal. Today we open the hood: in the teaching kernel Xv6 we trace step by step how a system call travels from a user program to the kernel, test in a simulator why an RTOS scheduler never…">
 <meta name="author" content="Hakimov Bahtiyorjon Muzaffar o‘g‘li">
 <link rel="canonical" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html">
 <meta name="theme-color" content="#F3F8FC">
@@ -631,11 +631,11 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A20", "kind": "laboratoriya", "num": 20, "prog": "ot", "title": "Android kernel, RTOS, yoki Xv6 tahlili", "lead": "Butun kurs davomida OT’ni «tashqaridan» — buyruqlar, Task Manager, terminal orqali — ko‘rdik. Bugun kapotni ochamiz: o‘quv yadrosi <b>Xv6</b>da tizim chaqirig‘i foydalanuvchi dasturidan yadrogacha qanday yo‘l bosishini qadamma-qadam kuzatamiz, <b>RTOS</b> rejalashtiruvchisi nega avtomobil tormozini «kechiktirmasligini» simulyatorda sinaymiz va <b>Android</b> telefoningiz yadrosini adb orqali tahlil qilamiz.", "duration": "2 academic hours (80 minutes)", "goals": ["Linux/Android, RTOS (FreeRTOS) va Xv6 yadrolarini arxitektura, rejalashtirish va qo‘llanish sohasi bo‘yicha solishtira olasiz", "Xv6’ni QEMU’da yig‘ib, ishga tushirib, uning manba kodidagi asosiy fayllarni topa olasiz", "tizim chaqirig‘ining yo‘lini (usys.S → ecall → trampoline → usertrap → syscall → sys_*) registrlar darajasida tushuntira olasiz", "Xv6’ga yangi tizim chaqirig‘i qo‘shish uchun qaysi fayllarni o‘zgartirish kerakligini bila olasiz", "qat’iy ustuvorlikli (RM), EDF va Round Robin rejalashtirishni muddat (deadline) nuqtai nazaridan baholay olasiz", "Android yadrosi versiyasi, Binder va lmkd kabi o‘ziga xos qismlarini adb orqali tahlil qila olasiz", "Python’da syscall jadvali, RTOS javob vaqti tahlili va mini-yadro dispetcherini yoza olasiz"], "plan": ["Android kernel, RTOS, yoki Xv6 tahlili"], "file": "20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A20", "kind": "laboratoriya", "num": 20, "prog": "ot", "title": "Analysis of the Android kernel, an RTOS, or Xv6", "lead": "Throughout the course we have looked at the OS “from outside” — through commands, Task Manager and the terminal. Today we open the hood: in the teaching kernel <b>Xv6</b> we trace step by step how a system call travels from a user program to the kernel, test in a simulator why an <b>RTOS</b> scheduler never “delays” a car's brakes, and analyse the kernel of your <b>Android</b> phone through adb.", "duration": "2 academic hours (80 minutes)", "goals": ["you can compare the Linux/Android, RTOS (FreeRTOS) and Xv6 kernels by architecture, scheduling and area of use", "you can build and run Xv6 in QEMU and find the key files in its source code", "you can explain the path of a system call (usys.S → ecall → trampoline → usertrap → syscall → sys_*) at register level", "you know which files to change to add a new system call to Xv6", "you can evaluate fixed-priority (RM), EDF and Round Robin scheduling in terms of deadlines", "you can analyse the Android kernel version and its specific parts, such as Binder and lmkd, through adb", "you can write a syscall table, RTOS response time analysis and a mini-kernel dispatcher in Python"], "plan": ["Analysis of the Android kernel, an RTOS, or Xv6"], "file": "20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="Contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-  <a class="brand" href="../index.html"><span class="logo">⚙</span><span>Operating systems</span></a>
-  <span class="crumb">/ Laboratory work / 20th laboratory work</span>
+  <a class="brand" href="../index.html"><span class="logo">⚙</span><span>Operating Systems</span></a>
+  <span class="crumb">/ Lab work / Lab work 20</span>
   <div class="actions">
     <a class="icon-btn" href="../index.html" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
     <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch color theme" title="Dark / light mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -651,18 +651,18 @@ code{color:var(--accent)}
 </aside>
 <main>
 <header class="hero">
-  <span class="kicker">Laboratory work · Operating systems</span>
-  <h1>Android kernel, RTOS, yoki Xv6 tahlili</h1>
-  <p class="lead">Butun kurs davomida OT’ni «tashqaridan» — buyruqlar, Task Manager, terminal orqali — ko‘rdik. Bugun kapotni ochamiz: o‘quv yadrosi <b>Xv6</b>da tizim chaqirig‘i foydalanuvchi dasturidan yadrogacha qanday yo‘l bosishini qadamma-qadam kuzatamiz, <b>RTOS</b> rejalashtiruvchisi nega avtomobil tormozini «kechiktirmasligini» simulyatorda sinaymiz va <b>Android</b> telefoningiz yadrosini adb orqali tahlil qilamiz.</p>
+  <span class="kicker">Lab work · Operating systems</span>
+  <h1>Analysis of the Android kernel, an RTOS, or Xv6</h1>
+  <p class="lead">Throughout the course we have looked at the OS “from outside” — through commands, Task Manager and the terminal. Today we open the hood: in the teaching kernel <b>Xv6</b> we trace step by step how a system call travels from a user program to the kernel, test in a simulator why an <b>RTOS</b> scheduler never “delays” a car's brakes, and analyse the kernel of your <b>Android</b> phone through adb.</p>
   <div class="meta">
-    <span class="chip">- two books: <b>Laboratory work 20</b></span>
+    <span class="chip">:ik-kitob: <b>Lab work 20</b></span>
     <span class="chip">⏱ <b>2 academic hours (80 minutes)</b></span>
-    <span class="chip">🏙 <b>Simulators of OT</b> · terminal</span>
-    <span class="chip">Open the hood</span>
+    <span class="chip">🏙 <b>OS simulators</b> · terminal</span>
+    <span class="chip">⚡ Opening the hood</span>
   </div>
   <div class="num">20</div>
 </header>
-<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>Linux/Android, RTOS (FreeRTOS) va Xv6 yadrolarini arxitektura, rejalashtirish va qo‘llanish sohasi bo‘yicha solishtira olasiz</li><li>Xv6’ni QEMU’da yig‘ib, ishga tushirib, uning manba kodidagi asosiy fayllarni topa olasiz</li><li>tizim chaqirig‘ining yo‘lini (usys.S → ecall → trampoline → usertrap → syscall → sys_*) registrlar darajasida tushuntira olasiz</li><li>Xv6’ga yangi tizim chaqirig‘i qo‘shish uchun qaysi fayllarni o‘zgartirish kerakligini bila olasiz</li><li>qat’iy ustuvorlikli (RM), EDF va Round Robin rejalashtirishni muddat (deadline) nuqtai nazaridan baholay olasiz</li><li>Android yadrosi versiyasi, Binder va lmkd kabi o‘ziga xos qismlarini adb orqali tahlil qila olasiz</li><li>Python’da syscall jadvali, RTOS javob vaqti tahlili va mini-yadro dispetcherini yoza olasiz</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Android kernel, RTOS, yoki Xv6 tahlili</li></ol></div></div><div class="pyto"><p>In this laboratory , we have one golden idea: <b>any OT core these tables and queues</b>The system call table in xv6, the priority-based task list in RTOS, and the oom_score_adj process queue on Android.</p></div></section>
+<section class="sec" data-toc="Goals and plan" data-no="★"><h2>Lesson goals and plan</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">By the end of the lesson you will…</h4><ul class="clean"><li>you can compare the Linux/Android, RTOS (FreeRTOS) and Xv6 kernels by architecture, scheduling and area of use</li><li>you can build and run Xv6 in QEMU and find the key files in its source code</li><li>you can explain the path of a system call (usys.S → ecall → trampoline → usertrap → syscall → sys_*) at register level</li><li>you know which files to change to add a new system call to Xv6</li><li>you can evaluate fixed-priority (RM), EDF and Round Robin scheduling in terms of deadlines</li><li>you can analyse the Android kernel version and its specific parts, such as Binder and lmkd, through adb</li><li>you can write a syscall table, RTOS response time analysis and a mini-kernel dispatcher in Python</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">Plan (according to the syllabus)</h4><ol class="plan"><li>Analysis of the Android kernel, an RTOS, or Xv6</li></ol></div></div><div class="pyto"><p>In this laboratory , we have one golden idea: <b>any OT core these tables and queues</b>The system call table in xv6, the priority-based task list in RTOS, and the oom_score_adj process queue on Android.</p></div></section>
 <div class="hook"><b class="q">What do your phone, the brake pad of your car and the learning curve that MIT students have in common?</b><p>All three of them have a core, and all three of them are sequencing processes to answer the question "who's working now?" The Linux kernel on Android is designed to be "fair", the RTOS in your car says, "Always stop within 2ms and wait for display", and Xv6 writes the entire kernel in a few thousand lines so that you can read it all in about a week.</p></div>
 
 <section class="sec" data-toc="Key terms" data-sub="Glossary">
@@ -683,16 +683,16 @@ code{color:var(--accent)}
   </script></div>
 </section>
 
-<section class="sec" data-toc="Procedure" data-sub="Laboratory">
+<section class="sec" data-toc="Work procedure" data-sub="Lab">
   <h2>About the lab work</h2>
   <div class="grid c2">
     <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Aim of the work</h4><p style="margin:0">Practical analysis of three different types of OT kernel training Xv6, real-time RTOS (FreeRTOS) and mobile Android (Linux): assembling and launching Xv6, learning the system call schedule and path, knowing how to add a new syscall; evaluating RTOS planning by deadlines. Verify the Android device's kernel through adb.</p></div>
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Equipment and software</h4><p style="margin:0">in laboratory 4 <b>Ubuntu is not supported</b> VM (or WSL 2): <code>go to</code>, <code>build-essential</code>, <code>system-misc</code>, <code>gcc-riscv64-linux-gnu is not supported</code>. Android smartphone and USB cable on the computer <b>Android SDK Platform-Tools is also available .</b> For RTOS: the simulator on this page, optional The ESP32 (FreeRTOS) project in Waco.</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Equipment and software</h4><p style="margin:0">in laboratory 4 <b>Ubuntu is not supported</b> VM (or WSL 2): <code>git</code>, <code>build-essential</code>, <code>qemu-system-misc</code>, <code>gcc-riscv64-linux-gnu</code>. Android smartphone and USB cable on the computer <b>Android SDK Platform-Tools is also available .</b> For RTOS: the simulator on this page, optional The ESP32 (FreeRTOS) project in Waco.</p></div>
   </div>
   <h3>Procedure</h3>
   <ol class="num-list">
     <li>Read the Theoretical Note: Table comparing three nuclei (10 min .)</li>
-    <li>Download Xv6, assemble, and run it in QEMU; <code>and ls</code>, <code>echo is</code>, Ctrl-p to view the list of processes (20 minutes).</li>
+    <li>Download Xv6, assemble, and run it in QEMU; <code>ls</code>, <code>echo</code>, Ctrl-p to view the list of processes (20 minutes).</li>
     <li>Track at least 4 calls to the end in the Syscall path visualizer; practice adding a new syscall.</li>
     <li>Compare the three algorithms in an RTOS simulator and find timeout (15 minutes).</li>
     <li>Check the kernel version, Binder devices and memory status on an Android phone with adb (15 minutes).</li>
@@ -700,22 +700,22 @@ code{color:var(--accent)}
   </ol>
   <h3>Report format</h3>
   <ul class="checklist">
-    <li data-pts="1">Title; working in the QEMU Xv6 (<code>and ls</code> result and Ctrl-p list of processes)</li>
-    <li data-pts="1"><code>kernel/syscall.h is not supported</code> syscall table from <code>write</code> a diagram of the call route in your own words</li>
+    <li data-pts="1">Title; working in the QEMU Xv6 (<code>ls</code> result and Ctrl-p list of processes)</li>
+    <li data-pts="1"><code>kernel/syscall.h</code> syscall table from <code>write</code> a diagram of the call route in your own words</li>
     <li data-pts="1">RTOS simulator: table of RM, EDF and RR results for at least 2 sets (U, time violations)</li>
-    <li data-pts="1">Android is not supported <code>uname -r</code>The Android version is <code>/dev/binder is</code> the list, <code>/proc/meminfo is used</code> 3 rows from (screen shot)</li>
+    <li data-pts="1">Android is not supported <code>uname -r</code>The Android version is <code>/dev/binder*</code> the list, <code>/proc/meminfo</code> 3 rows from (screen shot)</li>
     <li data-pts="1">Summary: the difference between three nuclei and what each one does (paragraph 57)</li>
   </ul>
 </section>
 
-<section class="sec" data-toc="Theory note" data-sub="Review">
-  <h2>Theory note</h2>
+<section class="sec" data-toc="Theory notes" data-sub="Review">
+  <h2>Theory notes</h2>
   <p>In lesson 4, we talked about the architecture of AI - monolithic core, microkernel, hybrid - and in lesson 5, we talked about planning algorithms, and today's three "heroes" are living examples of these concepts.</p>
   <div class="table-wrap"><div class="cap">Table 20.1: Android (Linux), RTOS , and Xv6 kernels are included</div>
   <table><thead><tr><th>Criterion</th><th>Android (Linux kernel) is also supported</th><th>RTOS (FreeRTOS, also known as Zephyr)</th><th>Xv6 (RISC-V) is not supported</th></tr></thead><tbody>
     <tr><td>Aim</td><td>smartphones, tablets and TVs: many apps, power savings</td><td>microcontroller: guaranteed response time</td><td>training: fully understanding the core</td></tr>
     <tr><td>Architecture</td><td>monolithic core + bootable modules</td><td>small core-library, compiled into a single file with an appendix</td><td>small monolithic core</td></tr>
-    <tr><td>Workload</td><td>tens of millions of lines of code</td><td>a few tens of thousands of rows, several KB ROM</td><td>several thousand rows</td></tr>
+    <tr><td>Size</td><td>tens of millions of lines of code</td><td>a few tens of thousands of rows, several KB ROM</td><td>several thousand rows</td></tr>
     <tr><td>Planning</td><td>fair planning (CFS / EEVDF) + real time classes</td><td>firmly prioritized, preemptive; equal-priority time</td><td>simple Round Robin: yield at each timer break</td></tr>
     <tr><td>Separation of user / core</td><td>has (MMU, page virtual memory)</td><td>most likely not (no MMU; partially if MPU)</td><td>has (RISC-V Sv39 paging)</td></tr>
     <tr><td>IPC</td><td>Binder, socket, pipe, shared memory</td><td>queue, traffic light, mutex, event group</td><td>pipe</td></tr>
@@ -751,31 +751,45 @@ code{color:var(--accent)}
 </section>
 
 <section class="sec" data-toc="The analysis of the nucleus" data-sub="Topic 20.1">
-  <h2>Android kernel, RTOS, yoki Xv6 tahlili</h2>
+  <h2>Analysis of the Android kernel, an RTOS, or Xv6</h2>
   <p class="lead-p">The topic in the science program lists three kernels. We'll analyze all three: basic practical work Xv6 (with full source code), then RTOS scheduling, and the Android core. You can discuss one of them in more depth with your teacher in a report.</p>
 
   <h3>Model assignment 1.Assembly and commissioning of Xv6</h3>
   <ol class="steps">
-    <li><div class="st-title">Installing tools</div><p>The RISC-V compiler and the QEMU on Ubuntu: <code>sudo apt install git build-essential gdb-multiarch qemu-system-misc gcc-riscv64-linux-gnu binutils-riscv64 - linux-gnu is not included</code>.</p></li>
-    <li><div class="st-title">Get the source code</div><p><code>This is a git clone https://github.com/mit-pdos/xv6-riscv.git</code>. The two main catalogues are: <code>the kernel</code> (nuclear) and <code>user /</code> (User programs: sh, ls, cat, echo ...)</p></li>
-    <li><div class="st-title">Assembly and run</div><p><code>make and weave</code> the kernel and file system image<code>and fs.img</code>) and run it on the CPU. <code>$</code> character Xv6 shell.</p></li>
-    <li><div class="st-title">Observation</div><p><code>and ls</code> files (README and programs); <b>Ctrl-p is</b> produces a list of kernel processes (procdump); output: <b>Ctrl to</b>, then <b>and x</b>.</p></li>
+    <li><div class="st-title">Installing tools</div><p>The RISC-V compiler and the QEMU on Ubuntu: <code>sudo apt install git build-essential gdb-multiarch qemu-system-misc gcc-riscv64-linux-gnu binutils-riscv64-linux-gnu</code>.</p></li>
+    <li><div class="st-title">Get the source code</div><p><code>git clone https://github.com/mit-pdos/xv6-riscv.git</code>. The two main catalogues are: <code>kernel/</code> (nuclear) and <code>user/</code> (User programs: sh, ls, cat, echo ...)</p></li>
+    <li><div class="st-title">Assembly and run</div><p><code>make qemu</code> the kernel and file system image<code>fs.img</code>) and run it on the CPU. <code>$</code> character Xv6 shell.</p></li>
+    <li><div class="st-title">Observation</div><p><code>ls</code> files (README and programs); <b>Ctrl-p is</b> produces a list of kernel processes (procdump); output: <b>Ctrl to</b>, then <b>and x</b>.</p></li>
   </ol>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>and then we ' re going to</span></div><pre>students@ubuntu:~$ git clone https://github.com/mit-pdos/xv6-riscv.git students@ubuntu: ~$ cd xv6-riscv &amp;&amp; make what ... xv6 kernel is booting init: starting sh $ ls . 1 1 1024 README 2 2 2305 cat 2 3 ... $ echo hello xv6 hello xv6 $                         &lt;- Ctrl-p is pressed 1 sleep init 2 sleep sh</pre></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>and then we ' re going to</span></div><pre>talaba@ubuntu:~$ git clone https://github.com/mit-pdos/xv6-riscv.git
+talaba@ubuntu:~$ cd xv6-riscv &amp;&amp; make qemu
+...
+xv6 kernel is booting
+
+init: starting sh
+$ ls
+.              1 1 1024
+README         2 2 2305
+cat            2 3 ...
+$ echo salom xv6
+salom xv6
+$                         &lt;- Ctrl-p bosildi
+1 sleep  init
+2 sleep  sh</pre></div>
   <div class="table-wrap"><div class="cap">Table 20.2 - The main files in the Xv6 source code</div>
   <table><thead><tr><th>File</th><th>Purpose</th><th>Course theme</th></tr></thead><tbody>
-    <tr><td><code>kernel/proc.c is</code>, <code>percent.h</code></td><td>struct proc, states (UNUSED, USED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE), fork, exit, wait, scheduler ((() and the following</td><td>Report No. 3 and 5;</td></tr>
-    <tr><td><code>This is kernel/trap.c</code>, <code>the trampoline . S</code></td><td>traps, outages, user core transition</td><td>Lecture 10</td></tr>
-    <tr><td><code>kernel/syscall.c is not supported</code>, <code>syscall.h is</code></td><td>system call schedule and dispatcher</td><td>Report number four</td></tr>
-    <tr><td><code>kernel/vm.c is</code>, <code>from kalloc.c</code></td><td>separate page tables, physical pages</td><td>Report No. 7; note to the</td></tr>
-    <tr><td><code>kernel/fs.c is</code>, <code>bio. c</code>, <code>log.c is</code></td><td>inodes, catalogs, buffer cache, and magazines</td><td>8 9 report; lab 13</td></tr>
-    <tr><td><code>kernel/spinlock.c is not supported</code>, <code>sleeplock.c</code></td><td>locks and synchronization</td><td>Lecture 6</td></tr>
-    <tr><td><code>kernel/uart.c is not supported</code>, <code>This is virtio_disk .</code></td><td>console and disk drivers</td><td>Report No. 11 was published in</td></tr>
+    <tr><td><code>kernel/proc.c</code>, <code>proc.h</code></td><td>struct proc, states (UNUSED, USED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE), fork, exit, wait, scheduler ((() and the following</td><td>Lectures 3 and 5; Lab 15</td></tr>
+    <tr><td><code>kernel/trap.c</code>, <code>trampoline.S</code></td><td>traps, outages, user core transition</td><td>Lecture 10</td></tr>
+    <tr><td><code>kernel/syscall.c</code>, <code>syscall.h</code></td><td>system call schedule and dispatcher</td><td>Lecture 4</td></tr>
+    <tr><td><code>kernel/vm.c</code>, <code>kalloc.c</code></td><td>separate page tables, physical pages</td><td>Lecture 7; Lab 17</td></tr>
+    <tr><td><code>kernel/fs.c</code>, <code>bio.c</code>, <code>log.c</code></td><td>inodes, catalogs, buffer cache, and magazines</td><td>Lectures 8–9; Lab 13</td></tr>
+    <tr><td><code>kernel/spinlock.c</code>, <code>sleeplock.c</code></td><td>locks and synchronization</td><td>Lecture 6</td></tr>
+    <tr><td><code>kernel/uart.c</code>, <code>virtio_disk.c</code></td><td>console and disk drivers</td><td>Lecture 11</td></tr>
   </tbody></table></div>
 
   <h3>Model assignment 2 . Schedule of system calls</h3>
-  <p><code>kernel/syscall.h is not supported</code> number of each call in the file, <code>kernel/syscall.c is not supported</code> and then there ' s a matrix that links the number to the function:</p>
-  <pre class="code"><span class="code-cap">kernel/syscall.c (qisqartirilgan)</span><span class="tk">static</span> uint64 (*syscalls[])(<span class="tk">void</span>) = {
+  <p><code>kernel/syscall.h</code> number of each call in the file, <code>kernel/syscall.c</code> and then there ' s a matrix that links the number to the function:</p>
+  <pre class="code"><span class="code-cap">kernel/syscall.c (shortened)</span><span class="tk">static</span> uint64 (*syscalls[])(<span class="tk">void</span>) = {
 [SYS_fork]    sys_fork,     <span class="tc">//  1</span>
 [SYS_exit]    sys_exit,     <span class="tc">//  2</span>
 [SYS_wait]    sys_wait,     <span class="tc">//  3</span>
@@ -820,13 +834,13 @@ code{color:var(--accent)}
       #a20-sc td.ch{color:var(--accent);font-weight:700}
       #a20-sc .a20-mode{font:700 1.1rem var(--f-mono)}
     </style>
-    <h4 style="margin-top:0">:ik-code: Xv6: syscall path visualizer is used</h4>
+    <h4 style="margin-top:0">:ik-kod: Xv6: syscall path visualizer</h4>
     <div class="a20-top">
       <select aria-label="System call"></select>
       <button class="btn sm primary a20-next" type="button">Next step →</button>
-      <button class="btn sm a20-auto" type="button">: two-play: Automatically</button>
+      <button class="btn sm a20-auto" type="button">:ik-ijro: Automatic</button>
       <button class="btn sm a20-reset" type="button">↻ From the start</button>
-      <span>The mode: <span class="a20-mode">It is</span></span>
+      <span>The mode: <span class="a20-mode">U</span></span>
     </div>
     <div class="a20-lanes">
       <div class="a20-lane" style="background:rgba(96,165,250,.06)"><h5>The user (U-mode)</h5><div class="a20-box" data-k="0">program: call of C</div><div class="a20-box" data-k="1">user / usys. S stub</div><div class="a20-box" data-k="8">return: a0 result</div></div>
@@ -887,8 +901,8 @@ code{color:var(--accent)}
   </script>
 
   <h3>Model assignment 3 Adding a new system call to Xv6</h3>
-  <p><b>Condition:</b> <code>hello()</code> Add the caller: it writes hello, kernel! to the kernel console and returns the current PID. <code>user / hello.c</code> write a program.</p>
-  <pre class="code"><span class="code-cap">o‘zgarishlar (diff ko‘rinishida)</span><span class="tc">// kernel/syscall.h</span>
+  <p><b>Condition:</b> <code>hello()</code> Add the caller: it writes hello, kernel! to the kernel console and returns the current PID. <code>user/hello.c</code> write a program.</p>
+  <pre class="code"><span class="code-cap">changes (diff view)</span><span class="tc">// kernel/syscall.h</span>
 <span class="tk">#define</span> SYS_hello  <span class="tn">22</span>
 <span class="tc">// kernel/syscall.c</span>
 <span class="tk">extern</span> uint64 sys_hello(<span class="tk">void</span>);
@@ -953,11 +967,11 @@ vTaskStartScheduler();</pre>
       #a20-rt .a20-c.x{background:rgba(220,38,38,.85)!important}
       #a20-rt .a20-sum{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:.95rem}
     </style>
-    <h4 style="margin-top:0">Two hours: RTOS planning simulator</h4>
+    <h4 style="margin-top:0">:ik-soat: RTOS scheduling simulator</h4>
     <div class="a20-ctl">
       <label>The set: <select class="a20-pre"><option value="0">The car block</option><option value="1">The drone (U = 0.971)</option><option value="2">Smart clock</option><option value="3">Excess load (U) &gt; 1)</option></select></label>
       <label>Algorithm: <select class="a20-alg"><option value="rm">RM strict priority</option><option value="edf">EDF shortest term</option><option value="rr">RR Round Robin</option></select></label>
-      <button class="btn sm primary a20-go" type="button">: two-player: Simulation</button>
+      <button class="btn sm primary a20-go" type="button">:ik-ijro: Simulation</button>
     </div>
     <div class="a20-tk"></div>
     <div class="a20-g"></div>
@@ -1010,10 +1024,20 @@ vTaskStartScheduler();</pre>
   <ol class="steps">
     <li><div class="st-title">Programmer mode</div><p>On the phone <i>Settings → About the phone → Build number</i> press 7 times, then <i>For developers</i> in section <b>Repair via USB</b>On your computer , open Platform-Tools and <code>adb devices</code> confirm the connection (the phone will ask for permission).</p></li>
     <li><div class="st-title">Core release</div><p><code>adb shell uname -r</code> and <code>adb shell cat /proc/version</code>The result may be the version of the Linux kernel (e.g., 5.10, 5.15, 6.1 ...) and a GKI symbol such as android12-..., android14-....</p></li>
-    <li><div class="st-title">Android-specific components</div><p><code>adb shell ls -l /dev/binder /dev/hwbinder /dev/vndbinder is used</code> Binder IPC devices <code>adb shell getprop ro.build.version.release</code> Android version of the app.</p></li>
-    <li><div class="st-title">Processes and memory</div><p><code>adb shell ps -A</code> all processes (PID 1 <code>and init</code>, then <code>the zygote</code>, <code>system_server</code>…). <code>adb shell cat in /proc/meminfo</code> MemTotal, MemAvailable. Open and close the app to see how MemAvailable changes.</p></li>
+    <li><div class="st-title">Android-specific components</div><p><code>adb shell ls -l /dev/binder /dev/hwbinder /dev/vndbinder</code> Binder IPC devices <code>adb shell getprop ro.build.version.release</code> Android version of the app.</p></li>
+    <li><div class="st-title">Processes and memory</div><p><code>adb shell ps -A</code> all processes (PID 1 <code>init</code>, then <code>zygote</code>, <code>system_server</code>…). <code>adb shell cat /proc/meminfo</code> MemTotal, MemAvailable. Open and close the app to see how MemAvailable changes.</p></li>
   </ol>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd adb (results vary by device)</span></div><pre>C:\platform-tools&gt; adb devices List of devices attached R58N12ABCDE device C:\ platform-tools&gt; This is a list of all the different ways adb shell uname -r 5.15.xxx-android14-... is credited in the database.&gt; adb shell getprop ro.build.version.release 14 C:\ platform-tools&gt; adb shell ps -A findstr /i " init zygote system_server " root 1 0 ... init root 712 1 ... zygote64 system 1504 712 ... system_server</pre></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>cmd adb (results vary by device)</span></div><pre>C:\platform-tools&gt; adb devices
+List of devices attached
+R58N12ABCDE     device
+C:\platform-tools&gt; adb shell uname -r
+5.15.xxx-android14-...
+C:\platform-tools&gt; adb shell getprop ro.build.version.release
+14
+C:\platform-tools&gt; adb shell ps -A | findstr /i "init zygote system_server"
+root        1     0 ...  init
+root      712     1 ...  zygote64
+system   1504   712 ...  system_server</pre></div>
   <div class="w-match" data-title="Android architecture: part and task"><script type="application/json">
   [["Linux yadrosi (GKI)","jarayonlar, xotira, drayverlar — barcha qurilmalar uchun umumiy yadro obrazi"],
    ["Binder","ilova va tizim xizmatlari o‘rtasidagi IPC (yadro drayveri /dev/binder)"],
@@ -1034,8 +1058,8 @@ vTaskStartScheduler();</pre>
   </script></div>
 </section>
 
-<section class="sec" data-toc="Independent assignments" data-sub="Practice">
-  <h2>Independent assignments</h2>
+<section class="sec" data-toc="Independent tasks" data-sub="Practice">
+  <h2>Independent tasks</h2>
   <p class="lead-p">Now let's model the kernel tables in Python. <code>END</code> and ends with <code>input()</code> without the invitation text.</p>
 
   <div class="w-py" id="py-1" data-title="1. table of Xv6 syscall: name number" data-desc="Xv6 table: fork 1, exit 2, wait 3, pipe 4, read 5, kill 6, exec 7, fstat 8, chdir 9, dup 10, getpid 11, sbrk 12, sleep 13, uptime 14, open 15, write 16, mknod 17, unlink 18, link 19, mkdir 20, close 21. each row is a name or number (up to END). name → write -> 16, number → 16 -> write. if not found: unknown: X." data-stdin="write\n11\nfork\n22\nprintf\nEND">
@@ -1233,7 +1257,7 @@ else:
         print(f"Yetarli emas: {bosh} < {chegara}")
   </script></div>
 
-  <div class="w-py" id="py-7" data-title="7 . Code generator for new syscalls" data-desc="1-qator: jadvaldagi oxirgi raqam (Xv6’da 21). Keyin yangi chaqiruv nomlari (END gacha). Uch blok chiqaring: (1) har biri uchun «#define SYS_nom N» (N ketma-ket); (2) bo‘sh qator va «[SYS_nom] sys_nom,» qatorlari; (3) bo‘sh qator va usys.pl uchun «entry(&quot;nom&quot;);» qatorlari." data-stdin="21\nhello\ngetppid\nEND">
+  <div class="w-py" id="py-7" data-title="7 . Code generator for new syscalls" data-desc="Line 1: the last number in the table (21 in Xv6). Then the names of the new calls (up to END). Print three blocks: (1) «#define SYS_name N» for each (N consecutive); (2) an empty line and the lines «[SYS_name] sys_name,»; (3) an empty line and the lines «entry(&quot;name&quot;);» for usys.pl." data-stdin="21\nhello\ngetppid\nEND">
   <script type="text/plain" class="kod">
 oxirgi = int(input())
 yangi = []
@@ -1266,8 +1290,8 @@ for n in yangi:
 <section class="sec" data-toc="Common mistakes" data-sub="Warning">
   <h2>Common mistakes</h2>
   <div class="table-wrap"><table><thead><tr><th>Error</th><th>Consequence</th><th>Correct answer</th></tr></thead><tbody>
-    <tr><td>Simple for Xv6 <code>and gcc</code> attempt to meet with</td><td>unrecognized option, x86 code</td><td>The RISC-V cross compiler has: <code>gcc-riscv64-linux-gnu is not supported</code></td></tr>
-    <tr><td>Use new syscall only <code>syscall.h is</code> add to</td><td>unknown sys call 22 or link error</td><td>All 7 of the following: syscall.h/.c, sysproc.c, usys.pl, user.h, program, Makefile</td></tr>
+    <tr><td>Simple for Xv6 <code>gcc</code> attempt to meet with</td><td>unrecognized option, x86 code</td><td>The RISC-V cross compiler has: <code>gcc-riscv64-linux-gnu</code></td></tr>
+    <tr><td>Use new syscall only <code>syscall.h</code> add to</td><td>unknown sys call 22 or link error</td><td>All 7 of the following: syscall.h/.c, sysproc.c, usys.pl, user.h, program, Makefile</td></tr>
     <tr><td>The UPROGS in the makefile is not supported</td><td>In Xv6 <code>exec hello failed</code></td><td><code>$U/_hello\</code> row</td></tr>
     <tr><td>Attempt to exit Ctrl-C from EMU</td><td>the signal goes into Xv6</td><td>Ctrl-a, then x</td></tr>
     <tr><td>Prioritizing in RTOS by importance, not chance</td><td>short-term task breaks the deadline</td><td>RM: The shorter the period , the higher the priority; analyze response time</td></tr>
@@ -1302,11 +1326,11 @@ else:
     <h3>Boss level: mini-Xv6 syscall dispatcher from the command line</h3>
     <p>of Xv6 <code>syscall()</code> Model a function in Python with the number → function dictionary (table), table of operations, and completed flag. <span class="xp">+ 70 XP</span></p>
     <ul>
-      <li>Primary processes: PID 1 <code>and init</code> (sz = 12288), and PID 2 <code>sh</code> (sz = 16384) The next PID is 3. <code>ticks = 0</code>.</li>
-      <li>For each row <code>pid number [argument]</code> (to END). After each row is processed <code>the ticks</code> Increases by 1.</li>
+      <li>Primary processes: PID 1 <code>init</code> (sz = 12288), and PID 2 <code>sh</code> (sz = 16384) The next PID is 3. <code>ticks = 0</code>.</li>
+      <li>For each row <code>pid raqam [argument]</code> (to END). After each row is processed <code>ticks</code> Increases by 1.</li>
       <li>If the PID is not in the table: <code>pid P: no process</code>. If the process is killed, it exits when trapped: <code>pid P: killed, exited</code> (delete from table, call not executed).</li>
       <li>1 <b>forked</b>: new PID, name and sz are copied → a0 = new PID. 2 <b>the exit</b>: process is turned off → <code>pid P: exit</code>. 6 <b>to kill</b>(pid): if killed = True, a0 = 0, otherwise −1. 11 <b>getpid</b> → P. 12 <b>and sbrk</b>(n): a0 = old sz, then sz += n; if sz + n &lt; If 0 a0 = −1, sz is constant. <b>uptime</b> → ticks.</li>
-      <li>Successful call out: <code>pid P: name -> a0 = V</code>. Number not in the table: first <code>P name_process: unknown sys call N</code>, then <code>pid P: ? -> a0 = -1</code>.</li>
+      <li>Successful call out: <code>pid P: nom -> a0 = V</code>. Number not in the table: first <code>P nom_jarayon: unknown sys call N</code>, then <code>pid P: ? -> a0 = -1</code>.</li>
     </ul>
     <div class="w-py" id="py-9" data-title="mini-Xv6 dispatcher is" data-rows="24" data-stdin="2 11\n2 1\n3 12 4096\n3 12 -1000\n2 14\n2 6 3\n3 11\n3 11\n2 99\nEND">
     <script type="text/plain" class="kod">
@@ -1393,14 +1417,14 @@ while True:
   <h2>Review questions</h2>
   <div class="qa-list">
     <details class="qa"><summary>What is xv6 and why was it created?</summary><p>MIT Training Unit: A small kernel that rewrote the ideas of Unix V6 for modern C, RISC-V (previously x86) to read the entire kernel source and learn about processes, memory, file systems, and traps in real code.</p></details>
-    <details class="qa"><summary>What steps does a system call go through in xv6?</summary><p>The C function → usys. S stub (<code>of a7, N</code>; <code>and ecall</code>) → uservec on the trampoline (keep records in a trapframe) → usertrap() (scause = 8, epc += 4) → syscall() (<code>syscalls[a7] ((() is the</code>) → sys_* → result is a0 ga → usertrapret/userret → sret.</p></details>
+    <details class="qa"><summary>What steps does a system call go through in xv6?</summary><p>The C function → usys. S stub (<code>li a7, N</code>; <code>ecall</code>) → uservec on the trampoline (keep records in a trapframe) → usertrap() (scause = 8, epc += 4) → syscall() (<code>syscalls[a7]()</code>) → sys_* → result is a0 ga → usertrapret/userret → sret.</p></details>
     <details class="qa"><summary>How does the kernel read user arguments?</summary><p>argint, argaddr, argstr, argfd from the a0a5 registers in the trapframe; if it is an address, copyin/copyinstr from user memory.</p></details>
     <details class="qa"><summary>Which files will be changed to add a new system call to xv6?</summary><p>This includes kernel/syscall.h, kernel/sysCall.c, kernel/sytproc.c (or sysfile.c), user/usys.pl, user/user.h, the new user program and Makefile (UPROGS) which is a free tool that allows you to create custom files for your computer.</p></details>
     <details class="qa"><summary>How do RM, EDF and Round Robin differ in terms of real time?</summary><p>RM is static priority (short-period column), guaranteed up to the LiuLeyland limit. EDF is dynamic, nearest time column, optimal when U ≤ 1. RR is fair but does not take into account deadlines, so it's incompatible with strict real-time.</p></details>
     <details class="qa"><summary>What is the inversion of a priority, and how does it work?</summary><p>A high-priority task waits for a resource held by a low-priority task, while the middle one occupies the processor.</p></details>
     <details class="qa"><summary>How does the Android kernel differ from a regular Linux kernel?</summary><p>It is based on the Linux LTS kernel; it also includes Android-specific additions (Binder, memory and power management features) and a GKI model: common core image + developer modules. lmkd closes background processes by oom_score_adj in case of low memory.</p></details>
     <details class="qa"><summary>Why do FreeRTOS often fail to separate user and kernel modes?</summary><p>Many microcontrollers do not have an MMU; the RTOS is bundled with the application into a single program, and the protection limit is sacrificed for minimal latency.</p></details>
-    <details class="qa"><summary>How can I find out about the Android kernel through adb?</summary><p><code>uname -r</code>, <code>/proc/version is</code> the core version; <code>from getprop</code> The Android version of the device <code>ps -A</code> processes; <code>/proc/meminfo is used</code> memory; <code>/dev/binder is</code> IPC devices</p></details>
+    <details class="qa"><summary>How can I find out about the Android kernel through adb?</summary><p><code>uname -r</code>, <code>/proc/version</code> the core version; <code>getprop</code> The Android version of the device <code>ps -A</code> processes; <code>/proc/meminfo</code> memory; <code>/dev/binder*</code> IPC devices</p></details>
   </div>
 </section>
 
@@ -1434,7 +1458,7 @@ while True:
   <h2>Summary</h2>
   <div class="takeaways">
     <div><b>Three cores three targets</b>Android/Linux many apps and fairness, RTOS guaranteed life, Xv6 readability.</div>
-    <div><b>Syscall table</b>a7 = number, a0a5 = arguments, and a0 = result; <code>syscalls[number] ((() is the</code>.</div>
+    <div><b>Syscall table</b>a7 = number, a0a5 = arguments, and a0 = result; <code>syscalls[num]()</code>.</div>
     <div><b>Trap path</b>usys. S → ecall → uservec → usertrap → syscall → sys_* → userret → sret is the name of a file that can be accessed by any device.</div>
     <div><b>New syscall</b>The 7 places are syscall.h/.c, sysproc.c, usys.pl, user.h, the program, and Makefile.</div>
     <div><b>Real time</b>RM: short period column; U ≤ n(2<sup>1/ n of</sup> − 1) guaranteed; otherwise the response time is analyzed. EDF U ≤ 1</div>
@@ -1452,8 +1476,8 @@ while True:
   <div class="notes-box"></div>
   <div class="row" style="margin-top:16px"><button class="btn sm" id="resetBtn" type="button">↻ Clear results</button></div>
 </section>
-<nav class="pager"><a class="prev" href="19_Docker_bilan_virtual_muhit_yaratish.html"><small>← Previous lesson</small><b>Lab 19 - Creating a virtual environment with Docker</b></a><a class="next" href="21_Eski_tizim_migratsiya_amaliyoti.html"><small>Next class →</small><b>Lab work 21 - The migration practices of the old system</b></a></nav>
-<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · Based on the science program of Operating Systems (OPT12606) · Andijan State University <a href="../index.html">Course page</a> · <a href="https://eduhakimov.github.io/?lang=en" rel="author">: home: Home page · eduhakimov.github.io</a></footer>
+<nav class="pager"><a class="prev" href="19_Docker_bilan_virtual_muhit_yaratish.html"><small>← Previous lesson</small><b>Lab work 19. Creating a virtual environment with Docker</b></a><a class="next" href="21_Eski_tizim_migratsiya_amaliyoti.html"><small>Next lesson →</small><b>Lab work 21. Legacy system migration practice</b></a></nav>
+<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · Based on the “Operating Systems” course syllabus (OPT12606) · Andijan State University · <a href="../index.html">Course page</a> · <a href="https://eduhakimov.github.io/?lang=en" rel="author">:ik-uy: Home · eduhakimov.github.io</a></footer>
 </main>
 </div>
 <button class="icon-btn to-top" type="button" aria-label="Back to top">↑</button>

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Лабораторная работа No 15 . Функции fork (), exec (), wait (), pipe ()) на практике Операционные системы</title>
-<meta name="description" content="В терминале ls.wc -l, когда вы нажимаете Enter, одновременно запускается четыре системных вызова: pipe (), дважды fork (), ребенок создает процессы, в каждом из которых exec (), загружает ls и wc, а затем wait (), ожидая их завершения. ">
+<title>Лабораторная работа 15. Функции fork(), exec(), wait(), pipe() на практике — Операционные системы</title>
+<meta name="description" content="Когда вы набираете в терминале ls | wc -l и нажимаете Enter, bash мгновенно исполняет «танец» из четырёх системных вызовов: открывает канал через pipe(), дважды вызывает fork(), порождая дочерние процессы, в каждом из них загружает ls и wc с помощью exec(), а затем через wait() ждёт завершения…">
 <meta name="author" content="Hakimov Bahtiyorjon Muzaffar o‘g‘li">
 <link rel="canonical" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html">
 <meta name="theme-color" content="#F3F8FC">
@@ -631,11 +631,11 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A15", "kind": "laboratoriya", "num": 15, "prog": "ot", "title": "fork(), exec(), wait(), pipe() funksiyalarini amalda", "lead": "Terminalda <code>ls | wc -l</code> deb yozib Enter bosganingizda bash bir zumda to‘rtta tizim chaqiruvi «raqsi»ni ijro etadi: <b>pipe()</b> bilan quvur ochadi, ikki marta <b>fork()</b> qilib bola jarayonlar tug‘diradi, ularning har birida <b>exec()</b> bilan ls va wc ni yuklaydi, so‘ng <b>wait()</b> bilan ikkalasining tugashini kutadi. Bu laboratoriyada shu to‘rt funksiyani C va Python’dagi haqiqiy kod va terminal natijalari orqali o‘rganasiz, fork daraxti va quvur (pipe) simulyatorlarida sinaysiz, keyin jarayonlar daraxti, wait tartibi, chiqish holati va chegaralangan bufer modellarini Python’da o‘zingiz yozasiz.", "duration": "2 академических часа (80 минут)", "goals": ["fork() qaytaradigan qiymatlarni (ota: bola PID, bola: 0, xato: −1) va jarayonlar daraxti qanday o‘sishini tushuntira olasiz", "Вы можете предсказать , сколько процессов будет создано данным кодом и сколько строк выпустят", "exec() oilasi jarayon tasvirini almashtirishini va fork + exec + wait andozasi (shell qanday ishlashi)ni izohlay olasiz", "wait()/waitpid() orqali bola chiqish holatini (WIFEXITED, WEXITSTATUS, signallar) o‘qiy olasiz, zombi va yetim jarayonlarni farqlay olasiz", "pipe() va dup2() bilan jarayonlar o‘rtasida ma’lumot uzatishni, quvurni chegaralangan bufer (ishlab chiqaruvchi–iste’molchi) sifatida tushuntira olasiz", "Linux’da C va Python (os.fork, os.pipe) dasturlarini kompilyatsiya qilib ishga tushira va natijasini tahlil qila olasiz"], "plan": ["fork(), exec(), wait(), pipe() funksiyalarini amalda"], "file": "15_fork_exec_wait_pipe_funksiyalarini_amalda.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A15", "kind": "laboratoriya", "num": 15, "prog": "ot", "title": "Функции fork(), exec(), wait(), pipe() на практике", "lead": "Когда вы набираете в терминале <code>ls | wc -l</code> и нажимаете Enter, bash мгновенно исполняет «танец» из четырёх системных вызовов: открывает канал через <b>pipe()</b>, дважды вызывает <b>fork()</b>, порождая дочерние процессы, в каждом из них загружает ls и wc с помощью <b>exec()</b>, а затем через <b>wait()</b> ждёт завершения обоих. В этой лабораторной вы изучите эти четыре функции на настоящем коде на C и Python и выводе терминала, опробуете их в симуляторах дерева fork и канала (pipe), а затем сами напишете на Python модели дерева процессов, порядка wait, статуса завершения и ограниченного буфера.", "duration": "2 академических часа (80 минут)", "goals": ["вы сможете объяснить значения, возвращаемые fork() (родитель: PID потомка, потомок: 0, ошибка: −1), и то, как растёт дерево процессов", "Вы можете предсказать , сколько процессов будет создано данным кодом и сколько строк выпустят", "вы сможете объяснить, что семейство exec() заменяет образ процесса, и шаблон fork + exec + wait (как работает shell)", "вы сможете читать статус завершения потомка через wait()/waitpid() (WIFEXITED, WEXITSTATUS, сигналы) и различать зомби и осиротевшие процессы", "вы сможете объяснить передачу данных между процессами с помощью pipe() и dup2() и канал как ограниченный буфер (производитель–потребитель)", "вы сможете компилировать и запускать в Linux программы на C и Python (os.fork, os.pipe) и анализировать результат"], "plan": ["Функции fork(), exec(), wait(), pipe() на практике"], "file": "15_fork_exec_wait_pipe_funksiyalarini_amalda.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="Содержание"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>Операционные системы</span></a>
-  <span class="crumb">/ Лабораторное дело / 15</span>
+  <span class="crumb">/ Лабораторная работа / Лабораторная работа 15</span>
   <div class="actions">
     <a class="icon-btn" href="../index.html" aria-label="Главная" title="Главная"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
     <button class="icon-btn" id="themeBtn" type="button" aria-label="Сменить цветовую тему" title="Тёмный / светлый режим"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -652,41 +652,41 @@ code{color:var(--accent)}
 <main>
 <header class="hero">
   <span class="kicker">Лабораторная работа · Операционные системы</span>
-  <h1>fork(), exec(), wait(), pipe() funksiyalarini amalda</h1>
-  <p class="lead">Terminalda <code>ls | wc -l</code> deb yozib Enter bosganingizda bash bir zumda to‘rtta tizim chaqiruvi «raqsi»ni ijro etadi: <b>pipe()</b> bilan quvur ochadi, ikki marta <b>fork()</b> qilib bola jarayonlar tug‘diradi, ularning har birida <b>exec()</b> bilan ls va wc ni yuklaydi, so‘ng <b>wait()</b> bilan ikkalasining tugashini kutadi. Bu laboratoriyada shu to‘rt funksiyani C va Python’dagi haqiqiy kod va terminal natijalari orqali o‘rganasiz, fork daraxti va quvur (pipe) simulyatorlarida sinaysiz, keyin jarayonlar daraxti, wait tartibi, chiqish holati va chegaralangan bufer modellarini Python’da o‘zingiz yozasiz.</p>
+  <h1>Функции fork(), exec(), wait(), pipe() на практике</h1>
+  <p class="lead">Когда вы набираете в терминале <code>ls | wc -l</code> и нажимаете Enter, bash мгновенно исполняет «танец» из четырёх системных вызовов: открывает канал через <b>pipe()</b>, дважды вызывает <b>fork()</b>, порождая дочерние процессы, в каждом из них загружает ls и wc с помощью <b>exec()</b>, а затем через <b>wait()</b> ждёт завершения обоих. В этой лабораторной вы изучите эти четыре функции на настоящем коде на C и Python и выводе терминала, опробуете их в симуляторах дерева fork и канала (pipe), а затем сами напишете на Python модели дерева процессов, порядка wait, статуса завершения и ограниченного буфера.</p>
   <div class="meta">
-    <span class="chip">: двухкнига: <b>Лабораторная работа No 15</b></span>
+    <span class="chip">:ik-kitob: <b>Лабораторная работа 15</b></span>
     <span class="chip">⏱ <b>2 академических часа (80 минут)</b></span>
-    <span class="chip">🏙 <b>Симуляторы ОТ</b> · терминал</span>
-    <span class="chip">Семья процессов</span>
+    <span class="chip">🏙 <b>Симуляторы ОС</b> · терминал</span>
+    <span class="chip">⚡ Семья процессов</span>
   </div>
   <div class="num">15</div>
 </header>
-<section class="sec" data-toc="Цели и план" data-no="★"><h2>Цели и план урока</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">К концу урока вы…</h4><ul class="clean"><li>fork() qaytaradigan qiymatlarni (ota: bola PID, bola: 0, xato: −1) va jarayonlar daraxti qanday o‘sishini tushuntira olasiz</li><li>Вы можете предсказать , сколько процессов будет создано данным кодом и сколько строк выпустят</li><li>exec() oilasi jarayon tasvirini almashtirishini va fork + exec + wait andozasi (shell qanday ishlashi)ni izohlay olasiz</li><li>wait()/waitpid() orqali bola chiqish holatini (WIFEXITED, WEXITSTATUS, signallar) o‘qiy olasiz, zombi va yetim jarayonlarni farqlay olasiz</li><li>pipe() va dup2() bilan jarayonlar o‘rtasida ma’lumot uzatishni, quvurni chegaralangan bufer (ishlab chiqaruvchi–iste’molchi) sifatida tushuntira olasiz</li><li>Linux’da C va Python (os.fork, os.pipe) dasturlarini kompilyatsiya qilib ishga tushira va natijasini tahlil qila olasiz</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">План (по рабочей программе)</h4><ol class="plan"><li>fork(), exec(), wait(), pipe() funksiyalarini amalda</li></ol></div></div><div class="pyto"><p>Важное напоминание: процесс Python не может быть создан в браузере <code>os.fork()</code> Нет. Поэтому мы не можем использовать настоящий код на C и Python , а также его <b>фактический результат терминала</b> (вы запускаете его на виртуальной машине Linux), а в браузере вы можете <b>simulyatsiyasini</b> В обычном языке: fork - рождение близнецов, exec - выбор профессии ребёнка, wait - ожидание родителей, pipe - трубка из пневмопокрышки между двумя домами.</p></div></section>
+<section class="sec" data-toc="Цели и план" data-no="★"><h2>Цели и план урока</h2><div class="grid c2"><div class="card"><h4 style="margin-top:0;color:var(--accent)">К концу урока вы…</h4><ul class="clean"><li>вы сможете объяснить значения, возвращаемые fork() (родитель: PID потомка, потомок: 0, ошибка: −1), и то, как растёт дерево процессов</li><li>Вы можете предсказать , сколько процессов будет создано данным кодом и сколько строк выпустят</li><li>вы сможете объяснить, что семейство exec() заменяет образ процесса, и шаблон fork + exec + wait (как работает shell)</li><li>вы сможете читать статус завершения потомка через wait()/waitpid() (WIFEXITED, WEXITSTATUS, сигналы) и различать зомби и осиротевшие процессы</li><li>вы сможете объяснить передачу данных между процессами с помощью pipe() и dup2() и канал как ограниченный буфер (производитель–потребитель)</li><li>вы сможете компилировать и запускать в Linux программы на C и Python (os.fork, os.pipe) и анализировать результат</li></ul></div><div class="card"><h4 style="margin-top:0;color:var(--accent)">План (по рабочей программе)</h4><ol class="plan"><li>Функции fork(), exec(), wait(), pipe() на практике</li></ol></div></div><div class="pyto"><p>Важное напоминание: процесс Python не может быть создан в браузере <code>os.fork()</code> Нет. Поэтому мы не можем использовать настоящий код на C и Python , а также его <b>фактический результат терминала</b> (вы запускаете его на виртуальной машине Linux), а в браузере вы можете <b>simulyatsiyasini</b> В обычном языке: fork - рождение близнецов, exec - выбор профессии ребёнка, wait - ожидание родителей, pipe - трубка из пневмопокрышки между двумя домами.</p></div></section>
 <div class="hook"><b class="q">Один <code>fork()</code> Почему звонок возвращается дважды?</b><p>Обычная функция вызывается один раз и возвращается один раз. <code>fork()</code> а вызывается один раз, но <b>в двух процессах</b> возвращается: отец в процессе, ребенок с ИПД, а новорожденный - в процессе. <b>0</b> После этого они будут выполняться из одного кода, с одними и теми же переменными, но теперь независимо друг от друга. <b>Осторожно использовать fork в цикле</b>.</p></div>
 
 <section class="sec" data-toc="О лабораторной работе" data-sub="Инструкция">
   <h2>О лабораторной работе</h2>
   <div class="grid c2">
     <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-maqsad: Цель работы</h4><p style="margin:0">Навыки написания программ, которые моделируют механизмы и анализируют их результаты с помощью приложений на языках C и Python. Основные системные вызовы для создания и управления процессами в UNIX/Linux fork(), exec() family, wait() /waitpid() и межпроцессный коммуникационный инструмент pipe()</p></div>
-    <div class="card"><h4 style="margin-top:0;color:var(--accent)">Оборудование и программы</h4><p style="margin:0">Виртуальная машина Linux (Ubuntu) или WSL: <code>gcc (после</code> (<code>sudo apt install build-essential (по умолчанию)</code>), <code>python3</code>, <code>пс</code>, <code>pstree (по умолчанию)</code>, <code>стреце</code>; текстовый редактор (nano, VS Code). Визуализатор форк-три на этой странице, симулятор труб и виджеты Python (для симуляций).</p></div>
+    <div class="card"><h4 style="margin-top:0;color:var(--accent)">:ik-asbob: Оборудование и программы</h4><p style="margin:0">Виртуальная машина Linux (Ubuntu) или WSL: <code>gcc</code> (<code>sudo apt install build-essential</code>), <code>python3</code>, <code>ps</code>, <code>pstree</code>, <code>strace</code>; текстовый редактор (nano, VS Code). Визуализатор форк-три на этой странице, симулятор труб и виджеты Python (для симуляций).</p></div>
   </div>
-  <div class="callout warn"><b>Xavfsizlik texnikasi.</b> Hech qachon «fork bomb» (cheksiz o‘z-o‘zini ko‘paytiruvchi kod, masalan <code>:(){ :|:&amp; };:</code> yoki <code>while(1) fork();</code>) ishga tushirmang — tizim bir necha soniyada qotib qoladi. Sikldagi fork’lar sonini kichik saqlang (n ≤ 4). Sinovdan oldin terminalda jarayonlar sonini cheklang: <code>ulimit -u 200</code>. Tajribalarni faqat o‘quv VM’ida bajaring. Har bir fork’dan keyin bola <code>exit</code>/<code>_exit</code> bilan tugashini va ota <code>wait</code> qilishini tekshiring — aks holda zombi va «adashgan» jarayonlar qoladi.</div>
+  <div class="callout warn"><b>Техника безопасности.</b> Никогда не запускайте «fork bomb» (бесконечно размножающий себя код, например <code>:(){ :|:&amp; };:</code> или <code>while(1) fork();</code>) — система зависнет за несколько секунд. Держите число fork в цикле небольшим (n ≤ 4). Перед испытанием ограничьте в терминале число процессов: <code>ulimit -u 200</code>. Проводите опыты только в учебной VM. Проверяйте, что после каждого fork потомок завершается через <code>exit</code>/<code>_exit</code>, а родитель вызывает <code>wait</code> — иначе останутся зомби и «заблудившиеся» процессы.</div>
   <h3>Порядок выполнения</h3>
   <ol class="num-list">
     <li>Теоретическая заметка: жизненный цикл процесса, четыре системных вызова и возвращаемые значения (10 минут).</li>
     <li>Пример задачи 1: fork() В C и Python, PID/PPID, порядок выхода; 8 стандартов в визуализаторе дерева форка.</li>
     <li>Типовое задание 2: exec() и wait()/waitpid() выходное состояние, зомби-процессы и процессы сирот.</li>
-    <li>Типовое задание 3: pipe() и dup2 ((() родительско-детская связь <code>ls  wc -l</code> сборка вручную; симулятор трубопровода.</li>
+    <li>Типовое задание 3: pipe() и dup2 ((() родительско-детская связь <code>ls | wc -l</code> сборка вручную; симулятор трубопровода.</li>
     <li>Самостоятельные задания (7 симуляций), Boss level (системные вызовы конвейера оболочки), Укрепление; отправка отчета в учебный пост на Discord.</li>
   </ol>
   <h3>Форма отчёта</h3>
   <ul class="checklist">
-    <li data-pts="1">Заголовок: Ф.И.О., группа, название работы, дата; версии OT и gcc/python (<code>uname -р</code>, <code>gcc --version</code>)</li>
+    <li data-pts="1">Заголовок: Ф.И.О., группа, название работы, дата; версии OT и gcc/python (<code>uname -r</code>, <code>gcc --version</code>)</li>
     <li data-pts="2">текст fork1.c, exec_wait.c, pipe1.c и их результаты на вашем компьютере (экранное изображение), с указанием PID</li>
     <li data-pts="1">дерево форка: количество вычисленных процессов и построенных деревьев для не менее 3 стандартов</li>
     <li data-pts="1">Опыт зомби-процесса: <code>ps -o pid,ppid,stat,cmd</code> результаты и пояснения</li>
-    <li data-pts="2"><code>ls  wc -l</code> вручную смонтированной версии на языке C и <code>strace -f</code> отрывок</li>
+    <li data-pts="2"><code>ls | wc -l</code> вручную смонтированной версии на языке C и <code>strace -f</code> отрывок</li>
     <li data-pts="1">Симуляции Python (7/7) и результат Boss level</li>
   </ul>
 </section>
@@ -702,7 +702,7 @@ code{color:var(--accent)}
    {"t":"Состояние выхода","d":"waitpid возвращает целое число: WIFEXITED/WEXITSTATUS с простым окончанием и кодом, завершающимся сигналом WIFSIGNALED/WTERMSIG ."},
    {"t":"Zombi (defunct)","d":"Tugagan, lekin otasi hali wait qilmagan jarayon. Resurslari bo‘shatilgan, faqat jarayonlar jadvalidagi yozuvi qolgan (ps’da STAT = Z)."},
    {"t":"Сирота процесса (orphan)","d":"Процесс, завершенный его отцом. init (PID 1) или subreaper забирает его и затем wait."},
-   {"t":"pipe()","d":"Односторонний ядерный буфер: <code>fd[0]</code> уровень знаний, <code>Фд[1]</code> пишущая концовка. В Linux емкость молчания 64 КБ."},
+   {"t":"pipe()","d":"Односторонний ядерный буфер: <code>fd[0]</code> уровень знаний, <code>fd[1]</code> пишущая концовка. В Linux емкость молчания 64 КБ."},
    {"t":"Fayl deskriptori va dup2()","d":"Ochiq faylning butun son raqami: 0 — stdin, 1 — stdout, 2 — stderr. <code>dup2(a, b)</code> b ni a ning nusxasiga aylantiradi (qayta yo‘naltirish)."},
    {"t":"ЭОФ и SIGPIPE","d":"Barcha yozish uchlari yopilsa, o‘quvchi read() da 0 (EOF) oladi. Barcha o‘qish uchlari yopilgan quvurga yozish — SIGPIPE/EPIPE."}
   ]
@@ -734,15 +734,15 @@ code{color:var(--accent)}
   </figure>
   <div class="table-wrap"><div class="cap">Таблица 15.1 Четыре системных вызова и возвращаемые значения</div>
   <table><thead><tr><th>Вызов</th><th>Успешно</th><th>При ошибке</th><th>Эквивалент на Python</th></tr></thead><tbody>
-    <tr><td><code>pid_t fork ((void))</code></td><td>у отца PID ребенка (&gt; 0), у ребенка 0</td><td>−1 (например, предел процессов)</td><td><code>os.fork()</code></td></tr>
-    <tr><td><code>execlp ((файл, arg0, ..., NULL)</code></td><td><b>не возвращается</b> запускает новую программу</td><td>-1 (файл не найден и т. д.)</td><td><code>os.execlp()</code>, <code>os.execvp()</code></td></tr>
-    <tr><td><code>pid_t wait ((int *status))</code></td><td>ПИД законченного ребенка</td><td>-1 (нет детей: ECHILD)</td><td><code>os.wait()</code></td></tr>
+    <tr><td><code>pid_t fork(void)</code></td><td>у отца PID ребенка (&gt; 0), у ребенка 0</td><td>−1 (например, предел процессов)</td><td><code>os.fork()</code></td></tr>
+    <tr><td><code>execlp(fayl, arg0, …, NULL)</code></td><td><b>не возвращается</b> запускает новую программу</td><td>-1 (файл не найден и т. д.)</td><td><code>os.execlp()</code>, <code>os.execvp()</code></td></tr>
+    <tr><td><code>pid_t wait(int *status)</code></td><td>ПИД законченного ребенка</td><td>-1 (нет детей: ECHILD)</td><td><code>os.wait()</code></td></tr>
     <tr><td><code>pid_t waitpid(pid, &amp;status, opts)</code></td><td>PID выбранного ребенка (с WNOHANG может быть 0)</td><td>−1</td><td><code>os.waitpid()</code></td></tr>
-    <tr><td><code>int pipe(int fd[2])</code></td><td>0; fd[0] чтение, fd[1] письмо</td><td>−1</td><td><code>r, w = os.pipe ((()</code></td></tr>
-    <tr><td><code>int dup2 ((int старый, int новый)</code></td><td>Новый номер дескриптора</td><td>−1</td><td><code>os.dup2()</code></td></tr>
+    <tr><td><code>int pipe(int fd[2])</code></td><td>0; fd[0] чтение, fd[1] письмо</td><td>−1</td><td><code>r, w = os.pipe()</code></td></tr>
+    <tr><td><code>int dup2(int eski, int yangi)</code></td><td>Новый номер дескриптора</td><td>−1</td><td><code>os.dup2()</code></td></tr>
   </tbody></table></div>
   <p>Что же наследует ребенок от отца? <b>copy-on-write (написать)</b> страницы копируются только в том случае, если кто-то пишет их), открытые дескрипторы файлов (поэтому работает pipe!), текущий каталог, переменные среды. Что отличает: PID, PPID, fork () возвращаемое значение, ожидаемые сигналы и счетчики ресурсов.</p>
-  <div class="w-tf" data-title="Разминка: 4 утверждения"><script type="application/json">
+  <div class="w-tf" data-title="Разминка: 4 мысли"><script type="application/json">
   [{"s":"fork() bolada 0 qaytaradi, chunki bolaning PID’i 0 ga teng.","a":false,"e":"Bolaning PID’i oddiy musbat son (getpid() bilan ko‘rish mumkin). 0 — faqat «sen bolasan» degan belgi."},
    {"s":"exec() muvaffaqiyatli bo‘lsa, undan keyingi qatorlar bajarilmaydi.","a":true,"e":"Jarayon tasviri butunlay almashadi; keyingi kod faqat exec xato bilan qaytganda ishlaydi."},
    {"s":"Когда ребенок меняет переменную, изменяется и значение для отца.","a":false,"e":"Har birida xotira nusxasi; o‘zgarish faqat o‘ziga ta’sir qiladi. Ma’lumot almashish uchun pipe kabi IPC kerak."},
@@ -751,8 +751,8 @@ code{color:var(--accent)}
 </section>
 
 <section class="sec" data-toc="fork, exec, wait, pipe (дополнительный файл)" data-sub="Тема 15.1">
-  <h2>fork(), exec(), wait(), pipe() funksiyalarini amalda</h2>
-  <p class="lead-p">В каждом примере задания сначала действительный код и его результат в Linux, затем объяснение и симулятор. <code>~ / lab15</code> У вас будут разные PID, это нормально.</p>
+  <h2>Функции fork(), exec(), wait(), pipe() на практике</h2>
+  <p class="lead-p">В каждом примере задания сначала действительный код и его результат в Linux, затем объяснение и симулятор. <code>~/lab15</code> У вас будут разные PID, это нормально.</p>
 
   <h3>Типовое задание 1. fork ((): один вызов два возвращения</h3>
   <pre class="code"><span class="code-cap">fork1.c</span><span class="tk">#include</span> &lt;stdio.h&gt;
@@ -772,16 +772,31 @@ code{color:var(--accent)}
     }
     <span class="tk">return</span> <span class="tn">0</span>;
 }</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash Ubuntu VM (PID каждый раз по-разному)</span></div><pre>$ gcc -Wall fork1.c -o fork1 &amp;&amp; ./fork1 Началось: PID=4021 Отец: PID=4021, ребенок PID=4022 Ребенок: PID=402, PPID=4021, fork ((() вернул 0 Отец: ребенок закончил $./fork1 Начинается: PID=4025 Ребенок: PIP=4026, PPID=4025, fork ((() возвращает 0 Отца: PID=4050, ребенок PID =4026 Отец: ребеночкой закончил</pre></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash Ubuntu VM (PID каждый раз по-разному)</span></div><pre>$ gcc -Wall fork1.c -o fork1 &amp;&amp; ./fork1
+Boshlandi: PID=4021
+Ota: PID=4021, bola PID=4022
+Bola: PID=4022, PPID=4021, fork() qaytardi 0
+Ota: bola tugadi
+$ ./fork1
+Boshlandi: PID=4025
+Bola: PID=4026, PPID=4025, fork() qaytardi 0
+Ota: PID=4025, bola PID=4026
+Ota: bola tugadi</pre></div>
   <p>Мы дважды запустили Parent и Child в разном порядке! Посмотрим, какой процесс будет запущен первым после форк. <b>планировщик</b> Только Отец: Ребенок закончил всегда в конце потому что он <code>wait()</code> после.</p>
-  <pre class="code"><span class="code-cap">fork1.py в том же Python (в Linux, а не в браузере!)</span><span class="tk">Импорт</span> о ~ ~ ~ с
+  <pre class="code"><span class="code-cap">fork1.py — то же самое на Python (в Linux, не в браузере!)</span><span class="tk">import</span> os
 
-<span class="tb">печать</span>(<span class="ts">"Начато, PID"</span>, os.getpid ((), flush=<span class="tk">Верно</span>) pid = os.fork ((()
-<span class="tk">если</span> pid == <span class="tn">0</span>:
-    <span class="tb">печать</span>(<span class="ts">f"Ребенок: PID={os.getpid()}, PPID={os. getppid() }"</span>) os._exit ((<span class="tn">7</span>)                                   <span class="tc"># ребенок выходит с кодом 7</span>
-<span class="tk">else</span>: _ , состояние = os.waitpid(pid, <span class="tn">0</span>)
-    <span class="tb">печать</span>(<span class="ts">f"Отец: ребенок {pid} закончил, код {os.waitstatus_to_exitcode(состояние) }"</span>)</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash python3 fork1.py</span></div><pre>$ python3 fork1.py Начался, PID 5210 Ребенок: PID=5211, PPID=5210 Отец: ребенок 5211 закончил, код 7</pre></div>
+<span class="tb">print</span>(<span class="ts">"Boshlandi, PID"</span>, os.getpid(), flush=<span class="tk">True</span>)
+pid = os.fork()
+<span class="tk">if</span> pid == <span class="tn">0</span>:
+    <span class="tb">print</span>(<span class="ts">f"Bola: PID={os.getpid()}, PPID={os.getppid()}"</span>)
+    os._exit(<span class="tn">7</span>)                                   <span class="tc"># bola 7 kodi bilan chiqadi</span>
+<span class="tk">else</span>:
+    _, holat = os.waitpid(pid, <span class="tn">0</span>)
+    <span class="tb">print</span>(<span class="ts">f"Ota: bola {pid} tugadi, kod {os.waitstatus_to_exitcode(holat)}"</span>)</pre>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash python3 fork1.py</span></div><pre>$ python3 fork1.py
+Boshlandi, PID 5210
+Bola: PID=5211, PPID=5210
+Ota: bola 5211 tugadi, kod 7</pre></div>
 
   <h3>визуализатор дерева форка</h3>
   <p>Выберите стандарт, сначала выберите количество процессов <b>сами предсказывайте</b>Симулятор работает в последовательности: каждый процесс идет до конца, затем следующий ребенок (в реальном мире порядок может быть разным, но дерево и число одинаковы).</p>
@@ -795,13 +810,13 @@ code{color:var(--accent)}
       #a15-fk .a15f-out{font-family:var(--f-mono);font-size:.82rem;background:var(--code-bg);color:#D6E2F5;border-radius:10px;padding:8px 10px;max-height:150px;overflow:auto;white-space:pre-wrap;margin-top:8px}
       #a15-fk .a15f-res{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--surface-2);font-size:.92rem}
     </style>
-    <h4 style="margin-top:0">:ик-дерево: дерево форка</h4>
+    <h4 style="margin-top:0">:ik-daraxt: дерево fork</h4>
     <div class="a15f-g">
       <div>
         <label>По умолчанию <select class="a15f-s"></select></label>
         <label class="a15f-nl" style="margin-left:8px">N = (всего) <input type="number" class="a15f-n" min="1" max="5" value="3" style="width:60px"></label>
         <pre class="code a15f-code"></pre>
-        <div class="row" style="gap:6px;display:flex;flex-wrap:wrap;align-items:center"><label>Ваш прогноз: <input type="number" class="a15f-p" min="1" max="64" style="width:70px"> Процесс</label><button class="btn sm primary a15f-go" type="button">: ik-ijro: Нарисовать дерево</button></div>
+        <div class="row" style="gap:6px;display:flex;flex-wrap:wrap;align-items:center"><label>Ваш прогноз: <input type="number" class="a15f-p" min="1" max="64" style="width:70px"> Процесс</label><button class="btn sm primary a15f-go" type="button">:ik-ijro: Нарисовать дерево</button></div>
         <div class="a15f-res">Прогнозировать и нажать.</div>
       </div>
       <div><svg class="a15f-svg" viewBox="0 0 520 300"></svg><div class="a15f-out"></div></div>
@@ -876,27 +891,31 @@ code{color:var(--accent)}
         <span class="tb">printf</span>(<span class="ts">"Bola %d signal bilan o‘ldirildi: %d\n"</span>, pid, WTERMSIG(status));
     <span class="tk">return</span> <span class="tn">0</span>;
 }</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash gcc exec_wait.c -o exec_wait &amp;&amp; ./exec_wait</span></div><pre>$ ./exec_wait ls: cannot access '/yoq_papka': No such file or directory Ребёнок 4310 закончил, исходный код 2 $ echo $? 0</pre></div>
-  <p>exec успешно (признанный), поэтому <code>перро́р</code> не выполнена. <code>ls (по умолчанию)</code> вышла с кодом 2 из-за отсутствия папки отец это сделал <code>WEXITSTATUS</code> Если вы читаете <code>"ls"</code> не существует <code>"lss"</code> записываете: <code>execlp: Нет такого файла или каталога</code> и код 127 (код command not found в оболочке также 127).</p>
-  <div class="callout info"><span class="ct">Названия семейства exec</span><p><b>л . ~ ~ ~ 1</b> аргументы в виде списка: <code>execl (("/bin/ls", "ls", "-l", NULL)</code>; <b>в ~ ~ ~ декабрь</b> массив (вектор): <code>execv{"/bin/ls", аргв)</code>; <b>п . ~ ~ ~ г</b> поиск по PATH: <code>execlp("ls", ...)</code>; <b>е)</b> переменные среды выдаются отдельно: <code>execve (ввод)</code> (настоящий системный вызов; остальные - функции библиотеки на нем).</p></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash gcc exec_wait.c -o exec_wait &amp;&amp; ./exec_wait</span></div><pre>$ ./exec_wait
+ls: cannot access '/yoq_papka': No such file or directory
+Bola 4310 tugadi, chiqish kodi 2
+$ echo $?
+0</pre></div>
+  <p>exec успешно (признанный), поэтому <code>perror</code> не выполнена. <code>ls</code> вышла с кодом 2 из-за отсутствия папки отец это сделал <code>WEXITSTATUS</code> Если вы читаете <code>"ls"</code> не существует <code>"lss"</code> записываете: <code>execlp: No such file or directory</code> и код 127 (код command not found в оболочке также 127).</p>
+  <div class="callout info"><span class="ct">Названия семейства exec</span><p><b>л . 1</b> аргументы в виде списка: <code>execl("/bin/ls", "ls", "-l", NULL)</code>; <b>в декабрь</b> массив (вектор): <code>execv("/bin/ls", argv)</code>; <b>п . г</b> поиск по PATH: <code>execlp("ls", …)</code>; <b>е)</b> переменные среды выдаются отдельно: <code>execve</code> (настоящий системный вызов; остальные - функции библиотеки на нем).</p></div>
   <h4>Процессы-зомби и процессы-сироты</h4>
-  <pre class="code"><span class="code-cap">zombi.c — ota wait qilmaydi</span><span class="tk">int</span> main(<span class="tk">void</span>) {
+  <pre class="code"><span class="code-cap">zombi.c — родитель не вызывает wait</span><span class="tk">int</span> main(<span class="tk">void</span>) {
     <span class="tk">if</span> (fork() == <span class="tn">0</span>) _exit(<span class="tn">0</span>);   <span class="tc">/* bola darhol tugaydi */</span>
     sleep(<span class="tn">30</span>);                    <span class="tc">/* ota 30 s davomida wait qilmaydi */</span>
     <span class="tk">return</span> <span class="tn">0</span>;
 }</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash . / зомби &amp; затем ps</span></div><pre>$ . / зомби &amp;
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash . / зомби &amp; затем ps</span></div><pre>$ ./zombi &amp;
 [1] 4410
 $ ps -o pid,ppid,stat,cmd
     PID    PPID STAT CMD
    3120    3015 Ss   bash
    4410    3120 S    ./zombi
-   4411    4410 Z    [zombi] &lt;недействительный&gt;
-   4415 3120 R+ ps -o pid,ppid,stat,cmd</pre></div>
-  <p><code>Z (всего)</code> и ~ ~ ~ статьями <code>&lt;недействительный&gt;</code> зомби. Он не съедает CPU и память, но занимает место в таблице процессов; если тысячи зомби соберутся вместе, то новый процесс уже не будет создан. Через 30 секунд папочка кончается, зомби становится сиротой, его спасает init (PID 1) и сразу же очищает. Если наоборот папаша заканчивает первым, ребенок, который все еще работает <b>сироты</b> и его PPID изменится на 1 (или процесс subreaper в systemd).</p>
+   4411    4410 Z    [zombi] &lt;defunct&gt;
+   4415    3120 R+   ps -o pid,ppid,stat,cmd</pre></div>
+  <p><code>Z</code> и <code>&lt;defunct&gt;</code> зомби. Он не съедает CPU и память, но занимает место в таблице процессов; если тысячи зомби соберутся вместе, то новый процесс уже не будет создан. Через 30 секунд папочка кончается, зомби становится сиротой, его спасает init (PID 1) и сразу же очищает. Если наоборот папаша заканчивает первым, ребенок, который все еще работает <b>сироты</b> и его PPID изменится на 1 (или процесс subreaper в systemd).</p>
 
   <h3>Типовое задание 3. pipe(): труба между процессами</h3>
-  <pre class="code"><span class="code-cap">pipe1.c — ota yozadi, bola o‘qiydi</span><span class="tk">int</span> fd[<span class="tn">2</span>];
+  <pre class="code"><span class="code-cap">pipe1.c — родитель пишет, потомок читает</span><span class="tk">int</span> fd[<span class="tn">2</span>];
 pipe(fd);                                   <span class="tc">/* fd[0] — o‘qish, fd[1] — yozish */</span>
 <span class="tk">if</span> (fork() == <span class="tn">0</span>) {
     close(fd[<span class="tn">1</span>]);                            <span class="tc">/* bola yozmaydi */</span>
@@ -911,9 +930,12 @@ close(fd[<span class="tn">0</span>]);                                <span class
 write(fd[<span class="tn">1</span>], m, strlen(m));
 close(fd[<span class="tn">1</span>]);                                <span class="tc">/* MUHIM: bolaga EOF signali */</span>
 wait(NULL);</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash ./pipe1</span></div><pre>$ ./pipe1 Андижан Наманган Фергана</pre></div>
-  <h4><code>ls  wc -l</code> сборка вручную</h4>
-  <pre class="code"><span class="code-cap">konveyer.c — shell aynan shunday qiladi</span><span class="tk">int</span> fd[<span class="tn">2</span>];
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash ./pipe1</span></div><pre>$ ./pipe1
+Andijon
+Namangan
+Farg‘ona</pre></div>
+  <h4><code>ls | wc -l</code> сборка вручную</h4>
+  <pre class="code"><span class="code-cap">konveyer.c — именно так делает shell</span><span class="tk">int</span> fd[<span class="tn">2</span>];
 pipe(fd);
 <span class="tk">if</span> (fork() == <span class="tn">0</span>) {                     <span class="tc">/* 1-bola: ls */</span>
     dup2(fd[<span class="tn">1</span>], STDOUT_FILENO);            <span class="tc">/* stdout -> quvurning yozish uchi */</span>
@@ -929,7 +951,21 @@ pipe(fd);
 }
 close(fd[<span class="tn">0</span>]); close(fd[<span class="tn">1</span>]);           <span class="tc">/* ota ham ikkala uchni yopadi! */</span>
 wait(NULL); wait(NULL);</pre>
-  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash . / conveyer и strace (сокращенно)</span></div><pre>$ ls exec_wait exec_wait.c fork1 fork1.c fork1.py конвейер conveyer.c pipe1 pipe1.c $ ./конвейер 9 $ strace -f -e trace=pipe2,clone,dup2,execve,wait4 ./конвейер 2&gt;&amp;1 grep -v '^9' execve("."./conveyer", ["./conveyer"], 0x7ffd...) = 0 pipe2([3, 4], 0) = 0 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID и CLONE_CHILD _ SETTIDSIGCHLD, ...) = 4501 clone(child-stack=N, flags=CLORE_CHILD_ CLEARTID и CLOLE_CHILD_SETTIDSIGHD, ...) = 4502 [pid4501] dup24], 1) = 1 [pid4501]{\displaystyle \usrbin/lsls ["pid"ls"], 0x7fd...) = 02] (4502 dup3 {\\displaystyle 0x02} = 4502 {\\displaystyle \\usrbin/sswc}} , "{\displaystyle 0x7ffdl"] = 4501 wait (0,1), N</pre></div>
+  <div class="term"><div class="tbar"><i></i><i></i><i></i><span>bash . / conveyer и strace (сокращенно)</span></div><pre>$ ls
+exec_wait  exec_wait.c  fork1  fork1.c  fork1.py  konveyer  konveyer.c  pipe1  pipe1.c
+$ ./konveyer
+9
+$ strace -f -e trace=pipe2,clone,dup2,execve,wait4 ./konveyer 2&gt;&amp;1 | grep -v '^9'
+execve("./konveyer", ["./konveyer"], 0x7ffd...) = 0
+pipe2([3, 4], 0)                        = 0
+clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, ...) = 4501
+clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, ...) = 4502
+[pid  4501] dup2(4, 1)                  = 1
+[pid  4501] execve("/usr/bin/ls", ["ls"], 0x7ffd...) = 0
+[pid  4502] dup2(3, 0)                  = 0
+[pid  4502] execve("/usr/bin/wc", ["wc", "-l"], 0x7ffd...) = 0
+wait4(-1, NULL, 0, NULL)                = 4501
+wait4(-1, NULL, 0, NULL)                = 4502</pre></div>
   <p>Примечание: современный глиз <code>fork()</code> на уровне ядра <code>clone()</code> системный вызов, <code>pipe()</code> а также <code>pipe2()</code> концы труб 3 и 4 дескрипторы (пункт 0, 1, 2). В Linux емкость трубы по умолчанию 65 536 байт; полная запись в трубу <b>блокируется</b>это классика <b>ограниченный буфер</b> (производительпотребитель) вопрос. записи до 4096 байт (PIPE_BUF) являются атомными: не смешиваются с другими записями.</p>
 
   <h3>Симулятор трубопровода: ограниченный буфер</h3>
@@ -948,7 +984,7 @@ wait(NULL); wait(NULL);</pre>
       #a15-pp .a15p-tube i.f{background:var(--accent);border-style:solid;border-color:var(--accent)}
       #a15-pp .a15p-log{font-family:var(--f-mono);font-size:.8rem;background:var(--code-bg);color:#D6E2F5;border-radius:10px;padding:8px 10px;max-height:130px;overflow:auto;white-space:pre-wrap}
     </style>
-    <h4 style="margin-top:0">:ик-стрелка: pipe() внутриядерный буфер</h4>
+    <h4 style="margin-top:0">:ik-strelka: pipe() — буфер внутри ядра</h4>
     <div class="a15p-row">
       <label>Сигнал: <b class="a15p-cv">8</b> <input type="range" min="2" max="16" value="8" class="a15p-cap"></label>
       <label>Скорость записи: <b class="a15p-wv">2</b> <input type="range" min="0" max="4" value="2" class="a15p-w"></label>
@@ -956,7 +992,7 @@ wait(NULL); wait(NULL);</pre>
       <label><input type="checkbox" class="a15p-leak"> Не закрытое отцовское дно[1]</label>
     </div>
     <div class="a15p-pipe"><div class="a15p-end a15p-we">Автор<br><small>ls → fd[1]</small></div><div class="a15p-tube"></div><div class="a15p-end a15p-re">Читатель<br><small>fd[0] → wc</small></div></div>
-    <div class="row" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm primary a15p-go" type="button">:ik- исполнение: Начало / Пауза</button><button class="btn sm a15p-cw" type="button">close(fd[1]) писатель закончил</button><button class="btn sm a15p-cr" type="button">close(fd[0]) ученик закончил</button><button class="btn sm a15p-rs" type="button">:ik-takror: Сначала</button></div>
+    <div class="row" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm primary a15p-go" type="button">:ik-ijro: Старт / пауза</button><button class="btn sm a15p-cw" type="button">close(fd[1]) писатель закончил</button><button class="btn sm a15p-cr" type="button">close(fd[0]) ученик закончил</button><button class="btn sm a15p-rs" type="button">:ik-takror: Сначала</button></div>
     <div class="a15p-log">Готово.</div>
   </div>
   <script>
@@ -1155,7 +1191,7 @@ for p in sorted(ppid):
     print(p, ppid[p], holat[p])
   </script></div>
 
-  <div class="w-py" id="py-6" data-title="Модель действий 6. pipe()" data-desc="Первая строка: емкость трубки C (байт). Вторая строка: k. Затем k действия: write n, read n, close_w, cluse_r. Правила: write записывается с закрытым концом чтения write: EPIPE (SIGPIPE); пишутся с закрытым концом записи write: EBADF m = min ((n, пробел): m = n → write: n байт, 0 &lt; м . ~ ~ ~ 1 &lt; n → write: m байт, остаток BLOK (полный), m = 0 → write::BLOK (полный). read если в буфере есть read: m байт (m = min(n, есть)); пустое и записываемое закрыто → read: 0 (EOF); пустое и открытое → read: BLOK (пустое). close_w/close_r → close: запись закрыта / close: запятая закрыта. В конце Buffer: это байт." data-stdin="10\n7\nwrite 6\nwrite 6\nread 3\nread 20\nread 1\nclose_w\nread 1">
+  <div class="w-py" id="py-6" data-title="Модель действий 6. pipe()" data-desc="Первая строка: емкость трубки C (байт). Вторая строка: k. Затем k действия: write n, read n, close_w, cluse_r. Правила: write записывается с закрытым концом чтения write: EPIPE (SIGPIPE); пишутся с закрытым концом записи write: EBADF m = min ((n, пробел): m = n → write: n байт, 0 &lt; м . 1 &lt; n → write: m байт, остаток BLOK (полный), m = 0 → write::BLOK (полный). read если в буфере есть read: m байт (m = min(n, есть)); пустое и записываемое закрыто → read: 0 (EOF); пустое и открытое → read: BLOK (пустое). close_w/close_r → close: запись закрыта / close: запятая закрыта. В конце Buffer: это байт." data-stdin="10\n7\nwrite 6\nwrite 6\nread 3\nread 20\nread 1\nclose_w\nread 1">
   <script type="text/plain" class="kod">
 C = int(input())
 k = int(input())
@@ -1248,10 +1284,10 @@ print(f"Yozuvchi blok: {yb}, O‘quvchi blok: {ob}")
     <tr><td>не проверять результат fork (−1)</td><td>Программа продолжает думать о себе как ota в пределах процессов</td><td><code>if (pid &lt; 0) { perror("fork"); … }</code></td></tr>
     <tr><td>Ребенок не имеет exit/_exit</td><td>Ребёнок продолжает работать с кодом отца и разветвляет его, что приводит к множеству процессов.</td><td>Ребенок в конце работы <code>_exit()</code> или exec</td></tr>
     <tr><td>Отец не будет ждать</td><td>Процессы-зомби собираются</td><td>Один wait/waitpid (или обработчик SIGCHLD) для каждой форки</td></tr>
-    <tr><td>не освобождать буфер stdout перед форк-кодом</td><td>Повторяются строки при переходе в файл</td><td><code>ффлуш ((stdout)</code> / <code>flush=True</code></td></tr>
-    <tr><td>Ожидать , что код будет просматриваться после исполнения</td><td>Логическая ошибка: она будет работать только в случае неудачи exec</td><td>только обработка ошибок и <code>_ экзит ((127)</code></td></tr>
+    <tr><td>не освобождать буфер stdout перед форк-кодом</td><td>Повторяются строки при переходе в файл</td><td><code>fflush(stdout)</code> / <code>flush=True</code></td></tr>
+    <tr><td>Ожидать , что код будет просматриваться после исполнения</td><td>Логическая ошибка: она будет работать только в случае неудачи exec</td><td>только обработка ошибок и <code>_exit(127)</code></td></tr>
     <tr><td>Не закрывать ненужные концы труб</td><td>Ученик не может удалить программу программа будет зависать</td><td>Немедленно закрыть контент , который не используется каждым процессом</td></tr>
-    <tr><td>Возвращает исходный код больше 255 (<code>exit ((300)</code>)</td><td>Отец 300 &amp; получает 0xFF = 44</td><td>Коды 0255; 0 успех</td></tr>
+    <tr><td>Возвращает исходный код больше 255 (<code>exit(300)</code>)</td><td>Отец 300 &amp; получает 0xFF = 44</td><td>Коды 0255; 0 успех</td></tr>
   </tbody></table></div>
 </section>
 
@@ -1259,8 +1295,8 @@ print(f"Yozuvchi blok: {yb}, O‘quvchi blok: {ob}")
   <h2>Boss level</h2>
   <div class="boss">
     <h3>Boss level: системные вызовы конвейера</h3>
-    <p>Ваша собственная подкопа <code>cmd1 ... cmd2 ... cmdN</code> выводить в виде строчного списка системных вызовов , которые будут выполняться при выполнении строки (например , в виде трассы). <span class="xp">+ 70 ОК</span></p>
-    <p><b>Правила:</b> команды <code> | </code> Сначала N−1 труб: дескрипторы k-труб (из 0) <code>[3+2k, 4+2k]</code> → <code>pipe() -&gt; [a, b]</code>. Затем для каждой команды i (из 0): <code>fork ((() -&gt; P (команда)</code>, P = 101 + i; детские строки с отставанием 2 пустых места: i &gt; Если 0 <code>  [P] dup2(oldingi_quvur_o‘qish, 0)</code>; в &lt; Если N−1 <code>  [P] dup2(joriy_quvur_yozish, 1)</code>; трубопроводы <code>  [P] close(barcha quvur deskriptorlari vergul va bo‘sh joy bilan)</code>; <code>  [P] exec(buyruq)</code>. В конце отца: трубы <code>закрыть ((...)</code>, затем <code>wait() хН</code>.</p>
+    <p>Ваша собственная подкопа <code>cmd1 | cmd2 | … | cmdN</code> выводить в виде строчного списка системных вызовов , которые будут выполняться при выполнении строки (например , в виде трассы). <span class="xp">+ 70 ОК</span></p>
+    <p><b>Правила:</b> команды разделены <code> | </code>. Сначала N−1 каналов: дескрипторы k-го канала (с 0) — <code>[3+2k, 4+2k]</code> → <code>pipe() -&gt; [a, b]</code>. Затем для каждой команды i (с 0): <code>fork() -&gt; P (команда)</code>, P = 101 + i; строки потомка — с отступом в 2 пробела: если i &gt; 0, то <code>  [P] dup2(oldingi_quvur_o‘qish, 0)</code>; если i &lt; N−1, то <code>  [P] dup2(joriy_quvur_yozish, 1)</code>; если каналы есть — <code>  [P] close(все дескрипторы каналов через запятую и пробел)</code>; <code>  [P] exec(команда)</code>. В конце родитель: если каналы есть — <code>close(…)</code>, затем <code>wait() xN</code>.</p>
     <div class="w-py" id="py-8" data-title="Конвейер мини-шель" data-stdin="ls -l | grep txt | wc -l" data-rows="16">
     <script type="text/plain" class="kod">
 buyruqlar = [b.strip() for b in input().split("|")]
@@ -1292,7 +1328,7 @@ if quvurlar:
     print(f"close({hammasi})")
 print(f"wait() x{N}")
     </script></div>
-    <p><b>Для проверки:</b> вывести результат в Linux <code>strace -f -e trace=pipe2,clone,dup2,close,execve,wait4 bash -cls. wc -l</code> Настоящий bash иногда создает трубки в другом порядке (один перед каждой вилкой) сущность одинакова.</p>
+    <p><b>Для проверки:</b> вывести результат в Linux <code>strace -f -e trace=pipe2,clone,dup2,close,execve,wait4 bash -c 'ls | wc -l'</code> Настоящий bash иногда создает трубки в другом порядке (один перед каждой вилкой) сущность одинакова.</p>
   </div>
 </section>
 
@@ -1302,7 +1338,7 @@ print(f"wait() x{N}")
   [{"q":"<code>fork(); fork(); fork();</code> dan keyin jami nechta jarayon bo‘ladi?","o":["8","3","6","4"],"a":0,"e":"Har bir fork jarayonlar sonini ikki baravar oshiradi: 2³ = 8."},
    {"q":"fork() bola jarayonda nimani qaytaradi?","o":["0","Bola PID’ini","Ota PID’ini","−1"],"a":0,"e":"Bolada 0; otada bola PID’i; xatoda −1."},
    {"q":"execlp(\"ls\", \"ls\", NULL) muvaffaqiyatli bajarildi. Undan keyingi printf nima qiladi?","o":["Никогда не запускать","Заканчивается после ls","Исполняется перед Ls","Xato beradi"],"a":0,"e":"Заменен ls на изображение процесса Старый код больше нет."},
-   {"q":"В столбце STAT в ps' Z это...","o":["Зомби: кончено, но папа не ждал.","Uxlayotgan jarayon","Yuqori ustuvorlik","Yetim jarayon"],"a":0,"e":"&lt;недействительный&gt; В этом случае вы можете увидеть"},
+   {"q":"В столбце STAT в ps' Z это...","o":["Зомби: кончено, но папа не ждал.","Uxlayotgan jarayon","Yuqori ustuvorlik","Yetim jarayon"],"a":0,"e":"&lt;defunct&gt; В этом случае вы можете увидеть"},
    {"q":"Quvurdan o‘qiyotgan jarayon qachon EOF (read() = 0) oladi?","o":["Когда все концы записи трубки закрыты и буфер свободен","Bufer bo‘shaganda","Когда автор закрывает один раз, все остальные открыты","Hech qachon"],"a":0,"e":"Если остается хотя бы один открытый кончик, ждёт."}]
   </script></div>
 </section>
@@ -1325,7 +1361,7 @@ print(f"wait() x{N}")
 
 <section class="sec" data-toc="Самостоятельная работа" data-sub="Задание">
   <h2>Самостоятельная работа</h2>
-  <p>Темы самостоятельного образования в программе предмета: <b>Межобластной диалог (МД)</b> и ~ ~ ~ статьями <b>Вызовы системы (System calls)</b> (по 6 часов каждый). Выберите программу на языке C (или Python в Linux) <code>о ~ ~ ~ с</code> модуль), запустите его в виртуальной машине, получите <code>пс</code>/<code>pstree (по умолчанию)</code>/<code>стреце</code> С помощью таблицы вы сможете проанализировать данные и нарисовать схему дерева.</p>
+  <p>Темы самостоятельного образования в программе предмета: <b>Межобластной диалог (МД)</b> и <b>Вызовы системы (System calls)</b> (по 6 часов каждый). Выберите программу на языке C (или Python в Linux) <code>os</code> модуль), запустите его в виртуальной машине, получите <code>ps</code>/<code>pstree</code>/<code>strace</code> С помощью таблицы вы сможете проанализировать данные и нарисовать схему дерева.</p>
   <div class="w-variant" data-title="Индивидуальное задание"><script type="application/json">
   ["Ota 3 ta bola yaratsin; har bir bola o‘z raqamini va PID’ini chiqarib, raqami bilan chiqsin; ota barcha chiqish kodlarini yig‘ib chiqarsin.",
    "Пусть ребенок подсчитает сумму от 1 до N, а затем пошлёт её папе через трубку.",
@@ -1353,7 +1389,7 @@ print(f"wait() x{N}")
   <h2>Итоги</h2>
   <div class="takeaways">
     <div><b>fork()</b>Один вызов два возврата: у отца ребенок PID, у ребенка 0, ошибка −1.</div>
-    <div><b>Daraxt</b>n ta ketma-ket fork → 2ⁿ jarayon; && va || shartli fork’larni cheklaydi.</div>
+    <div><b>Дерево</b>n последовательных fork → 2ⁿ процессов; && и || ограничивают условные fork.</div>
     <div><b>exec()</b>Заменяет изображение, сохраняется PID; не вернется в успешном состоянии.</div>
     <div><b>wait()</b>Ребенок принимает положение и очищает зомби; WEXITSTATUS, WTERMSIG.</div>
     <div><b>Зомби и сирота</b>Зомби не усыновленный; сирота оставшийся без отца, удочерил инт.</div>
@@ -1371,8 +1407,8 @@ print(f"wait() x{N}")
   <div class="notes-box"></div>
   <div class="row" style="margin-top:16px"><button class="btn sm" id="resetBtn" type="button">↻ Сбросить результаты</button></div>
 </section>
-<nav class="pager"><a class="prev" href="14_Vazifalar_dispetcheri_Task_Manager_bilan_ishlash.html"><small>← Предыдущий урок</small><b>Лабораторная работа No 14: Работа с диспетчером задач (Task Manager)</b></a><a class="next" href="16_TCP_IP_orqali_socket_dasturlash_client_server.html"><small>Следующий урок →</small><b>Лабораторная работа 16. программирование сокетов через TCP/IP (клиент-сервер)</b></a></nav>
-<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · На основе программы науки " Операционные системы " (OPT12606) · Андижанский государственный университет · <a href="../index.html">Страница курса</a> · <a href="https://eduhakimov.github.io/?lang=ru" rel="author">Дом: Главная страница eduhakimov.github.io</a></footer>
+<nav class="pager"><a class="prev" href="14_Vazifalar_dispetcheri_Task_Manager_bilan_ishlash.html"><small>← Предыдущее занятие</small><b>Лабораторная работа 14. Работа с диспетчером задач (Task Manager)</b></a><a class="next" href="16_TCP_IP_orqali_socket_dasturlash_client_server.html"><small>Следующее занятие →</small><b>Лабораторная работа 16. Программирование сокетов через TCP/IP (client-server)</b></a></nav>
+<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · По программе курса «Операционные системы» (OPT12606) · Андижанский государственный университет · <a href="../index.html">Страница курса</a> · <a href="https://eduhakimov.github.io/?lang=ru" rel="author">:ik-uy: Главная · eduhakimov.github.io</a></footer>
 </main>
 </div>
 <button class="icon-btn to-top" type="button" aria-label="Наверх">↑</button>
