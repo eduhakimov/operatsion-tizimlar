@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A20", "kind": "laboratoriya", "num": 20, "prog": "ot", "title": "Android kernel、RTOS 或 Xv6 分析", "lead": "整个课程中我们一直从“外部”观察操作系统——通过命令、Task Manager和终端。今天我们打开引擎盖：在教学内核<b>Xv6</b>中一步步追踪系统调用从用户程序到内核走过的路径，在模拟器中检验为什么<b>RTOS</b>调度程序不会“耽误”汽车刹车，并通过adb分析你的<b>Android</b>手机内核。", "duration": "2 个学时（80 分钟）", "goals": ["从架构、调度和应用领域比较Linux/Android、RTOS（FreeRTOS）和Xv6内核", "在QEMU中编译并运行Xv6，找到其源码中的主要文件", "在寄存器层面解释系统调用的路径（usys.S → ecall → trampoline → usertrap → syscall → sys_*）", "知道向Xv6添加新系统调用需要修改哪些文件", "从截止时间（deadline）的角度评价固定优先级（RM）、EDF和Round Robin调度", "通过adb分析Android内核版本以及Binder、lmkd等特有部分", "用Python编写syscall表、RTOS响应时间分析和迷你内核分派器"], "plan": ["Android kernel、RTOS 或 Xv6 分析"], "file": "20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A20", "kind": "laboratoriya", "num": 20, "prog": "ot", "title": "Android kernel、RTOS 或 Xv6 分析", "lead": "整个课程中我们一直从“外部”观察操作系统——通过命令、Task Manager和终端。今天我们打开引擎盖：在教学内核<b>Xv6</b>中一步步追踪系统调用从用户程序到内核走过的路径，在模拟器中检验为什么<b>RTOS</b>调度程序不会“耽误”汽车刹车，并通过adb分析你的<b>Android</b>手机内核。", "duration": "2课时（80分钟）", "goals": ["从架构、调度和应用领域比较Linux/Android、RTOS（FreeRTOS）和Xv6内核", "在QEMU中编译并运行Xv6，找到其源码中的主要文件", "在寄存器层面解释系统调用的路径（usys.S → ecall → trampoline → usertrap → syscall → sys_*）", "知道向Xv6添加新系统调用需要修改哪些文件", "从截止时间（deadline）的角度评价固定优先级（RM）、EDF和Round Robin调度", "通过adb分析Android内核版本以及Binder、lmkd等特有部分", "用Python编写syscall表、RTOS响应时间分析和迷你内核分派器"], "plan": ["Android kernel、RTOS 或 Xv6 分析"], "file": "20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -669,16 +669,16 @@ code{color:var(--accent)}
   <h2>关键术语</h2>
   <div class="w-flip" data-title="10 个术语"><script type="application/json">
   [
-   {"t":"Xv6","d":"MIT’da o‘qitish uchun yaratilgan kichik Unix’simon OT: Unix V6 g‘oyalarining zamonaviy C’dagi qayta yozilgan varianti. Hozirgi versiyasi RISC-V uchun, QEMU emulyatorida ishlaydi."},
-   {"t":"Tizim chaqirig‘i (system call)","d":"Foydalanuvchi dasturining yadrodan xizmat so‘rashi: fayl o‘qish, jarayon yaratish, xotira olish. Xv6’da 21 ta: fork, exit, wait, pipe, read, write, exec …"},
-   {"t":"ecall","d":"RISC-V protsessor ko‘rsatmasi: foydalanuvchi rejimidan (U) supervisor (yadro, S) rejimiga «tuzoq» (trap) orqali o‘tadi. x86’da shunga o‘xshash — <code>syscall</code>."},
-   {"t":"Trapframe","d":"Tuzoq paytida jarayonning barcha foydalanuvchi registrlari saqlanadigan sahifa. Yadro argumentlarni (a0–a5) va syscall raqamini (a7) shu yerdan o‘qiydi, natijani a0 ga yozadi."},
-   {"t":"RTOS","d":"Real vaqt OT (Real-Time Operating System): javob vaqti oldindan kafolatlanadi. FreeRTOS, Zephyr, VxWorks. Mikrokontrollerlarda, avtomobil, tibbiy va sanoat qurilmalarida."},
-   {"t":"Deadline (muddat)","d":"Vazifa bajarilib bo‘lishi shart bo‘lgan vaqt. Qattiq real vaqtda (hard real-time) muddatni o‘tkazib yuborish — tizim xatosi (masalan, airbag kechikishi)."},
-   {"t":"Rate Monotonic (RM)","d":"Statik ustuvorlik qoidasi: davri qisqa vazifa — ustuvorligi yuqori. Liu va Leyland chegarasi: U ≤ n(2<sup>1/n</sup> − 1) bo‘lsa, barcha muddatlar kafolatlanadi."},
-   {"t":"Ustuvorlik inversiyasi","d":"Past ustuvorlikli vazifa resursni (mutex) ushlab turgani uchun yuqori ustuvorlikli vazifa kutib qoladi, o‘rtadagi vazifa esa ishlayveradi. Yechim — ustuvorlikni meros qilish (priority inheritance)."},
-   {"t":"Binder","d":"Android’ning asosiy jarayonlararo aloqa (IPC) mexanizmi: yadro drayveri (<code>/dev/binder</code>) orqali ilova va tizim xizmatlari bir-birining funksiyalarini chaqiradi."},
-   {"t":"GKI va lmkd","d":"GKI (Generic Kernel Image) — Android uchun yagona umumiy yadro, ishlab chiqaruvchi qismlari modul sifatida. lmkd — xotira kam qolganda fon ilovalarini oom_score_adj bo‘yicha yopuvchi xizmat."}
+   {"t":"Xv6","d":"MIT 为教学开发的小型类 Unix 操作系统：用现代 C 语言重写的 Unix V6 思想。当前版本面向 RISC-V，在 QEMU 模拟器中运行。"},
+   {"t":"系统调用（system call）","d":"用户程序向内核请求服务：读文件、创建进程、申请内存。Xv6 中有 21 个：fork、exit、wait、pipe、read、write、exec……"},
+   {"t":"ecall","d":"RISC-V 处理器指令：通过“陷入”（trap）从用户模式（U）转到监督（内核，S）模式。x86 中类似的是 <code>syscall</code>。"},
+   {"t":"陷阱帧（Trapframe）","d":"陷入时保存进程全部用户寄存器的页面。内核从这里读取参数（a0–a5）和系统调用号（a7），并把结果写入 a0。"},
+   {"t":"RTOS","d":"实时操作系统（Real-Time Operating System）：响应时间事先有保证。如 FreeRTOS、Zephyr、VxWorks，用于微控制器、汽车、医疗和工业设备。"},
+   {"t":"截止时间（deadline）","d":"任务必须完成的时间点。在硬实时（hard real-time）中，错过截止时间就是系统故障（例如安全气囊延迟弹出）。"},
+   {"t":"速率单调调度（Rate Monotonic，RM）","d":"静态优先级规则：周期越短的任务优先级越高。Liu–Layland 界限：若 U ≤ n(2<sup>1/n</sup> − 1)，则保证所有截止时间。"},
+   {"t":"优先级反转","d":"低优先级任务占用资源（mutex），导致高优先级任务等待，而中优先级任务却一直运行。解决办法是优先级继承（priority inheritance）。"},
+   {"t":"Binder","d":"Android 主要的进程间通信（IPC）机制：应用和系统服务通过内核驱动（<code>/dev/binder</code>）相互调用函数。"},
+   {"t":"GKI 与 lmkd","d":"GKI（Generic Kernel Image）是 Android 统一的通用内核，厂商部分以模块形式提供。lmkd 是内存不足时按 oom_score_adj 关闭后台应用的服务。"}
   ]
   </script></div>
 </section>
@@ -742,11 +742,11 @@ code{color:var(--accent)}
     <figcaption><b>图 20.1</b> Xv6 中 <code>write</code> 系统调用的路径：调用号在 a7 中，参数在 a0–a2 中，结果通过 a0 返回</figcaption>
   </figure>
   <div class="w-tf" data-title="热身：5 个想法"><script type="application/json">
-  [{"s":"Android ilovasi Linux yadrosida alohida jarayon sifatida, o‘zining UID’i bilan ishlaydi.","a":true,"e":"Android har bir ilovaga alohida Linux foydalanuvchi identifikatori (UID) beradi — ilovalar bir-birining fayllarini ko‘rmaydi (12- va 18-laboratoriyalardagi huquqlar mavzusi)."},
-   {"s":"RTOS — bu «juda tez» OT degani.","a":false,"e":"RTOS’ning asosiy xususiyati — tezlik emas, <b>oldindan aytib bo‘ladigan</b> (deterministik) javob vaqti. Sekinroq, lekin har doim muddatida javob beradigan tizim — yaxshi RTOS."},
-   {"s":"Xv6’da tizim chaqirig‘ining raqami a7 registriga yoziladi.","a":true,"e":"usys.S’dagi har bir «stub» <code>li a7, SYS_nom</code> va <code>ecall</code> dan iborat."},
-   {"s":"FreeRTOS’da ustuvorlik raqami qancha katta bo‘lsa, vazifa shuncha muhimroq.","a":true,"e":"FreeRTOS’da 0 — eng past (idle vazifa), configMAX_PRIORITIES − 1 — eng yuqori. Linux’dagi nice qiymatida esa aksincha: kichik nice — yuqori ustuvorlik."},
-   {"s":"Xv6 rejalashtiruvchisi vazifalarni muddatlari bo‘yicha tartiblaydi.","a":false,"e":"Xv6 scheduler() jarayonlar jadvalini aylana bo‘ylab ko‘rib chiqadi (Round Robin), muddat tushunchasi yo‘q."}]
+  [{"s":"Android 应用在 Linux 内核中作为独立进程、以自己的 UID 运行。","a":true,"e":"Android 给每个应用分配独立的 Linux 用户标识（UID）——应用之间看不到彼此的文件（即实验 12 和 18 中的权限主题）。"},
+   {"s":"RTOS 就是指“非常快”的操作系统。","a":false,"e":"RTOS 的主要特性不是速度，而是<b>可预测的</b>（确定性的）响应时间。较慢但总能按时响应的系统就是好的 RTOS。"},
+   {"s":"在 Xv6 中，系统调用号写入寄存器 a7。","a":true,"e":"usys.S 中的每个“桩”（stub）由 <code>li a7, SYS_nom</code> 和 <code>ecall</code> 组成。"},
+   {"s":"在 FreeRTOS 中，优先级数字越大，任务越重要。","a":true,"e":"FreeRTOS 中 0 最低（idle 任务），configMAX_PRIORITIES − 1 最高。Linux 的 nice 值正相反：nice 越小优先级越高。"},
+   {"s":"Xv6 调度器按截止时间排列任务。","a":false,"e":"Xv6 的 scheduler() 循环遍历进程表（Round Robin），没有截止时间的概念。"}]
   </script></div>
 </section>
 
@@ -856,39 +856,39 @@ $                         &lt;- Ctrl-p bosildi
   (function(){
     var w=document.getElementById('a20-sc'); if(!w) return;
     var C={
-      write:{c:'write(1, "salom\\n", 6)',n:16,a:['1','0x1f40','6'],h:'sys_write',f:'kernel/sysfile.c',body:'argfd(0, 0, &f); argaddr(1, &p); argint(2, &n);\nreturn filewrite(f, p, n);   // konsolga 6 bayt',r:'6',rd:'yozilgan baytlar soni'},
-      getpid:{c:'getpid()',n:11,a:['—','—','—'],h:'sys_getpid',f:'kernel/sysproc.c',body:'return myproc()->pid;',r:'3',rd:'joriy jarayon PID’i'},
-      fork:{c:'fork()',n:1,a:['—','—','—'],h:'sys_fork',f:'kernel/sysproc.c',body:'return fork();   // proc.c: allocproc(), uvmcopy() —\n// ota jarayon xotirasi nusxalanadi, bolada a0 = 0',r:'4 (otada), 0 (bolada)',rd:'bola PID’i / bolaning o‘zida 0'},
-      sbrk:{c:'sbrk(4096)',n:12,a:['4096','—','—'],h:'sys_sbrk',f:'kernel/sysproc.c',body:'argint(0, &n);\naddr = myproc()->sz;\nif(growproc(n) < 0) return -1;\nreturn addr;   // eski chegara',r:'0x4000',rd:'xotiraning eski chegarasi'},
-      uptime:{c:'uptime()',n:14,a:['—','—','—'],h:'sys_uptime',f:'kernel/sysproc.c',body:'acquire(&tickslock);\nxticks = ticks;\nrelease(&tickslock);\nreturn xticks;',r:'523',rd:'yuklangandan beri taymer «tick»lari'},
-      kill:{c:'kill(99)',n:6,a:['99','—','—'],h:'sys_kill',f:'kernel/sysproc.c',body:'argint(0, &pid);\nreturn kill(pid);   // 99-PID topilmadi',r:'-1',rd:'bunday jarayon yo‘q'},
-      bad:{c:'(qo‘lda) a7 = 22; ecall',n:22,a:['—','—','—'],h:null,f:'',body:'',r:'-1',rd:'noma’lum chaqiruv'}
+      write:{c:'write(1, "salom\\n", 6)',n:16,a:['1','0x1f40','6'],h:'sys_write',f:'kernel/sysfile.c',body:'argfd(0, 0, &f); argaddr(1, &p); argint(2, &n);\nreturn filewrite(f, p, n);   // konsolga 6 bayt',r:'6',rd:'写入的字节数'},
+      getpid:{c:'getpid()',n:11,a:['—','—','—'],h:'sys_getpid',f:'kernel/sysproc.c',body:'return myproc()->pid;',r:'3',rd:'当前进程的 PID'},
+      fork:{c:'fork()',n:1,a:['—','—','—'],h:'sys_fork',f:'kernel/sysproc.c',body:'return fork();   // proc.c: allocproc(), uvmcopy() —\n// 复制父进程内存，子进程中 a0 = 0',r:'4（父进程中），0（子进程中）',rd:'子进程 PID／子进程中为 0'},
+      sbrk:{c:'sbrk(4096)',n:12,a:['4096','—','—'],h:'sys_sbrk',f:'kernel/sysproc.c',body:'argint(0, &n);\naddr = myproc()->sz;\nif(growproc(n) < 0) return -1;\nreturn addr;   // eski chegara',r:'0x4000',rd:'原内存边界'},
+      uptime:{c:'uptime()',n:14,a:['—','—','—'],h:'sys_uptime',f:'kernel/sysproc.c',body:'acquire(&tickslock);\nxticks = ticks;\nrelease(&tickslock);\nreturn xticks;',r:'523',rd:'启动以来的时钟“tick”数'},
+      kill:{c:'kill(99)',n:6,a:['99','—','—'],h:'sys_kill',f:'kernel/sysproc.c',body:'argint(0, &pid);\nreturn kill(pid);   // 未找到 PID 99',r:'-1',rd:'没有该进程'},
+      bad:{c:'（手动）a7 = 22; ecall',n:22,a:['—','—','—'],h:null,f:'',body:'',r:'-1',rd:'未知调用'}
     };
-    var sel=w.querySelector('select'); var NOM={write:'write(1, buf, 6)',getpid:'getpid()',fork:'fork()',sbrk:'sbrk(4096)',uptime:'uptime()',kill:'kill(99)',bad:'a7 = 22 (jadvalda yo‘q)'};
+    var sel=w.querySelector('select'); var NOM={write:'write(1, buf, 6)',getpid:'getpid()',fork:'fork()',sbrk:'sbrk(4096)',uptime:'uptime()',kill:'kill(99)',bad:'a7 = 22（表中不存在）'};
     Object.keys(C).forEach(function(k){ var o=document.createElement('option'); o.value=k; o.textContent=NOM[k]; sel.appendChild(o); });
     var st=-1, tm=null, R;
     function steps(x){
       var nm=x.h?x.h.replace('sys_',''):'?';
       return [
-        {m:'U',t:'1. Dastur kutubxona funksiyasini chaqiradi',d:'C kompilyatori argumentlarni RISC-V chaqiruv qoidasi bo‘yicha a0, a1, a2 registrlariga joylaydi.',code:'// user/*.c\n'+x.c+';',reg:{a0:x.a[0],a1:x.a[1],a2:x.a[2]}},
-        {m:'U',t:'2. usys.S: raqamni a7 ga yozish',d:'user/usys.pl generatsiya qilgan stub. Har bir chaqiruv uchun atigi 3 ta ko‘rsatma.',code:(x.h?nm:'?')+':\n  li a7, '+(x.h?'SYS_'+nm:'22')+'    # = '+x.n+'\n  ecall\n  ret',reg:{a7:String(x.n)}},
-        {m:'S',t:'3. ecall — tuzoq (trap)',d:'Protsessor S-rejimga o‘tadi, sepc ga ecall manzilini, scause ga 8 ni (U-rejimdan environment call) yozadi va stvec ko‘rsatgan uservec’ga sakraydi.',code:'sepc   = manzil(ecall)\nscause = 8\npc     = stvec  (uservec)',reg:{scause:'8',sepc:'0x3e2'}},
-        {m:'S',t:'4. uservec: registrlarni trapframe’ga saqlash',d:'Trampolin sahifasi foydalanuvchi va yadro sahifa jadvallarida bir xil manzilda turadi — shu sababli satp almashganda ham kod ishlashda davom etadi.',code:'sd ra, 40(a0)   # ... 32 ta registr\n# satp <- yadro sahifa jadvali\njr t0           # usertrap()',reg:{satp:'yadro'}},
-        {m:'S',t:'5. usertrap(): sabab — syscall',d:'scause == 8 bo‘lgani uchun bu tizim chaqirig‘i. Qaytganda ecall’dan keyingi ko‘rsatmaga o‘tish uchun epc 4 ga oshiriladi.',code:'if(r_scause() == 8){\n  if(killed(p)) exit(-1);\n  p->trapframe->epc += 4;\n  intr_on();\n  syscall();\n}',reg:{epc:'0x3e6'}},
-        {m:'S',t:'6. syscall(): jadvaldan ishlovchini topish',d:x.h?('num = a7 = '+x.n+' → syscalls['+x.n+'] = '+x.h+'.'):'num = 22 — jadvalda bunday element yo‘q! Yadro xabar chiqaradi va −1 qaytaradi.',code:x.h?('num = p->trapframe->a7;   // '+x.n+'\np->trapframe->a0 = syscalls[num]();'):'konsol: 3 sh: unknown sys call 22\np->trapframe->a0 = -1;',reg:x.h?{}:{a0:'-1'}},
-        {m:'S',t:x.h?('7. '+x.h+'() — '+x.f):'7. (ishlovchi chaqirilmadi)',d:x.h?'Ishlovchi argumentlarni trapframe’dan argint/argaddr/argfd orqali o‘qiydi va natijani qaytaradi.':'Noma’lum raqam uchun hech qanday sys_* funksiya ishlamaydi.',code:x.body||'—',reg:{a0:x.r}},
-        {m:'U',t:'8. usertrapret() → userret → sret',d:'Registrlar trapframe’dan tiklanadi, satp foydalanuvchi sahifa jadvaliga qaytariladi, sret protsessorni U-rejimga, epc manziliga qaytaradi.',code:'w_sepc(p->trapframe->epc);\n// userret: registrlarni tiklash\nsret',reg:{satp:'foydalanuvchi'}},
-        {m:'U',t:'9. Natija dasturga qaytdi',d:'Stub’dagi <code>ret</code> bajariladi; C funksiyasi a0 ni qaytaradi: '+x.rd+'.',code:'// a0 = '+x.r,reg:{}}
+        {m:'U',t:'1. 程序调用库函数',d:'C 编译器按 RISC-V 调用约定把参数放入寄存器 a0、a1、a2。',code:'// user/*.c\n'+x.c+';',reg:{a0:x.a[0],a1:x.a[1],a2:x.a[2]}},
+        {m:'U',t:'2. usys.S：把调用号写入 a7',d:'由 user/usys.pl 生成的桩代码。每个调用只有 3 条指令。',code:(x.h?nm:'?')+':\n  li a7, '+(x.h?'SYS_'+nm:'22')+'    # = '+x.n+'\n  ecall\n  ret',reg:{a7:String(x.n)}},
+        {m:'S',t:'3. ecall——陷阱（trap）',d:'处理器进入 S 模式，把 ecall 地址写入 sepc，把 8（来自 U 模式的 environment call）写入 scause，然后跳转到 stvec 指向的 uservec。',code:'sepc   = manzil(ecall)\nscause = 8\npc     = stvec  (uservec)',reg:{scause:'8',sepc:'0x3e2'}},
+        {m:'S',t:'4. uservec：把寄存器保存到 trapframe',d:'trampoline 页在用户页表和内核页表中位于同一地址——因此切换 satp 时代码仍能继续运行。',code:'sd ra, 40(a0)   # ... 32 个寄存器\n# satp <- 内核页表\njr t0           # usertrap()',reg:{satp:'yadro'}},
+        {m:'S',t:'5. usertrap(): sabab — syscall',d:'由于 scause == 8，这是系统调用。为了返回时执行 ecall 之后的指令，epc 要加 4。',code:'if(r_scause() == 8){\n  if(killed(p)) exit(-1);\n  p->trapframe->epc += 4;\n  intr_on();\n  syscall();\n}',reg:{epc:'0x3e6'}},
+        {m:'S',t:'6. syscall()：在表中查找处理函数',d:x.h?('num = a7 = '+x.n+' → syscalls['+x.n+'] = '+x.h+'.'):'num = 22——表中没有这一项！内核输出提示并返回 −1。',code:x.h?('num = p->trapframe->a7;   // '+x.n+'\np->trapframe->a0 = syscalls[num]();'):'konsol: 3 sh: unknown sys call 22\np->trapframe->a0 = -1;',reg:x.h?{}:{a0:'-1'}},
+        {m:'S',t:x.h?('7. '+x.h+'() — '+x.f):'7.（未调用处理函数）',d:x.h?'处理函数通过 argint/argaddr/argfd 从 trapframe 读取参数并返回结果。':'对未知的调用号，不会运行任何 sys_* 函数。',code:x.body||'—',reg:{a0:x.r}},
+        {m:'U',t:'8. usertrapret() → userret → sret',d:'从 trapframe 恢复寄存器，satp 切回用户页表，sret 使处理器回到 U 模式并跳到 epc 地址。',code:'w_sepc(p->trapframe->epc);\n// userret: registrlarni tiklash\nsret',reg:{satp:'foydalanuvchi'}},
+        {m:'U',t:'9. 结果返回给程序',d:'执行桩代码中的 <code>ret</code>；C 函数返回 a0： '+x.rd+'.',code:'// a0 = '+x.r,reg:{}}
       ];
     }
-    function reset(){ clearInterval(tm); tm=null; st=-1; R={a0:'—',a1:'—',a2:'—',a7:'—',scause:'—',sepc:'—',epc:'—',satp:'foydalanuvchi'}; draw({}); w.querySelector('.a20-st').textContent='Chaqiruv: '+NOM[sel.value]+' — «Keyingi qadam»ni bosing'; w.querySelector('.a20-tx').innerHTML=''; w.querySelector('.a20-code').textContent=''; w.querySelector('.a20-mode').textContent='U'; w.querySelectorAll('.a20-box').forEach(function(b){b.className='a20-box';}); }
+    function reset(){ clearInterval(tm); tm=null; st=-1; R={a0:'—',a1:'—',a2:'—',a7:'—',scause:'—',sepc:'—',epc:'—',satp:'foydalanuvchi'}; draw({}); w.querySelector('.a20-st').textContent='调用： '+NOM[sel.value]+' ——请点击“下一步”'; w.querySelector('.a20-tx').innerHTML=''; w.querySelector('.a20-code').textContent=''; w.querySelector('.a20-mode').textContent='U'; w.querySelectorAll('.a20-box').forEach(function(b){b.className='a20-box';}); }
     function draw(ch){ var t=''; Object.keys(R).forEach(function(k){ t+='<tr><td>'+k+'</td><td'+(ch[k]?' class="ch"':'')+'>'+R[k]+'</td></tr>'; }); w.querySelector('.a20-reg').innerHTML=t; }
     function next(){
       var S=steps(C[sel.value]); if(st>=S.length-1){ clearInterval(tm); tm=null; return; }
       st++; var s=S[st];
       Object.keys(s.reg).forEach(function(k){ R[k]=s.reg[k]; }); draw(s.reg);
       w.querySelector('.a20-st').textContent=s.t; w.querySelector('.a20-tx').innerHTML='<p style="margin:6px 0 0">'+s.d+'</p>'; w.querySelector('.a20-code').textContent=s.code;
-      w.querySelector('.a20-mode').textContent=s.m==='U'?'U (foydalanuvchi)':'S (yadro)';
+      w.querySelector('.a20-mode').textContent=s.m==='U'?'U（用户）':'S（内核）';
       w.querySelectorAll('.a20-box').forEach(function(b){ var k=+b.getAttribute('data-k'); b.className='a20-box'+(k===st?' on':(k<st?' done':'')); });
       if(st===S.length-1){ clearInterval(tm); tm=null; }
     }
@@ -923,13 +923,13 @@ entry(<span class="ts">"hello"</span>);
 <span class="tc"># Makefile: UPROGS ro‘yxatiga</span>
 	$U/_hello\</pre>
   <div class="w-order" data-title="添加新 syscall 的步骤"><script type="application/json">
-  ["kernel/syscall.h ga yangi raqam: #define SYS_hello 22",
-   "kernel/syscall.c ga extern e’lon va syscalls[] massiviga [SYS_hello] sys_hello",
-   "kernel/sysproc.c da sys_hello() funksiyasini yozish",
-   "user/usys.pl ga entry(\"hello\") — stub generatsiyasi uchun",
-   "user/user.h ga int hello(void) prototipi",
-   "user/hello.c dasturini yozish va Makefile’dagi UPROGS ga $U/_hello qo‘shish",
-   "make qemu → Xv6 shell’ida hello buyrug‘ini ishga tushirib tekshirish"]
+  ["在 kernel/syscall.h 中添加新编号：#define SYS_hello 22",
+   "在 kernel/syscall.c 中添加 extern 声明，并在 syscalls[] 数组中加入 [SYS_hello] sys_hello",
+   "在 kernel/sysproc.c 中编写 sys_hello() 函数",
+   "在 user/usys.pl 中添加 entry(\"hello\")，用于生成桩代码",
+   "在 user/user.h 中添加 int hello(void) 原型",
+   "编写 user/hello.c 程序，并在 Makefile 的 UPROGS 中添加 $U/_hello",
+   "make qemu → 在 Xv6 shell 中运行 hello 命令进行测试"]
   </script></div>
 
   <h3>示例任务 4：RTOS——调度与截止期限</h3>
@@ -981,9 +981,9 @@ vTaskStartScheduler();</pre>
   (function(){
     var w=document.getElementById('a20-rt'); if(!w) return;
     var RANG=['#EA580C','#2563EB','#059669'];
-    var PRE=[[['Tormoz',1,2],['Dvigatel',3,12],['Displey',2,12]],[['Motor',2,5],['Kamera',4,7]],[['Puls',1,4],['Qadam',1,5],['Ekran',4,10]],[['A',2,4],['B',2,5],['C',2,6]]];
+    var PRE=[[['Tormoz',1,2],['Dvigatel',3,12],['Displey',2,12]],[['Motor',2,5],['摄像机',4,7]],[['Puls',1,4],['单步',1,5],['屏幕',4,10]],[['A',2,4],['B',2,5],['C',2,6]]];
     var tk=w.querySelector('.a20-tk');
-    function load(i){ var P=PRE[i]; tk.innerHTML=''; for(var k=0;k<3;k++){ var t=P[k]; var d=document.createElement('div'); d.className='a20-t'; if(!t){ d.innerHTML='<i style="color:var(--muted)">(bo‘sh — C = 0)</i><input type="hidden" class="c" value="0"><input type="hidden" class="T" value="1"><input type="hidden" class="n" value="-">'; } else d.innerHTML='<b style="color:'+RANG[k]+'">'+t[0]+'</b><input type="hidden" class="n" value="'+t[0]+'"> C = <input class="c" type="number" min="0" max="12" value="'+t[1]+'" aria-label="C"> T = <input class="T" type="number" min="1" max="20" value="'+t[2]+'" aria-label="T">'; tk.appendChild(d); } }
+    function load(i){ var P=PRE[i]; tk.innerHTML=''; for(var k=0;k<3;k++){ var t=P[k]; var d=document.createElement('div'); d.className='a20-t'; if(!t){ d.innerHTML='<i style="color:var(--muted)">（空——C = 0）</i><input type="hidden" class="c" value="0"><input type="hidden" class="T" value="1"><input type="hidden" class="n" value="-">'; } else d.innerHTML='<b style="color:'+RANG[k]+'">'+t[0]+'</b><input type="hidden" class="n" value="'+t[0]+'"> C = <input class="c" type="number" min="0" max="12" value="'+t[1]+'" aria-label="C"> T = <input class="T" type="number" min="1" max="20" value="'+t[2]+'" aria-label="T">'; tk.appendChild(d); } }
     function gcd(a,b){ return b?gcd(b,a%b):a; }
     function sim(){
       var T=[]; tk.querySelectorAll('.a20-t').forEach(function(d,k){ var c=+d.querySelector('.c').value, p=+d.querySelector('.T').value; if(c>0&&p>0) T.push({n:d.querySelector('.n').value,C:c,T:p,k:k}); });
@@ -1007,8 +1007,8 @@ vTaskStartScheduler();</pre>
       var ax=document.createElement('div'); ax.className='a20-row'; ax.innerHTML='<b>t</b>'; for(var t2=0;t2<H;t2++){ var c2=document.createElement('div'); c2.className='a20-c'; c2.style.background='none'; c2.style.fontSize='10px'; c2.textContent=t2%5===0?t2:''; ax.appendChild(c2);} g.appendChild(ax);
       var n=T.length, b=n?n*(Math.pow(2,1/n)-1):0;
       var s='U = '+U.toFixed(3)+' · RM chegarasi n(2^(1/n) − 1) = '+b.toFixed(3)+' · giperdavr = '+H+'<br>';
-      s+= miss.length?('<b style="color:var(--bad)">:ik-xato: Muddat buzildi: '+miss.join(', ')+'</b>'):'<b style="color:var(--ok)">:ik-ok: Barcha muddatlar bajarildi.</b>';
-      s+='<br><small>'+(U>1?'U &gt; 1 — hech qanday algoritm hamma muddatni bajara olmaydi: protsessor jismonan yetmaydi.':U<=b?'U chegaradan kichik — RM muddatlarni kafolatlaydi.':'U chegaradan katta, lekin ≤ 1: RM uchun aniq tahlil kerak (javob vaqti tahlili), EDF esa baribir uddalaydi.')+'</small>';
+      s+= miss.length?('<b style="color:var(--bad)">:ik-xato: 错过截止时间： '+miss.join(', ')+'</b>'):'<b style="color:var(--ok)">:ik-ok: 所有截止时间均已满足。</b>';
+      s+='<br><small>'+(U>1?'U &gt; 1——任何算法都无法满足全部截止时间：处理器能力在物理上就不够。':U<=b?'U 低于界限——RM 保证满足截止时间。':'U 超过界限但 ≤ 1：RM 需要精确分析（响应时间分析），而 EDF 依然能胜任。')+'</small>';
       w.querySelector('.a20-sum').innerHTML=s;
     }
     w.querySelector('.a20-pre').addEventListener('change',function(){ load(+this.value); sim(); });
@@ -1039,22 +1039,22 @@ root        1     0 ...  init
 root      712     1 ...  zygote64
 system   1504   712 ...  system_server</pre></div>
   <div class="w-match" data-title="Android 架构：组成部分与职责"><script type="application/json">
-  [["Linux yadrosi (GKI)","jarayonlar, xotira, drayverlar — barcha qurilmalar uchun umumiy yadro obrazi"],
-   ["Binder","ilova va tizim xizmatlari o‘rtasidagi IPC (yadro drayveri /dev/binder)"],
-   ["lmkd","xotira kam qolganda oom_score_adj yuqori bo‘lgan fon jarayonlarini yopadi"],
-   ["zygote","Java ilovalar uchun oldindan yuklangan «ota» jarayon: yangi ilova fork() orqali tez tug‘iladi"],
-   ["HAL","kamera, sensor kabi qurilmalarga yagona interfeys beruvchi qatlam"],
-   ["ART","Android Runtime: ilova bayt-kodini bajaruvchi muhit"]]
+  [["Linux 内核（GKI）","进程、内存、驱动——所有设备通用的内核映像"],
+   ["Binder","应用与系统服务之间的 IPC（内核驱动 /dev/binder）"],
+   ["lmkd","内存不足时关闭 oom_score_adj 较高的后台进程"],
+   ["zygote","为 Java 应用预先加载的“父”进程：新应用通过 fork() 快速产生"],
+   ["HAL","为摄像头、传感器等设备提供统一接口的层"],
+   ["ART","Android Runtime：执行应用字节码的环境"]]
   </script></div>
   <div class="callout info"><span class="ct">你知道吗？</span><p>zygote 模型是实验课15中 <code>fork()</code> 最著名的应用：新的 Android 应用并不是从零加载，而是从已经加载好各种库的 zygote 进程 <b>fork</b> 出来的，借助写时复制节省内存（第7讲，分页）。</p></div>
 
   <h3>测试：先预测，再验证</h3>
   <div class="w-trials" data-title="先说出结果"><script type="application/json">
-  [{"t":"Noma’lum syscall","task":"<p>Xv6’da dastur assemblerda <code>li a7, 30</code> va <code>ecall</code> bajardi (jadvalda 21 ta chaqiruv bor).</p>","predict":{"q":"Nima bo‘ladi?","o":["Yadro yiqiladi (panic)","Konsolga xabar chiqadi, dastur −1 oladi va davom etadi","Dastur o‘ldiriladi","Hech narsa bo‘lmaydi, a0 o‘zgarmaydi"],"a":1},"result":"<code>3 sh: unknown sys call 30</code>, a0 = −1","why":"syscall() raqamni tekshiradi: chegaradan tashqari bo‘lsa, xabar chiqarib a0 = −1 qiladi. Foydalanuvchi xatosi yadroni yiqitmasligi shart.","more":"Bu — himoya chegarasi: yadro foydalanuvchidan kelgan har bir qiymatga ishonmaydi."},
-   {"t":"epc += 4 unutilsa","task":"<p>Kimdir usertrap() dan <code>p-&gt;trapframe-&gt;epc += 4;</code> qatorini o‘chirib tashladi.</p>","predict":{"q":"Dasturlar o‘zini qanday tutadi?","o":["Hech narsa o‘zgarmaydi","Har bir syscall cheksiz qayta bajariladi","Faqat write ishlamaydi","Yadro tezroq ishlaydi"],"a":1},"result":"Dastur ecall’ga qayta-qayta qaytadi — cheksiz sikl","why":"sepc ecall ko‘rsatmasining o‘ziga ishora qiladi. 4 bayt qo‘shilmasa, sret yana ecall’ga qaytaradi.","more":"RISC-V’da ko‘rsatmalar 4 bayt (siqilgan C kengaytmasidan tashqari)."},
-   {"t":"RR va tormoz","task":"<p>Tormoz (C = 1, T = 2), dvigatel (C = 3, T = 12), displey (C = 2, T = 12). Round Robin, kvant 1.</p>","predict":{"q":"Tormoz muddatlari bajariladimi?","o":["Ha, hammasi","Yo‘q, kamida bir marta kechikadi","Faqat displey kechikadi","U &gt; 1 bo‘lgani uchun hech kim ulgurmaydi"],"a":1},"result":"Tormoz t = 4 va t = 6 da muddatni buzadi","why":"RR’da tormoz navbatga oxiridan qo‘shiladi va dvigatel/displey ketidan kutadi. U = 0.917 ≤ 1 — RM bilan hammasi ulguradi.","more":"Simulyatorda «Avtomobil bloki» + RR ni tanlab ko‘ring."},
-   {"t":"Ustuvorlik inversiyasi","task":"<p>FreeRTOS: past (L), o‘rta (M), yuqori (H) ustuvorlikli vazifalar. L <b>binar semafor</b>ni oldi, H uni kutyapti, M — uzoq hisob-kitob.</p>","predict":{"q":"H qachon ishlaydi?","o":["Darhol","M tugab, L semaforni qaytargandan keyin","Hech qachon","L’dan oldin"],"a":1},"result":"H, M butun ishini tugatguncha kutadi","why":"M L’dan ustun, shuning uchun L ishlay olmaydi va semaforni qaytarmaydi; H esa bilvosita M’ni kutib qoladi.","more":"Mutex (<code>xSemaphoreCreateMutex</code>) ishlatilsa, L vaqtincha H ustuvorligini «meros» oladi va M’dan oldin ishini tugatadi."},
-   {"t":"Android va oom_score_adj","task":"<p>Xotira tugayapti. Jarayonlar: system_server (−900), ochiq ilova Telegram (0), fondagi o‘yin (900), fondagi kamera ilovasi (950).</p>","predict":{"q":"lmkd birinchi bo‘lib kimni yopadi?","o":["system_server","Telegram","Fondagi o‘yin","Fondagi kamera ilovasi"],"a":3},"result":"Kamera ilovasi (950), so‘ng kerak bo‘lsa — o‘yin (900)","why":"oom_score_adj qancha katta bo‘lsa, jarayon shuncha «arzon» hisoblanadi. Manfiy qiymatlar — tizim uchun muhim jarayonlar.","more":"Shuning uchun fondagi ilova qaytib ochilganda ba’zan «noldan» yuklanadi."}]
+  [{"t":"未知系统调用","task":"<p>在 Xv6 中，某程序用汇编执行了 <code>li a7, 30</code> 和 <code>ecall</code>（表中共有 21 个调用）。</p>","predict":{"q":"会发生什么？","o":["内核崩溃（panic）","控制台输出提示，程序得到 −1 并继续运行","程序被杀死","什么也不发生，a0 不变"],"a":1},"result":"<code>3 sh: unknown sys call 30</code>, a0 = −1","why":"syscall() 检查调用号：超出范围时输出提示并置 a0 = −1。用户的错误绝不能让内核崩溃。","more":"这就是保护边界：内核不信任来自用户的任何值。"},
+   {"t":"如果忘记 epc += 4","task":"<p>有人从 usertrap() 中删掉了 <code>p-&gt;trapframe-&gt;epc += 4;</code> 这一行。</p>","predict":{"q":"程序会如何表现？","o":["什么都不改变","每个系统调用都无限重复执行","只有 write 失效","内核运行更快"],"a":1},"result":"程序一次次回到 ecall——死循环","why":"sepc 指向 ecall 指令本身。若不加 4 字节，sret 会再次回到 ecall。","more":"RISC-V 指令为 4 字节（压缩扩展 C 除外）。"},
+   {"t":"RR 与刹车任务","task":"<p>刹车（C = 1，T = 2）、发动机（C = 3，T = 12）、显示屏（C = 2，T = 12）。Round Robin，时间片 1。</p>","predict":{"q":"制动的截止时间能否满足？","o":["是的，全部","不行，至少延迟一次","只有显示任务延迟","因为 U &gt; 1，谁都来不及"],"a":1},"result":"刹车任务在 t = 4 和 t = 6 错过截止时间","why":"在 RR 中，刹车任务排到队尾，等在发动机/显示任务之后。U = 0.917 ≤ 1——用 RM 全部能按时完成。","more":"在模拟器中选择“汽车控制单元”+ RR 试一试。"},
+   {"t":"优先级反转","task":"<p>FreeRTOS：低（L）、中（M）、高（H）优先级任务。L 获取了<b>二值信号量</b>，H 在等它，M 在进行长时间计算。</p>","predict":{"q":"H 什么时候运行？","o":["立即","M 完成且 L 归还信号量之后","从不","在 L 之前"],"a":1},"result":"H 要等 M 做完全部工作","why":"M 的优先级高于 L，所以 L 无法运行，也归还不了信号量；H 间接地在等 M。","more":"如果使用 mutex（<code>xSemaphoreCreateMutex</code>），L 会暂时“继承”H 的优先级，在 M 之前完成工作。"},
+   {"t":"Android 与 oom_score_adj","task":"<p>内存即将耗尽。进程：system_server（−900）、前台应用 Telegram（0）、后台游戏（900）、后台相机应用（950）。</p>","predict":{"q":"lmkd 首先关闭谁？","o":["system_server","Telegram","后台游戏","后台的相机应用"],"a":3},"result":"相机应用（950），如有需要再关游戏（900）","why":"oom_score_adj 越大，进程被认为越“廉价”。负值表示对系统重要的进程。","more":"所以后台应用再次打开时有时会“从头”加载。"}]
   </script></div>
 </section>
 
@@ -1069,7 +1069,7 @@ nomlar = ["fork", "exit", "wait", "pipe", "read", "kill", "exec", "fstat",
           "write", "mknod", "unlink", "link", "mkdir", "close"]
 # nomlar[0] -> 1-raqam
   </script>
-  <script type="application/json" class="testlar">[{"in":"write\n11\nfork\n22\nprintf\nEND","out":"write -> 16\n11 -> getpid\nfork -> 1\nnoma’lum: 22\nnoma’lum: printf"},{"in":"close\n1\n21\n0\nexec\nEND","out":"close -> 21\n1 -> fork\n21 -> close\nnoma’lum: 0\nexec -> 7","nom":"chegaralar 0, 1, 21"}]</script>
+  <script type="application/json" class="testlar">[{"in":"write\n11\nfork\n22\nprintf\nEND","out":"write -> 16\n11 -> getpid\nfork -> 1\nnoma’lum: 22\nnoma’lum: printf"},{"in":"close\n1\n21\n0\nexec\nEND","out":"close -> 21\n1 -> fork\n21 -> close\nnoma’lum: 0\nexec -> 7","nom":"边界值 0、1、21"}]</script>
   <script type="text/plain" class="yechim">
 nomlar = ["fork", "exit", "wait", "pipe", "read", "kill", "exec", "fstat",
           "chdir", "dup", "getpid", "sbrk", "sleep", "uptime", "open",
@@ -1095,7 +1095,7 @@ while True:
         break
     # nom: birinchi bo‘sh joydan keyin, «(» gacha
   </script>
-  <script type="application/json" class="testlar">[{"in":"3 open(README, 0) = 3\n3 read(3, buf, 512) = 512\n3 read(3, buf, 512) = 210\n3 write(1, buf, 512) = 512\n3 open(yoq.txt, 0) = -1\n3 close(3) = 0\nEND","out":"open: 2\nread: 2\nclose: 1\nwrite: 1\nXatolar: 1"},{"in":"5 fork() = 6\n6 exec(ls, argv) = -1\n5 wait(0) = 6\n6 exit(1) = 0\n5 kill(99) = -1\n5 getpid() = 5\nEND","out":"exec: 1\nexit: 1\nfork: 1\ngetpid: 1\nkill: 1\nwait: 1\nXatolar: 2","nom":"hammasi bittadan"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3 open(README, 0) = 3\n3 read(3, buf, 512) = 512\n3 read(3, buf, 512) = 210\n3 write(1, buf, 512) = 512\n3 open(yoq.txt, 0) = -1\n3 close(3) = 0\nEND","out":"open: 2\nread: 2\nclose: 1\nwrite: 1\nXatolar: 1"},{"in":"5 fork() = 6\n6 exec(ls, argv) = -1\n5 wait(0) = 6\n6 exit(1) = 0\n5 kill(99) = -1\n5 getpid() = 5\nEND","out":"exec: 1\nexit: 1\nfork: 1\ngetpid: 1\nkill: 1\nwait: 1\nXatolar: 2","nom":"每样一个"}]</script>
   <script type="text/plain" class="yechim">
 son = {}
 xato = 0
@@ -1125,7 +1125,7 @@ while True:
     nom, b = s.split()
     navbat.append([nom, int(b)])
   </script>
-  <script type="application/json" class="testlar">[{"in":"sh 3\nls 1\ncat 2\nEND","out":"ls: 2\ncat: 5\nsh: 6\nO‘rtacha aylanish vaqti: 4.33"},{"in":"a 2\nb 2\nEND","out":"a: 3\nb: 4\nO‘rtacha aylanish vaqti: 3.50"},{"in":"init 1\nEND","out":"init: 1\nO‘rtacha aylanish vaqti: 1.00","nom":"bitta jarayon"}]</script>
+  <script type="application/json" class="testlar">[{"in":"sh 3\nls 1\ncat 2\nEND","out":"ls: 2\ncat: 5\nsh: 6\nO‘rtacha aylanish vaqti: 4.33"},{"in":"a 2\nb 2\nEND","out":"a: 3\nb: 4\nO‘rtacha aylanish vaqti: 3.50"},{"in":"init 1\nEND","out":"init: 1\nO‘rtacha aylanish vaqti: 1.00","nom":"单个进程"}]</script>
   <script type="text/plain" class="yechim">
 from collections import deque
 navbat = deque()
@@ -1160,7 +1160,7 @@ while True:
     c, t = map(int, s.split())
     vazifalar.append((c, t))
   </script>
-  <script type="application/json" class="testlar">[{"in":"1 4\n2 6\n3 12\nEND","out":"U = 0.833\nChegara = 0.780\nAniq tahlil kerak"},{"in":"1 4\n1 5\nEND","out":"U = 0.450\nChegara = 0.828\nKafolatlangan (RM)"},{"in":"3 4\n2 5\nEND","out":"U = 1.150\nChegara = 0.828\nBajarib bo‘lmaydi"},{"in":"1 2\nEND","out":"U = 0.500\nChegara = 1.000\nKafolatlangan (RM)","nom":"bitta vazifa"}]</script>
+  <script type="application/json" class="testlar">[{"in":"1 4\n2 6\n3 12\nEND","out":"U = 0.833\nChegara = 0.780\nAniq tahlil kerak"},{"in":"1 4\n1 5\nEND","out":"U = 0.450\nChegara = 0.828\nKafolatlangan (RM)"},{"in":"3 4\n2 5\nEND","out":"U = 1.150\nChegara = 0.828\nBajarib bo‘lmaydi"},{"in":"1 2\nEND","out":"U = 0.500\nChegara = 1.000\nKafolatlangan (RM)","nom":"单个任务"}]</script>
   <script type="text/plain" class="yechim">
 vazifalar = []
 while True:
@@ -1230,7 +1230,7 @@ while True:
     nom, adj, rss = s.split()
     jarayonlar.append((nom, int(adj), int(rss)))
   </script>
-  <script type="application/json" class="testlar">[{"in":"300 800\nsystem_server -900 400\ntelegram 0 350\ninstagram 900 420\noyin 950 600\nkamera 905 150\nEND","out":"yopildi: oyin (+600 MB)\nBo‘sh: 900 MB"},{"in":"100 900\nsystem_server -900 400\nkamera 905 150\ninstagram 900 420\nmusiqa 200 90\nEND","out":"yopildi: kamera (+150 MB)\nyopildi: instagram (+420 MB)\nyopildi: musiqa (+90 MB)\nBo‘sh: 760 MB\nYetarli emas: 760 < 900"},{"in":"1200 800\nbrauzer 900 500\nEND","out":"Hech kim yopilmadi\nBo‘sh: 1200 MB","nom":"xotira yetarli"},{"in":"50 200\na 900 100\nb 900 120\nEND","out":"yopildi: b (+120 MB)\nyopildi: a (+100 MB)\nBo‘sh: 270 MB","nom":"teng adj — rss bo‘yicha"}]</script>
+  <script type="application/json" class="testlar">[{"in":"300 800\nsystem_server -900 400\ntelegram 0 350\ninstagram 900 420\noyin 950 600\nkamera 905 150\nEND","out":"yopildi: oyin (+600 MB)\nBo‘sh: 900 MB"},{"in":"100 900\nsystem_server -900 400\nkamera 905 150\ninstagram 900 420\nmusiqa 200 90\nEND","out":"yopildi: kamera (+150 MB)\nyopildi: instagram (+420 MB)\nyopildi: musiqa (+90 MB)\nBo‘sh: 760 MB\nYetarli emas: 760 < 900"},{"in":"1200 800\nbrauzer 900 500\nEND","out":"Hech kim yopilmadi\nBo‘sh: 1200 MB","nom":"内存充足"},{"in":"50 200\na 900 100\nb 900 120\nEND","out":"yopildi: b (+120 MB)\nyopildi: a (+100 MB)\nBo‘sh: 270 MB","nom":"adj 相同 — 按 rss"}]</script>
   <script type="text/plain" class="yechim">
 bosh, chegara = map(int, input().split())
 jarayonlar = []
@@ -1308,7 +1308,7 @@ if U < b:
 else:
     print("Kafolat yo‘q")
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n0.75","out":"Kafolatlangan"},{"in":"3\n0.79","out":"Kafolat yo‘q"},{"in":"1\n1.0","out":"Kafolatlangan","nom":"aynan chegarada (n = 1, b = 1)"},{"in":"2\n0.8","out":"Kafolatlangan"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n0.75","out":"Kafolatlangan"},{"in":"3\n0.79","out":"Kafolat yo‘q"},{"in":"1\n1.0","out":"Kafolatlangan","nom":"恰好处于临界值（n = 1，b = 1）"},{"in":"2\n0.8","out":"Kafolatlangan"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 U = float(input())
@@ -1340,7 +1340,7 @@ keyingi = 3
 ticks = 0
 # syscalls = {1: sys_fork, 2: sys_exit, ...}
     </script>
-    <script type="application/json" class="testlar">[{"in":"2 11\n2 1\n3 12 4096\n3 12 -1000\n2 14\n2 6 3\n3 11\n3 11\n2 99\nEND","out":"pid 2: getpid -> a0 = 2\npid 2: fork -> a0 = 3\npid 3: sbrk -> a0 = 16384\npid 3: sbrk -> a0 = 20480\npid 2: uptime -> a0 = 4\npid 2: kill -> a0 = 0\npid 3: o‘ldirilgan, chiqdi\npid 3: jarayon yo‘q\n2 sh: unknown sys call 99\npid 2: ? -> a0 = -1"},{"in":"1 1\n3 2\n3 11\n1 6 7\n1 12 -20000\n1 14\nEND","out":"pid 1: fork -> a0 = 3\npid 3: exit\npid 3: jarayon yo‘q\npid 1: kill -> a0 = -1\npid 1: sbrk -> a0 = -1\npid 1: uptime -> a0 = 5","nom":"exit, mavjud bo‘lmagan kill, manfiy sbrk"},{"in":"2 1\n2 1\n4 11\n3 1\n5 12 100\nEND","out":"pid 2: fork -> a0 = 3\npid 2: fork -> a0 = 4\npid 4: getpid -> a0 = 4\npid 3: fork -> a0 = 5\npid 5: sbrk -> a0 = 16384","nom":"ketma-ket fork"}]</script>
+    <script type="application/json" class="testlar">[{"in":"2 11\n2 1\n3 12 4096\n3 12 -1000\n2 14\n2 6 3\n3 11\n3 11\n2 99\nEND","out":"pid 2: getpid -> a0 = 2\npid 2: fork -> a0 = 3\npid 3: sbrk -> a0 = 16384\npid 3: sbrk -> a0 = 20480\npid 2: uptime -> a0 = 4\npid 2: kill -> a0 = 0\npid 3: o‘ldirilgan, chiqdi\npid 3: jarayon yo‘q\n2 sh: unknown sys call 99\npid 2: ? -> a0 = -1"},{"in":"1 1\n3 2\n3 11\n1 6 7\n1 12 -20000\n1 14\nEND","out":"pid 1: fork -> a0 = 3\npid 3: exit\npid 3: jarayon yo‘q\npid 1: kill -> a0 = -1\npid 1: sbrk -> a0 = -1\npid 1: uptime -> a0 = 5","nom":"exit、对不存在进程 kill、负的 sbrk"},{"in":"2 1\n2 1\n4 11\n3 1\n5 12 100\nEND","out":"pid 2: fork -> a0 = 3\npid 2: fork -> a0 = 4\npid 4: getpid -> a0 = 4\npid 3: fork -> a0 = 5\npid 5: sbrk -> a0 = 16384","nom":"连续 fork"}]</script>
     <script type="text/plain" class="yechim">
 proc = {1: {"nom": "init", "sz": 12288, "killed": False},
         2: {"nom": "sh", "sz": 16384, "killed": False}}
@@ -1405,11 +1405,11 @@ while True:
 <section class="sec" data-toc="巩固" data-sub="练习">
   <h2>巩固</h2>
   <div class="w-quiz" data-title="5 个问题"><script type="application/json">
-  [{"q":"Xv6’da yadro syscall raqamini qayerdan oladi?","o":["Trapframe’dagi a7 registridan","Stekning tepasidan","Fayl deskriptoridan","Taymer uzilishidan"],"a":0,"e":"usys.S stub’i raqamni a7 ga yozadi, uservec uni trapframe’ga saqlaydi, syscall() o‘qiydi."},
-   {"q":"RTOS’ning umumiy maqsadli OT’dan asosiy farqi?","o":["Javob vaqti oldindan kafolatlanadi (deterministik)","Har doim ko‘proq xotira ishlatadi","Grafik interfeysi bor","Faqat bitta vazifa bajaradi"],"a":0,"e":"Real vaqt — bu tezlik emas, kafolatlangan o‘z vaqtidalik."},
-   {"q":"Rate Monotonic qoidasiga ko‘ra kim yuqori ustuvorlik oladi?","o":["Davri eng qisqa vazifa","Bajarilish vaqti eng uzun vazifa","Birinchi yaratilgan vazifa","Muddati eng uzoq vazifa"],"a":0,"e":"RM — statik qoida: qisqa davr → yuqori ustuvorlik."},
-   {"q":"Android’da Binder nima?","o":["Jarayonlararo aloqa (IPC) mexanizmi va yadro drayveri","Fayl tizimi turi","Ekran drayveri","Paket menejeri"],"a":0,"e":"Ilovalar va tizim xizmatlari Binder orqali bir-birining metodlarini chaqiradi."},
-   {"q":"Xv6’ga yangi syscall qo‘shganda usys.pl ga nima uchun yozuv qo‘shiladi?","o":["Foydalanuvchi tomonidagi stub (li a7, …; ecall) generatsiya qilinishi uchun","Yadro uni avtomatik topishi uchun","Makefile ishlashi uchun","Fayl tizimiga yozish uchun"],"a":0,"e":"usys.pl usys.S faylini yaratadi — har bir chaqiruv uchun kichik assembler funksiyasi."}]
+  [{"q":"Xv6 内核从哪里获取系统调用号？","o":["从 trapframe 中的 a7 寄存器","从栈顶","从文件描述符","从时钟中断"],"a":0,"e":"usys.S 的桩代码把调用号写入 a7，uservec 将其保存到 trapframe，syscall() 读取它。"},
+   {"q":"RTOS 与通用操作系统的主要区别是什么？","o":["响应时间事先有保证（确定性）","总是占用更多内存","具有图形界面","只执行一个任务"],"a":0,"e":"实时不是指速度快，而是保证及时。"},
+   {"q":"按 Rate Monotonic 规则，谁获得更高优先级？","o":["周期最短的任务","执行时间最长的任务","最先创建的任务","截止时间最晚的任务"],"a":0,"e":"RM 是静态规则：周期短 → 优先级高。"},
+   {"q":"Android 中的 Binder 是什么？","o":["进程间通信（IPC）机制和内核驱动","文件系统类型","显示驱动程序","软件包管理器"],"a":0,"e":"应用和系统服务通过 Binder 相互调用方法。"},
+   {"q":"向 Xv6 添加新系统调用时，为什么要在 usys.pl 中添加一项？","o":["为了生成用户侧的桩代码（li a7, …; ecall）","为了让内核自动找到它","为了让 Makefile 能运行","为了写入文件系统"],"a":0,"e":"usys.pl 生成 usys.S 文件——每个调用对应一个小的汇编函数。"}]
   </script></div>
 </section>
 
@@ -1432,18 +1432,18 @@ while True:
   <h2>自主学习</h2>
   <p>课程大纲中的自主学习主题：<b>“现代操作系统实例”</b>（6 学时）和 <b>“系统调用（System calls）”</b>（6 学时）。完成你所选变体的任务，并撰写 3–5 页的报告：目的、修改过的文件或设置、结果（截图）、小结。</p>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["Xv6: getppid() tizim chaqirig‘ini qo‘shing (ota jarayon PID’ini qaytarsin) va uni sinovchi dastur yozing.",
-   "Xv6: har bir jarayon necha marta syscall qilganini sanovchi maydon qo‘shib, Ctrl-p (procdump) chiqishiga qo‘shing.",
-   "Xv6: sysinfo() — bo‘sh xotira (bayt) va ishlayotgan jarayonlar sonini qaytaruvchi chaqiruv.",
-   "Xv6: scheduler()’ni o‘rganib, har bir jarayon necha tick ishlaganini hisoblovchi o‘zgarish kiriting.",
-   "Xv6: user/ ichiga «uptime» dasturini yozing — yuklangandan beri o‘tgan tick va soniyani chiqarsin.",
-   "FreeRTOS (Wokwi, ESP32): 3 ta vazifa — LED, tugma, serial — turli ustuvorlikda; vTaskDelayUntil bilan aniq davr.",
-   "FreeRTOS: ustuvorlik inversiyasini binar semafor bilan namoyish qiling, keyin mutex bilan tuzating va farqni yozing.",
-   "FreeRTOS: navbat (xQueue) orqali sensor vazifasidan displey vazifasiga ma’lumot uzatish.",
-   "Android: ikki xil telefonda (yoki emulyatorda) yadro versiyasi, GKI belgisi, Android versiyasi va Binder qurilmalarini solishtiring.",
-   "Android: dumpsys meminfo va /proc/meminfo yordamida 5 ta ilovaning xotira sarfini o‘lchab, lmkd tartibini tushuntiring.",
-   "Zephyr RTOS: native_sim (yoki QEMU) da hello_world va philosophers namunalarini ishga tushirib tahlil qiling.",
-   "Linux: strace bilan ls va cat buyruqlarining tizim chaqiriqlarini yozib oling va Xv6’dagi mos chaqiruvlar bilan solishtiring."]
+  ["Xv6：添加 getppid() 系统调用（返回父进程 PID），并编写测试程序。",
+   "Xv6：增加字段统计每个进程执行系统调用的次数，并加到 Ctrl-p（procdump）的输出中。",
+   "Xv6：sysinfo()——返回空闲内存（字节）和运行中进程数的系统调用。",
+   "Xv6：研究 scheduler()，修改代码以统计每个进程运行了多少个 tick。",
+   "Xv6：在 user/ 中编写“uptime”程序，输出启动以来的 tick 数和秒数。",
+   "FreeRTOS（Wokwi、ESP32）：3 个任务——LED、按钮、串口——不同优先级；用 vTaskDelayUntil 实现精确周期。",
+   "FreeRTOS：用二值信号量演示优先级反转，再用 mutex 修复并写出区别。",
+   "FreeRTOS：通过队列（xQueue）把数据从传感器任务传给显示任务。",
+   "Android：在两部不同的手机（或模拟器）上比较内核版本、GKI 标识、Android 版本和 Binder 设备。",
+   "Android：用 dumpsys meminfo 和 /proc/meminfo 测量 5 个应用的内存占用，说明 lmkd 的关闭顺序。",
+   "Zephyr RTOS：在 native_sim（或 QEMU）上运行并分析 hello_world 和 philosophers 示例。",
+   "Linux：用 strace 记录 ls 和 cat 命令的系统调用，并与 Xv6 中对应的调用比较。"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1641,7 +1641,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1655,7 +1655,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1664,7 +1664,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1787,7 +1787,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

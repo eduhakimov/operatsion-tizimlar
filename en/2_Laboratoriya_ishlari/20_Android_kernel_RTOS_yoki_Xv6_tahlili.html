@@ -669,16 +669,16 @@ code{color:var(--accent)}
   <h2>Key terms</h2>
   <div class="w-flip" data-title="10 terms"><script type="application/json">
   [
-   {"t":"Xv6","d":"MIT’da o‘qitish uchun yaratilgan kichik Unix’simon OT: Unix V6 g‘oyalarining zamonaviy C’dagi qayta yozilgan varianti. Hozirgi versiyasi RISC-V uchun, QEMU emulyatorida ishlaydi."},
-   {"t":"Tizim chaqirig‘i (system call)","d":"Foydalanuvchi dasturining yadrodan xizmat so‘rashi: fayl o‘qish, jarayon yaratish, xotira olish. Xv6’da 21 ta: fork, exit, wait, pipe, read, write, exec …"},
-   {"t":"ecall","d":"RISC-V protsessor ko‘rsatmasi: foydalanuvchi rejimidan (U) supervisor (yadro, S) rejimiga «tuzoq» (trap) orqali o‘tadi. x86’da shunga o‘xshash — <code>syscall</code>."},
-   {"t":"Trapframe","d":"Tuzoq paytida jarayonning barcha foydalanuvchi registrlari saqlanadigan sahifa. Yadro argumentlarni (a0–a5) va syscall raqamini (a7) shu yerdan o‘qiydi, natijani a0 ga yozadi."},
-   {"t":"RTOS","d":"Real vaqt OT (Real-Time Operating System): javob vaqti oldindan kafolatlanadi. FreeRTOS, Zephyr, VxWorks. Mikrokontrollerlarda, avtomobil, tibbiy va sanoat qurilmalarida."},
-   {"t":"Deadline (muddat)","d":"Vazifa bajarilib bo‘lishi shart bo‘lgan vaqt. Qattiq real vaqtda (hard real-time) muddatni o‘tkazib yuborish — tizim xatosi (masalan, airbag kechikishi)."},
-   {"t":"Rate Monotonic (RM)","d":"Statik ustuvorlik qoidasi: davri qisqa vazifa — ustuvorligi yuqori. Liu va Leyland chegarasi: U ≤ n(2<sup>1/n</sup> − 1) bo‘lsa, barcha muddatlar kafolatlanadi."},
-   {"t":"Ustuvorlik inversiyasi","d":"Past ustuvorlikli vazifa resursni (mutex) ushlab turgani uchun yuqori ustuvorlikli vazifa kutib qoladi, o‘rtadagi vazifa esa ishlayveradi. Yechim — ustuvorlikni meros qilish (priority inheritance)."},
-   {"t":"Binder","d":"Android’ning asosiy jarayonlararo aloqa (IPC) mexanizmi: yadro drayveri (<code>/dev/binder</code>) orqali ilova va tizim xizmatlari bir-birining funksiyalarini chaqiradi."},
-   {"t":"GKI va lmkd","d":"GKI (Generic Kernel Image) — Android uchun yagona umumiy yadro, ishlab chiqaruvchi qismlari modul sifatida. lmkd — xotira kam qolganda fon ilovalarini oom_score_adj bo‘yicha yopuvchi xizmat."}
+   {"t":"Xv6","d":"A small Unix-like OS created for teaching at MIT: a rewrite of Unix V6 ideas in modern C. The current version is for RISC-V and runs in the QEMU emulator."},
+   {"t":"System call","d":"A user program’s request for a kernel service: reading a file, creating a process, getting memory. Xv6 has 21: fork, exit, wait, pipe, read, write, exec …"},
+   {"t":"ecall","d":"A RISC-V processor instruction: it goes from user mode (U) to supervisor (kernel, S) mode through a “trap”. The x86 counterpart is <code>syscall</code>."},
+   {"t":"Trapframe","d":"The page where all user registers of a process are saved during a trap. The kernel reads the arguments (a0–a5) and the syscall number (a7) from here and writes the result to a0."},
+   {"t":"RTOS","d":"A real-time OS (Real-Time Operating System): the response time is guaranteed in advance. FreeRTOS, Zephyr, VxWorks. Used in microcontrollers, cars, medical and industrial devices."},
+   {"t":"Deadline","d":"The time by which a task must be completed. In hard real-time, missing a deadline is a system failure (for example, a late airbag)."},
+   {"t":"Rate Monotonic (RM)","d":"The static priority rule: the shorter a task’s period, the higher its priority. The Liu and Layland bound: if U ≤ n(2<sup>1/n</sup> − 1), all deadlines are guaranteed."},
+   {"t":"Priority inversion","d":"A high-priority task waits because a low-priority task holds a resource (mutex), while a medium-priority task keeps running. The solution is priority inheritance."},
+   {"t":"Binder","d":"Android’s main inter-process communication (IPC) mechanism: apps and system services call each other’s functions through a kernel driver (<code>/dev/binder</code>)."},
+   {"t":"GKI and lmkd","d":"GKI (Generic Kernel Image) is a single common kernel for Android, with vendor parts as modules. lmkd is the service that closes background apps by oom_score_adj when memory runs low."}
   ]
   </script></div>
 </section>
@@ -742,11 +742,11 @@ code{color:var(--accent)}
     <figcaption><b>Figure 20.1.</b> The path of the <code>write</code> system call in Xv6: the number is in a7, the arguments are in a0–a2, the result is returned in a0</figcaption>
   </figure>
   <div class="w-tf" data-title="Warm-up: 5 ideas"><script type="application/json">
-  [{"s":"Android ilovasi Linux yadrosida alohida jarayon sifatida, o‘zining UID’i bilan ishlaydi.","a":true,"e":"Android har bir ilovaga alohida Linux foydalanuvchi identifikatori (UID) beradi — ilovalar bir-birining fayllarini ko‘rmaydi (12- va 18-laboratoriyalardagi huquqlar mavzusi)."},
-   {"s":"RTOS — bu «juda tez» OT degani.","a":false,"e":"RTOS’ning asosiy xususiyati — tezlik emas, <b>oldindan aytib bo‘ladigan</b> (deterministik) javob vaqti. Sekinroq, lekin har doim muddatida javob beradigan tizim — yaxshi RTOS."},
-   {"s":"Xv6’da tizim chaqirig‘ining raqami a7 registriga yoziladi.","a":true,"e":"usys.S’dagi har bir «stub» <code>li a7, SYS_nom</code> va <code>ecall</code> dan iborat."},
-   {"s":"FreeRTOS’da ustuvorlik raqami qancha katta bo‘lsa, vazifa shuncha muhimroq.","a":true,"e":"FreeRTOS’da 0 — eng past (idle vazifa), configMAX_PRIORITIES − 1 — eng yuqori. Linux’dagi nice qiymatida esa aksincha: kichik nice — yuqori ustuvorlik."},
-   {"s":"Xv6 rejalashtiruvchisi vazifalarni muddatlari bo‘yicha tartiblaydi.","a":false,"e":"Xv6 scheduler() jarayonlar jadvalini aylana bo‘ylab ko‘rib chiqadi (Round Robin), muddat tushunchasi yo‘q."}]
+  [{"s":"An Android app runs on the Linux kernel as a separate process with its own UID.","a":true,"e":"Android gives each app its own Linux user ID (UID), so apps cannot see each other’s files (the permissions topic from labs 12 and 18)."},
+   {"s":"An RTOS means a “very fast” OS.","a":false,"e":"The main feature of an RTOS is not speed but a <b>predictable</b> (deterministic) response time. A slower system that always responds by the deadline is a good RTOS."},
+   {"s":"In Xv6, the system call number is written to register a7.","a":true,"e":"Each “stub” in usys.S consists of <code>li a7, SYS_nom</code> and <code>ecall</code>."},
+   {"s":"In FreeRTOS, the larger the priority number, the more important the task.","a":true,"e":"In FreeRTOS, 0 is the lowest (idle task) and configMAX_PRIORITIES − 1 the highest. With Linux nice values it is the opposite: a small nice means high priority."},
+   {"s":"The Xv6 scheduler orders tasks by their deadlines.","a":false,"e":"Xv6 scheduler() goes round the process table in a circle (Round Robin); there is no notion of deadlines."}]
   </script></div>
 </section>
 
@@ -856,39 +856,39 @@ $                         &lt;- Ctrl-p bosildi
   (function(){
     var w=document.getElementById('a20-sc'); if(!w) return;
     var C={
-      write:{c:'write(1, "salom\\n", 6)',n:16,a:['1','0x1f40','6'],h:'sys_write',f:'kernel/sysfile.c',body:'argfd(0, 0, &f); argaddr(1, &p); argint(2, &n);\nreturn filewrite(f, p, n);   // konsolga 6 bayt',r:'6',rd:'yozilgan baytlar soni'},
-      getpid:{c:'getpid()',n:11,a:['—','—','—'],h:'sys_getpid',f:'kernel/sysproc.c',body:'return myproc()->pid;',r:'3',rd:'joriy jarayon PID’i'},
-      fork:{c:'fork()',n:1,a:['—','—','—'],h:'sys_fork',f:'kernel/sysproc.c',body:'return fork();   // proc.c: allocproc(), uvmcopy() —\n// ota jarayon xotirasi nusxalanadi, bolada a0 = 0',r:'4 (otada), 0 (bolada)',rd:'bola PID’i / bolaning o‘zida 0'},
-      sbrk:{c:'sbrk(4096)',n:12,a:['4096','—','—'],h:'sys_sbrk',f:'kernel/sysproc.c',body:'argint(0, &n);\naddr = myproc()->sz;\nif(growproc(n) < 0) return -1;\nreturn addr;   // eski chegara',r:'0x4000',rd:'xotiraning eski chegarasi'},
-      uptime:{c:'uptime()',n:14,a:['—','—','—'],h:'sys_uptime',f:'kernel/sysproc.c',body:'acquire(&tickslock);\nxticks = ticks;\nrelease(&tickslock);\nreturn xticks;',r:'523',rd:'yuklangandan beri taymer «tick»lari'},
-      kill:{c:'kill(99)',n:6,a:['99','—','—'],h:'sys_kill',f:'kernel/sysproc.c',body:'argint(0, &pid);\nreturn kill(pid);   // 99-PID topilmadi',r:'-1',rd:'bunday jarayon yo‘q'},
-      bad:{c:'(qo‘lda) a7 = 22; ecall',n:22,a:['—','—','—'],h:null,f:'',body:'',r:'-1',rd:'noma’lum chaqiruv'}
+      write:{c:'write(1, "salom\\n", 6)',n:16,a:['1','0x1f40','6'],h:'sys_write',f:'kernel/sysfile.c',body:'argfd(0, 0, &f); argaddr(1, &p); argint(2, &n);\nreturn filewrite(f, p, n);   // konsolga 6 bayt',r:'6',rd:'number of bytes written'},
+      getpid:{c:'getpid()',n:11,a:['—','—','—'],h:'sys_getpid',f:'kernel/sysproc.c',body:'return myproc()->pid;',r:'3',rd:'PID of the current process'},
+      fork:{c:'fork()',n:1,a:['—','—','—'],h:'sys_fork',f:'kernel/sysproc.c',body:'return fork();   // proc.c: allocproc(), uvmcopy() —\n// the parent’s memory is copied, a0 = 0 in the child',r:'4 (in the parent), 0 (in the child)',rd:'the child’s PID / 0 in the child itself'},
+      sbrk:{c:'sbrk(4096)',n:12,a:['4096','—','—'],h:'sys_sbrk',f:'kernel/sysproc.c',body:'argint(0, &n);\naddr = myproc()->sz;\nif(growproc(n) < 0) return -1;\nreturn addr;   // eski chegara',r:'0x4000',rd:'the old memory boundary'},
+      uptime:{c:'uptime()',n:14,a:['—','—','—'],h:'sys_uptime',f:'kernel/sysproc.c',body:'acquire(&tickslock);\nxticks = ticks;\nrelease(&tickslock);\nreturn xticks;',r:'523',rd:'timer ticks since boot'},
+      kill:{c:'kill(99)',n:6,a:['99','—','—'],h:'sys_kill',f:'kernel/sysproc.c',body:'argint(0, &pid);\nreturn kill(pid);   // PID 99 not found',r:'-1',rd:'no such process'},
+      bad:{c:'(by hand) a7 = 22; ecall',n:22,a:['—','—','—'],h:null,f:'',body:'',r:'-1',rd:'unknown call'}
     };
-    var sel=w.querySelector('select'); var NOM={write:'write(1, buf, 6)',getpid:'getpid()',fork:'fork()',sbrk:'sbrk(4096)',uptime:'uptime()',kill:'kill(99)',bad:'a7 = 22 (jadvalda yo‘q)'};
+    var sel=w.querySelector('select'); var NOM={write:'write(1, buf, 6)',getpid:'getpid()',fork:'fork()',sbrk:'sbrk(4096)',uptime:'uptime()',kill:'kill(99)',bad:'a7 = 22 (not in the table)'};
     Object.keys(C).forEach(function(k){ var o=document.createElement('option'); o.value=k; o.textContent=NOM[k]; sel.appendChild(o); });
     var st=-1, tm=null, R;
     function steps(x){
       var nm=x.h?x.h.replace('sys_',''):'?';
       return [
-        {m:'U',t:'1. Dastur kutubxona funksiyasini chaqiradi',d:'C kompilyatori argumentlarni RISC-V chaqiruv qoidasi bo‘yicha a0, a1, a2 registrlariga joylaydi.',code:'// user/*.c\n'+x.c+';',reg:{a0:x.a[0],a1:x.a[1],a2:x.a[2]}},
-        {m:'U',t:'2. usys.S: raqamni a7 ga yozish',d:'user/usys.pl generatsiya qilgan stub. Har bir chaqiruv uchun atigi 3 ta ko‘rsatma.',code:(x.h?nm:'?')+':\n  li a7, '+(x.h?'SYS_'+nm:'22')+'    # = '+x.n+'\n  ecall\n  ret',reg:{a7:String(x.n)}},
-        {m:'S',t:'3. ecall — tuzoq (trap)',d:'Protsessor S-rejimga o‘tadi, sepc ga ecall manzilini, scause ga 8 ni (U-rejimdan environment call) yozadi va stvec ko‘rsatgan uservec’ga sakraydi.',code:'sepc   = manzil(ecall)\nscause = 8\npc     = stvec  (uservec)',reg:{scause:'8',sepc:'0x3e2'}},
-        {m:'S',t:'4. uservec: registrlarni trapframe’ga saqlash',d:'Trampolin sahifasi foydalanuvchi va yadro sahifa jadvallarida bir xil manzilda turadi — shu sababli satp almashganda ham kod ishlashda davom etadi.',code:'sd ra, 40(a0)   # ... 32 ta registr\n# satp <- yadro sahifa jadvali\njr t0           # usertrap()',reg:{satp:'yadro'}},
-        {m:'S',t:'5. usertrap(): sabab — syscall',d:'scause == 8 bo‘lgani uchun bu tizim chaqirig‘i. Qaytganda ecall’dan keyingi ko‘rsatmaga o‘tish uchun epc 4 ga oshiriladi.',code:'if(r_scause() == 8){\n  if(killed(p)) exit(-1);\n  p->trapframe->epc += 4;\n  intr_on();\n  syscall();\n}',reg:{epc:'0x3e6'}},
-        {m:'S',t:'6. syscall(): jadvaldan ishlovchini topish',d:x.h?('num = a7 = '+x.n+' → syscalls['+x.n+'] = '+x.h+'.'):'num = 22 — jadvalda bunday element yo‘q! Yadro xabar chiqaradi va −1 qaytaradi.',code:x.h?('num = p->trapframe->a7;   // '+x.n+'\np->trapframe->a0 = syscalls[num]();'):'konsol: 3 sh: unknown sys call 22\np->trapframe->a0 = -1;',reg:x.h?{}:{a0:'-1'}},
-        {m:'S',t:x.h?('7. '+x.h+'() — '+x.f):'7. (ishlovchi chaqirilmadi)',d:x.h?'Ishlovchi argumentlarni trapframe’dan argint/argaddr/argfd orqali o‘qiydi va natijani qaytaradi.':'Noma’lum raqam uchun hech qanday sys_* funksiya ishlamaydi.',code:x.body||'—',reg:{a0:x.r}},
-        {m:'U',t:'8. usertrapret() → userret → sret',d:'Registrlar trapframe’dan tiklanadi, satp foydalanuvchi sahifa jadvaliga qaytariladi, sret protsessorni U-rejimga, epc manziliga qaytaradi.',code:'w_sepc(p->trapframe->epc);\n// userret: registrlarni tiklash\nsret',reg:{satp:'foydalanuvchi'}},
-        {m:'U',t:'9. Natija dasturga qaytdi',d:'Stub’dagi <code>ret</code> bajariladi; C funksiyasi a0 ni qaytaradi: '+x.rd+'.',code:'// a0 = '+x.r,reg:{}}
+        {m:'U',t:'1. The program calls a library function',d:'The C compiler places the arguments in registers a0, a1, a2 according to the RISC-V calling convention.',code:'// user/*.c\n'+x.c+';',reg:{a0:x.a[0],a1:x.a[1],a2:x.a[2]}},
+        {m:'U',t:'2. usys.S: write the number to a7',d:'The stub generated by user/usys.pl. Just 3 instructions for each call.',code:(x.h?nm:'?')+':\n  li a7, '+(x.h?'SYS_'+nm:'22')+'    # = '+x.n+'\n  ecall\n  ret',reg:{a7:String(x.n)}},
+        {m:'S',t:'3. ecall — trap',d:'The processor switches to S-mode, writes the ecall address to sepc and 8 (environment call from U-mode) to scause, and jumps to uservec pointed to by stvec.',code:'sepc   = manzil(ecall)\nscause = 8\npc     = stvec  (uservec)',reg:{scause:'8',sepc:'0x3e2'}},
+        {m:'S',t:'4. uservec: saving the registers to the trapframe',d:'The trampoline page is at the same address in both the user and kernel page tables, so the code keeps running when satp changes.',code:'sd ra, 40(a0)   # ... 32 registers\n# satp <- kernel page table\njr t0           # usertrap()',reg:{satp:'yadro'}},
+        {m:'S',t:'5. usertrap(): sabab — syscall',d:'Since scause == 8, this is a system call. To continue at the instruction after ecall on return, epc is increased by 4.',code:'if(r_scause() == 8){\n  if(killed(p)) exit(-1);\n  p->trapframe->epc += 4;\n  intr_on();\n  syscall();\n}',reg:{epc:'0x3e6'}},
+        {m:'S',t:'6. syscall(): find the handler in the table',d:x.h?('num = a7 = '+x.n+' → syscalls['+x.n+'] = '+x.h+'.'):'num = 22: there is no such element in the table! The kernel prints a message and returns −1.',code:x.h?('num = p->trapframe->a7;   // '+x.n+'\np->trapframe->a0 = syscalls[num]();'):'konsol: 3 sh: unknown sys call 22\np->trapframe->a0 = -1;',reg:x.h?{}:{a0:'-1'}},
+        {m:'S',t:x.h?('7. '+x.h+'() — '+x.f):'7. (no handler was called)',d:x.h?'The handler reads the arguments from the trapframe via argint/argaddr/argfd and returns the result.':'For an unknown number, no sys_* function runs.',code:x.body||'—',reg:{a0:x.r}},
+        {m:'U',t:'8. usertrapret() → userret → sret',d:'Registers are restored from the trapframe, satp is switched back to the user page table, and sret returns the processor to U-mode at the epc address.',code:'w_sepc(p->trapframe->epc);\n// userret: registrlarni tiklash\nsret',reg:{satp:'foydalanuvchi'}},
+        {m:'U',t:'9. The result returned to the program',d:'The <code>ret</code> in the stub is executed; the C function returns a0: '+x.rd+'.',code:'// a0 = '+x.r,reg:{}}
       ];
     }
-    function reset(){ clearInterval(tm); tm=null; st=-1; R={a0:'—',a1:'—',a2:'—',a7:'—',scause:'—',sepc:'—',epc:'—',satp:'foydalanuvchi'}; draw({}); w.querySelector('.a20-st').textContent='Chaqiruv: '+NOM[sel.value]+' — «Keyingi qadam»ni bosing'; w.querySelector('.a20-tx').innerHTML=''; w.querySelector('.a20-code').textContent=''; w.querySelector('.a20-mode').textContent='U'; w.querySelectorAll('.a20-box').forEach(function(b){b.className='a20-box';}); }
+    function reset(){ clearInterval(tm); tm=null; st=-1; R={a0:'—',a1:'—',a2:'—',a7:'—',scause:'—',sepc:'—',epc:'—',satp:'foydalanuvchi'}; draw({}); w.querySelector('.a20-st').textContent='Call: '+NOM[sel.value]+' — click “Next step”'; w.querySelector('.a20-tx').innerHTML=''; w.querySelector('.a20-code').textContent=''; w.querySelector('.a20-mode').textContent='U'; w.querySelectorAll('.a20-box').forEach(function(b){b.className='a20-box';}); }
     function draw(ch){ var t=''; Object.keys(R).forEach(function(k){ t+='<tr><td>'+k+'</td><td'+(ch[k]?' class="ch"':'')+'>'+R[k]+'</td></tr>'; }); w.querySelector('.a20-reg').innerHTML=t; }
     function next(){
       var S=steps(C[sel.value]); if(st>=S.length-1){ clearInterval(tm); tm=null; return; }
       st++; var s=S[st];
       Object.keys(s.reg).forEach(function(k){ R[k]=s.reg[k]; }); draw(s.reg);
       w.querySelector('.a20-st').textContent=s.t; w.querySelector('.a20-tx').innerHTML='<p style="margin:6px 0 0">'+s.d+'</p>'; w.querySelector('.a20-code').textContent=s.code;
-      w.querySelector('.a20-mode').textContent=s.m==='U'?'U (foydalanuvchi)':'S (yadro)';
+      w.querySelector('.a20-mode').textContent=s.m==='U'?'U (user)':'S (kernel)';
       w.querySelectorAll('.a20-box').forEach(function(b){ var k=+b.getAttribute('data-k'); b.className='a20-box'+(k===st?' on':(k<st?' done':'')); });
       if(st===S.length-1){ clearInterval(tm); tm=null; }
     }
@@ -923,13 +923,13 @@ entry(<span class="ts">"hello"</span>);
 <span class="tc"># Makefile: UPROGS ro‘yxatiga</span>
 	$U/_hello\</pre>
   <div class="w-order" data-title="Steps for adding a new syscall"><script type="application/json">
-  ["kernel/syscall.h ga yangi raqam: #define SYS_hello 22",
-   "kernel/syscall.c ga extern e’lon va syscalls[] massiviga [SYS_hello] sys_hello",
-   "kernel/sysproc.c da sys_hello() funksiyasini yozish",
-   "user/usys.pl ga entry(\"hello\") — stub generatsiyasi uchun",
-   "user/user.h ga int hello(void) prototipi",
-   "user/hello.c dasturini yozish va Makefile’dagi UPROGS ga $U/_hello qo‘shish",
-   "make qemu → Xv6 shell’ida hello buyrug‘ini ishga tushirib tekshirish"]
+  ["A new number in kernel/syscall.h: #define SYS_hello 22",
+   "In kernel/syscall.c, an extern declaration and [SYS_hello] sys_hello in the syscalls[] array",
+   "Write the sys_hello() function in kernel/sysproc.c",
+   "Add entry(\"hello\") to user/usys.pl to generate the stub",
+   "int hello(void) prototype in user/user.h",
+   "Write the user/hello.c program and add $U/_hello to UPROGS in the Makefile",
+   "make qemu → test by running the hello command in the Xv6 shell"]
   </script></div>
 
   <h3>Sample task 4. RTOS: scheduling and deadlines</h3>
@@ -981,9 +981,9 @@ vTaskStartScheduler();</pre>
   (function(){
     var w=document.getElementById('a20-rt'); if(!w) return;
     var RANG=['#EA580C','#2563EB','#059669'];
-    var PRE=[[['Tormoz',1,2],['Dvigatel',3,12],['Displey',2,12]],[['Motor',2,5],['Kamera',4,7]],[['Puls',1,4],['Qadam',1,5],['Ekran',4,10]],[['A',2,4],['B',2,5],['C',2,6]]];
+    var PRE=[[['Tormoz',1,2],['Dvigatel',3,12],['Displey',2,12]],[['Motor',2,5],['Camera',4,7]],[['Puls',1,4],['Step',1,5],['Screen',4,10]],[['A',2,4],['B',2,5],['C',2,6]]];
     var tk=w.querySelector('.a20-tk');
-    function load(i){ var P=PRE[i]; tk.innerHTML=''; for(var k=0;k<3;k++){ var t=P[k]; var d=document.createElement('div'); d.className='a20-t'; if(!t){ d.innerHTML='<i style="color:var(--muted)">(bo‘sh — C = 0)</i><input type="hidden" class="c" value="0"><input type="hidden" class="T" value="1"><input type="hidden" class="n" value="-">'; } else d.innerHTML='<b style="color:'+RANG[k]+'">'+t[0]+'</b><input type="hidden" class="n" value="'+t[0]+'"> C = <input class="c" type="number" min="0" max="12" value="'+t[1]+'" aria-label="C"> T = <input class="T" type="number" min="1" max="20" value="'+t[2]+'" aria-label="T">'; tk.appendChild(d); } }
+    function load(i){ var P=PRE[i]; tk.innerHTML=''; for(var k=0;k<3;k++){ var t=P[k]; var d=document.createElement('div'); d.className='a20-t'; if(!t){ d.innerHTML='<i style="color:var(--muted)">(empty — C = 0)</i><input type="hidden" class="c" value="0"><input type="hidden" class="T" value="1"><input type="hidden" class="n" value="-">'; } else d.innerHTML='<b style="color:'+RANG[k]+'">'+t[0]+'</b><input type="hidden" class="n" value="'+t[0]+'"> C = <input class="c" type="number" min="0" max="12" value="'+t[1]+'" aria-label="C"> T = <input class="T" type="number" min="1" max="20" value="'+t[2]+'" aria-label="T">'; tk.appendChild(d); } }
     function gcd(a,b){ return b?gcd(b,a%b):a; }
     function sim(){
       var T=[]; tk.querySelectorAll('.a20-t').forEach(function(d,k){ var c=+d.querySelector('.c').value, p=+d.querySelector('.T').value; if(c>0&&p>0) T.push({n:d.querySelector('.n').value,C:c,T:p,k:k}); });
@@ -1007,8 +1007,8 @@ vTaskStartScheduler();</pre>
       var ax=document.createElement('div'); ax.className='a20-row'; ax.innerHTML='<b>t</b>'; for(var t2=0;t2<H;t2++){ var c2=document.createElement('div'); c2.className='a20-c'; c2.style.background='none'; c2.style.fontSize='10px'; c2.textContent=t2%5===0?t2:''; ax.appendChild(c2);} g.appendChild(ax);
       var n=T.length, b=n?n*(Math.pow(2,1/n)-1):0;
       var s='U = '+U.toFixed(3)+' · RM chegarasi n(2^(1/n) − 1) = '+b.toFixed(3)+' · giperdavr = '+H+'<br>';
-      s+= miss.length?('<b style="color:var(--bad)">:ik-xato: Muddat buzildi: '+miss.join(', ')+'</b>'):'<b style="color:var(--ok)">:ik-ok: Barcha muddatlar bajarildi.</b>';
-      s+='<br><small>'+(U>1?'U &gt; 1 — hech qanday algoritm hamma muddatni bajara olmaydi: protsessor jismonan yetmaydi.':U<=b?'U chegaradan kichik — RM muddatlarni kafolatlaydi.':'U chegaradan katta, lekin ≤ 1: RM uchun aniq tahlil kerak (javob vaqti tahlili), EDF esa baribir uddalaydi.')+'</small>';
+      s+= miss.length?('<b style="color:var(--bad)">:ik-xato: Deadline missed: '+miss.join(', ')+'</b>'):'<b style="color:var(--ok)">:ik-ok: All deadlines were met.</b>';
+      s+='<br><small>'+(U>1?'U &gt; 1 — no algorithm can meet all the deadlines: there is physically not enough processor time.':U<=b?'U is below the bound: RM guarantees the deadlines.':'U is above the bound but ≤ 1: RM needs exact analysis (response time analysis), while EDF manages anyway.')+'</small>';
       w.querySelector('.a20-sum').innerHTML=s;
     }
     w.querySelector('.a20-pre').addEventListener('change',function(){ load(+this.value); sim(); });
@@ -1039,22 +1039,22 @@ root        1     0 ...  init
 root      712     1 ...  zygote64
 system   1504   712 ...  system_server</pre></div>
   <div class="w-match" data-title="Android architecture: part and role"><script type="application/json">
-  [["Linux yadrosi (GKI)","jarayonlar, xotira, drayverlar — barcha qurilmalar uchun umumiy yadro obrazi"],
-   ["Binder","ilova va tizim xizmatlari o‘rtasidagi IPC (yadro drayveri /dev/binder)"],
-   ["lmkd","xotira kam qolganda oom_score_adj yuqori bo‘lgan fon jarayonlarini yopadi"],
-   ["zygote","Java ilovalar uchun oldindan yuklangan «ota» jarayon: yangi ilova fork() orqali tez tug‘iladi"],
-   ["HAL","kamera, sensor kabi qurilmalarga yagona interfeys beruvchi qatlam"],
-   ["ART","Android Runtime: ilova bayt-kodini bajaruvchi muhit"]]
+  [["Linux kernel (GKI)","processes, memory, drivers: one common kernel image for all devices"],
+   ["Binder","IPC between apps and system services (kernel driver /dev/binder)"],
+   ["lmkd","when memory runs low, it closes background processes with a high oom_score_adj"],
+   ["zygote","a preloaded “parent” process for Java apps: a new app is born quickly via fork()"],
+   ["HAL","a layer that gives a single interface to devices such as cameras and sensors"],
+   ["ART","Android Runtime: the environment that executes app bytecode"]]
   </script></div>
   <div class="callout info"><span class="ct">Did you know?</span><p>The zygote model is the most famous use of <code>fork()</code> from Lab 15: a new Android app is not loaded from scratch but <b>forked</b> from the zygote process, which already has the libraries loaded, and copy-on-write saves memory (Lecture 7, paging).</p></div>
 
   <h3>Test cases: predict first, then check</h3>
   <div class="w-trials" data-title="Say the result in advance"><script type="application/json">
-  [{"t":"Noma’lum syscall","task":"<p>Xv6’da dastur assemblerda <code>li a7, 30</code> va <code>ecall</code> bajardi (jadvalda 21 ta chaqiruv bor).</p>","predict":{"q":"Nima bo‘ladi?","o":["Yadro yiqiladi (panic)","Konsolga xabar chiqadi, dastur −1 oladi va davom etadi","Dastur o‘ldiriladi","Hech narsa bo‘lmaydi, a0 o‘zgarmaydi"],"a":1},"result":"<code>3 sh: unknown sys call 30</code>, a0 = −1","why":"syscall() raqamni tekshiradi: chegaradan tashqari bo‘lsa, xabar chiqarib a0 = −1 qiladi. Foydalanuvchi xatosi yadroni yiqitmasligi shart.","more":"Bu — himoya chegarasi: yadro foydalanuvchidan kelgan har bir qiymatga ishonmaydi."},
-   {"t":"epc += 4 unutilsa","task":"<p>Kimdir usertrap() dan <code>p-&gt;trapframe-&gt;epc += 4;</code> qatorini o‘chirib tashladi.</p>","predict":{"q":"Dasturlar o‘zini qanday tutadi?","o":["Hech narsa o‘zgarmaydi","Har bir syscall cheksiz qayta bajariladi","Faqat write ishlamaydi","Yadro tezroq ishlaydi"],"a":1},"result":"Dastur ecall’ga qayta-qayta qaytadi — cheksiz sikl","why":"sepc ecall ko‘rsatmasining o‘ziga ishora qiladi. 4 bayt qo‘shilmasa, sret yana ecall’ga qaytaradi.","more":"RISC-V’da ko‘rsatmalar 4 bayt (siqilgan C kengaytmasidan tashqari)."},
-   {"t":"RR va tormoz","task":"<p>Tormoz (C = 1, T = 2), dvigatel (C = 3, T = 12), displey (C = 2, T = 12). Round Robin, kvant 1.</p>","predict":{"q":"Tormoz muddatlari bajariladimi?","o":["Ha, hammasi","Yo‘q, kamida bir marta kechikadi","Faqat displey kechikadi","U &gt; 1 bo‘lgani uchun hech kim ulgurmaydi"],"a":1},"result":"Tormoz t = 4 va t = 6 da muddatni buzadi","why":"RR’da tormoz navbatga oxiridan qo‘shiladi va dvigatel/displey ketidan kutadi. U = 0.917 ≤ 1 — RM bilan hammasi ulguradi.","more":"Simulyatorda «Avtomobil bloki» + RR ni tanlab ko‘ring."},
-   {"t":"Ustuvorlik inversiyasi","task":"<p>FreeRTOS: past (L), o‘rta (M), yuqori (H) ustuvorlikli vazifalar. L <b>binar semafor</b>ni oldi, H uni kutyapti, M — uzoq hisob-kitob.</p>","predict":{"q":"H qachon ishlaydi?","o":["Darhol","M tugab, L semaforni qaytargandan keyin","Hech qachon","L’dan oldin"],"a":1},"result":"H, M butun ishini tugatguncha kutadi","why":"M L’dan ustun, shuning uchun L ishlay olmaydi va semaforni qaytarmaydi; H esa bilvosita M’ni kutib qoladi.","more":"Mutex (<code>xSemaphoreCreateMutex</code>) ishlatilsa, L vaqtincha H ustuvorligini «meros» oladi va M’dan oldin ishini tugatadi."},
-   {"t":"Android va oom_score_adj","task":"<p>Xotira tugayapti. Jarayonlar: system_server (−900), ochiq ilova Telegram (0), fondagi o‘yin (900), fondagi kamera ilovasi (950).</p>","predict":{"q":"lmkd birinchi bo‘lib kimni yopadi?","o":["system_server","Telegram","Fondagi o‘yin","Fondagi kamera ilovasi"],"a":3},"result":"Kamera ilovasi (950), so‘ng kerak bo‘lsa — o‘yin (900)","why":"oom_score_adj qancha katta bo‘lsa, jarayon shuncha «arzon» hisoblanadi. Manfiy qiymatlar — tizim uchun muhim jarayonlar.","more":"Shuning uchun fondagi ilova qaytib ochilganda ba’zan «noldan» yuklanadi."}]
+  [{"t":"Unknown syscall","task":"<p>In Xv6, a program executed <code>li a7, 30</code> and <code>ecall</code> in assembly (the table has 21 calls).</p>","predict":{"q":"What happens?","o":["The kernel crashes (panic)","A message appears on the console, the program gets −1 and continues","The program is killed","Nothing happens, a0 does not change"],"a":1},"result":"<code>3 sh: unknown sys call 30</code>, a0 = −1","why":"syscall() checks the number: if out of range, it prints a message and sets a0 = −1. A user error must not crash the kernel.","more":"This is the protection boundary: the kernel does not trust any value coming from the user."},
+   {"t":"If epc += 4 is forgotten","task":"<p>Someone deleted the line <code>p-&gt;trapframe-&gt;epc += 4;</code> from usertrap().</p>","predict":{"q":"How do programs behave?","o":["Nothing changes","Every syscall is executed again forever","Only write stops working","The kernel runs faster"],"a":1},"result":"The program returns to ecall again and again: an infinite loop","why":"sepc points at the ecall instruction itself. If 4 bytes are not added, sret returns to ecall again.","more":"RISC-V instructions are 4 bytes (except in the compressed C extension)."},
+   {"t":"RR and the brake","task":"<p>Brake (C = 1, T = 2), engine (C = 3, T = 12), display (C = 2, T = 12). Round Robin, quantum 1.</p>","predict":{"q":"Are the braking deadlines met?","o":["Yes, all of them","No, it is late at least once","Only the display is late","Since U &gt; 1, none of them can make it"],"a":1},"result":"The brake misses its deadline at t = 4 and t = 6","why":"In RR the brake task joins the end of the queue and waits behind the engine/display tasks. U = 0.917 ≤ 1: with RM everything makes its deadline.","more":"Try selecting “Car unit” + RR in the simulator."},
+   {"t":"Priority inversion","task":"<p>FreeRTOS: tasks of low (L), medium (M) and high (H) priority. L has taken a <b>binary semaphore</b>, H is waiting for it, M is doing a long calculation.</p>","predict":{"q":"When does H run?","o":["Immediately","After M finishes and L returns the semaphore","Never","Before L"],"a":1},"result":"H waits until M has finished all its work","why":"M outranks L, so L cannot run and does not return the semaphore; H ends up waiting for M indirectly.","more":"If a mutex (<code>xSemaphoreCreateMutex</code>) is used, L temporarily “inherits” H’s priority and finishes its work before M."},
+   {"t":"Android and oom_score_adj","task":"<p>Memory is running out. Processes: system_server (−900), the open app Telegram (0), a background game (900), a background camera app (950).</p>","predict":{"q":"Whom does lmkd close first?","o":["system_server","Telegram","The background game","A camera app in the background"],"a":3},"result":"The camera app (950), then, if needed, the game (900)","why":"The larger the oom_score_adj, the “cheaper” the process is considered. Negative values are processes important to the system.","more":"That is why a background app sometimes loads “from scratch” when you reopen it."}]
   </script></div>
 </section>
 
@@ -1069,7 +1069,7 @@ nomlar = ["fork", "exit", "wait", "pipe", "read", "kill", "exec", "fstat",
           "write", "mknod", "unlink", "link", "mkdir", "close"]
 # nomlar[0] -> 1-raqam
   </script>
-  <script type="application/json" class="testlar">[{"in":"write\n11\nfork\n22\nprintf\nEND","out":"write -> 16\n11 -> getpid\nfork -> 1\nnoma’lum: 22\nnoma’lum: printf"},{"in":"close\n1\n21\n0\nexec\nEND","out":"close -> 21\n1 -> fork\n21 -> close\nnoma’lum: 0\nexec -> 7","nom":"chegaralar 0, 1, 21"}]</script>
+  <script type="application/json" class="testlar">[{"in":"write\n11\nfork\n22\nprintf\nEND","out":"write -> 16\n11 -> getpid\nfork -> 1\nnoma’lum: 22\nnoma’lum: printf"},{"in":"close\n1\n21\n0\nexec\nEND","out":"close -> 21\n1 -> fork\n21 -> close\nnoma’lum: 0\nexec -> 7","nom":"limits 0, 1, 21"}]</script>
   <script type="text/plain" class="yechim">
 nomlar = ["fork", "exit", "wait", "pipe", "read", "kill", "exec", "fstat",
           "chdir", "dup", "getpid", "sbrk", "sleep", "uptime", "open",
@@ -1095,7 +1095,7 @@ while True:
         break
     # nom: birinchi bo‘sh joydan keyin, «(» gacha
   </script>
-  <script type="application/json" class="testlar">[{"in":"3 open(README, 0) = 3\n3 read(3, buf, 512) = 512\n3 read(3, buf, 512) = 210\n3 write(1, buf, 512) = 512\n3 open(yoq.txt, 0) = -1\n3 close(3) = 0\nEND","out":"open: 2\nread: 2\nclose: 1\nwrite: 1\nXatolar: 1"},{"in":"5 fork() = 6\n6 exec(ls, argv) = -1\n5 wait(0) = 6\n6 exit(1) = 0\n5 kill(99) = -1\n5 getpid() = 5\nEND","out":"exec: 1\nexit: 1\nfork: 1\ngetpid: 1\nkill: 1\nwait: 1\nXatolar: 2","nom":"hammasi bittadan"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3 open(README, 0) = 3\n3 read(3, buf, 512) = 512\n3 read(3, buf, 512) = 210\n3 write(1, buf, 512) = 512\n3 open(yoq.txt, 0) = -1\n3 close(3) = 0\nEND","out":"open: 2\nread: 2\nclose: 1\nwrite: 1\nXatolar: 1"},{"in":"5 fork() = 6\n6 exec(ls, argv) = -1\n5 wait(0) = 6\n6 exit(1) = 0\n5 kill(99) = -1\n5 getpid() = 5\nEND","out":"exec: 1\nexit: 1\nfork: 1\ngetpid: 1\nkill: 1\nwait: 1\nXatolar: 2","nom":"one of each"}]</script>
   <script type="text/plain" class="yechim">
 son = {}
 xato = 0
@@ -1125,7 +1125,7 @@ while True:
     nom, b = s.split()
     navbat.append([nom, int(b)])
   </script>
-  <script type="application/json" class="testlar">[{"in":"sh 3\nls 1\ncat 2\nEND","out":"ls: 2\ncat: 5\nsh: 6\nO‘rtacha aylanish vaqti: 4.33"},{"in":"a 2\nb 2\nEND","out":"a: 3\nb: 4\nO‘rtacha aylanish vaqti: 3.50"},{"in":"init 1\nEND","out":"init: 1\nO‘rtacha aylanish vaqti: 1.00","nom":"bitta jarayon"}]</script>
+  <script type="application/json" class="testlar">[{"in":"sh 3\nls 1\ncat 2\nEND","out":"ls: 2\ncat: 5\nsh: 6\nO‘rtacha aylanish vaqti: 4.33"},{"in":"a 2\nb 2\nEND","out":"a: 3\nb: 4\nO‘rtacha aylanish vaqti: 3.50"},{"in":"init 1\nEND","out":"init: 1\nO‘rtacha aylanish vaqti: 1.00","nom":"a single process"}]</script>
   <script type="text/plain" class="yechim">
 from collections import deque
 navbat = deque()
@@ -1160,7 +1160,7 @@ while True:
     c, t = map(int, s.split())
     vazifalar.append((c, t))
   </script>
-  <script type="application/json" class="testlar">[{"in":"1 4\n2 6\n3 12\nEND","out":"U = 0.833\nChegara = 0.780\nAniq tahlil kerak"},{"in":"1 4\n1 5\nEND","out":"U = 0.450\nChegara = 0.828\nKafolatlangan (RM)"},{"in":"3 4\n2 5\nEND","out":"U = 1.150\nChegara = 0.828\nBajarib bo‘lmaydi"},{"in":"1 2\nEND","out":"U = 0.500\nChegara = 1.000\nKafolatlangan (RM)","nom":"bitta vazifa"}]</script>
+  <script type="application/json" class="testlar">[{"in":"1 4\n2 6\n3 12\nEND","out":"U = 0.833\nChegara = 0.780\nAniq tahlil kerak"},{"in":"1 4\n1 5\nEND","out":"U = 0.450\nChegara = 0.828\nKafolatlangan (RM)"},{"in":"3 4\n2 5\nEND","out":"U = 1.150\nChegara = 0.828\nBajarib bo‘lmaydi"},{"in":"1 2\nEND","out":"U = 0.500\nChegara = 1.000\nKafolatlangan (RM)","nom":"a single task"}]</script>
   <script type="text/plain" class="yechim">
 vazifalar = []
 while True:
@@ -1230,7 +1230,7 @@ while True:
     nom, adj, rss = s.split()
     jarayonlar.append((nom, int(adj), int(rss)))
   </script>
-  <script type="application/json" class="testlar">[{"in":"300 800\nsystem_server -900 400\ntelegram 0 350\ninstagram 900 420\noyin 950 600\nkamera 905 150\nEND","out":"yopildi: oyin (+600 MB)\nBo‘sh: 900 MB"},{"in":"100 900\nsystem_server -900 400\nkamera 905 150\ninstagram 900 420\nmusiqa 200 90\nEND","out":"yopildi: kamera (+150 MB)\nyopildi: instagram (+420 MB)\nyopildi: musiqa (+90 MB)\nBo‘sh: 760 MB\nYetarli emas: 760 < 900"},{"in":"1200 800\nbrauzer 900 500\nEND","out":"Hech kim yopilmadi\nBo‘sh: 1200 MB","nom":"xotira yetarli"},{"in":"50 200\na 900 100\nb 900 120\nEND","out":"yopildi: b (+120 MB)\nyopildi: a (+100 MB)\nBo‘sh: 270 MB","nom":"teng adj — rss bo‘yicha"}]</script>
+  <script type="application/json" class="testlar">[{"in":"300 800\nsystem_server -900 400\ntelegram 0 350\ninstagram 900 420\noyin 950 600\nkamera 905 150\nEND","out":"yopildi: oyin (+600 MB)\nBo‘sh: 900 MB"},{"in":"100 900\nsystem_server -900 400\nkamera 905 150\ninstagram 900 420\nmusiqa 200 90\nEND","out":"yopildi: kamera (+150 MB)\nyopildi: instagram (+420 MB)\nyopildi: musiqa (+90 MB)\nBo‘sh: 760 MB\nYetarli emas: 760 < 900"},{"in":"1200 800\nbrauzer 900 500\nEND","out":"Hech kim yopilmadi\nBo‘sh: 1200 MB","nom":"enough memory"},{"in":"50 200\na 900 100\nb 900 120\nEND","out":"yopildi: b (+120 MB)\nyopildi: a (+100 MB)\nBo‘sh: 270 MB","nom":"equal adj — by rss"}]</script>
   <script type="text/plain" class="yechim">
 bosh, chegara = map(int, input().split())
 jarayonlar = []
@@ -1308,7 +1308,7 @@ if U < b:
 else:
     print("Kafolat yo‘q")
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n0.75","out":"Kafolatlangan"},{"in":"3\n0.79","out":"Kafolat yo‘q"},{"in":"1\n1.0","out":"Kafolatlangan","nom":"aynan chegarada (n = 1, b = 1)"},{"in":"2\n0.8","out":"Kafolatlangan"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n0.75","out":"Kafolatlangan"},{"in":"3\n0.79","out":"Kafolat yo‘q"},{"in":"1\n1.0","out":"Kafolatlangan","nom":"exactly at the limit (n = 1, b = 1)"},{"in":"2\n0.8","out":"Kafolatlangan"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 U = float(input())
@@ -1340,7 +1340,7 @@ keyingi = 3
 ticks = 0
 # syscalls = {1: sys_fork, 2: sys_exit, ...}
     </script>
-    <script type="application/json" class="testlar">[{"in":"2 11\n2 1\n3 12 4096\n3 12 -1000\n2 14\n2 6 3\n3 11\n3 11\n2 99\nEND","out":"pid 2: getpid -> a0 = 2\npid 2: fork -> a0 = 3\npid 3: sbrk -> a0 = 16384\npid 3: sbrk -> a0 = 20480\npid 2: uptime -> a0 = 4\npid 2: kill -> a0 = 0\npid 3: o‘ldirilgan, chiqdi\npid 3: jarayon yo‘q\n2 sh: unknown sys call 99\npid 2: ? -> a0 = -1"},{"in":"1 1\n3 2\n3 11\n1 6 7\n1 12 -20000\n1 14\nEND","out":"pid 1: fork -> a0 = 3\npid 3: exit\npid 3: jarayon yo‘q\npid 1: kill -> a0 = -1\npid 1: sbrk -> a0 = -1\npid 1: uptime -> a0 = 5","nom":"exit, mavjud bo‘lmagan kill, manfiy sbrk"},{"in":"2 1\n2 1\n4 11\n3 1\n5 12 100\nEND","out":"pid 2: fork -> a0 = 3\npid 2: fork -> a0 = 4\npid 4: getpid -> a0 = 4\npid 3: fork -> a0 = 5\npid 5: sbrk -> a0 = 16384","nom":"ketma-ket fork"}]</script>
+    <script type="application/json" class="testlar">[{"in":"2 11\n2 1\n3 12 4096\n3 12 -1000\n2 14\n2 6 3\n3 11\n3 11\n2 99\nEND","out":"pid 2: getpid -> a0 = 2\npid 2: fork -> a0 = 3\npid 3: sbrk -> a0 = 16384\npid 3: sbrk -> a0 = 20480\npid 2: uptime -> a0 = 4\npid 2: kill -> a0 = 0\npid 3: o‘ldirilgan, chiqdi\npid 3: jarayon yo‘q\n2 sh: unknown sys call 99\npid 2: ? -> a0 = -1"},{"in":"1 1\n3 2\n3 11\n1 6 7\n1 12 -20000\n1 14\nEND","out":"pid 1: fork -> a0 = 3\npid 3: exit\npid 3: jarayon yo‘q\npid 1: kill -> a0 = -1\npid 1: sbrk -> a0 = -1\npid 1: uptime -> a0 = 5","nom":"exit, kill of a non-existent one, negative sbrk"},{"in":"2 1\n2 1\n4 11\n3 1\n5 12 100\nEND","out":"pid 2: fork -> a0 = 3\npid 2: fork -> a0 = 4\npid 4: getpid -> a0 = 4\npid 3: fork -> a0 = 5\npid 5: sbrk -> a0 = 16384","nom":"consecutive fork"}]</script>
     <script type="text/plain" class="yechim">
 proc = {1: {"nom": "init", "sz": 12288, "killed": False},
         2: {"nom": "sh", "sz": 16384, "killed": False}}
@@ -1405,11 +1405,11 @@ while True:
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="w-quiz" data-title="5 questions"><script type="application/json">
-  [{"q":"Xv6’da yadro syscall raqamini qayerdan oladi?","o":["Trapframe’dagi a7 registridan","Stekning tepasidan","Fayl deskriptoridan","Taymer uzilishidan"],"a":0,"e":"usys.S stub’i raqamni a7 ga yozadi, uservec uni trapframe’ga saqlaydi, syscall() o‘qiydi."},
-   {"q":"RTOS’ning umumiy maqsadli OT’dan asosiy farqi?","o":["Javob vaqti oldindan kafolatlanadi (deterministik)","Har doim ko‘proq xotira ishlatadi","Grafik interfeysi bor","Faqat bitta vazifa bajaradi"],"a":0,"e":"Real vaqt — bu tezlik emas, kafolatlangan o‘z vaqtidalik."},
-   {"q":"Rate Monotonic qoidasiga ko‘ra kim yuqori ustuvorlik oladi?","o":["Davri eng qisqa vazifa","Bajarilish vaqti eng uzun vazifa","Birinchi yaratilgan vazifa","Muddati eng uzoq vazifa"],"a":0,"e":"RM — statik qoida: qisqa davr → yuqori ustuvorlik."},
-   {"q":"Android’da Binder nima?","o":["Jarayonlararo aloqa (IPC) mexanizmi va yadro drayveri","Fayl tizimi turi","Ekran drayveri","Paket menejeri"],"a":0,"e":"Ilovalar va tizim xizmatlari Binder orqali bir-birining metodlarini chaqiradi."},
-   {"q":"Xv6’ga yangi syscall qo‘shganda usys.pl ga nima uchun yozuv qo‘shiladi?","o":["Foydalanuvchi tomonidagi stub (li a7, …; ecall) generatsiya qilinishi uchun","Yadro uni avtomatik topishi uchun","Makefile ishlashi uchun","Fayl tizimiga yozish uchun"],"a":0,"e":"usys.pl usys.S faylini yaratadi — har bir chaqiruv uchun kichik assembler funksiyasi."}]
+  [{"q":"Where does the Xv6 kernel get the syscall number from?","o":["From register a7 in the trapframe","From the top of the stack","From a file descriptor","From the timer interrupt"],"a":0,"e":"The usys.S stub writes the number to a7, uservec saves it to the trapframe, and syscall() reads it."},
+   {"q":"The main difference between an RTOS and a general-purpose OS?","o":["The response time is guaranteed in advance (deterministic)","It always uses more memory","It has a graphical interface","It performs only one task"],"a":0,"e":"Real time is not about speed but about guaranteed timeliness."},
+   {"q":"According to the Rate Monotonic rule, who gets the higher priority?","o":["The task with the shortest period","The task with the longest execution time","The task created first","The task with the latest deadline"],"a":0,"e":"RM is a static rule: short period → high priority."},
+   {"q":"What is Binder in Android?","o":["An inter-process communication (IPC) mechanism and kernel driver","File system type","Display driver","Package manager"],"a":0,"e":"Apps and system services call each other’s methods through Binder."},
+   {"q":"Why is an entry added to usys.pl when a new syscall is added to Xv6?","o":["To generate the user-side stub (li a7, …; ecall)","So that the kernel finds it automatically","So that the Makefile works","To write to the file system"],"a":0,"e":"usys.pl creates the usys.S file: a small assembly function for each call."}]
   </script></div>
 </section>
 
@@ -1432,18 +1432,18 @@ while True:
   <h2>Independent work</h2>
   <p>The independent work topics in the course syllabus are <b>“Examples of modern operating systems”</b> (6 hours) and <b>“System calls”</b> (6 hours). Do the task from your variant and prepare a 3–5 page report: goal, changed files or settings, result (screenshots), summary.</p>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["Xv6: getppid() tizim chaqirig‘ini qo‘shing (ota jarayon PID’ini qaytarsin) va uni sinovchi dastur yozing.",
-   "Xv6: har bir jarayon necha marta syscall qilganini sanovchi maydon qo‘shib, Ctrl-p (procdump) chiqishiga qo‘shing.",
-   "Xv6: sysinfo() — bo‘sh xotira (bayt) va ishlayotgan jarayonlar sonini qaytaruvchi chaqiruv.",
-   "Xv6: scheduler()’ni o‘rganib, har bir jarayon necha tick ishlaganini hisoblovchi o‘zgarish kiriting.",
-   "Xv6: user/ ichiga «uptime» dasturini yozing — yuklangandan beri o‘tgan tick va soniyani chiqarsin.",
-   "FreeRTOS (Wokwi, ESP32): 3 ta vazifa — LED, tugma, serial — turli ustuvorlikda; vTaskDelayUntil bilan aniq davr.",
-   "FreeRTOS: ustuvorlik inversiyasini binar semafor bilan namoyish qiling, keyin mutex bilan tuzating va farqni yozing.",
-   "FreeRTOS: navbat (xQueue) orqali sensor vazifasidan displey vazifasiga ma’lumot uzatish.",
-   "Android: ikki xil telefonda (yoki emulyatorda) yadro versiyasi, GKI belgisi, Android versiyasi va Binder qurilmalarini solishtiring.",
-   "Android: dumpsys meminfo va /proc/meminfo yordamida 5 ta ilovaning xotira sarfini o‘lchab, lmkd tartibini tushuntiring.",
-   "Zephyr RTOS: native_sim (yoki QEMU) da hello_world va philosophers namunalarini ishga tushirib tahlil qiling.",
-   "Linux: strace bilan ls va cat buyruqlarining tizim chaqiriqlarini yozib oling va Xv6’dagi mos chaqiruvlar bilan solishtiring."]
+  ["Xv6: add a getppid() system call (returning the parent process PID) and write a program that tests it.",
+   "Xv6: add a field that counts how many syscalls each process has made and include it in the Ctrl-p (procdump) output.",
+   "Xv6: sysinfo(), a call that returns free memory (bytes) and the number of running processes.",
+   "Xv6: study scheduler() and make a change that counts how many ticks each process has run.",
+   "Xv6: write an “uptime” program in user/ that prints the ticks and seconds since boot.",
+   "FreeRTOS (Wokwi, ESP32): 3 tasks (LED, button, serial) with different priorities; an exact period with vTaskDelayUntil.",
+   "FreeRTOS: demonstrate priority inversion with a binary semaphore, then fix it with a mutex and write down the difference.",
+   "FreeRTOS: pass data from a sensor task to a display task through a queue (xQueue).",
+   "Android: on two different phones (or an emulator), compare the kernel version, the GKI mark, the Android version and the Binder devices.",
+   "Android: measure the memory use of 5 apps with dumpsys meminfo and /proc/meminfo and explain the lmkd order.",
+   "Zephyr RTOS: run and analyse the hello_world and philosophers samples on native_sim (or QEMU).",
+   "Linux: record the system calls of ls and cat with strace and compare them with the corresponding calls in Xv6."]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1664,7 +1664,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1787,7 +1787,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

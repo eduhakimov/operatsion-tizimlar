@@ -669,14 +669,14 @@ code{color:var(--accent)}
   <h2>Key terms</h2>
   <div class="w-flip" data-title="8 terms"><script type="application/json">
   [
-   {"t":"UID va GID","d":"Foydalanuvchi (User ID) va guruh (Group ID) raqamlari. Yadro nomlar bilan emas, aynan shu raqamlar bilan ishlaydi. root — UID 0."},
-   {"t":"root (superuser)","d":"UID 0 bo‘lgan foydalanuvchi: yadro unga deyarli barcha huquq tekshiruvlarini chetlab o‘tishga ruxsat beradi."},
-   {"t":"sudo","d":"Ruxsat berilgan foydalanuvchiga bitta buyruqni boshqa foydalanuvchi (odatda root) nomidan bajarish imkonini beradi; qoidalar /etc/sudoers da, har bir amal jurnalga yoziladi."},
-   {"t":"Ruxsat bitlari (rwx)","d":"Egasi (u), guruh (g) va boshqalar (o) uchun o‘qish (r = 4), yozish (w = 2), bajarish (x = 1). 754 = rwxr-xr--."},
-   {"t":"Special bits","d":"setuid (4000) — fayl egasi nomidan bajarish; setgid (2000) — guruh nomidan bajarish yoki katalogda guruh merosi; sticky (1000) — katalogda faqat egasi o‘chira oladi."},
-   {"t":"umask","d":"Yangi fayl va kataloglardan olib tashlanadigan huquqlar niqobi. umask 022: fayl 644, katalog 755."},
-   {"t":"ACL (Access Control List)","d":"Asosiy egasi/guruh/boshqalar sxemasiga qo‘shimcha: alohida foydalanuvchi va guruhlar uchun huquqlar (setfacl, getfacl)."},
-   {"t":"mask (ACL)","d":"Nomli foydalanuvchi, nomli guruh va egasi-guruh yozuvlari uchun maksimal huquq chegarasi. Samarali huquq = yozuv ∧ mask."}
+   {"t":"UID and GID","d":"User ID and group ID numbers. The kernel works with these numbers, not with names. root is UID 0."},
+   {"t":"root (superuser)","d":"A user with UID 0: the kernel lets them bypass almost all permission checks."},
+   {"t":"sudo","d":"Lets a permitted user run a single command as another user (usually root); the rules are in /etc/sudoers, and every action is logged."},
+   {"t":"Permission bits (rwx)","d":"Read (r = 4), write (w = 2), execute (x = 1) for the owner (u), group (g) and others (o). 754 = rwxr-xr--."},
+   {"t":"Special bits","d":"setuid (4000): run as the file’s owner; setgid (2000): run as the group, or group inheritance in a directory; sticky (1000): in a directory only the owner can delete."},
+   {"t":"umask","d":"A mask of permissions removed from new files and directories. umask 022: files 644, directories 755."},
+   {"t":"ACL (Access Control List)","d":"An addition to the basic owner/group/others scheme: permissions for individual users and groups (setfacl, getfacl)."},
+   {"t":"mask (ACL)","d":"The upper limit of permissions for named user, named group and owning group entries. Effective permission = entry ∧ mask."}
   ]
   </script></div>
 </section>
@@ -729,9 +729,9 @@ dev:x:1002:aziz,bobur</pre></div>
   <h3>r, w, x: different meaning for files and directories</h3>
   <div class="table-wrap"><div class="cap">Table 18.2. Meaning of the permissions</div>
   <table><thead><tr><th>Bit</th><th>On a file</th><th>On a directory</th></tr></thead><tbody>
-    <tr><td><b>and</b> (4)</td><td>Read the contents</td><td>View the list of names inside (<code>ls</code>)</td></tr>
-    <tr><td><b>and</b> (2)</td><td>Modify the contents</td><td>Create, delete and rename files inside (together with x!)</td></tr>
-    <tr><td><b>and x</b> (1)</td><td>Run it as a program</td><td>Enter the directory (<code>cd</code>) and access objects inside it by path</td></tr>
+    <tr><td><b>r</b> (4)</td><td>Read the contents</td><td>View the list of names inside (<code>ls</code>)</td></tr>
+    <tr><td><b>w</b> (2)</td><td>Modify the contents</td><td>Create, delete and rename files inside (together with x!)</td></tr>
+    <tr><td><b>x</b> (1)</td><td>Run it as a program</td><td>Enter the directory (<code>cd</code>) and access objects inside it by path</td></tr>
   </tbody></table></div>
   <p><b>Check order</b> (without ACL): if you are the <b>owner</b>, only the owner bits are considered (even if the group bits allow more!); otherwise, if you belong to the file's group, the group bits; otherwise, the bits for others. root (UID 0) bypasses read and write checks; to execute, at least one <code>x</code> bit must be set. In addition, you need <code>x</code> permission on <b>all</b> directories along the path.</p>
 
@@ -755,7 +755,7 @@ dev:x:1002:aziz,bobur</pre></div>
 
   <h3>su and sudo</h3>
   <div class="table-wrap"><div class="cap">Table 18.4. Ways of elevating privileges</div>
-  <table><thead><tr><th></th><th><code>su - foydalanuvchi</code></th><th><code>sudo buyruq</code></th></tr></thead><tbody>
+  <table><thead><tr><th></th><th><code>su - user</code></th><th><code>sudo command</code></th></tr></thead><tbody>
     <tr><td>Whose password</td><td>The target user's (for root, the root password)</td><td>Your own password</td></tr>
     <tr><td>Scope</td><td>A full session</td><td>A single command (restricted by rules)</td></tr>
     <tr><td>Log</td><td>Only the fact of switching</td><td>Every command: who, when, in which directory, what</td></tr>
@@ -768,10 +768,10 @@ deploy   ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx
   <p>Important: if several rules match, the <b>last one</b> wins; a command written without arguments is allowed with any arguments, while one written with arguments is allowed only with exactly those arguments.</p>
 
   <div class="w-tf" data-title="Warm-up: 4 ideas"><script type="application/json">
-  [{"s":"Katalogda r bor, lekin x yo‘q bo‘lsa, undagi faylni cat bilan o‘qib bo‘ladi.","a":false,"e":"Yo‘l orqali murojaat uchun katalogda x kerak. r faqat nomlarni ko‘rsatadi."},
-   {"s":"Faylni o‘chirish uchun faylning o‘zida w huquqi bo‘lishi shart.","a":false,"e":"O‘chirish — katalogni o‘zgartirish: katalogda w va x kerak (sticky bo‘lsa — egalik ham)."},
-   {"s":"Egasi uchun --- , guruh uchun rwx bo‘lsa, guruhga a’zo egasi faylni o‘qiy olmaydi.","a":true,"e":"Egasi bo‘lsangiz, faqat egasi bitlari tekshiriladi."},
-   {"s":"sudo da foydalanuvchi root parolini kiritadi.","a":false,"e":"O‘z parolini kiritadi (agar NOPASSWD bo‘lmasa)."}]
+  [{"s":"If a directory has r but no x, a file in it can be read with cat.","a":false,"e":"Access through a path requires x on the directory. r only shows the names."},
+   {"s":"To delete a file you must have w permission on the file itself.","a":false,"e":"Deleting changes the directory: you need w and x on the directory (and ownership too if sticky is set)."},
+   {"s":"If the owner has --- and the group rwx, an owner who is a group member cannot read the file.","a":true,"e":"If you are the owner, only the owner bits are checked."},
+   {"s":"With sudo the user types the root password.","a":false,"e":"They type their own password (unless NOPASSWD is set)."}]
   </script></div>
 </section>
 
@@ -824,9 +824,9 @@ bobur@ot-lab:~$ touch /srv/loyiha/reja.md &amp;&amp; ls -l /srv/loyiha
     </style>
     <div class="grid c2">
       <div><table><thead><tr><th></th><th>r</th><th>w</th><th>x</th></tr></thead><tbody>
-        <tr><th>Owner (u)</th><td><input type="checkbox" data-b="256" aria-label="and r"></td><td><input type="checkbox" data-b="128" aria-label="u w"></td><td><input type="checkbox" data-b="64" aria-label="u is x"></td></tr>
-        <tr><th>Group (g)</th><td><input type="checkbox" data-b="32" aria-label="and g r"></td><td><input type="checkbox" data-b="16" aria-label="g w"></td><td><input type="checkbox" data-b="8" aria-label="g of x"></td></tr>
-        <tr><th>Others (o)</th><td><input type="checkbox" data-b="4" aria-label="and r"></td><td><input type="checkbox" data-b="2" aria-label="and w"></td><td><input type="checkbox" data-b="1" aria-label="o x is"></td></tr>
+        <tr><th>Owner (u)</th><td><input type="checkbox" data-b="256" aria-label="u r"></td><td><input type="checkbox" data-b="128" aria-label="u w"></td><td><input type="checkbox" data-b="64" aria-label="u x"></td></tr>
+        <tr><th>Group (g)</th><td><input type="checkbox" data-b="32" aria-label="g r"></td><td><input type="checkbox" data-b="16" aria-label="g w"></td><td><input type="checkbox" data-b="8" aria-label="g x"></td></tr>
+        <tr><th>Others (o)</th><td><input type="checkbox" data-b="4" aria-label="o r"></td><td><input type="checkbox" data-b="2" aria-label="o w"></td><td><input type="checkbox" data-b="1" aria-label="o x"></td></tr>
       </tbody></table>
       <label><input type="checkbox" data-b="2048"> setuid</label> &nbsp; <label><input type="checkbox" data-b="1024"> setgid</label> &nbsp; <label><input type="checkbox" data-b="512"> sticky</label></div>
       <div>
@@ -848,7 +848,7 @@ bobur@ot-lab:~$ touch /srv/loyiha/reja.md &amp;&amp; ls -l /srv/loyiha
       var o=m.toString(8); while(o.length<4) o='0'+o; var k=(m>>9)?o:o.slice(1);
       w.querySelector('.a18-oct').textContent=o; w.querySelector('.a18-sym').textContent=sym(m);
       w.querySelector('.a18-cmd').textContent='chmod '+k+' fayl';
-      var wr=[]; if(m&2) wr.push('boshqalar YOZA oladi — odatda xavfli'); if((m&2048)&&!(m&64)) wr.push('setuid bor, lekin egasida x yo‘q (S)'); if((m&511)===511) wr.push('777 — deyarli hech qachon kerak emas');
+      var wr=[]; if(m&2) wr.push('others can WRITE: usually dangerous'); if((m&2048)&&!(m&64)) wr.push('setuid is set but the owner has no x (S)'); if((m&511)===511) wr.push('777 is almost never needed');
       w.querySelector('.a18-war').textContent=wr.join('; ');
     }
     function fromCb(){ var m=0; cb.forEach(function(c){ if(c.checked) m|=+c.getAttribute('data-b'); }); inp.value=(m>>9?m.toString(8):('00'+m.toString(8)).slice(-3)); show(m); }
@@ -937,13 +937,13 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
       G={root:{gid:0,m:[]},adm:{gid:4,m:['aziz']},shadow:{gid:42,m:[]},sudo:{gid:27,m:['aziz']},'www-data':{gid:33,m:[]},aziz:{gid:1000,m:[]},malika:{gid:1001,m:[]}};
       FS={};
       mk('/','d','root','root',493); mk('/home','d','root','root',493); mk('/root','d','root','root',448);
-      mk('/home/aziz','d','aziz','aziz',488); mk('/home/aziz/eslatma.txt','f','aziz','aziz',420,'Bugun: OT laboratoriyasi, 18-ish. Missiyalarni bajarish!\n');
-      mk('/home/malika','d','malika','malika',488); mk('/home/malika/audit.txt','f','malika','malika',384,'Audit rejasi: /srv/loyiha/hisobot.txt ni tekshirish\n');
+      mk('/home/aziz','d','aziz','aziz',488); mk('/home/aziz/eslatma.txt','f','aziz','aziz',420,'Today: OS lab, work 18. Complete the missions!\n');
+      mk('/home/malika','d','malika','malika',488); mk('/home/malika/audit.txt','f','malika','malika',384,'Audit plan: check /srv/loyiha/hisobot.txt\n');
       mk('/etc','d','root','root',493); mk('/etc/passwd','f','root','root',420); mk('/etc/group','f','root','root',420); mk('/etc/shadow','f','root','shadow',416);
-      mk('/srv','d','root','root',493); mk('/srv/loyiha','d','root','root',493); mk('/srv/loyiha/hisobot.txt','f','root','root',420,'Choraklik hisobot: server yuklamasi 63%, xatolar 0.2%\n');
+      mk('/srv','d','root','root',493); mk('/srv/loyiha','d','root','root',493); mk('/srv/loyiha/hisobot.txt','f','root','root',420,'Quarterly report: server load 63%, errors 0.2%\n');
       mk('/tmp','d','root','root',1023);
       ST=[{u:'aziz',g:grDb('aziz')}]; cwd='/home/aziz'; F={id:false,mr:false,sudo1:false};
-      out.innerHTML=''; p('<span class="k">Ubuntu 24.04 LTS (ot-lab) — OT laboratoriyasi simulyatori</span>\n«help» — buyruqlar ro‘yxati. Siz aziz sifatida kirdingiz.\n');
+      out.innerHTML=''; p('<span class="k">Ubuntu 24.04 LTS (ot-lab) — OS lab simulator</span>\n“help” — list of commands. You are logged in as aziz.\n');
       prm(); ms();
     }
     function me(){ return ST[ST.length-1]; }
@@ -1006,7 +1006,7 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
         else { if(!FS[par(x)]){ e('bash: '+em[3]+': No such file or directory'); return; } if(!can(s,par(x),3)){ e('bash: '+em[3]+': Permission denied'); return; } mk(x,'f',s.u,(FS[par(x)].mode&1024)?FS[par(x)].g:s.g[0],s.u==='root'?420:436,txt); }
         return; }
       switch(c){
-      case 'help': o('Buyruqlar: whoami, id [user], pwd, cd, ls [-l] [-a] [-d] [yo‘l], cat, echo matn > fayl, touch, mkdir, rm, umask,\n  chmod MODE yo‘l (755, u+x,g-w, 2770, g+s, +t), chown user[:group] yo‘l, chgrp group yo‘l,\n  groupadd nom, useradd [-m] [-G g1,g2] [-s qobiq] nom, usermod -aG guruh user, getent group|passwd [nom],\n  getfacl yo‘l, setfacl -m u:nom:rwx|g:nom:rx yo‘l, setfacl -x u:nom yo‘l, setfacl -b yo‘l,\n  su [-] [user], sudo buyruq, sudo -l, sudo -i, exit, history, clear, hostname'); break;
+      case 'help': o('Commands: whoami, id [user], pwd, cd, ls [-l] [-a] [-d] [path], cat, echo text > file, touch, mkdir, rm, umask,\n  chmod MODE path (755, u+x,g-w, 2770, g+s, +t), chown user[:group] path, chgrp group path,\n  groupadd name, useradd [-m] [-G g1,g2] [-s shell] name, usermod -aG group user, getent group|passwd [name],\n  getfacl path, setfacl -m u:name:rwx|g:name:rx path, setfacl -x u:name path, setfacl -b path,\n  su [-] [user], sudo command, sudo -l, sudo -i, exit, history, clear, hostname'); break;
       case 'clear': out.innerHTML=''; break;
       case 'hostname': o('ot-lab'); break;
       case 'whoami': o(s.u); break;
@@ -1031,7 +1031,7 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
         else p(ks.map(function(k){ return FS[k].t==='d'?'<span class="d">'+esc(bn(k))+'</span>':esc(bn(k)); }).join('  ')+(ks.length?'\n':''));
         break;
       case 'cat':
-        if(!a[1]){ e('cat: fayl nomini yozing'); break; } x=res(a[1]); n=FS[x];
+        if(!a[1]){ e('cat: enter a file name'); break; } x=res(a[1]); n=FS[x];
         if(walk(s,x)){ e('cat: '+a[1]+': Permission denied'); break; }
         if(!n){ e('cat: '+a[1]+': No such file or directory'); break; } if(n.t==='d'){ e('cat: '+a[1]+': Is a directory'); break; }
         if(!can(s,x,4)){ e('cat: '+a[1]+': Permission denied'); break; }
@@ -1082,9 +1082,9 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
         var lst=gg.split(','), nb=null; lst.forEach(function(g){ if(!G[g]) nb=g; }); if(nb){ e('usermod: group \''+nb+'\' does not exist'); break; }
         if(!ap) for(var g3 in G){ var ix=G[g3].m.indexOf(x); if(ix>=0) G[g3].m.splice(ix,1); }
         lst.forEach(function(g){ if(G[g].m.indexOf(x)<0) G[g].m.push(x); });
-        if(!ap) p('<span class="c">Diqqat: -a siz -G qo‘shimcha guruhlar ro‘yxatini ALMASHTIRDI. Endi: '+esc(grDb(x).join(','))+'</span>\n'); break;
+        if(!ap) p('<span class="c">Attention: -G without -a has REPLACED the list of supplementary groups. Now: '+esc(grDb(x).join(','))+'</span>\n'); break;
       case 'getent':
-        var db=a[1]==='group'?G:(a[1]==='passwd'?U:null); if(!db){ e('getent: group yoki passwd'); break; }
+        var db=a[1]==='group'?G:(a[1]==='passwd'?U:null); if(!db){ e('getent: group or passwd'); break; }
         content('/etc/'+a[1]).trim().split('\n').forEach(function(l){ if(!a[2]||l.split(':')[0]===a[2]) o(l); }); break;
       case 'getfacl':
         x=res(a[1]); n=FS[x]; if(!n){ e('getfacl: '+a[1]+': No such file or directory'); break; } if(walk(s,x)){ e('getfacl: '+a[1]+': Permission denied'); break; }
@@ -1098,7 +1098,7 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
         x=res(a[a.length-1]); n=FS[x]; if(!n){ e('setfacl: '+a[a.length-1]+': No such file or directory'); break; }
         if(s.u!=='root'&&s.u!==n.o){ e('setfacl: '+a[a.length-1]+': Operation not permitted'); break; }
         if(a[1]==='-b'){ n.acl=[]; n.mask=null; break; }
-        if(a[1]!=='-m'&&a[1]!=='-x'){ e('setfacl: faqat -m, -x, -b qo‘llab-quvvatlanadi'); break; }
+        if(a[1]!=='-m'&&a[1]!=='-x'){ e('setfacl: only -m, -x, -b are supported'); break; }
         var bad2=false;
         a[2].split(',').forEach(function(sp){ var q=sp.split(':'), t=q[0]==='user'?'u':(q[0]==='group'?'g':q[0]);
           if(['u','g','o','m','other','mask'].indexOf(t)<0){ bad2=true; return; }
@@ -1112,14 +1112,14 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
       case 'su':
         var tgt=a.filter(function(z,k){ return k>0&&z!=='-'&&z!=='-l'; })[0]||'root';
         if(!U[tgt]){ e('su: user '+tgt+' does not exist or the user entry does not contain all the required fields'); break; }
-        if(s.u!=='root'){ if(tgt==='root'){ o('Password:'); e('su: Authentication failure'); p('<span class="c">(Ubuntu’da root paroli o‘rnatilmagan — sudo dan foydalaning: sudo -i yoki sudo su -)</span>\n'); break; }
-          o('Password: (simulyatsiya: '+tgt+' paroli to‘g‘ri kiritildi)'); }
+        if(s.u!=='root'){ if(tgt==='root'){ o('Password:'); e('su: Authentication failure'); p('<span class="c">(No root password is set in Ubuntu: use sudo, i.e. sudo -i or sudo su -)</span>\n'); break; }
+          o('Password: (simulation: '+tgt+' password entered correctly)'); }
         ST.push({u:tgt,g:grDb(tgt),pc:cwd}); if(a.indexOf('-')>=0||a.indexOf('-l')>=0) cwd=U[tgt].home; break;
       case 'exit': case 'logout':
-        if(ST.length>1){ var pe=ST.pop(); cwd=pe.pc||home(); if(!FS[cwd]) cwd=home(); o('logout'); } else p('<span class="c">Bu — asosiy sessiya, yopilmaydi. («↺ Qaytadan» trenajyorni boshlaydi.)</span>\n'); break;
+        if(ST.length>1){ var pe=ST.pop(); cwd=pe.pc||home(); if(!FS[cwd]) cwd=home(); o('logout'); } else p('<span class="c">This is the main session; it is not closed. (“↺ Start over” restarts the simulator.)</span>\n'); break;
       case 'sudo':
-        if(s.u!=='root'&&s.g.indexOf('sudo')<0){ e(s.u+' is not in the sudoers file.'); p('<span class="c">(Bu urinish /var/log/auth.log ga yozildi.)</span>\n'); break; }
-        if(s.u!=='root'&&!F.sudo1){ o('[sudo] password for '+s.u+': (simulyatsiya: parol to‘g‘ri)'); F.sudo1=true; }
+        if(s.u!=='root'&&s.g.indexOf('sudo')<0){ e(s.u+' is not in the sudoers file.'); p('<span class="c">(This attempt was written to /var/log/auth.log.)</span>\n'); break; }
+        if(s.u!=='root'&&!F.sudo1){ o('[sudo] password for '+s.u+': (simulation: password correct)'); F.sudo1=true; }
         if(a[1]==='-l'){ o('User '+s.u+' may run the following commands on ot-lab:\n    (ALL : ALL) ALL'); break; }
         if(a[1]==='-i'||(a[1]==='su'&&(a.length===2||(a.length===3&&a[2]==='-')))){ ST.push({u:'root',g:['root'],pc:cwd}); cwd='/root'; break; }
         if(a[1]==='su'){ var t2=a.filter(function(z,k){ return k>1&&z!=='-'; })[0]; if(!U[t2]){ e('su: user '+t2+' does not exist'); break; } ST.push({u:t2,g:grDb(t2),pc:cwd}); cwd=U[t2].home; break; }
@@ -1129,25 +1129,25 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
       }
     }
     var M=[
-      ['id bilan o‘z UID va guruhlaringizni ko‘ring','id',function(){ return F.id; }],
-      ['dev guruhini yarating','sudo groupadd dev',function(){ return !!G.dev; }],
-      ['bobur foydalanuvchisini uy katalogi bilan yarating va dev guruhiga qo‘shing','sudo useradd -m -G dev bobur',function(){ return !!U.bobur&&!!G.dev&&G.dev.m.indexOf('bobur')>=0&&!!FS['/home/bobur']; }],
-      ['/srv/loyiha katalogining guruhini dev qiling','sudo chgrp dev /srv/loyiha',function(){ return FS['/srv/loyiha']&&FS['/srv/loyiha'].g==='dev'; }],
-      ['/srv/loyiha ni drwxrws--- (2770) qiling','sudo chmod 2770 /srv/loyiha',function(){ return FS['/srv/loyiha']&&ps(FS['/srv/loyiha']).indexOf('drwxrws---')===0; }],
-      ['hisobot.txt ni -rw-r----- (640) qiling','sudo chmod 640 /srv/loyiha/hisobot.txt',function(){ var n=FS['/srv/loyiha/hisobot.txt']; return n&&ps(n).indexOf('-rw-r-----')===0; }],
-      ['malika ga faqat o‘qish huquqini ACL bilan bering (dev ga qo‘shmasdan, yozish huquqisiz)','sudo setfacl -m u:malika:x /srv/loyiha   va   sudo setfacl -m u:malika:r /srv/loyiha/hisobot.txt',function(){ var s={u:'malika',g:grDb('malika')}, x='/srv/loyiha/hisobot.txt'; return !!FS[x]&&FS[x].acl.some(function(q){ return q.t==='u'&&q.n==='malika'; })&&(FS[x].mode&7)===0&&G.dev&&G.dev.m.indexOf('malika')<0&&!walk(s,x)&&can(s,x,4)&&!can(s,x,2); }],
-      ['malika nomidan hisobotni cat bilan o‘qing','sudo su - malika   so‘ng   cat /srv/loyiha/hisobot.txt',function(){ return F.mr; }]
+      ['View your own UID and groups with id','id',function(){ return F.id; }],
+      ['Create the group dev','sudo groupadd dev',function(){ return !!G.dev; }],
+      ['Create the user bobur with a home directory and add him to the dev group','sudo useradd -m -G dev bobur',function(){ return !!U.bobur&&!!G.dev&&G.dev.m.indexOf('bobur')>=0&&!!FS['/home/bobur']; }],
+      ['Set the group of the /srv/loyiha directory to dev','sudo chgrp dev /srv/loyiha',function(){ return FS['/srv/loyiha']&&FS['/srv/loyiha'].g==='dev'; }],
+      ['Make /srv/loyiha drwxrws--- (2770)','sudo chmod 2770 /srv/loyiha',function(){ return FS['/srv/loyiha']&&ps(FS['/srv/loyiha']).indexOf('drwxrws---')===0; }],
+      ['Make hisobot.txt -rw-r----- (640)','sudo chmod 640 /srv/loyiha/hisobot.txt',function(){ var n=FS['/srv/loyiha/hisobot.txt']; return n&&ps(n).indexOf('-rw-r-----')===0; }],
+      ['Give malika read-only access with an ACL (without adding her to dev and without write permission)','sudo setfacl -m u:malika:x /srv/loyiha   and   sudo setfacl -m u:malika:r /srv/loyiha/hisobot.txt',function(){ var s={u:'malika',g:grDb('malika')}, x='/srv/loyiha/hisobot.txt'; return !!FS[x]&&FS[x].acl.some(function(q){ return q.t==='u'&&q.n==='malika'; })&&(FS[x].mode&7)===0&&G.dev&&G.dev.m.indexOf('malika')<0&&!walk(s,x)&&can(s,x,4)&&!can(s,x,2); }],
+      ['Read the report with cat as malika','sudo su - malika   then   cat /srv/loyiha/hisobot.txt',function(){ return F.mr; }]
     ];
     function ms(){ var n=0; ml.innerHTML=M.map(function(m){ var ok=m[2](); if(ok) n++; return '<li class="'+(ok?'ok':'')+'">'+m[0]+'</li>'; }).join('');
-      w.querySelector('.a18-pg').textContent='Bajarildi: '+n+' / '+M.length+(n===M.length?' — barcha missiyalar bajarildi!':''); }
+      w.querySelector('.a18-pg').textContent='Completed: '+n+' / '+M.length+(n===M.length?' — all missions completed!':''); }
     inp.addEventListener('keydown',function(ev){
       if(ev.key==='Enter'){ var l=inp.value; p('<span class="'+pr.className.replace('a18-pr','').trim()+'" style="color:'+(me().u==='root'?'#FCA5A5':'#7DD3FC')+'">'+esc(pr.textContent)+'</span> '+esc(l)+'\n'); if(l.trim()){ hist.push(l); } hp=hist.length; inp.value='';
-        try{ run(l,me()); }catch(er){ e('xato: '+er.message); } prm(); ms(); scr.scrollTop=scr.scrollHeight; }
+        try{ run(l,me()); }catch(er){ e('error: '+er.message); } prm(); ms(); scr.scrollTop=scr.scrollHeight; }
       else if(ev.key==='ArrowUp'){ if(hp>0){ hp--; inp.value=hist[hp]; } ev.preventDefault(); }
       else if(ev.key==='ArrowDown'){ if(hp<hist.length-1){ hp++; inp.value=hist[hp]; } else { hp=hist.length; inp.value=''; } ev.preventDefault(); }
     });
     scr.addEventListener('click',function(){ inp.focus(); });
-    w.querySelector('.a18-hint').addEventListener('click',function(){ for(var i=0;i<M.length;i++) if(!M[i][2]()){ p('<span class="c"># Maslahat ('+(i+1)+'-missiya): '+esc(M[i][1])+'</span>\n'); return; } p('<span class="c"># Hamma missiya bajarilgan. Endi o‘zingiz tajriba qiling: masalan, bobur nomidan /srv/loyiha ga fayl yarating va uning guruhini tekshiring.</span>\n'); });
+    w.querySelector('.a18-hint').addEventListener('click',function(){ for(var i=0;i<M.length;i++) if(!M[i][2]()){ p('<span class="c"># Hint ('+(i+1)+'-missiya): '+esc(M[i][1])+'</span>\n'); return; } p('<span class="c"># All missions are completed. Now experiment on your own: for example, as bobur create a file in /srv/loyiha and check its group.</span>\n'); });
     w.querySelector('.a18-rs').addEventListener('click',function(){ hist=[]; hp=0; init(); });
     init();
   })();
@@ -1155,10 +1155,10 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
 
   <h3>Test cases: predict first, then check</h3>
   <div class="w-trials" data-title="Say the result in advance"><script type="application/json">
-  [{"t":"Egasi va guruh bitlari","task":"<p>Fayl: <code>----rw---- aziz dev</code>. aziz dev guruhida. U <code>cat</code> qiladi.</p>","predict":{"q":"Nima bo‘ladi?","o":["O‘qiydi — guruh orqali","Permission denied","Faqat root o‘qiy oladi","Fayl bo‘sh chiqadi"],"a":1},"result":"<b>Permission denied</b>","why":"Egasi bo‘lgani uchun faqat egasi bitlari (---) tekshiriladi — guruh bitlariga o‘tilmaydi.","more":"Egasi o‘z faylining huquqini <code>chmod u+r</code> bilan istalgan payt qaytarib olishi mumkin."},
-   {"t":"Sticky /tmp","task":"<p>malika <code>/tmp/a.txt</code> faylini yaratdi (664). bobur <code>rm /tmp/a.txt</code> buyrug‘ini beradi. /tmp — <code>drwxrwxrwt</code>.</p>","predict":{"q":"Natija?","o":["O‘chiriladi","Operation not permitted","Permission denied faqat yozishda","Fayl bo‘shatiladi"],"a":1},"result":"<b>rm: cannot remove '/tmp/a.txt': Operation not permitted</b>","why":"Sticky bit: katalogda yozish huquqi bo‘lsa ham, boshqaning faylini o‘chirib bo‘lmaydi."},
-   {"t":"usermod -G","task":"<p>aziz: <code>groups=aziz,sudo</code>. Admin <code>sudo usermod -G dev aziz</code> buyrug‘ini berdi (-a siz).</p>","predict":{"q":"aziz qayta kirgandan keyin qaysi guruhlarda?","o":["aziz, sudo, dev","aziz, dev","faqat dev","o‘zgarmaydi"],"a":1},"result":"<code>aziz, dev</code> — sudo yo‘qoldi!","why":"-G qo‘shimcha guruhlar ro‘yxatini to‘liq almashtiradi. Agar bu yagona admin bo‘lsa — tizimda sudo huquqli hech kim qolmaydi.","more":"Har doim <code>usermod -aG</code>. Trenajyorda ham sinab ko‘ring — ogohlantirish chiqadi."},
-   {"t":"ACL mask","task":"<p>Faylda <code>user:malika:rw-</code>, keyin egasi <code>chmod 640 fayl</code> qildi.</p>","predict":{"q":"Malikaning samarali huquqi?","o":["rw-","r--","---","rwx"],"a":1},"result":"<code>user:malika:rw-   #effective:r--</code>","why":"ACL bor faylda chmod ning guruh qismi mask ni o‘zgartiradi: mask = r--, samarali huquq = rw- ∧ r-- = r--."}]
+  [{"t":"Owner and group bits","task":"<p>File: <code>----rw---- aziz dev</code>. aziz is in the dev group. He runs <code>cat</code>.</p>","predict":{"q":"What happens?","o":["He reads it through the group","Permission denied","Only root can read it","The output is empty"],"a":1},"result":"<b>Permission denied</b>","why":"Since he is the owner, only the owner bits (---) are checked; the group bits are never reached.","more":"The owner can restore the permission on their own file at any time with <code>chmod u+r</code>."},
+   {"t":"Sticky /tmp","task":"<p>malika created the file <code>/tmp/a.txt</code> (664). bobur runs <code>rm /tmp/a.txt</code>. /tmp is <code>drwxrwxrwt</code>.</p>","predict":{"q":"Result?","o":["They are removed","Operation not permitted","Permission denied only when writing","The file is emptied"],"a":1},"result":"<b>rm: cannot remove '/tmp/a.txt': Operation not permitted</b>","why":"Sticky bit: even with write permission on the directory, you cannot delete someone else’s file."},
+   {"t":"usermod -G","task":"<p>aziz: <code>groups=aziz,sudo</code>. The admin ran <code>sudo usermod -G dev aziz</code> (without -a).</p>","predict":{"q":"Which groups is aziz in after logging in again?","o":["aziz, sudo, dev","aziz, dev","only dev","It does not change"],"a":1},"result":"<code>aziz, dev</code>: sudo is gone!","why":"-G replaces the whole list of supplementary groups. If this was the only admin, nobody on the system has sudo rights any more.","more":"Always use <code>usermod -aG</code>. Try it in the simulator too: a warning appears."},
+   {"t":"ACL mask","task":"<p>A file had <code>user:malika:rw-</code>, and then the owner ran <code>chmod 640 fayl</code>.</p>","predict":{"q":"Malika’s effective permission?","o":["rw-","r--","---","rwx"],"a":1},"result":"<code>user:malika:rw-   #effective:r--</code>","why":"On a file with an ACL, the group part of chmod changes the mask: mask = r--, effective permission = rw- ∧ r-- = r--."}]
   </script></div>
 </section>
 
@@ -1170,7 +1170,7 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
   <script type="text/plain" class="kod">
 m = int(input(), 8)
   </script>
-  <script type="application/json" class="testlar">[{"in":"754","out":"rwxr-xr--"},{"in":"640","out":"rw-r-----"},{"in":"4755","out":"rwsr-xr-x","nom":"setuid (passwd)"},{"in":"1777","out":"rwxrwxrwt","nom":"sticky (/tmp)"},{"in":"2750","out":"rwxr-s---","nom":"setgid"},{"in":"4644","out":"rwSr--r--","nom":"S — x siz setuid"},{"in":"1770","out":"rwxrwx--T","nom":"T"}]</script>
+  <script type="application/json" class="testlar">[{"in":"754","out":"rwxr-xr--"},{"in":"640","out":"rw-r-----"},{"in":"4755","out":"rwsr-xr-x","nom":"setuid (passwd)"},{"in":"1777","out":"rwxrwxrwt","nom":"sticky (/tmp)"},{"in":"2750","out":"rwxr-s---","nom":"setgid"},{"in":"4644","out":"rwSr--r--","nom":"S — setuid without x"},{"in":"1770","out":"rwxrwx--T","nom":"T"}]</script>
   <script type="text/plain" class="yechim">
 m = int(input(), 8)
 s = ""
@@ -1189,7 +1189,7 @@ print(s)
   <script type="text/plain" class="kod">
 s = input()
   </script>
-  <script type="application/json" class="testlar">[{"in":"rwsr-xr-x","out":"4755"},{"in":"rw-r-----","out":"640"},{"in":"rwxrwxrwt","out":"1777"},{"in":"rwxr-s---","out":"2750"},{"in":"rw-------","out":"600"},{"in":"rwSr-Sr-T","out":"7644","nom":"hammasi katta harf"},{"in":"---------","out":"000"}]</script>
+  <script type="application/json" class="testlar">[{"in":"rwsr-xr-x","out":"4755"},{"in":"rw-r-----","out":"640"},{"in":"rwxrwxrwt","out":"1777"},{"in":"rwxr-s---","out":"2750"},{"in":"rw-------","out":"600"},{"in":"rwSr-Sr-T","out":"7644","nom":"all capitals"},{"in":"---------","out":"000"}]</script>
   <script type="text/plain" class="yechim">
 s = input()
 m = 0
@@ -1215,7 +1215,7 @@ print(f"{m:04o}" if m >> 9 else f"{m:03o}")
 m = int(input(), 8)
 ifoda = input()
   </script>
-  <script type="application/json" class="testlar">[{"in":"644\nu+x,g-r,o=r","out":"704 rwx---r--"},{"in":"755\ngo-rx","out":"700 rwx------"},{"in":"600\n+r","out":"644 rw-r--r--","nom":"kim ko‘rsatilmagan"},{"in":"777\no=,g-w","out":"750 rwxr-x---","nom":"o= — tozalash"},{"in":"640\na+x,u-w","out":"551 r-xr-x--x"}]</script>
+  <script type="application/json" class="testlar">[{"in":"644\nu+x,g-r,o=r","out":"704 rwx---r--"},{"in":"755\ngo-rx","out":"700 rwx------"},{"in":"600\n+r","out":"644 rw-r--r--","nom":"who is not specified"},{"in":"777\no=,g-w","out":"750 rwxr-x---","nom":"o= — tozalash"},{"in":"640\na+x,u-w","out":"551 r-xr-x--x"}]</script>
   <script type="text/plain" class="yechim">
 m = int(input(), 8)
 ifoda = input()
@@ -1249,7 +1249,7 @@ print(f"{m:03o} {belgi}")
   <script type="text/plain" class="kod">
 umask = int(input(), 8)
   </script>
-  <script type="application/json" class="testlar">[{"in":"022","out":"Fayl: 644 rw-r--r--\nKatalog: 755 rwxr-xr-x","nom":"root (odatiy)"},{"in":"002","out":"Fayl: 664 rw-rw-r--\nKatalog: 775 rwxrwxr-x","nom":"Ubuntu foydalanuvchisi"},{"in":"077","out":"Fayl: 600 rw-------\nKatalog: 700 rwx------","nom":"maxfiy"},{"in":"027","out":"Fayl: 640 rw-r-----\nKatalog: 750 rwxr-x---"}]</script>
+  <script type="application/json" class="testlar">[{"in":"022","out":"Fayl: 644 rw-r--r--\nKatalog: 755 rwxr-xr-x","nom":"root (ordinary)"},{"in":"002","out":"Fayl: 664 rw-rw-r--\nKatalog: 775 rwxrwxr-x","nom":"Ubuntu user"},{"in":"077","out":"Fayl: 600 rw-------\nKatalog: 700 rwx------","nom":"secret"},{"in":"027","out":"Fayl: 640 rw-r-----\nKatalog: 750 rwxr-x---"}]</script>
   <script type="text/plain" class="yechim">
 umask = int(input(), 8)
 
@@ -1272,7 +1272,7 @@ egasi, guruh, huquq = input().split()
 foyd, guruhlar = input().split()
 amal = input()
   </script>
-  <script type="application/json" class="testlar">[{"in":"aziz dev 750\naziz aziz,dev\nw","out":"RUXSAT (egasi)"},{"in":"aziz dev 750\nmalika dev,talaba\nr","out":"RUXSAT (guruh)"},{"in":"aziz dev 750\nmalika dev\nw","out":"RAD (guruh)"},{"in":"aziz dev 750\nolim talaba\nr","out":"RAD (boshqalar)"},{"in":"aziz dev 070\naziz dev\nr","out":"RAD (egasi)","nom":"egasi guruh bitlarini olmaydi"},{"in":"aziz dev 000\nroot -\nw","out":"RUXSAT (root)"},{"in":"aziz dev 604\nvali -\nr","out":"RUXSAT (boshqalar)"}]</script>
+  <script type="application/json" class="testlar">[{"in":"aziz dev 750\naziz aziz,dev\nw","out":"RUXSAT (egasi)"},{"in":"aziz dev 750\nmalika dev,talaba\nr","out":"RUXSAT (guruh)"},{"in":"aziz dev 750\nmalika dev\nw","out":"RAD (guruh)"},{"in":"aziz dev 750\nolim talaba\nr","out":"RAD (boshqalar)"},{"in":"aziz dev 070\naziz dev\nr","out":"RAD (egasi)","nom":"the owner does not get the group bits"},{"in":"aziz dev 000\nroot -\nw","out":"RUXSAT (root)"},{"in":"aziz dev 604\nvali -\nr","out":"RUXSAT (boshqalar)"}]</script>
   <script type="text/plain" class="yechim">
 egasi, guruh, huquq = input().split()
 foyd, guruhlar = input().split()
@@ -1302,7 +1302,7 @@ for _ in range(q):
     foyd, gr, amal = input().split()
     # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"aziz talaba\n6\nuser::rw-\nuser:malika:rwx\ngroup::r--\ngroup:dev:rw-\nmask::r--\nother::---\n10\naziz aziz r\naziz aziz x\nmalika malika w\nmalika malika r\nbobur dev w\nbobur dev r\nolim talaba r\nolim talaba w\nroot root w\nsardor - r","out":"aziz r: RUXSAT (egasi)\naziz x: RAD (egasi)\nmalika w: RAD (user:malika, mask)\nmalika r: RUXSAT (user:malika)\nbobur w: RAD (guruh, mask)\nbobur r: RUXSAT (guruh)\nolim r: RUXSAT (guruh)\nolim w: RAD (guruh)\nroot w: RUXSAT (root)\nsardor r: RAD (boshqalar)","nom":"to‘liq ACL"},{"in":"root adm\n3\nuser::rwx\ngroup::r-x\nother::r--\n3\nvali adm,sudo x\nvali sudo x\nvali - w","out":"vali x: RUXSAT (guruh)\nvali x: RAD (boshqalar)\nvali w: RAD (boshqalar)","nom":"faqat asosiy yozuvlar"},{"in":"root root\n5\nuser::rw-\ngroup::---\ngroup:audit:r--\nmask::rw-\nother::---\n2\nnodir audit,root r\nnodir root r","out":"nodir r: RUXSAT (guruh)\nnodir r: RAD (guruh)","nom":"bir nechta guruh mos"}]</script>
+  <script type="application/json" class="testlar">[{"in":"aziz talaba\n6\nuser::rw-\nuser:malika:rwx\ngroup::r--\ngroup:dev:rw-\nmask::r--\nother::---\n10\naziz aziz r\naziz aziz x\nmalika malika w\nmalika malika r\nbobur dev w\nbobur dev r\nolim talaba r\nolim talaba w\nroot root w\nsardor - r","out":"aziz r: RUXSAT (egasi)\naziz x: RAD (egasi)\nmalika w: RAD (user:malika, mask)\nmalika r: RUXSAT (user:malika)\nbobur w: RAD (guruh, mask)\nbobur r: RUXSAT (guruh)\nolim r: RUXSAT (guruh)\nolim w: RAD (guruh)\nroot w: RUXSAT (root)\nsardor r: RAD (boshqalar)","nom":"full ACL"},{"in":"root adm\n3\nuser::rwx\ngroup::r-x\nother::r--\n3\nvali adm,sudo x\nvali sudo x\nvali - w","out":"vali x: RUXSAT (guruh)\nvali x: RAD (boshqalar)\nvali w: RAD (boshqalar)","nom":"only the basic entries"},{"in":"root root\n5\nuser::rw-\ngroup::---\ngroup:audit:r--\nmask::rw-\nother::---\n2\nnodir audit,root r\nnodir root r","out":"nodir r: RUXSAT (guruh)\nnodir r: RAD (guruh)","nom":"several groups match"}]</script>
   <script type="text/plain" class="yechim">
 egasi, fguruh = input().split()
 n = int(input())
@@ -1363,7 +1363,7 @@ for _ in range(m):
     foyd, guruhlar, buyruq = input().split(" ", 2)
     # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"5\nroot ALL=(ALL:ALL) ALL\n%sudo ALL=(ALL:ALL) ALL\ndeploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx, /usr/bin/systemctl status nginx\n%admin ALL=(ALL) ALL, !/usr/bin/su\nvali ot-lab=(root) /usr/bin/apt\n7\naziz sudo /usr/bin/apt update\ndeploy deploy /usr/bin/systemctl restart nginx\ndeploy deploy /usr/bin/systemctl stop nginx\nolim admin /usr/bin/su\nolim admin /usr/bin/vim /etc/hosts\nvali vali /usr/bin/apt install htop\nmalika malika /usr/bin/ls","out":"aziz: ALLOW (parol)\ndeploy: ALLOW (NOPASSWD)\ndeploy: DENY\nolim: DENY\nolim: ALLOW (parol)\nvali: ALLOW (parol)\nmalika: DENY","nom":"asosiy qoidalar"},{"in":"2\n%dev ALL=(ALL) NOPASSWD: /usr/bin/docker\nbobur ALL=(ALL) /usr/bin/docker, /usr/bin/journalctl\n4\nbobur dev /usr/bin/docker ps\nsardor dev /usr/bin/docker ps\nbobur dev /usr/bin/journalctl -u nginx\nbobur dev /usr/bin/systemctl restart nginx","out":"bobur: ALLOW (parol)\nsardor: ALLOW (NOPASSWD)\nbobur: ALLOW (parol)\nbobur: DENY","nom":"oxirgi mos qoida"},{"in":"2\nali server2=(ALL) ALL\n%ops ALL=(ALL) /usr/bin/systemctl restart nginx\n3\nali ali /usr/bin/id\nx ops /usr/bin/systemctl restart nginx --force\nx ops /usr/bin/systemctl restart nginx","out":"ali: DENY\nx: DENY\nx: ALLOW (parol)","nom":"host va aniq argumentlar"}]</script>
+  <script type="application/json" class="testlar">[{"in":"5\nroot ALL=(ALL:ALL) ALL\n%sudo ALL=(ALL:ALL) ALL\ndeploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx, /usr/bin/systemctl status nginx\n%admin ALL=(ALL) ALL, !/usr/bin/su\nvali ot-lab=(root) /usr/bin/apt\n7\naziz sudo /usr/bin/apt update\ndeploy deploy /usr/bin/systemctl restart nginx\ndeploy deploy /usr/bin/systemctl stop nginx\nolim admin /usr/bin/su\nolim admin /usr/bin/vim /etc/hosts\nvali vali /usr/bin/apt install htop\nmalika malika /usr/bin/ls","out":"aziz: ALLOW (parol)\ndeploy: ALLOW (NOPASSWD)\ndeploy: DENY\nolim: DENY\nolim: ALLOW (parol)\nvali: ALLOW (parol)\nmalika: DENY","nom":"basic rules"},{"in":"2\n%dev ALL=(ALL) NOPASSWD: /usr/bin/docker\nbobur ALL=(ALL) /usr/bin/docker, /usr/bin/journalctl\n4\nbobur dev /usr/bin/docker ps\nsardor dev /usr/bin/docker ps\nbobur dev /usr/bin/journalctl -u nginx\nbobur dev /usr/bin/systemctl restart nginx","out":"bobur: ALLOW (parol)\nsardor: ALLOW (NOPASSWD)\nbobur: ALLOW (parol)\nbobur: DENY","nom":"the last matching rule"},{"in":"2\nali server2=(ALL) ALL\n%ops ALL=(ALL) /usr/bin/systemctl restart nginx\n3\nali ali /usr/bin/id\nx ops /usr/bin/systemctl restart nginx --force\nx ops /usr/bin/systemctl restart nginx","out":"ali: DENY\nx: DENY\nx: ALLOW (parol)","nom":"host and exact arguments"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 qoidalar = []
@@ -1430,7 +1430,7 @@ for _ in range(m):
     <ol>
       <li>Others have write permission (9th character <code>w</code>): for a directory without sticky (<code>t</code>/<code>T</code>), <code>XAVFLI: yo‘l — sticky bitsiz umumiy katalog</code>; for a file, <code>XAVFLI: yo‘l — hamma yoza oladi</code>.</li>
       <li>The permissions are exactly <code>rwxrwxrwx</code>: <code>OGOH: yo‘l — 777 huquq</code>.</li>
-      <li>and setuid<code>s</code>/<code>S</code> 4), the owner is not root and the path is not in the permissions list (<code>/usr/bin/passwd</code>, <code>/usr/bin/sudo</code>, <code>/usr/bin/su</code>, <code>/usr/bin/mount</code>, <code>/usr/bin/umount</code>, <code>/usr/bin/chsh</code>, <code>/usr/bin/newgrp</code>, <code>/usr/bin/gpasswd</code>) — <code>XAVFLI: yo‘l — ruxsatsiz SUID root</code>.</li>
+      <li>setuid (<code>s</code>/<code>S</code> in the 4th character), the owner is root and the path is not in the allowed list (<code>/usr/bin/passwd</code>, <code>/usr/bin/sudo</code>, <code>/usr/bin/su</code>, <code>/usr/bin/mount</code>, <code>/usr/bin/umount</code>, <code>/usr/bin/chsh</code>, <code>/usr/bin/newgrp</code>, <code>/usr/bin/gpasswd</code>) — <code>XAVFLI: yo‘l — ruxsatsiz SUID root</code>.</li>
       <li>A secret file (<code>/etc/shadow</code>, <code>/etc/gshadow</code>, <code>/etc/sudoers</code>) is readable by others (8th character <code>r</code>): <code>XAVFLI: yo‘l — maxfiy fayl boshqalarga ochiq</code>.</li>
       <li>The owner is given as a number (the user has been deleted): <code>OGOH: yo‘l — yetim fayl (egasi yo‘q)</code>.</li>
     </ol>
@@ -1446,7 +1446,7 @@ for _ in range(n):
     h, egasi, guruh, yol = input().split()
     # davom ettiring
     </script>
-    <script type="application/json" class="testlar">[{"in":"8\n-rwsr-xr-x root root /usr/bin/passwd\n-rwsr-xr-x root root /opt/eski/backup\n-rw-r--r-- root shadow /etc/shadow\ndrwxrwxrwt root root /tmp\ndrwxrwxrwx root root /srv/umumiy\n-rwxrwxrwx aziz aziz /home/aziz/run.sh\n-rw-r----- 1005 1005 /var/log/eski.log\n-rw-r--r-- root root /etc/hosts","out":"XAVFLI: /opt/eski/backup — ruxsatsiz SUID root\nXAVFLI: /etc/shadow — maxfiy fayl boshqalarga ochiq\nXAVFLI: /srv/umumiy — sticky bitsiz umumiy katalog\nOGOH: /srv/umumiy — 777 huquq\nXAVFLI: /home/aziz/run.sh — hamma yoza oladi\nOGOH: /home/aziz/run.sh — 777 huquq\nOGOH: /var/log/eski.log — yetim fayl (egasi yo‘q)\nJami: 4 xavfli, 3 ogohlantirish","nom":"aralash tizim"},{"in":"3\n-rwsr-xr-x root root /usr/bin/sudo\n-rw-r----- root shadow /etc/shadow\ndrwxrwxrwt root root /var/tmp","out":"Muammo topilmadi","nom":"toza tizim"},{"in":"3\n-rwSr--r-- root root /usr/local/bin/tool\n-rwsr-xr-x aziz aziz /home/aziz/a.out\n-r--r--r-- root root /etc/sudoers","out":"XAVFLI: /usr/local/bin/tool — ruxsatsiz SUID root\nXAVFLI: /etc/sudoers — maxfiy fayl boshqalarga ochiq\nJami: 2 xavfli, 0 ogohlantirish","nom":"S va root bo‘lmagan SUID"}]</script>
+    <script type="application/json" class="testlar">[{"in":"8\n-rwsr-xr-x root root /usr/bin/passwd\n-rwsr-xr-x root root /opt/eski/backup\n-rw-r--r-- root shadow /etc/shadow\ndrwxrwxrwt root root /tmp\ndrwxrwxrwx root root /srv/umumiy\n-rwxrwxrwx aziz aziz /home/aziz/run.sh\n-rw-r----- 1005 1005 /var/log/eski.log\n-rw-r--r-- root root /etc/hosts","out":"XAVFLI: /opt/eski/backup — ruxsatsiz SUID root\nXAVFLI: /etc/shadow — maxfiy fayl boshqalarga ochiq\nXAVFLI: /srv/umumiy — sticky bitsiz umumiy katalog\nOGOH: /srv/umumiy — 777 huquq\nXAVFLI: /home/aziz/run.sh — hamma yoza oladi\nOGOH: /home/aziz/run.sh — 777 huquq\nOGOH: /var/log/eski.log — yetim fayl (egasi yo‘q)\nJami: 4 xavfli, 3 ogohlantirish","nom":"mixed system"},{"in":"3\n-rwsr-xr-x root root /usr/bin/sudo\n-rw-r----- root shadow /etc/shadow\ndrwxrwxrwt root root /var/tmp","out":"Muammo topilmadi","nom":"clean system"},{"in":"3\n-rwSr--r-- root root /usr/local/bin/tool\n-rwsr-xr-x aziz aziz /home/aziz/a.out\n-r--r--r-- root root /etc/sudoers","out":"XAVFLI: /usr/local/bin/tool — ruxsatsiz SUID root\nXAVFLI: /etc/sudoers — maxfiy fayl boshqalarga ochiq\nJami: 2 xavfli, 0 ogohlantirish","nom":"S and a non-root SUID"}]</script>
     <script type="text/plain" class="yechim">
 RUXSAT = {"/usr/bin/passwd", "/usr/bin/sudo", "/usr/bin/su", "/usr/bin/mount",
           "/usr/bin/umount", "/usr/bin/chsh", "/usr/bin/newgrp", "/usr/bin/gpasswd"}
@@ -1488,11 +1488,11 @@ else:
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="w-quiz" data-title="5 questions"><script type="application/json">
-  [{"q":"Jamoaviy katalog uchun qaysi huquq to‘g‘ri: guruh a’zolari o‘qib-yozadi, yangi fayllar guruhni meros oladi, boshqalar hech narsa qila olmaydi?","o":["2770","0777","1755","4750"],"a":0,"e":"2 — setgid (guruh merosi), 770 — egasi va guruh rwx, boshqalar ---."},
-   {"q":"umask 027 bo‘lsa, yangi faylning huquqi?","o":["640","750","644","600"],"a":0,"e":"666 & ~027 = 640."},
-   {"q":"ACL da user:malika:rwx va mask::r-x. Malikaning samarali huquqi?","o":["r-x","rwx","r--","---"],"a":0,"e":"rwx ∧ r-x = r-x."},
-   {"q":"Qaysi buyruq aziz ni boshqa guruhlaridan chiqarmasdan dev ga qo‘shadi?","o":["sudo usermod -aG dev aziz","sudo usermod -G dev aziz","sudo groupadd dev aziz","sudo chgrp dev aziz"],"a":0,"e":"-a (append) muhim."},
-   {"q":"Nima uchun /usr/bin/passwd da setuid bit bor?","o":["Oddiy foydalanuvchi faqat root yoza oladigan /etc/shadow dagi o‘z parolini o‘zgartira olishi uchun","Parolni tezroq tekshirish uchun","Barcha foydalanuvchilar root bo‘lishi uchun","Faylni o‘chirishdan himoya qilish uchun"],"a":0,"e":"Dastur egasi (root) huquqi bilan ishlaydi, lekin faqat o‘z mantiqi doirasida."}]
+  [{"q":"Which permission is right for a team directory: group members read and write, new files inherit the group, others can do nothing?","o":["2770","0777","1755","4750"],"a":0,"e":"2 is setgid (group inheritance), 770 means rwx for owner and group, --- for others."},
+   {"q":"With umask 027, what are the permissions of a new file?","o":["640","750","644","600"],"a":0,"e":"666 & ~027 = 640."},
+   {"q":"In the ACL there are user:malika:rwx and mask::r-x. Malika’s effective permission?","o":["r-x","rwx","r--","---"],"a":0,"e":"rwx ∧ r-x = r-x."},
+   {"q":"Which command adds aziz to dev without removing him from his other groups?","o":["sudo usermod -aG dev aziz","sudo usermod -G dev aziz","sudo groupadd dev aziz","sudo chgrp dev aziz"],"a":0,"e":"-a (append) is important."},
+   {"q":"Why does /usr/bin/passwd have the setuid bit?","o":["So that an ordinary user can change their password in /etc/shadow, which only root can write","To check the password faster","So that all users become root","To protect the file from deletion"],"a":0,"e":"The program runs with its owner’s (root) rights, but only within its own logic."}]
   </script></div>
 </section>
 
@@ -1520,18 +1520,18 @@ else:
     <li>Testing: for each role, one allowed and one forbidden action (with the Permission denied / not allowed result).</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["Universitet kafedrasi: o‘qituvchilar (baholar katalogiga yozadi), talabalar (faqat topshiriqlar katalogiga yuklaydi, boshqalarnikini ko‘rmaydi), kotib (faqat o‘qiydi).",
-   "Veb-studiya: frontend va backend guruhlari, umumiy /var/www/sayt, deploy xizmati faqat nginx ni qayta yuklaydi.",
-   "Bank filiali: operatorlar hujjat yaratadi, nazoratchi tasdiqlaydi (o‘zgartirmaydi), auditor faqat o‘qiydi; SoD tamoyili.",
-   "Kasalxona: shifokorlar bemor kartalarini o‘qib-yozadi, hamshiralar faqat o‘qiydi, IT xodimi kartalarni ko‘rmaydi, lekin zaxira nusxa oladi.",
-   "Maktab kompyuter sinfi: o‘quvchilar /tmp va o‘z uy katalogidan tashqari hech narsaga yoza olmaydi, o‘qituvchi barcha ishlarni o‘qiydi (ACL).",
-   "Ma’lumotlar bazasi serveri: postgres xizmat hisobi, dba guruhi, zaxira katalogi faqat backup foydalanuvchisiga.",
-   "Startap: uchta dasturchi, bitta dizayner; har biri o‘z katalogida, umumiy assets katalogida setgid va default ACL.",
-   "Buxgalteriya: hisobotlar katalogi 2770, bosh buxgalter sudo orqali faqat zaxira skriptini ishga tushiradi.",
-   "Laboratoriya serveri: talabalar Docker’ni faqat docker guruhi orqali ishlatadi; xavflarini tahlil qiling va sudoers bilan cheklang.",
-   "Media agentlik: video montajchilar katta fayllar katalogi, faqat o‘qish huquqli mijoz-ko‘ruvchi foydalanuvchi (ACL).",
-   "Do‘kon kassasi serveri: kassir faqat kassa dasturini ishga tushiradi (sudoers aniq buyruq), menejer hisobotlarni o‘qiydi.",
-   "Tizim auditi: tayyor VM da find / -perm -4000, find / -perm -o+w va yetim fayllarni toping, Boss auditor bilan solishtiring va tuzating."]
+  ["A university department: teachers (write to the grades directory), students (only upload to the assignments directory, cannot see others’ work), a secretary (read only).",
+   "A web studio: frontend and backend groups, a shared /var/www/sayt, a deploy service that only reloads nginx.",
+   "A bank branch: operators create documents, a controller approves them (does not change them), an auditor only reads; the SoD principle.",
+   "A hospital: doctors read and write patient records, nurses only read, the IT employee does not see the records but makes backups.",
+   "A school computer lab: pupils can write nowhere except /tmp and their home directory, the teacher reads all work (ACL).",
+   "A database server: the postgres service account, a dba group, a backup directory for the backup user only.",
+   "A start-up: three developers, one designer; each has their own directory, the shared assets directory has setgid and a default ACL.",
+   "An accounting office: the reports directory is 2770, the chief accountant runs only the backup script through sudo.",
+   "A lab server: students use Docker only through the docker group; analyse the risks and restrict it with sudoers.",
+   "A media agency: a large-file directory for video editors and a read-only client viewer user (ACL).",
+   "A shop till server: the cashier only runs the till program (an exact command in sudoers), the manager reads reports.",
+   "System audit: in a prepared VM, find files with find / -perm -4000, find / -perm -o+w and orphaned files, compare with the Boss auditor and fix them."]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1752,7 +1752,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1875,7 +1875,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

@@ -670,16 +670,16 @@ code{color:var(--accent)}
   <p class="lead-p">First recall the meaning, then tap the card to check.</p>
   <div class="w-flip" data-title="10 key terms"><script type="application/json">
   [
-   {"t":"The monolithic kernel","d":"All the core services of an OT (planning, memory, file system, drivers, networking) run in kernel mode as a single large application."},
-   {"t":"Mikroyadro (microkernel)","d":"Yadroda faqat minimum (IPC, rejalashtirish, xotira asoslari) qoladi; drayverlar va fayl tizimi foydalanuvchi rejimidagi alohida serverlar. Misol: QNX, seL4, MINIX 3."},
-   {"t":"The hybrid kernel","d":"It's built on the idea of a microkernel, but for speed many services run in kernel mode, like Windows NT and Apple XNU."},
-   {"t":"Heterogen protsessor","d":"Bir kristalda turli yadrolar: kuchli (performance, P) va tejamkor (efficiency, E). ARM big.LITTLE, Intel P/E-yadrolari, Apple M seriyasi."},
-   {"t":"Sandbox (sand box)","d":"Use the application in a restricted environment: it can only access files, devices and data that are authorized for it."},
-   {"t":"Secure Boot","d":"UEFI function: each component in the loading chain (loader, core) is digitally signed and only trusted code is executed."},
-   {"t":"TPM (Trusted Platform Module)","d":"Kriptografik kalitlarni xavfsiz saqlaydigan va yuklanish holatini o‘lchaydigan apparat moduli. Windows 11 TPM 2.0 ni talab qiladi."},
-   {"t":"RTOS (real time OT)","d":"The OT that guarantees not only the right result, but also a deadline: FreeRTOS, Zephyr, QNX, VxWorks."},
-   {"t":"OTA updates over the air","d":"Remote updates of the OT and applications over a network. In an A/B scheme, the new version is installed on the second partition and replaced at reload."},
-   {"t":"Memory compression","d":"Compressing pages that are seldom used instead of exporting them to disk: Linux storage, Windows and macOS compressed memory."}
+   {"t":"Monolithic kernel","d":"All the main OS services (scheduling, memory, file system, drivers, networking) run in kernel mode as one large program. Example: Linux (with modules)."},
+   {"t":"Microkernel","d":"Only the minimum stays in the kernel (IPC, scheduling, memory basics); drivers and the file system are separate servers in user mode. Example: QNX, seL4, MINIX 3."},
+   {"t":"Hybrid kernel","d":"Built on microkernel ideas, but many services run in kernel mode for speed. Example: Windows NT, Apple XNU."},
+   {"t":"Heterogeneous processor","d":"Different cores on one chip: powerful (performance, P) and power-saving (efficiency, E). ARM big.LITTLE, Intel P/E cores, Apple M series."},
+   {"t":"Sandbox","d":"Running an application in a restricted environment: it can access only the files, devices and data it has been permitted to."},
+   {"t":"Secure Boot","d":"A UEFI feature: the digital signature of every component in the boot chain (bootloader, kernel) is checked, and only trusted code is run."},
+   {"t":"TPM (Trusted Platform Module)","d":"A hardware module that securely stores cryptographic keys and measures the boot state. Windows 11 requires TPM 2.0."},
+   {"t":"RTOS (real-time OS)","d":"An OS that guarantees a result is not only correct but also delivered by a set deadline: FreeRTOS, Zephyr, QNX, VxWorks."},
+   {"t":"OTA update (over-the-air)","d":"Updating the OS and applications remotely over the network. In an A/B scheme the new version is installed in a second partition and swapped in on reboot."},
+   {"t":"Memory compression","d":"Keeping rarely used pages compressed in RAM itself instead of writing them out to disk: Linux zram, compressed memory in Windows and macOS."}
   ]
   </script></div>
 </section>
@@ -753,15 +753,15 @@ code{color:var(--accent)}
   (function(){
     var w=document.getElementById('m14-ker'); if(!w) return;
     var A={
-      mono:{u:['Ilova'],k:['Tizim chaqiruvi','VFS','ext4','Blok qatlami','Disk drayveri'],
-        s:[['Ilova','read() — tizim chaqiruvi',1,0],['Tizim chaqiruvi','entering the core (trap)',0,0],['VFS','the virtual file system finds a file',0,0],['ext4','is the address of file blocks',0,0],['Blok qatlami','query is queued',0,0],['Disk drayveri','qurilmaga buyruq; ma’lumot keldi',0,0],['Ilova','returned result (out of core)',1,0]],
-        bug:'The driver runs inside the kernel: a fault in it can cause the entire kernel to crash (kernel panic).'},
-      micro:{u:['Ilova','Fayl serveri','The disk drive server'],k:['Mikroyadro (IPC)'],
-        s:[['Ilova','message: read the file',1,1],['Mikroyadro (IPC)','forwards the message to a file server',1,0],['Fayl serveri','bloklarni hisoblaydi; drayverga xabar',1,1],['Mikroyadro (IPC)','forwards the message to the driver server',1,0],['The disk drive server','qurilmadan o‘qidi; javob xabari',1,1],['Mikroyadro (IPC)','to the response file server',1,0],['Fayl serveri','javob ilovaga',1,1],['Ilova','natija qaytdi',1,0]],
-        bug:'Drayver — oddiy foydalanuvchi jarayoni. U yiqilsa, mikroyadro uni qayta ishga tushiradi; qolgan tizim ishlashda davom etadi. Narxi — ko‘proq IPC va rejim almashinuvi.'},
-      hyb:{u:['Ilova','Some services (such as user-mode drivers)'],k:['Tizim chaqiruvi','I/O menejeri','NTFS','Disk drayveri'],
-        s:[['Ilova','ReadFile() — tizim chaqiruvi',1,0],['Tizim chaqiruvi','yadroga kirish',0,0],['I/O menejeri','an IRP is created',0,0],['NTFS','locates file blocks',0,0],['Disk drayveri','qurilmadan o‘qiladi',0,0],['Ilova','natija qaytdi',1,0]],
-        bug:'Major drivers in the kernel can cause a significant error blue screen (BSOD). However, some drivers (such as many USB devices) are able to run in user mode and will be restarted.'}
+      mono:{u:['App'],k:['System call','VFS','ext4','Block layer','Disk driver'],
+        s:[['App','read() — system call',1,0],['System call','entry into the kernel (trap)',0,0],['VFS','the virtual file system finds the file',0,0],['ext4','the addresses of the file blocks are calculated',0,0],['Block layer','the request is placed in a queue',0,0],['Disk driver','command to the device; the data has arrived',0,0],['App','the result is returned (exit from the kernel)',1,0]],
+        bug:'The driver runs inside the kernel: an error in it can bring down the whole kernel (kernel panic). The entire system reboots.'},
+      micro:{u:['App','File server','Disk driver server'],k:['Microkernel (IPC)'],
+        s:[['App','message: “read the file”',1,1],['Microkernel (IPC)','delivers the message to the file server',1,0],['File server','computes the blocks; notifies the driver',1,1],['Microkernel (IPC)','delivers the message to the driver server',1,0],['Disk driver server','read from the device; reply message',1,1],['Microkernel (IPC)','reply to the file server',1,0],['File server','response to the app',1,1],['App','result returned',1,0]],
+        bug:'The driver is an ordinary user process. If it crashes, the microkernel restarts it; the rest of the system keeps running. The price is more IPC and mode switching.'},
+      hyb:{u:['App','Some services (for example, user-mode drivers)'],k:['System call','I/O manager','NTFS','Disk driver'],
+        s:[['App','ReadFile() — system call',1,0],['System call','entry into the kernel',0,0],['I/O manager','a request packet (IRP) is created',0,0],['NTFS','the file blocks are found',0,0],['Disk driver','read from the device',0,0],['App','result returned',1,0]],
+        bug:'The main drivers are in the kernel: a serious error can lead to the “blue screen” (BSOD). But some drivers (for example, many USB devices) can run in user mode and are restarted.'}
     };
     var a='mono', i=0, sw=0, ipc=0, lg=w.querySelector('.m14-log');
     function chip(n){ return '<span class="m14-c" data-n="'+n+'">'+n+'</span>'; }
@@ -769,7 +769,7 @@ code{color:var(--accent)}
     function hl(n){ w.querySelectorAll('.m14-c').forEach(function(c){ c.classList.toggle('on',c.getAttribute('data-n')===n); }); }
     function reset(){ i=0; sw=0; ipc=0; draw(); lg.textContent='Click the “Step” button to follow the read() call.'; }
     w.querySelector('.m14-q').addEventListener('click',function(){
-      var s=A[a].s; if(i>=s.length){ lg.textContent+='\n— Tugadi. Jami rejim almashinuvi: '+sw+', IPC xabarlari: '+ipc+'.'; return; }
+      var s=A[a].s; if(i>=s.length){ lg.textContent+='\n— Finished. Total mode switches: '+sw+', IPC messages: '+ipc+'.'; return; }
       var st=s[i]; sw+=st[2]; ipc+=st[3]; i++; draw(); hl(st[0]);
       lg.textContent=(i===1?'':lg.textContent+'\n')+i+'. ['+st[0]+'] '+st[1];
     });
@@ -792,7 +792,7 @@ code{color:var(--accent)}
   </tbody></table></div>
 
   <div class="w-match" data-title="The OS and its kernel"><script type="application/json">
-  [["Windows 11","Windows NT hybrid core"],["Ubuntu Server","Linux monolithic with bootable modules"],["iOS","XNU Mach and BSD-based hybrid core"],["Android","The Linux kernel and the ART runtime environment"],["QNX","Micro-core, real time OT"],["FreeRTOS","A small real-time kernel for microcontrollers"]]
+  [["Windows 11","Windows NT — a hybrid kernel"],["Ubuntu Server","Linux — monolithic, with loadable modules"],["iOS","XNU — a hybrid kernel based on Mach and BSD"],["Android","Linux kernel + the ART runtime environment"],["QNX","Microkernel, real-time OS"],["FreeRTOS","A small real-time kernel for microcontrollers"]]
   </script></div>
 </section>
 
@@ -843,8 +843,8 @@ for nom, s in strategiyalar.items():
   <h3>2. Memory: 64 bits, compression and safe layout</h3>
   <div class="grid c3">
     <div class="feature"><div class="ic">64</div><h4>A huge address space</h4><p>On x86-64, virtual addresses are effectively 48-bit (256 TB), with a 4-level page table. Each process lives in its own “world”.</p></div>
-    <div class="feature"><div class="ic">Z is</div><h4>Memory compression</h4><p>Writing out to disk (swap) is slow. Linux zram/zswap, Windows and macOS keep rarely used pages compressed in RAM itself — Android phones use zram too.</p></div>
-    <div class="feature"><div class="ic">R is</div><h4>ASLR</h4><p>The addresses of the program, libraries and stack are placed randomly at every launch, so an attacker does not know the required address in advance.</p></div>
+    <div class="feature"><div class="ic">Z</div><h4>Memory compression</h4><p>Writing out to disk (swap) is slow. Linux zram/zswap, Windows and macOS keep rarely used pages compressed in RAM itself — Android phones use zram too.</p></div>
+    <div class="feature"><div class="ic">R</div><h4>ASLR</h4><p>The addresses of the program, libraries and stack are placed randomly at every launch, so an attacker does not know the required address in advance.</p></div>
   </div>
 
   <h3>3. Data storage: journaling, CoW, snapshots, encryption</h3>
@@ -874,22 +874,22 @@ for nom, s in strategiyalar.items():
   <script>
   (function(){
     var w=document.getElementById('m14-sec'); if(!w) return;
-    var F=[['enc','Encrypting the disk (BitLocker / FileVault / LUKS)'],['perm','Application permissions and sandbox'],['aslr','ASLR + DEP (NX bytes)'],['boot','Secure Boot with TPM'],['upd','Avtomatik yangilanishlar'],['mfa','Multi-factor authentication / passkey']];
+    var F=[['enc','Disk encryption (BitLocker / FileVault / LUKS)'],['perm','App permissions and sandbox'],['aslr','ASLR + DEP (NX bit)'],['boot','Secure Boot + TPM'],['upd','Automatic updates'],['mfa','Multi-factor authentication / passkey']];
     var T=[
-      ['enc','Laptop stolen on bus, thief tries to connect disk to another computer','The data on the encrypted disk is only "noise" without a key.'],
-      ['perm','Fonarik app is about to read contacts and SMS messages and send them to the server','Sandbox doesn\'t lock the app to its own folder, requiring user permission to access contacts.'],
-      ['aslr','An attacker tries to execute their code by filling the browser buffer','DEP prevents the data on a stack from being executed as code, while ASLR makes it harder to find the addresses you need.'],
-      ['boot','Bootkit Malicious code that hides from antivirus and is loaded before OT','Secure Boot won\'t start the loader without a signature, and TPM measures the loading chain.'],
-      ['upd','A worm spread by a vulnerability that was patched several months ago (like WannaCry in 2017)','The patch for the vulnerability exploited by WannaCry was released about two months before the attack updated systems were not affected.'],
-      ['mfa','Password stolen through a phishing page','The password itself is not enough: the second factor (phone, biometrics, passkey) does not exist in the attacker.']
+      ['enc','A laptop was stolen on a bus and the thief wants to connect the disk to another computer','Without the key, data on an encrypted disk is just “noise”. The key is in the TPM or a password.'],
+      ['perm','A “Flashlight” app wants to read contacts and SMS messages and send them to a server','The sandbox confines the app to its own folder; accessing contacts requires the user\'s permission.'],
+      ['aslr','An attacker wants to execute their own code through a buffer overflow in the browser','DEP forbids executing data on the stack as code, while ASLR makes it harder to find the needed addresses.'],
+      ['boot','A bootkit — malware that loads before the OS and hides from antivirus software','Secure Boot will not run an unsigned bootloader, and the TPM measures the boot chain.'],
+      ['upd','A worm spreading through a vulnerability patched several months earlier (like WannaCry in 2017)','The patch for the vulnerability WannaCry used had been released about two months before the attack — updated systems were not infected.'],
+      ['mfa','The password was stolen through a phishing page','The password alone is not enough: the attacker does not have the second factor (phone, biometrics, passkey).']
     ];
     var on={}, fb=w.querySelector('.m14-f');
     fb.innerHTML=F.map(function(f){ return '<label data-f="'+f[0]+'"><input type="checkbox"> '+f[1]+'</label>'; }).join('');
     function upd(){
       var n=0, h='';
-      T.forEach(function(t){ var b=!!on[t[0]]; if(b) n++; h+='<div class="m14-th '+(b?'blk':'opn')+'"><span class="m14-st">'+(b?':ik-qalqon: To‘xtatildi':':ik-ogoh: Ochiq')+'</span><div>'+t[1]+(b?'<small>'+t[2]+'</small>':'')+'</div></div>'; });
+      T.forEach(function(t){ var b=!!on[t[0]]; if(b) n++; h+='<div class="m14-th '+(b?'blk':'opn')+'"><span class="m14-st">'+(b?':ik-qalqon: Stopped':':ik-ogoh: Open')+'</span><div>'+t[1]+(b?'<small>'+t[2]+'</small>':'')+'</div></div>'; });
       w.querySelector('.m14-t').innerHTML=h;
-      w.querySelector('.m14-score').textContent='Himoya darajasi: '+n+' / '+T.length+(n===T.length?' Each layer captures its own threat. Note that one tool does not protect against all!':'');
+      w.querySelector('.m14-score').textContent='Protection level: '+n+' / '+T.length+(n===T.length?' — each layer caught its own threat. Note that no single tool protects against everything!':'');
     }
     fb.querySelectorAll('label').forEach(function(l){ var c=l.querySelector('input'); c.addEventListener('change',function(){ on[l.getAttribute('data-f')]=c.checked; l.classList.toggle('on',c.checked); upd(); }); });
     upd();
@@ -915,10 +915,10 @@ for nom, s in strategiyalar.items():
   </ul>
 
   <div class="w-tf" data-title="Quick check: topic 14.2"><script type="application/json">
-  [{"s":"The energy-saving background planner places its tasks in the most efficient cores possible.","a":true,"e":"Interactive tasks to a powerful core, background tasks to an energy-efficient core: speed is maintained, power is saved."},
-   {"s":"Memory compression and swap are the same thing.","a":false,"e":"Swap sahifani diskka chiqaradi; siqish esa uni operativ xotiraning o‘zida kichraytirib saqlaydi — ancha tezroq."},
-   {"s":"Disk encryption protects against password theft by phishing.","a":false,"e":"Encryption protects against physical theft, multi-factor authentication and user vigilance from phishing."},
-   {"s":"In an A/B update scheme, you can revert to the previous version after a failed update.","a":true,"e":"The old system is preserved in the second section."}]
+  [{"s":"An energy-aware scheduler places background tasks on power-saving cores as far as possible.","a":true,"e":"Interactive tasks go to a powerful core, background tasks to a power-saving one: speed is kept and energy is saved."},
+   {"s":"Memory compression and swap are the same thing.","a":false,"e":"Swap writes a page out to disk, while compression keeps it, made smaller, in RAM itself — much faster."},
+   {"s":"Disk encryption protects against password theft through phishing.","a":false,"e":"Encryption protects against physical theft. Against phishing: multi-factor authentication and user caution."},
+   {"s":"With an A/B update scheme you can return to the old version after a failed update.","a":true,"e":"The old system stays stored in the second partition."}]
   </script></div>
 </section>
 
@@ -960,7 +960,7 @@ for _ in range(n):
     c, t = map(int, input().split())
     # davom ettiring
     </script>
-    <script type="application/json" class="testlar">[{"in":"3\n1 4\n1 5\n2 10","out":"U = 0.650\nChegara = 0.780\nKafolatlangan: barcha muddatlar bajariladi","nom":"ABS + datchik + displey"},{"in":"2\n2 5\n4 7","out":"U = 0.971\nChegara = 0.828\nKafolat yo‘q: aniq tahlil kerak","nom":"chegaradan yuqori"},{"in":"2\n3 4\n2 5","out":"U = 1.150\nChegara = 0.828\nMumkin emas: protsessor yetmaydi","nom":"U > 1"},{"in":"1\n5 5","out":"U = 1.000\nChegara = 1.000\nKafolatlangan: barcha muddatlar bajariladi","nom":"bitta vazifa, 100%"}]</script>
+    <script type="application/json" class="testlar">[{"in":"3\n1 4\n1 5\n2 10","out":"U = 0.650\nChegara = 0.780\nKafolatlangan: barcha muddatlar bajariladi","nom":"ABS + sensor + display"},{"in":"2\n2 5\n4 7","out":"U = 0.971\nChegara = 0.828\nKafolat yo‘q: aniq tahlil kerak","nom":"above the limit"},{"in":"2\n3 4\n2 5","out":"U = 1.150\nChegara = 0.828\nMumkin emas: protsessor yetmaydi","nom":"U > 1"},{"in":"1\n5 5","out":"U = 1.000\nChegara = 1.000\nKafolatlangan: barcha muddatlar bajariladi","nom":"a single task, 100%"}]</script>
     <script type="text/plain" class="yechim">
 n = int(input())
 U = 0
@@ -1000,24 +1000,24 @@ else:
   <script>
   (function(){
     var w=document.getElementById('m14-map'); if(!w) return;
-    var OS=['— tanlang —','Windows 11','Linux server distribution is','Android','iOS','FreeRTOS / Zephyr','QNX / AUTOSAR OT','VxWorks','macOS'];
+    var OS=['— choose —','Windows 11','Linux server distribution','Android','iOS','FreeRTOS / Zephyr','QNX / AUTOSAR OS','VxWorks','macOS'];
     var O=[
-      [':ik-bino: Bankning ma’lumotlar markazi (to‘lov xizmati)',[2],'Linux is the pillar of servers and cloud: stability, remote controls, containers.'],
-      [':ik-telefon: Talabaning smartfoni',[3,4],'Mobile OTs: power management, application sandbox, and a sensor-based interface.'],
-      [':ik-mashina: Avtomobilning tormoz boshqaruv bloki',[6],'You need a robust real-time and functional security certificate.'],
-      [':ik-kalkulyator: Aqlli suv hisoblagichi (bir necha KB xotira)',[5],'A micro-controller has a small RTOS: low memory, low power.'],
-      [':ik-raketa: Marsoxod bort kompyuteri',[7],'RTOS Curiosity, which is certified for aerospace and aviation systems, is at VxWorks.'],
-      [':ik-noutbuk: Dekanat xodimining ofis noutbuki',[1,8],'Compatibility and usability of office applications are important.'],
-      [':ik-video: Videomontaj studiyasi (Final Cut Pro kerak)',[8],'The PC version of Final Cut Pro will be released exclusively for macOS.'],
-      [':ik-kompyuter: Universitet superkompyuter klasteri',[2],'All of the top 500 are on Linux.']
+      [':ik-bino: A bank\'s data centre (payment service)',[2],'Linux dominates on servers and in the cloud: stability, remote management, containers.'],
+      [':ik-telefon: A student\'s smartphone',[3,4],'Mobile OSes: power management, app sandbox, touch interface.'],
+      [':ik-mashina: A car\'s brake control unit',[6],'Hard real time and functional safety certification are required.'],
+      [':ik-kalkulyator: A smart water meter (a few KB of memory)',[5],'A small RTOS for a microcontroller: little memory, little energy.'],
+      [':ik-raketa: Mars rover onboard computer',[7],'A certified RTOS for space and aviation systems — Curiosity runs on VxWorks.'],
+      [':ik-noutbuk: The office laptop of a dean\'s office employee',[1,8],'Compatibility with office software and ease of use matter.'],
+      [':ik-video: A video editing studio (needs Final Cut Pro)',[8],'The computer version of Final Cut Pro is released only for macOS.'],
+      [':ik-kompyuter: University supercomputer cluster',[2],'All of the TOP500 run Linux.']
     ];
     var gr=w.querySelector('.m14-gr');
     gr.innerHTML=O.map(function(o,i){ return '<div class="m14-o" data-i="'+i+'"><b>'+o[0]+'</b><select aria-label="OT tanlash">'+OS.map(function(s,j){return '<option value="'+j+'">'+s+'</option>';}).join('')+'</select><small></small></div>'; }).join('');
     w.querySelector('.m14-chk').addEventListener('click',function(){
       var n=0;
       gr.querySelectorAll('.m14-o').forEach(function(d){ var o=O[+d.getAttribute('data-i')], v=+d.querySelector('select').value, ok=o[1].indexOf(v)>=0;
-        if(ok) n++; d.className='m14-o '+(v?(ok?'ok':'no'):''); d.querySelector('small').textContent=v?((ok?'To‘g‘ri. ':'The correct answer is: '+o[1].map(function(k){return OS[k];}).join(' yoki ')+'. ')+o[2]):'Tanlanmagan.'; });
-      w.querySelector('.m14-res').textContent='Natija: '+n+' / '+O.length+(n===O.length?' Great, you picked the right infrastructure for your city!':'');
+        if(ok) n++; d.className='m14-o '+(v?(ok?'ok':'no'):''); d.querySelector('small').textContent=v?((ok?'Correct. ':'Not suitable. The correct answer: '+o[1].map(function(k){return OS[k];}).join(' yoki ')+'. ')+o[2]):'Tanlanmagan.'; });
+      w.querySelector('.m14-res').textContent='Result: '+n+' / '+O.length+(n===O.length?' — great, you have chosen the right “infrastructure” for the city!':'');
     });
   })();
   </script>
@@ -1053,27 +1053,27 @@ else:
     <li>RTOS — deterministic; Liu–Layland for RM: U ≤ n(2^(1/n) − 1).</li>
   </ol></div>
   <div class="w-tf" data-title="True or false?"><script type="application/json">
-  [{"s":"The Windows NT kernel is a hybrid core.","a":true,"e":"Based on the ideas of microkernel, but with many services in nuclear mode."},
-   {"s":"In a microkernel system, a driver error always causes the entire system to crash.","a":false,"e":"The driver can be restarted by the server in user mode."},
-   {"s":"In RM planning, a task with shorter duration has higher priority.","a":true,"e":"Rate Monotonic: the opposite of priority time."},
-   {"s":"Secure Boot primarily protects against phishing attacks.","a":false,"e":"Stops unsigned code (bootkit) in the Secure Boot boot chain."},
-   {"s":"All of the supercomputers on the TOP500 list run Linux.","a":true,"e":"This has been the case since November 2017 (as of 2026)."}]
+  [{"s":"The Windows NT kernel is considered a hybrid kernel.","a":true,"e":"Based on microkernel ideas, but many services are in kernel mode."},
+   {"s":"In a microkernel system a driver error always stops the whole system.","a":false,"e":"The driver is a user-mode server — it can be restarted."},
+   {"s":"In RM scheduling, a task with a shorter period gets a higher priority.","a":true,"e":"Rate Monotonic: priority is inversely related to the period."},
+   {"s":"Secure Boot mainly protects against phishing attacks.","a":false,"e":"Secure Boot stops unsigned code (a bootkit) in the boot chain."},
+   {"s":"All supercomputers on the TOP500 list run Linux.","a":true,"e":"This has been so since November 2017 (as of 2026)."}]
   </script></div>
 </section>
 
 <section class="sec" data-toc="Final test" data-sub="Assessment">
   <h2>Final test</h2>
   <div class="w-quiz" data-title="Final test for Lecture 14"><script type="application/json">
-  [{"q":"Which of the following is not a hallmark of modern AI?","o":["Command-line interface only","Preemptive multitasking","Virtual xotira","Multi-layered security"],"a":0,"e":"Zamonaviy OT larda grafik, sensorli va ovozli interfeyslar ham bor; CLI — imkoniyatlardan biri xolos."},
-   {"q":"What architecture is the Linux kernel based on?","o":["Monolithic (with loadable modules)","Mikroyadro","Ekzoyadro","Gibrid"],"a":0,"e":"The core services are loaded in kernel mode, the drivers as modules."},
-   {"q":"What's the main flaw in microkernel architecture?","o":["Additional cost due to IPC and regime change","Ishonchliligi past","Core size too large","Drayverlarni qo‘llab-quvvatlamaydi"],"a":0,"e":"Services run on a per-message basis each message costs."},
-   {"q":"Which kernel is iOS and macOS based on?","o":["XNU","Linux","Windows NT","QNX"],"a":0,"e":"XNU is a hybrid kernel based on Mach and BSD."},
-   {"q":"Where is it energy efficient to perform background backup on a heterogeneous processor?","o":["Tejamkor (E) yadroda","Kuchli (P) yadroda","GPU da","Always on all cores simultaneously"],"a":0,"e":"The work that the user is not expecting to be economical."},
-   {"q":"What protection does ASLR provide?","o":["Randomly places code and data locations, making exploitation difficult","Diskni shifrlaydi","Stops unsigned uploaders","Complete the password with a second factor"],"a":0,"e":"This is called Address Space Layout Randomization."},
-   {"q":"What is an example of a copy-on-write file system?","o":["APFS / Btrfs and ZFS","FAT32","ext2","exFAT"],"a":0,"e":"They don't overwrite the data in place and snapshot it instantly."},
-   {"q":"What type of OT is suitable for a car brake pad?","o":["Hard real-time OT (such as QNX or AUTOSAR OT)","The desktop is Windows","Android TV","A typical Linux desktop"],"a":0,"e":"A risky deterministic RTOS is required to miss the deadline."},
-   {"q":"Uch davriy vazifa uchun U = 0.75. Liu–Layland chegarasi (n = 3) ≈ 0.780. Xulosa?","o":["With RM , all deadlines are guaranteed","Kafolat yo‘q","Mumkin emas, U > 1","Not enough data"],"a":0,"e":"0.75 ≤ 0.780 — kafolatlangan."},
-   {"q":"What's the main benefit of A/B (seamless) upgrades?","o":["The update will be installed in the background , and you can revert to an earlier version if there is a problem","The refresh rate is zero","No Internet required","Never need to reload"],"a":0,"e":"It's written to the second column, and the old system is backed up."}]
+  [{"q":"Which of the following is not a mandatory feature of a modern OS?","o":["A command-line interface only","Preemptive multitasking","Virtual memory","Multi-layered security"],"a":0,"e":"Modern OSes also have graphical, touch and voice interfaces; the CLI is just one of the options."},
+   {"q":"Which architecture does the Linux kernel belong to?","o":["Monolithic (with loadable modules)","Microkernel","Ekzoyadro","Hybrid"],"a":0,"e":"The main services are in kernel mode, drivers are loaded as modules."},
+   {"q":"What is the main drawback of the microkernel architecture?","o":["Extra overhead due to IPC and mode switching","Low reliability","The kernel is too large","It does not support drivers"],"a":0,"e":"Services work by exchanging messages — every message has a cost."},
+   {"q":"Which kernel are iOS and macOS based on?","o":["XNU","Linux","Windows NT","QNX"],"a":0,"e":"XNU is a hybrid kernel based on Mach and BSD."},
+   {"q":"On a heterogeneous processor, where is it most energy-efficient to run a background backup?","o":["On an efficiency (E) core","On a performance (P) core","GPU da","Always on all cores at once"],"a":0,"e":"Work the user is not waiting for goes to a power-saving core."},
+   {"q":"What protection does ASLR provide?","o":["It places code and data at random addresses, making exploitation harder","Encrypts the disk","It stops an unsigned bootloader","It supplements the password with a second factor"],"a":0,"e":"Address Space Layout Randomization."},
+   {"q":"Which is an example of a copy-on-write file system?","o":["APFS / Btrfs / ZFS","FAT32","ext2","exFAT"],"a":0,"e":"They do not overwrite data in place and take snapshots instantly."},
+   {"q":"Which type of OS suits a car brake unit?","o":["A hard real-time OS (for example, QNX or AUTOSAR OS)","Desktop Windows","Android TV","An ordinary Linux desktop"],"a":0,"e":"Missing a deadline is dangerous — a deterministic RTOS is needed."},
+   {"q":"For three periodic tasks U = 0.75. The Liu–Layland bound (n = 3) ≈ 0.780. Conclusion?","o":["With RM all deadlines are guaranteed to be met","No guarantee","Impossible, U > 1","Not enough information"],"a":0,"e":"0.75 ≤ 0.780 — guaranteed."},
+   {"q":"What is the main advantage of an A/B (seamless) update?","o":["The update is installed in the background and you can return to the old version if there is a problem","The update size is zero","No internet is needed","A reboot is never needed"],"a":0,"e":"It is written to the second partition; the old system remains as a backup."}]
   </script></div>
 </section>
 
@@ -1101,18 +1101,18 @@ else:
     <li>Write a reasoned answer to the question “In which situation is this OS the best choice, and in which is it not?”</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["Windows 11: NT yadrosi, TPM 2.0 va Secure Boot talablari, VBS (virtualizatsiyaga asoslangan xavfsizlik).",
-   "Ubuntu Server LTS: package management, long-term support and a place in the cloud.",
-   "Android: The Linux kernel, ART, Binder IPC, the permissions model and SELinux are also included.",
-   "iOS and iPadOS: the XNU core, the app sandbox, checking the App Store, power management.",
-   "feature in a Mac OS: APFS, FileVault, Gatekeeper, Apple M Series P/E kernel.",
-   "ChromeOS: verified boot, a browser-centric model for use in education.",
-   "FreeRTOS: vazifalar, navbatlar, semaforlar; mikrokontrollerdagi qo‘llanilishi.",
-   "Zephyr RTOS: security and networking capabilities for IoT devices.",
-   "QNX: micro-nuclear, its role in automobiles and industry, functional safety.",
-   "FreeBSD versus Linux: a comparison of core, license, network and server applications.",
-   "Linux PREEMPT_RT: oddiy Linux real vaqt tizimiga qanday aylanadi; kechikishni o‘lchash (cyclictest).",
-   "Comparison of Windows and Linux servers: management, security, virtualization and cost."]
+  ["Windows 11: the NT kernel, TPM 2.0 and Secure Boot requirements, VBS (virtualisation-based security).",
+   "Ubuntu Server LTS: package management, long-term support, its role in the cloud.",
+   "Android: the Linux kernel, ART, Binder IPC, the permission model and SELinux.",
+   "iOS and iPadOS: the XNU kernel, app sandbox, App Store review, power management.",
+   "macOS: APFS, FileVault, Gatekeeper, scheduling on the P/E cores of Apple M series.",
+   "ChromeOS: verified boot, a browser-centred model, use in education.",
+   "FreeRTOS: tasks, queues, semaphores; use in microcontrollers.",
+   "Zephyr RTOS: security and networking features for IoT devices.",
+   "QNX: microkernel, its role in cars and industry, functional safety.",
+   "FreeBSD and Linux: a comparison of kernel, licence, networking and server use.",
+   "Linux PREEMPT_RT: how ordinary Linux becomes a real-time system; measuring latency (cyclictest).",
+   "Comparing Windows and Linux servers: management, security, virtualisation, price."]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1351,7 +1351,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1474,7 +1474,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

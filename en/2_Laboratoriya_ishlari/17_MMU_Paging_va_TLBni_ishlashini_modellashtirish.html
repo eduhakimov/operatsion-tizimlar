@@ -669,14 +669,14 @@ code{color:var(--accent)}
   <h2>Key terms</h2>
   <div class="w-flip" data-title="8 terms"><script type="application/json">
   [
-   {"t":"Memory Management Unit (MMU) is","d":"The hardware in the CPU translates each virtual address into a physical address and checks for access rights."},
-   {"t":"VPN and offset","d":"The top bits of a virtual address are the virtual page number (VPN), while the bottom bits are an offset within the page."},
-   {"t":"Kadr (frame)","d":"A page-sized portion of physical memory. The page table gives the VPN → frame number (PFN)."},
-   {"t":"PTE (Page Table Entry) is used","d":"Page table entry: frame number and bits valid, R/W, U/S, accessed, dirty"},
-   {"t":"TLB (Translation Lookaside Buffer) is","d":"A small, super-fast cache inside the MMU that stores recent translations (VPN → frame), typically tens to a few thousand records."},
-   {"t":"TLB hit / miss","d":"Hit translation found in TLB (quick). Miss page table needs to be walked from memory (page walk), then the TLB will update."},
-   {"t":"Page fault","d":"In PTE, a valid bit 0 page is not in memory. A disconnection occurs, the OT loads the page from disk or splits the frame."},
-   {"t":"EAT (effective access time)","d":"Average effective turnaround time: the average of hit and miss times over a hit ratio."}
+   {"t":"MMU (Memory Management Unit)","d":"A hardware block in the processor: it translates every virtual address into a physical address and checks access rights."},
+   {"t":"VPN and offset","d":"The high bits of a virtual address are the virtual page number (VPN), the low bits the offset within the page. With 4 KB pages the offset is 12 bits."},
+   {"t":"Frame","d":"A page-sized piece of physical memory. The page table maps a VPN to a frame number (PFN)."},
+   {"t":"PTE (Page Table Entry)","d":"A page table entry: the frame number and bits: valid (present), R/W, U/S, accessed (was referenced), dirty (was written)."},
+   {"t":"TLB (Translation Lookaside Buffer)","d":"A small, very fast cache inside the MMU that keeps recent translations (VPN → frame). Usually from tens to a few thousand entries."},
+   {"t":"TLB hit / miss","d":"Hit: the translation was found in the TLB (fast). Miss: the page table has to be walked in memory (page walk), then the TLB is updated."},
+   {"t":"Page fault","d":"The valid bit in the PTE is 0: the page is not in memory. A fault occurs, and the OS loads the page from disk or allocates a frame."},
+   {"t":"EAT (Effective Access Time)","d":"The average effective access time: the hit and miss times averaged according to the hit ratio."}
   ]
   </script></div>
 </section>
@@ -734,10 +734,10 @@ code{color:var(--accent)}
     <figcaption><b>Figure 17.1.</b> 4-level paging in x86-64: 9+9+9+9+12 bits</figcaption>
   </figure>
   <div class="w-tf" data-title="Warm-up: 4 ideas"><script type="application/json">
-  [{"s":"If the page size is 4 KB, the lowest 12 bits of a virtual address are offset.","a":true,"e":"2¹² = 4096."},
-   {"s":"TLB miss always means page fault.","a":false,"e":"TLB miss — faqat tarjima keshda yo‘q. Sahifa xotirada bo‘lishi mumkin: page walk bilan topiladi. Page fault — PTE da valid = 0."},
-   {"s":"The offset doesn't change during translation.","a":true,"e":"It just replaces the VPN with a frame number, leaving the scroll inside the page intact."},
-   {"s":"A multilevel table reduces the cost of a TLB miss.","a":false,"e":"In contrast, copper requires more memory access. multilevel spreadsheets save table space in the memory."}]
+  [{"s":"With a page size of 4 KB, the low 12 bits of the virtual address are the offset.","a":true,"e":"2¹² = 4096."},
+   {"s":"A TLB miss always means a page fault.","a":false,"e":"A TLB miss only means the translation is not in the cache. The page may be in memory and is found by a page walk. A page fault means valid = 0 in the PTE."},
+   {"s":"The offset does not change during translation.","a":true,"e":"Only the VPN is replaced by the frame number; the offset within the page stays exactly the same."},
+   {"s":"A multi-level table reduces the cost of a TLB miss.","a":false,"e":"On the contrary, a miss needs more memory accesses. A multi-level table saves the size of the table in memory."}]
   </script></div>
 </section>
 
@@ -862,8 +862,8 @@ else:
       var c=['',''];
       for(i=0;i<16;i++){ var p=pt[i], cl=(m.pte===i?(m.fault?'flt':'look'):'')+(p.v?'':' inv');
         c[i<8?0:1]+='<tr class="'+cl+'"><td>'+i+'</td><td>'+p.v+'</td><td>'+(p.v?p.f:'—')+'</td></tr>'; }
-      w.querySelector('.a17-pt').innerHTML=c.map(function(x){ return '<table><thead><tr><th>VPN</th><th>V</th><th>Kadr</th></tr></thead><tbody>'+x+'</tbody></table>'; }).join('');
-      h=''; for(i=0;i<8;i++) h+='<div class="'+(fr[i]===null?'':(m.frame===i?'n':'u'))+'">K'+i+'<br>'+(fr[i]===null?'bo‘sh':'VPN '+fr[i])+'</div>';
+      w.querySelector('.a17-pt').innerHTML=c.map(function(x){ return '<table><thead><tr><th>VPN</th><th>V</th><th>Frame</th></tr></thead><tbody>'+x+'</tbody></table>'; }).join('');
+      h=''; for(i=0;i<8;i++) h+='<div class="'+(fr[i]===null?'':(m.frame===i?'n':'u'))+'">K'+i+'<br>'+(fr[i]===null?'empty':'VPN '+fr[i])+'</div>';
       w.querySelector('.a17-fr').innerHTML=h;
     }
     function stats(){
@@ -876,31 +876,31 @@ else:
       clk++; S.n++; bits(va);
       log.push('1) VA 0x'+hx(va,4)+' → VPN '+vpn+', offset 0x'+hx(off,3));
       for(i=0;i<tlb.length;i++) if(tlb[i].vpn===vpn) e=tlb[i];
-      if(e){ S.h++; e.t=clk; m.tlbHit=vpn; log.push('2) VPN on the TLB '+vpn+' topildi → HIT (vaqt: ε + m = 110 ns)'); }
+      if(e){ S.h++; e.t=clk; m.tlbHit=vpn; log.push('2) In the TLB, VPN '+vpn+' topildi → HIT (vaqt: ε + m = 110 ns)'); }
       else {
-        S.m++; log.push('2) VPN on the TLB '+vpn+' no → MISS. page table is read (again + 100 ns).');
+        S.m++; log.push('2) In the TLB, VPN '+vpn+' is missing → MISS. The page table is read (another +100 ns).');
         m.pte=vpn;
         if(!pt[vpn].v){
           S.f++; m.fault=true; var f=fr.indexOf(null);
           if(f<0){ var vic=fifo.shift(); f=pt[vic].f; pt[vic]={v:0,f:null};
             tlb=tlb.filter(function(x){ return x.vpn!==vic; });
-            log.push('3) PTE['+vpn+'].valid = 0 → PAGE FAULT! Bo‘sh kadr yo‘q: FIFO bo‘yicha VPN '+vic+' chiqarildi (kadr '+f+'), his TLB entry was revoked.'); }
-          else log.push('3) PTE['+vpn+'].valid = 0 → PAGE FAULT! OT bo‘sh kadr '+f+' (In a real system, is downloaded from disk in milliseconds).');
+            log.push('3) PTE['+vpn+'].valid = 0 → PAGE FAULT! No free frame: by FIFO, VPN '+vic+' evicted (frame '+f+'), its TLB entry was invalidated.'); }
+          else log.push('3) PTE['+vpn+'].valid = 0 → PAGE FAULT! The OS allocated free frame '+f+' (on a real system: loading from disk, milliseconds).');
           pt[vpn]={v:1,f:f}; fr[f]=vpn; fifo.push(vpn);
         } else log.push('3) PTE['+vpn+']: valid = 1, kadr = '+pt[vpn].f);
-        if(tlb.length>=4){ var o=0; for(i=1;i<tlb.length;i++) if(tlb[i].t<tlb[o].t) o=i; log.push('4) Full TLB: VPN by LRU '+tlb[o].vpn+' chiqarildi'); tlb.splice(o,1); }
-        else log.push('4) Subscribed to the TLB');
+        if(tlb.length>=4){ var o=0; for(i=1;i<tlb.length;i++) if(tlb[i].t<tlb[o].t) o=i; log.push('4) The TLB is full: by LRU, VPN '+tlb[o].vpn+' removed'); tlb.splice(o,1); }
+        else log.push('4) Written to the TLB');
         tlb.push({vpn:vpn,f:pt[vpn].f,t:clk}); m.tlbNew=vpn;
       }
       var pa=(pt[vpn].f<<12)|off; m.frame=pt[vpn].f;
       log.push('5) PA = (kadr '+pt[vpn].f+' << 12) | 0x'+hx(off,3)+' = 0x'+hx(pa,4));
       draw(m); stats(); w.querySelector('.a17-log').textContent=log.join('\n');
     }
-    function next(){ var t=TR[ti]; if(pos>=t.length){ w.querySelector('.a17-log').textContent+='\n— Trassa tugadi. Ikkinchi trassani ham sinab, hit ratio larni solishtiring.'; return; } access(t[pos]); pos++; trace(); }
+    function next(){ var t=TR[ti]; if(pos>=t.length){ w.querySelector('.a17-log').textContent+='\n— The trace is over. Try the second trace too and compare the hit ratios.'; return; } access(t[pos]); pos++; trace(); }
     w.querySelector('.a17-nx').addEventListener('click',next);
     w.querySelector('.a17-all').addEventListener('click',function(){ while(pos<TR[ti].length){ access(TR[ti][pos]); pos++; } trace(); });
     w.querySelector('.a17-rs').addEventListener('click',reset);
-    w.querySelector('.a17-one').addEventListener('click',function(){ var v=parseInt(w.querySelector('.a17-in').value,16); if(isNaN(v)||v<0||v>0xFFFF){ w.querySelector('.a17-log').textContent='Let the address be a hex number between 0x0000 ... 0xFFFF.'; return; } access(v); });
+    w.querySelector('.a17-one').addEventListener('click',function(){ var v=parseInt(w.querySelector('.a17-in').value,16); if(isNaN(v)||v<0||v>0xFFFF){ w.querySelector('.a17-log').textContent='The address must be a hex number in the range 0x0000 … 0xFFFF.'; return; } access(v); });
     w.querySelectorAll('[data-t]').forEach(function(b){ b.addEventListener('click',function(){ w.querySelectorAll('[data-t]').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); ti=+b.getAttribute('data-t'); reset(); }); });
     ti=0; reset();
   })();
@@ -975,10 +975,10 @@ print(f"Offset: 0x{offset:X}")
 
   <h3>Test cases: predict first, then check</h3>
   <div class="w-trials" data-title="Say the result in advance"><script type="application/json">
-  [{"t":"Page size and offset","task":"<p>Page size is 2 KB. Virtual address is 32 bits.</p>","predict":{"q":"How many bits are in the offset and VPN?","o":["offset 11, VPN 21","offset 12, VPN 20","offset 10, VPN 22","offset 2, VPN 30"],"a":0},"result":"offset is 11 bit, VPN is 21 bit","why":"2 KB = 2¹¹ bayt → 11 bit offset, qolgan 32 − 11 = 21 bit — sahifa raqami."},
-   {"t":"Effect of hit ratio","task":"<p>ε = 0 (TLB vaqtini hisobga olmaymiz), m = 100 ns, bir darajali jadval. h 0.90 dan 0.99 ga oshdi.</p>","predict":{"q":"How much does the EAT decrease?","o":["110 → 101 ns","200 → 110 ns","110 → 100 ns","O‘zgarmaydi"],"a":0},"result":"110 ns → 101 ns","why":"0.9·100 + 0.1·200 = 110; 0.99·100 + 0.01·200 = 101."},
-   {"t":"Context switching and TLB","task":"<p>OT has moved from process A to process B. The TLB records do not have a process identifier (ASID/PCID).</p>","predict":{"q":"What do you do with TLB?","o":["Clean up (flush)","None common entries","Delete only the last entry","Doubling the volume"],"a":0},"result":"TLB is cleaned (flush)","why":"The VPN 5 → frame 9 translation of A is incorrect for B. If it's an ASID/PCID, the records are process-defined and don't need to be cleared.","more":"Therefore , context switching increases TLB misses in the next few microseconds (Lecture 3)."},
-   {"t":"Jadval hajmi","task":"<p>A 32-bit address, a 4 KB page, and PTE 4 bytes.</p>","predict":{"q":"How much table space does each process take up?","o":["4 MB","4 KB","1 MB","16 MB"],"a":0},"result":"4 MB","why":"2²⁰ yozuv × 4 bayt = 4 MB. 100 ta jarayon — 400 MB faqat jadvallarga! Shuning uchun ko‘p darajali jadvallar ishlatiladi: ishlatilmagan qismlar uchun jadval yaratilmaydi."}]
+  [{"t":"Page size and offset","task":"<p>The page size is 2 KB. The virtual address is 32 bits.</p>","predict":{"q":"How many bits are the offset and the VPN?","o":["offset 11, VPN 21","offset 12, VPN 20","offset 10, VPN 22","offset 2, VPN 30"],"a":0},"result":"offset 11 bits, VPN 21 bits","why":"2 KB = 2¹¹ bytes → 11 offset bits, the remaining 32 − 11 = 21 bits are the page number."},
+   {"t":"The effect of the hit ratio","task":"<p>ε = 0 (we ignore the TLB time), m = 100 ns, a single-level table. h rose from 0.90 to 0.99.</p>","predict":{"q":"By how much does EAT decrease?","o":["110 → 101 ns","200 → 110 ns","110 → 100 ns","Does not change"],"a":0},"result":"110 ns → 101 ns","why":"0.9·100 + 0.1·200 = 110; 0.99·100 + 0.01·200 = 101."},
+   {"t":"Context switch and TLB","task":"<p>The OS switched from process A to process B. TLB entries have no process identifier (ASID/PCID).</p>","predict":{"q":"What should be done with the TLB?","o":["Flush it completely","Nothing: the entries are shared","Delete only the last entry","Double its size"],"a":0},"result":"The TLB is flushed","why":"A’s translation VPN 5 → frame 9 is wrong for B. With ASID/PCID, entries are tagged by process and no flush is needed.","more":"This is why a context switch increases TLB misses for the next few microseconds (Lecture 3)."},
+   {"t":"Table size","task":"<p>32-bit addresses, 4 KB pages, a 4-byte PTE. A single-level table.</p>","predict":{"q":"How much space does the table take for each process?","o":["4 MB","4 KB","1 MB","16 MB"],"a":0},"result":"4 MB","why":"2²⁰ entries × 4 bytes = 4 MB. 100 processes mean 400 MB just for tables! That is why multi-level tables are used: no tables are created for unused parts."}]
   </script></div>
 </section>
 
@@ -991,7 +991,7 @@ print(f"Offset: 0x{offset:X}")
 sahifa = int(input())
 va = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"4096\n20000","out":"Offset bitlari: 12\nVPN: 4\nOffset: 3616"},{"in":"1024\n5000","out":"Offset bitlari: 10\nVPN: 4\nOffset: 904"},{"in":"256\n255","out":"Offset bitlari: 8\nVPN: 0\nOffset: 255","nom":"birinchi sahifa oxiri"},{"in":"65536\n1000000","out":"Offset bitlari: 16\nVPN: 15\nOffset: 16960","nom":"64 KB sahifa"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4096\n20000","out":"Offset bitlari: 12\nVPN: 4\nOffset: 3616"},{"in":"1024\n5000","out":"Offset bitlari: 10\nVPN: 4\nOffset: 904"},{"in":"256\n255","out":"Offset bitlari: 8\nVPN: 0\nOffset: 255","nom":"end of the first page"},{"in":"65536\n1000000","out":"Offset bitlari: 16\nVPN: 15\nOffset: 16960","nom":"64 KB page"}]</script>
   <script type="text/plain" class="yechim">
 sahifa = int(input())
 va = int(input())
@@ -1010,7 +1010,7 @@ for _ in range(m):
     va = int(input(), 16)
     # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"4096\n2 7 - 5\n3\n0x1A3F\n0x2010\n0x3FFF","out":"0x1A3F -> 0x7A3F\n0x2010 -> PAGE FAULT\n0x3FFF -> 0x5FFF"},{"in":"4096\n2 7 - 5\n2\n0x0000\n0x4000","out":"0x0000 -> 0x2000\n0x4000 -> SEGFAULT","nom":"jadvaldan tashqari"},{"in":"1024\n3 - 0 12 1\n4\n0x0405\n0x0C00\n0x13FF\n0x0805","out":"0x0405 -> PAGE FAULT\n0x0C00 -> 0x3000\n0x13FF -> 0x07FF\n0x0805 -> 0x0005","nom":"1 KB sahifa"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4096\n2 7 - 5\n3\n0x1A3F\n0x2010\n0x3FFF","out":"0x1A3F -> 0x7A3F\n0x2010 -> PAGE FAULT\n0x3FFF -> 0x5FFF"},{"in":"4096\n2 7 - 5\n2\n0x0000\n0x4000","out":"0x0000 -> 0x2000\n0x4000 -> SEGFAULT","nom":"outside the table"},{"in":"1024\n3 - 0 12 1\n4\n0x0405\n0x0C00\n0x13FF\n0x0805","out":"0x0405 -> PAGE FAULT\n0x0C00 -> 0x3000\n0x13FF -> 0x07FF\n0x0805 -> 0x0005","nom":"1 KB page"}]</script>
   <script type="text/plain" class="yechim">
 sahifa = int(input())
 jadval = input().split()
@@ -1033,7 +1033,7 @@ for _ in range(m):
 kengliklar = list(map(int, input().split()))
 va = int(input(), 16)
   </script>
-  <script type="application/json" class="testlar">[{"in":"10 10 12\n0x00403004","out":"1-daraja: 1\n2-daraja: 3\nOffset: 0x004","nom":"32-bit x86"},{"in":"9 9 9 9 12\n0x7F3A12345678","out":"1-daraja: 254\n2-daraja: 232\n3-daraja: 145\n4-daraja: 325\nOffset: 0x678","nom":"x86-64"},{"in":"4 4 8\n0xABCD","out":"1-daraja: 10\n2-daraja: 11\nOffset: 0xCD","nom":"16 bitli o‘yinchoq"},{"in":"4 4 8\n0x1ABCD","out":"XATO: manzil juda katta"}]</script>
+  <script type="application/json" class="testlar">[{"in":"10 10 12\n0x00403004","out":"1-daraja: 1\n2-daraja: 3\nOffset: 0x004","nom":"32-bit x86"},{"in":"9 9 9 9 12\n0x7F3A12345678","out":"1-daraja: 254\n2-daraja: 232\n3-daraja: 145\n4-daraja: 325\nOffset: 0x678","nom":"x86-64"},{"in":"4 4 8\n0xABCD","out":"1-daraja: 10\n2-daraja: 11\nOffset: 0xCD","nom":"16-bit toy"},{"in":"4 4 8\n0x1ABCD","out":"XATO: manzil juda katta"}]</script>
   <script type="text/plain" class="yechim">
 kengliklar = list(map(int, input().split()))
 va = int(input(), 16)
@@ -1054,7 +1054,7 @@ else:
 h, eps, m, k = input().split()
 h, eps, m, k = float(h), float(eps), float(m), int(k)
   </script>
-  <script type="application/json" class="testlar">[{"in":"0.8 20 100 1","out":"EAT = 140.00 ns\nSekinlashuv: 40.0%"},{"in":"0.98 20 100 1","out":"EAT = 122.00 ns\nSekinlashuv: 22.0%"},{"in":"0.99 1 100 4","out":"EAT = 105.00 ns\nSekinlashuv: 5.0%","nom":"4 darajali"},{"in":"0 10 80 2","out":"EAT = 250.00 ns\nSekinlashuv: 212.5%","nom":"TLB yo‘qdek"}]</script>
+  <script type="application/json" class="testlar">[{"in":"0.8 20 100 1","out":"EAT = 140.00 ns\nSekinlashuv: 40.0%"},{"in":"0.98 20 100 1","out":"EAT = 122.00 ns\nSekinlashuv: 22.0%"},{"in":"0.99 1 100 4","out":"EAT = 105.00 ns\nSekinlashuv: 5.0%","nom":"4-level"},{"in":"0 10 80 2","out":"EAT = 250.00 ns\nSekinlashuv: 212.5%","nom":"TLB yo‘qdek"}]</script>
   <script type="text/plain" class="yechim">
 h, eps, m, k = input().split()
 h, eps, m, k = float(h), float(eps), float(m), int(k)
@@ -1068,7 +1068,7 @@ print(f"Sekinlashuv: {(eat / m - 1) * 100:.1f}%")
 hajm = int(input())
 vpnlar = input().split()
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 1 4 1 2 5 1","out":"MMMHMHMMH\nHit: 3 / 9\nHit ratio: 33.33%"},{"in":"2\n7 7 7 8 7 8 9 9","out":"MHHMHHMH\nHit: 5 / 8\nHit ratio: 62.50%","nom":"lokallik"},{"in":"4\n1 2 3 4 5 1 2 3 4 5","out":"MMMMMMMMMM\nHit: 0 / 10\nHit ratio: 0.00%","nom":"thrashing"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 1 4 1 2 5 1","out":"MMMHMHMMH\nHit: 3 / 9\nHit ratio: 33.33%"},{"in":"2\n7 7 7 8 7 8 9 9","out":"MHHMHHMH\nHit: 5 / 8\nHit ratio: 62.50%","nom":"locality"},{"in":"4\n1 2 3 4 5 1 2 3 4 5","out":"MMMMMMMMMM\nHit: 0 / 10\nHit ratio: 0.00%","nom":"thrashing"}]</script>
   <script type="text/plain" class="yechim">
 from collections import OrderedDict
 hajm = int(input())
@@ -1095,7 +1095,7 @@ print(f"Hit ratio: {100 * h / len(vpnlar):.2f}%")
 hajm = int(input())
 vpnlar = input().split()
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 1 4 1 2 5 1","out":"FIFO: 2 hit\nLRU: 3 hit\nLRU yaxshiroq"},{"in":"2\n1 2 1 3 1 2","out":"FIFO: 1 hit\nLRU: 2 hit\nLRU yaxshiroq","nom":"tez-tez ishlatiladigan sahifa"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 3 hit\nLRU: 2 hit\nFIFO yaxshiroq","nom":"Belady ketma-ketligi"},{"in":"2\n5 6 5 6","out":"FIFO: 2 hit\nLRU: 2 hit\nTeng"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 1 4 1 2 5 1","out":"FIFO: 2 hit\nLRU: 3 hit\nLRU yaxshiroq"},{"in":"2\n1 2 1 3 1 2","out":"FIFO: 1 hit\nLRU: 2 hit\nLRU yaxshiroq","nom":"frequently used page"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 3 hit\nLRU: 2 hit\nFIFO yaxshiroq","nom":"Belady sequence"},{"in":"2\n5 6 5 6","out":"FIFO: 2 hit\nLRU: 2 hit\nTeng"}]</script>
   <script type="text/plain" class="yechim">
 from collections import OrderedDict, deque
 hajm = int(input())
@@ -1135,7 +1135,7 @@ print("LRU yaxshiroq" if b > a else ("FIFO yaxshiroq" if a > b else "Teng"))
   <script type="text/plain" class="kod">
 va_bit, sahifa, pte = map(int, input().split())
   </script>
-  <script type="application/json" class="testlar">[{"in":"32 4096 4","out":"Yozuvlar: 1048576\nBir darajali jadval: 4096 KB\nBir sahifaga sig‘adigan PTE: 1024\nKerakli darajalar: 2","nom":"32-bit x86"},{"in":"48 4096 8","out":"Yozuvlar: 68719476736\nBir darajali jadval: 536870912 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 4","nom":"x86-64"},{"in":"57 4096 8","out":"Yozuvlar: 35184372088832\nBir darajali jadval: 274877906944 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 5","nom":"5 darajali (LA57)"},{"in":"39 4096 8","out":"Yozuvlar: 134217728\nBir darajali jadval: 1048576 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 3","nom":"RISC-V Sv39"}]</script>
+  <script type="application/json" class="testlar">[{"in":"32 4096 4","out":"Yozuvlar: 1048576\nBir darajali jadval: 4096 KB\nBir sahifaga sig‘adigan PTE: 1024\nKerakli darajalar: 2","nom":"32-bit x86"},{"in":"48 4096 8","out":"Yozuvlar: 68719476736\nBir darajali jadval: 536870912 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 4","nom":"x86-64"},{"in":"57 4096 8","out":"Yozuvlar: 35184372088832\nBir darajali jadval: 274877906944 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 5","nom":"5-level (LA57)"},{"in":"39 4096 8","out":"Yozuvlar: 134217728\nBir darajali jadval: 1048576 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 3","nom":"RISC-V Sv39"}]</script>
   <script type="text/plain" class="yechim">
 va_bit, sahifa, pte = map(int, input().split())
 k = sahifa.bit_length() - 1
@@ -1155,7 +1155,7 @@ print("Kerakli darajalar:", (vpn_bit + b - 1) // b)
   <div class="table-wrap"><table><thead><tr><th>Error</th><th>Consequence</th><th>Correct answer</th></tr></thead><tbody>
     <tr><td><code>k = sahifa.bit_length()</code></td><td>For 4096 you get 13 — off by one bit</td><td><code>sahifa.bit_length() - 1</code> or <code>math.log2</code></td></tr>
     <tr><td><code>offset = va &amp; sahifa</code></td><td>Only one bit is extracted</td><td><code>va &amp; (sahifa - 1)</code> — a mask</td></tr>
-    <tr><td><code>kadr &lt;&lt; k + off</code></td><td>In Python <code>+</code> has higher precedence than <code>&lt;&lt;</code>: <code>kadr &lt;&lt; (k + off)</code></td><td><code>(kadr &lt;&lt; k) | off</code></td></tr>
+    <tr><td><code>frame &lt;&lt; k + off</code></td><td>In Python <code>+</code> has higher precedence than <code>&lt;&lt;</code>: <code>kadr &lt;&lt; (k + off)</code></td><td><code>(kadr &lt;&lt; k) | off</code></td></tr>
     <tr><td>Counting a TLB miss as a page fault</td><td>EAT and the statistics come out wrong</td><td>A miss means a page walk; a fault occurs only when valid = 0</td></tr>
     <tr><td>Not invalidating the TLB entry when a frame is replaced</td><td>The old translation “points” to another page — data gets corrupted</td><td>When a frame is evicted, delete its TLB entry too (TLB shootdown)</td></tr>
     <tr><td>Counting only one extra access for a miss in the EAT</td><td>Time is underestimated with a multi-level table</td><td>With k levels, miss = ε + (k + 1)·m</td></tr>
@@ -1208,7 +1208,7 @@ for _ in range(n):
     va = int(s, 16)
     # davom ettiring
     </script>
-    <script type="application/json" class="testlar">[{"in":"4096 2 2\n6\nR 0x1A3F\nW 0x1A40\nR 0x2000\nR 0x3004\nR 0x1000\nR 0x2FFF","out":"R 0x1A3F -> FAULT 0x0A3F\nW 0x1A40 -> HIT 0x0A40\nR 0x2000 -> FAULT 0x1000\nR 0x3004 -> FAULT 0x0004\nR 0x1000 -> FAULT 0x1000\nR 0x2FFF -> FAULT 0x0FFF\nTLB hit: 1/6 (16.7%)\nPage fault: 5\nDiskka yozish: 1","nom":"kadrlar yetishmaydi"},{"in":"4096 2 4\n7\nR 0x0010\nR 0x1010\nR 0x2010\nR 0x0014\nW 0x1018\nR 0x2FF0\nR 0x0018","out":"R 0x0010 -> FAULT 0x0010\nR 0x1010 -> FAULT 0x1010\nR 0x2010 -> FAULT 0x2010\nR 0x0014 -> MISS 0x0014\nW 0x1018 -> MISS 0x1018\nR 0x2FF0 -> MISS 0x2FF0\nR 0x0018 -> MISS 0x0018\nTLB hit: 0/7 (0.0%)\nPage fault: 3\nDiskka yozish: 0","nom":"TLB kichik, kadr yetarli"},{"in":"1024 4 3\n8\nW 0x0400\nR 0x0404\nW 0x0800\nR 0x0C00\nR 0x1000\nR 0x0405\nW 0x1004\nR 0x0806","out":"W 0x0400 -> FAULT 0x0000\nR 0x0404 -> HIT 0x0004\nW 0x0800 -> FAULT 0x0400\nR 0x0C00 -> FAULT 0x0800\nR 0x1000 -> FAULT 0x0000\nR 0x0405 -> FAULT 0x0405\nW 0x1004 -> HIT 0x0004\nR 0x0806 -> FAULT 0x0806\nTLB hit: 2/8 (25.0%)\nPage fault: 6\nDiskka yozish: 2","nom":"dirty sahifalar chiqariladi"}]</script>
+    <script type="application/json" class="testlar">[{"in":"4096 2 2\n6\nR 0x1A3F\nW 0x1A40\nR 0x2000\nR 0x3004\nR 0x1000\nR 0x2FFF","out":"R 0x1A3F -> FAULT 0x0A3F\nW 0x1A40 -> HIT 0x0A40\nR 0x2000 -> FAULT 0x1000\nR 0x3004 -> FAULT 0x0004\nR 0x1000 -> FAULT 0x1000\nR 0x2FFF -> FAULT 0x0FFF\nTLB hit: 1/6 (16.7%)\nPage fault: 5\nDiskka yozish: 1","nom":"not enough frames"},{"in":"4096 2 4\n7\nR 0x0010\nR 0x1010\nR 0x2010\nR 0x0014\nW 0x1018\nR 0x2FF0\nR 0x0018","out":"R 0x0010 -> FAULT 0x0010\nR 0x1010 -> FAULT 0x1010\nR 0x2010 -> FAULT 0x2010\nR 0x0014 -> MISS 0x0014\nW 0x1018 -> MISS 0x1018\nR 0x2FF0 -> MISS 0x2FF0\nR 0x0018 -> MISS 0x0018\nTLB hit: 0/7 (0.0%)\nPage fault: 3\nDiskka yozish: 0","nom":"small TLB, enough frames"},{"in":"1024 4 3\n8\nW 0x0400\nR 0x0404\nW 0x0800\nR 0x0C00\nR 0x1000\nR 0x0405\nW 0x1004\nR 0x0806","out":"W 0x0400 -> FAULT 0x0000\nR 0x0404 -> HIT 0x0004\nW 0x0800 -> FAULT 0x0400\nR 0x0C00 -> FAULT 0x0800\nR 0x1000 -> FAULT 0x0000\nR 0x0405 -> FAULT 0x0405\nW 0x1004 -> HIT 0x0004\nR 0x0806 -> FAULT 0x0806\nTLB hit: 2/8 (25.0%)\nPage fault: 6\nDiskka yozish: 2","nom":"dirty pages are written out"}]</script>
     <script type="text/plain" class="yechim">
 from collections import OrderedDict, deque
 
@@ -1268,11 +1268,11 @@ print("Diskka yozish:", yozish)
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="w-quiz" data-title="5 questions"><script type="application/json">
-  [{"q":"Sahifa 4 KB, VA = 0x5ABC, PTE[5] = kadr 2. Fizik manzil?","o":["0x2ABC","0x5ABC","0x2000","0x0ABC"],"a":0,"e":"VPN 5 → frame 2, the offset 0xABC is unchanged."},
-   {"q":"h = 0.9, ε = 10 ns, m = 100 ns, bir darajali jadval. EAT?","o":["120 ns","110 ns","200 ns","101 ns"],"a":0,"e":"0.9·110 + 0.1·210 = 99 + 21 = 120 ns."},
-   {"q":"TLB miss bo‘ldi, PTE da valid = 1. Nima sodir bo‘ladi?","o":["Page walk locates frame and updates TLB","Page fault is terminated","Jarayon to‘xtatiladi","Loading page from disk"],"a":0,"e":"The page was not in memory only the translation cache."},
-   {"q":"Why use multi-level page tables?","o":["Save memory without creating a table for unused address space","Accelerating the TLB miss","Reduce offset bits","Delete page faults"],"a":0,"e":"A sparse address space contains only the desired tables."},
-   {"q":"What mechanism is used to avoid cleaning the TLB in context switching?","o":["Entries identified by the ASID / PCID process identifier","Dirty bit","Huge pages","Swap"],"a":0,"e":"Each entry is identified by which address field it belongs to."}]
+  [{"q":"4 KB page, VA = 0x5ABC, PTE[5] = frame 2. Physical address?","o":["0x2ABC","0x5ABC","0x2000","0x0ABC"],"a":0,"e":"VPN 5 → frame 2, the offset 0xABC does not change."},
+   {"q":"h = 0.9, ε = 10 ns, m = 100 ns, a single-level table. EAT?","o":["120 ns","110 ns","200 ns","101 ns"],"a":0,"e":"0.9·110 + 0.1·210 = 99 + 21 = 120 ns."},
+   {"q":"A TLB miss occurred and valid = 1 in the PTE. What happens?","o":["The frame is found by a page walk and the TLB is updated","A page fault interrupt","The process is stopped","The page is loaded from disk"],"a":0,"e":"The page is in memory; only the translation was not in the cache."},
+   {"q":"Why are multi-level page tables used?","o":["To save memory by not creating tables for unused address space","To speed up TLB misses","To reduce the number of offset bits","To eliminate page faults"],"a":0,"e":"In a sparse address space, only the necessary tables exist."},
+   {"q":"Which mechanism is used to avoid flushing the TLB at a context switch?","o":["ASID / PCID: entries tagged with a process identifier","Dirty bit","Huge pages","Swap"],"a":0,"e":"Each entry is marked with the address space it belongs to."}]
   </script></div>
 </section>
 
@@ -1299,18 +1299,18 @@ print("Diskka yozish:", yozish)
     <li>Conclusion: which parameter affected performance the most, and why.</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["Change the size of the TLB to 4, 16, 64, and plot the relationship between hit ratio and EAT.",
-   "Compare the TLB hit ratio in a column-by-column rotation matrix for page sizes of 1 KB, 4 KB, 16 KB.",
-   "Compare LRU, FIFO and random TLB replacement policies on the same tracks.",
-   "Ikki darajali sahifa jadvali simulyatori: faqat ishlatilgan ichki jadvallar yaratilsin; jadvallar uchun sarflangan xotirani hisoblang.",
-   "Measure the difference in hit ratio when two processes are running consecutively.",
-   "Page switching: Compare the FIFO, LRU and Clock (second chance) algorithms by number of page faults.",
-   "Belady Anomaly: Find and prove a trajectory in FIFO where faults increase as frames grow.",
-   "Dirty bit effect: Measure the number of writes to disk when write ratio is 0%, 30%, 70%",
-   "Huge pages modeli: 4 KB va 2 MB sahifalar aralash bo‘lgan TLB ni modellashtiring; katta massivda foydani baholang.",
-   "Inverted page table: kadrlar bo‘yicha jadval va xesh-qidiruvni modellashtiring; oddiy jadval bilan xotira sarfini solishtiring.",
-   "Working set: Calculate the size of a process's working set for window Δ along the path and plot it.",
-   "Experience with Linux: measure the two rotation methods (in a VM) with getconf PAGESIZE, /proc/self/maps and perf stat -e dTLB-load-misses."]
+  ["Change the TLB size to 4, 16 and 64 and show in a graph how hit ratio and EAT depend on it.",
+   "Compare the TLB hit ratio for column-by-column matrix traversal with page sizes of 1 KB, 4 KB and 16 KB.",
+   "Compare the LRU, FIFO and random TLB replacement policies on the same traces.",
+   "A two-level page table simulator: create only the inner tables that are used; calculate the memory spent on tables.",
+   "TLB with and without ASID: measure the difference in hit ratio when two processes run alternately.",
+   "Page replacement: compare the FIFO, LRU and Clock (second chance) algorithms by the number of page faults.",
+   "Belady’s anomaly: find and prove a trace where adding frames increases faults under FIFO.",
+   "Effect of the dirty bit: measure the number of disk writes with a write share of 0%, 30% and 70%.",
+   "Huge pages model: model a TLB with mixed 4 KB and 2 MB pages; estimate the benefit on a large array.",
+   "Inverted page table: model a per-frame table with hash lookup; compare memory use with an ordinary table.",
+   "Working set: compute the size of a process’s working set for window Δ from a trace and draw a graph.",
+   "Experiment in Linux: measure the two traversal methods with getconf PAGESIZE, /proc/self/maps and perf stat -e dTLB-load-misses (in a VM)."]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1531,7 +1531,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1654,7 +1654,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

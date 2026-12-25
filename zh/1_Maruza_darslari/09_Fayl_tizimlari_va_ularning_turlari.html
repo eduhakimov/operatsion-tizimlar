@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/09_Fayl_tizimlari_va_ularning_turlari.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/1_Maruza_darslari/09_Fayl_tizimlari_va_ularning_turlari.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/1_Maruza_darslari/09_Fayl_tizimlari_va_ularning_turlari.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/1_Maruza_darslari/09_Fayl_tizimlari_va_ularning_turlari.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/09_Fayl_tizimlari_va_ularning_turlari.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "M09", "kind": "maruza", "num": 9, "prog": "ot", "title": "文件系统及其类型", "lead": "U盘还有25 GB空间，可一部6 GB的电影却“装不下”。Windows“看不见”Ubuntu的磁盘，而手机即使断电也不会丢失你的照片。这一切都取决于<b>文件系统</b>。本讲座中你将在模拟器里亲手观察文件系统如何分配磁盘块，比较FAT32、exFAT、NTFS、ext4、APFS、Btrfs等类型，并学会针对不同场景选择合适的文件系统。", "duration": "2 个学时（80 分钟）", "goals": ["解释文件系统、扇区、块（簇）、元数据、超级块和空闲空间位图等概念", "区分连续分配、链接分配（FAT）和索引分配（inode、extent），并说出它们的优缺点", "根据 inode 指针和簇大小计算文件大小、浪费的空间和最大文件大小", "描述 FAT32、exFAT、NTFS、ext4、XFS、Btrfs、ZFS、APFS、ISO 9660/UDF、网络文件系统和虚拟文件系统的特点", "阐述日志（journaling）和“写时复制”（copy-on-write）如何保护数据", "为给定场景选择合适的文件系统并说明理由"], "plan": ["文件系统的概念", "文件系统的主要类型", "文件系统的功能与区别"], "file": "09_Fayl_tizimlari_va_ularning_turlari.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "M09", "kind": "maruza", "num": 9, "prog": "ot", "title": "文件系统及其类型", "lead": "U盘还有25 GB空间，可一部6 GB的电影却“装不下”。Windows“看不见”Ubuntu的磁盘，而手机即使断电也不会丢失你的照片。这一切都取决于<b>文件系统</b>。本讲座中你将在模拟器里亲手观察文件系统如何分配磁盘块，比较FAT32、exFAT、NTFS、ext4、APFS、Btrfs等类型，并学会针对不同场景选择合适的文件系统。", "duration": "2课时（80分钟）", "goals": ["解释文件系统、扇区、块（簇）、元数据、超级块和空闲空间位图等概念", "区分连续分配、链接分配（FAT）和索引分配（inode、extent），并说出它们的优缺点", "根据 inode 指针和簇大小计算文件大小、浪费的空间和最大文件大小", "描述 FAT32、exFAT、NTFS、ext4、XFS、Btrfs、ZFS、APFS、ISO 9660/UDF、网络文件系统和虚拟文件系统的特点", "阐述日志（journaling）和“写时复制”（copy-on-write）如何保护数据", "为给定场景选择合适的文件系统并说明理由"], "plan": ["文件系统的概念", "文件系统的主要类型", "文件系统的功能与区别"], "file": "09_Fayl_tizimlari_va_ularning_turlari.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -670,16 +670,16 @@ code{color:var(--accent)}
   <p class="lead-p">先自己回想这个术语的含义，再点击卡片核对。</p>
   <div class="w-flip" data-title="10个核心术语"><script type="application/json">
   [
-   {"t":"文件系统（file system）","d":"一组规则，以及执行的计算机部分，用于将磁盘数据以文件和目录形式进行组织，存储和检索."},
-   {"t":"Sektor (sector)","d":"磁盘设备读取和写入的最小物理块：传统512字节，现代磁盘4096字节 （4KB）."},
-   {"t":"块 / 集群 （block / cluster）","d":"文件系统所使用的最小空间单位是数个连续的部门.通常为4KB. 1字节的文件也会占用整个块."},
-   {"t":"Metama’lumot (metadata)","d":"数据信息：文件的大小，所有者，权限，时间标记和块的位置."},
-   {"t":"Superblok (superblock)","d":"整个文件系统的\"护照\"：块大小，块和inode数量，空间计数，状态旗. 在Windows中，它与启动部门相匹配."},
-   {"t":"文件分配表 （FAT）","d":"文件位置表：每个集群的下一个文件集群的编号. 有同名的文件系统家族."},
-   {"t":"inode （索引）","d":"在Unix/Linux文件系统中，存储一个单个文件的元数据和指向块的记录. 文件名被存储在目录中而不是inode中."},
-   {"t":"Extent (ekstent)","d":"一组连续的区块以\"初始区块+长度\"的形式写成. ext4，NTFS，XFS，APFS都是这样小巧地表示大型文件的."},
-   {"t":"Jurnallash (journaling)","d":"首先将更改记录在专用日志中，然后应用到主站点. 当电源故障发生时，文件系统会快速和正确地恢复."},
-   {"t":"Copy-on-write (CoW)","d":"写入时复制：不重写旧数据，只会将已改的块写到新的位置. Btrfs，ZFS，APFS都使用这个原理来拍摄快照."}
+   {"t":"文件系统（file system）","d":"把磁盘上的数据按文件和目录组织、存储和查找的一套规则，以及实现这些规则的操作系统部分。"},
+   {"t":"扇区（sector）","d":"磁盘设备读写的最小物理单位：传统为 512 字节，现代磁盘为 4096 字节（4 KiB）。"},
+   {"t":"块 / 簇（block / cluster）","d":"文件系统分配空间的最小单位——若干连续扇区。通常为 4 KiB。即使 1 字节的文件也占用整个块。"},
+   {"t":"元数据（metadata）","d":"“关于数据的数据”：文件大小、所有者、权限、时间戳以及数据块所在位置。"},
+   {"t":"超级块（superblock）","d":"整个文件系统的“护照”：块大小、块和 inode 数量、空闲空间统计、状态标志。在 Windows 中对应引导扇区（boot sector）。"},
+   {"t":"FAT（文件分配表）","d":"文件分配表：为每个簇记录文件下一个簇的编号。也有同名的文件系统家族。"},
+   {"t":"inode（索引节点）","d":"在 Unix/Linux 文件系统中，保存一个文件的元数据和块指针的记录。文件名保存在目录中，而不是 inode 中。"},
+   {"t":"区段（extent）","d":"把一组连续块记为“起始块 + 长度”。ext4、NTFS、XFS、APFS 就这样紧凑地表示大文件。"},
+   {"t":"日志记录（journaling）","d":"先把修改写入专门的日志，再应用到正式位置。断电后文件系统能快速而正确地恢复。"},
+   {"t":"写时复制（Copy-on-write，CoW）","d":"“写时复制”：不覆盖旧数据，修改过的块写到新位置。Btrfs、ZFS、APFS 依此原理生成快照（snapshot）。"}
   ]
   </script></div>
 </section>
@@ -826,11 +826,11 @@ code{color:var(--accent)}
     function linkChain(f){for(var k=0;k<f.blocks.length;k++){nxt[f.blocks[k]]=(k+1<f.blocks.length)?f.blocks[k+1]:'EOF';}}
     function create(n,silent){
       var fr=freeList(), need=(met==='i')?n+1:n;
-      if(fr.length<need){ if(!silent) msg('缺少磁盘空间：需要 '+need+' blok, bo‘sh '+fr.length+' blok.',false); return null; }
+      if(fr.length<need){ if(!silent) msg('磁盘空间不足：需要 '+need+' 块，空闲 '+fr.length+' 个块。',false); return null; }
       var id=NAMES.charAt(cnt%26)+(cnt>=26?Math.floor(cnt/26):''), f={id:id,col:COL[cnt%COL.length],blocks:[],ix:null};
       if(met==='c'){
         var s=firstFit(n);
-        if(s<0){ if(!silent) msg('外部碎片化！ 完全没有 '+fr.length+' 有一个区块，但连续 '+n+' 没有空块 （最长的空区间： '+maxRun()+'这正是连续性方法的缺点.',false); return null; }
+        if(s<0){ if(!silent) msg('外部碎片！空闲总量为 '+fr.length+' 块，但没有连续的 '+n+' 个空闲块（最长空闲区间： '+maxRun()+'）。这正是连续分配方式的主要缺点。',false); return null; }
         for(var i=0;i<n;i++){f.blocks.push(s+i);take(id,s+i);}
       } else if(met==='f'){
         for(var j=0;j<n;j++){f.blocks.push(fr[j]);take(id,fr[j]);}
@@ -840,38 +840,38 @@ code{color:var(--accent)}
         for(var k=1;k<=n;k++){f.blocks.push(fr[k]);take(id,fr[k]);}
       }
       cnt++; files[id]=f; order.push(id);
-      if(!silent){sel=id; msg('«'+id+'» fayli yaratildi ('+n+' blok'+(met==='i'?' + 1 indeks bloki':'')+').',true);}
+      if(!silent){sel=id; msg('«'+id+'”文件已创建（'+n+' blok'+(met==='i'?' + 1 个索引块':'')+').',true);}
       return id;
     }
     function del(id,silent){
       var f=files[id]; if(!f) return;
       f.blocks.forEach(function(b){disk[b]=null;nxt[b]=null;}); if(f.ix!==null){disk[f.ix]=null;}
       delete files[id]; order.splice(order.indexOf(id),1); if(sel===id) sel=null;
-      if(!silent) msg('«'+id+'被删除.请注意：字节留在磁盘上，文件系统只标记了块为空.',true);
+      if(!silent) msg('«'+id+'”已删除。请注意：字节仍留在磁盘上，文件系统只是把这些块标记为“空闲”。',true);
     }
     function grow(id,k){
-      var f=files[id]; if(!f){msg('首先选择一个文件.',false);return;}
+      var f=files[id]; if(!f){msg('请先选择文件。',false);return;}
       if(met==='c'){
         var end=f.blocks[f.blocks.length-1], ok=true;
         for(var i=1;i<=k;i++){ if(end+i>=N||disk[end+i]!==null){ok=false;break;} }
-        if(ok){ for(var j=1;j<=k;j++){f.blocks.push(end+j);take(id,end+j);} msg('文件结束后的块是空的，所以你很幸运它会变大.',true); return; }
+        if(ok){ for(var j=1;j<=k;j++){f.blocks.push(end+j);take(id,end+j);} msg('文件末尾之后的块正好空闲——你很走运，文件原地扩大了。',true); return; }
         var n=f.blocks.length+k; f.blocks.forEach(function(b){disk[b]=null;});
         var s=firstFit(n);
-        if(s<0){ f.blocks.forEach(function(b){disk[b]=id;}); msg('无法扩展：下一个块是项目， '+n+' 连续增长是一个很大的问题.',false); return; }
+        if(s<0){ f.blocks.forEach(function(b){disk[b]=id;}); msg('无法扩展：下一个块已被占用，也找不到连续的 '+n+' 个空闲块。在连续分配方式中，文件增长是个大问题。',false); return; }
         var old=f.blocks[0]; f.blocks=[]; for(var q=0;q<n;q++){f.blocks.push(s+q);take(id,s+q);}
-        msg('下一个块是空的，所以全部文件 '+old+'-blokdan '+s+'-blokka ko‘chirildi ('+n+' 这很慢！',true); return;
+        msg('下一个块已被占用，因此整个文件从第 '+old+'块移到了第 '+s+'块（重写了'+n+' 个块）。这很慢！',true); return;
       }
-      var fr=freeList(); if(fr.length<k){msg('磁盘空间已经不足.',false);return;}
+      var fr=freeList(); if(fr.length<k){msg('磁盘空间不足。',false);return;}
       for(var t=0;t<k;t++){f.blocks.push(fr[t]);take(id,fr[t]);}
-      if(met==='f'){linkChain(f); msg('在FAT中，新的区块连接到链尾：一个新区块编号取代了之前的EOF.',true);}
-      else msg('新的索引被添加到索引块中. 文件没有移动.',true);
+      if(met==='f'){linkChain(f); msg('在 FAT 中，新块接到了链尾：原来 EOF 的位置写入了新块号。',true);}
+      else msg('索引块中添加了新指针。文件没有移动位置。',true);
     }
     function reset(){
       disk=[];nxt=[];for(var i=0;i<N;i++){disk.push(null);nxt.push(null);} files={};order=[];cnt=0;sel=null;
       var sz=[5,3,6,4,5,3,6,5,3], ids=[], dd=(met==='i')?1:0;
       for(var s=0;s<sz.length;s++) ids.push(create(sz[s]-dd,true));
       del(ids[1],true); del(ids[3],true); del(ids[5],true); del(ids[8],true);
-      msg('磁盘已准备好：创建了9个文件，删除了4个. 全部空白 '+freeList().length+' 区块，但最长的空隙 '+maxRun()+' 现在我们试着创建一个有7个块的文件.',true);
+      msg('磁盘已就绪：创建了 9 个文件，删除了 4 个。空闲总量 '+freeList().length+' 块，但最长空闲区间只有 '+maxRun()+' 块。现在试着创建一个占 7 块的文件。',true);
     }
     function contig(f){for(var i=1;i<f.blocks.length;i++) if(f.blocks[i]!==f.blocks[i-1]+1) return false; return true;}
     function render(){
@@ -879,35 +879,35 @@ code{color:var(--accent)}
       for(var i=0;i<N;i++){
         var id=disk[i], f=id?files[id]:null, cls='m09-c', inner='<span class="n">'+i+'</span>', st='';
         if(f){ cls+=' f'; st=' style="background:'+f.col+'"'; if(sel===id) cls+=' sel';
-          if(f.ix===i){cls+=' ix'; inner+='<b>'+id+'</b><small>indeks</small>';}
+          if(f.ix===i){cls+=' ix'; inner+='<b>'+id+'</b><small>索引</small>';}
           else { inner+='<b>'+id+'</b>'; if(met==='f') inner+='<small>→ '+nxt[i]+'</small>'; else if(met==='i') inner+='<small>#'+(f.blocks.indexOf(i)+1)+'</small>'; }
-        } else inner+='<small style="opacity:.45">bo‘sh</small>';
+        } else inner+='<small style="opacity:.45">空</small>';
         h+='<div class="'+cls+'" data-id="'+(id||'')+'"'+st+'>'+inner+'</div>';
       }
       g.innerHTML=h;
       var fl=$('.m09-files'), fh='';
-      order.forEach(function(id){var f=files[id]; fh+='<span class="m09-chip'+(sel===id?' sel':'')+'" data-id="'+id+'" style="background:'+f.col+'">'+id+' · '+f.blocks.length+' blok</span>';});
-      fl.innerHTML=fh||'<i>磁盘没有文件</i>';
+      order.forEach(function(id){var f=files[id]; fh+='<span class="m09-chip'+(sel===id?' sel':'')+'" data-id="'+id+'" style="background:'+f.col+'">'+id+' · '+f.blocks.length+' 个块</span>';});
+      fl.innerHTML=fh||'<i>磁盘上没有文件</i>';
       var fr=freeList().length, frag=0; order.forEach(function(id){ if(!contig(files[id])) frag++; });
       var ixc=0; order.forEach(function(id){ if(files[id].ix!==null) ixc++; });
-      $('.m09-st').innerHTML='<span>Band: '+(N-fr)+' / '+N+'</span><span>Bo‘sh: '+fr+'</span><span>最长空间隔： '+maxRun()+'</span><span>Bo‘laklangan fayllar: '+frag+'</span>'+(met==='i'?'<span>Indeks bloklari: '+ixc+'</span>':'');
+      $('.m09-st').innerHTML='<span>已占用： '+(N-fr)+' / '+N+'</span><span>空闲： '+fr+'</span><span>最长空闲区间： '+maxRun()+'</span><span>碎片化文件： '+frag+'</span>'+(met==='i'?'<span>索引块： '+ixc+'</span>':'');
       var inf=$('.m09-info'), t='';
-      if(met==='c') t='USUL: uzluksiz. Katalog yozuvi: (nom, boshlang‘ich blok, uzunlik).\n';
+      if(met==='c') t='方式：连续分配。目录项：（名称、起始块、长度）。\n';
       else if(met==='f') t='USUL: FAT. Katalogda faqat boshlang‘ich klaster; qolgani FAT jadvalida: FAT[blok] = keyingi blok yoki EOF.\n';
-      else t='USUL: indeksli. Katalog → inode/indeks bloki → ma’lumot bloklari ro‘yxati.\n';
+      else t='方式：索引分配。目录 → inode/索引块 → 数据块列表。\n';
       if(sel&&files[sel]){
         var f=files[sel];
-        if(met==='c') t+='\nKatalogda: «'+f.id+'»  start='+f.blocks[0]+'  uzunlik='+f.blocks.length;
-        else if(met==='f'){ t+='\nKatalogda: «'+f.id+'»  boshlang‘ich klaster='+f.blocks[0]+'\nZanjir: '+f.blocks.join(' → ')+' → EOF\nFAT jadvali qismi:'; f.blocks.forEach(function(b){t+='\n  FAT['+b+'] = '+nxt[b];}); t+='\n'+f.blocks.length+'通过链接读取 -block '+(f.blocks.length-1)+' 我们需要走.'; }
-        else t+='\nKatalogda: «'+f.id+'» → indeks bloki #'+f.ix+'\nIndeks bloki ichida: ['+f.blocks.join(', ')+']\nIstalgan blok bitta murojaatda topiladi: k-blok = indeks['+'k'+'].';
-      } else t+='\nFayl tanlanmagan.';
+        if(met==='c') t+='\nKatalogda: «'+f.id+'”  start='+f.blocks[0]+'  长度='+f.blocks.length;
+        else if(met==='f'){ t+='\nKatalogda: «'+f.id+'”  起始簇='+f.blocks[0]+'\nZanjir: '+f.blocks.join(' → ')+' → EOF\nFAT 表片段：'; f.blocks.forEach(function(b){t+='\n  FAT['+b+'] = '+nxt[b];}); t+='\n'+f.blocks.length+'号块：读取它需要沿链走 '+(f.blocks.length-1)+' 步。'; }
+        else t+='\nKatalogda: «'+f.id+'” → 索引块 #'+f.ix+'\n索引块内容：['+f.blocks.join(', ')+']\n任意块一次访问即可找到：第 k 块 = 索引['+'k'+'].';
+      } else t+='\n未选择文件。';
       inf.textContent=t;
     }
     w.addEventListener('click',function(e){
       var c=e.target.closest('[data-id]'); if(c&&c.getAttribute('data-id')){ sel=c.getAttribute('data-id'); render(); return; }
-      if(e.target.closest('.m09-new')){ var n=parseInt($('.m09-n').value,10); if(!(n>=1&&n<=12)){msg('容量在 1 到 12 的范围内.',false);return;} create(n,false); render(); }
+      if(e.target.closest('.m09-new')){ var n=parseInt($('.m09-n').value,10); if(!(n>=1&&n<=12)){msg('大小必须在 1 到 12 之间。',false);return;} create(n,false); render(); }
       else if(e.target.closest('.m09-grow')){ grow(sel,2); render(); }
-      else if(e.target.closest('.m09-del')){ if(!sel){msg('首先选择一个文件.',false);return;} del(sel,false); render(); }
+      else if(e.target.closest('.m09-del')){ if(!sel){msg('请先选择文件。',false);return;} del(sel,false); render(); }
       else if(e.target.closest('.m09-reset')){ reset(); render(); }
     });
     $('.m09-met').addEventListener('change',function(){ met=this.value; reset(); render(); });
@@ -975,10 +975,10 @@ print("Fayl ofseti:", k * BLOK, "bayt")
   </script></div>
 
   <div class="w-tf" data-title="快速检测：主题 9.1"><script type="application/json">
-  [{"s":"如果一个集群是4KB，那么1字节的文件就占用了磁盘上的4KB空间.","a":true,"e":"只有完整的集群可以分配空间 ，剩下的就是内部碎片 （slack）."},
-   {"s":"在inode中存储文件名.","a":false,"e":"名称在目录记录中，而inode是元数据和块指标.因此一个inode可以有多个名字 （硬链接）."},
-   {"s":"连续的空间分配可能会让文件超载，尽管总体上有足够的空位.","a":true,"e":"这是一个外在的碎片：空块被分解成小孔."},
-   {"s":"在FAT模式下，只需要一个访问才能进入文件的第1000个块.","a":false,"e":"你需要从头开始走999步 （即使FAT表在内存中 ，它仍然会连续地行进）."}]
+  [{"s":"如果簇大小为 4 KiB，1 字节的文件在磁盘上占 4 KiB。","a":true,"e":"空间只按整簇分配——剩余部分就是内部碎片（slack）。"},
+   {"s":"文件名保存在 inode 中。","a":false,"e":"名称在目录项中，inode 中是元数据和块指针。因此一个 inode 可以有多个名称（硬链接）。"},
+   {"s":"采用连续分配时，即使空闲空间总量足够，文件也可能放不下。","a":true,"e":"这就是外部碎片：空闲块被分割成许多小空洞。"},
+   {"s":"采用 FAT 方式时，访问文件的第 1000 块只需一次访问。","a":false,"e":"必须从链头走 999 步（即使 FAT 表在内存中，也仍要顺序遍历）。"}]
   </script></div>
 </section>
 
@@ -1023,9 +1023,9 @@ print("Fayl ofseti:", k * BLOK, "bayt")
 
   <h3>4. 面向大型服务器：XFS、Btrfs、ZFS</h3>
   <div class="grid c3">
-    <div class="feature"><div class="ic">没有X</div><h4>XFS</h4><p>1993 年由 SGI 公司推出。擅长对超大文件和磁盘进行并行操作。自 Red Hat Enterprise Linux 7 起成为默认文件系统。</p></div>
-    <div class="feature"><div class="ic">B 时间</div><h4>Btrfs</h4><p>即“B-tree FS”。支持写时复制（copy-on-write）、<b>快照（snapshot）</b>、数据和元数据校验和（checksum）以及多磁盘合并。自 Fedora 33 起为默认选项，在 openSUSE 中也是主要文件系统。</p></div>
-    <div class="feature"><div class="ic">没有Z</div><h4>ZFS</h4><p>2005 年由 Sun Microsystems 推出。集文件系统与磁盘管理器于一身：RAID-Z、快照、校验和、压缩。常见于存储服务器（NAS）、FreeBSD 和 TrueNAS。</p></div>
+    <div class="feature"><div class="ic">X</div><h4>XFS</h4><p>1993 年由 SGI 公司推出。擅长对超大文件和磁盘进行并行操作。自 Red Hat Enterprise Linux 7 起成为默认文件系统。</p></div>
+    <div class="feature"><div class="ic">B</div><h4>Btrfs</h4><p>即“B-tree FS”。支持写时复制（copy-on-write）、<b>快照（snapshot）</b>、数据和元数据校验和（checksum）以及多磁盘合并。自 Fedora 33 起为默认选项，在 openSUSE 中也是主要文件系统。</p></div>
+    <div class="feature"><div class="ic">Z</div><h4>ZFS</h4><p>2005 年由 Sun Microsystems 推出。集文件系统与磁盘管理器于一身：RAID-Z、快照、校验和、压缩。常见于存储服务器（NAS）、FreeBSD 和 TrueNAS。</p></div>
   </div>
 
   <h3>5. Apple 与移动设备：APFS、HFS+、F2FS</h3>
@@ -1080,8 +1080,8 @@ print("Fayl ofseti:", k * BLOK, "bayt")
   (function(){
     var w=document.getElementById('m09-jur'); if(!w) return;
     var S=[
-      ['在空间地图上标记517块为带','将数据写入517块','写成517-块的inode，大小为12 KiB'],
-      ['将数据写入517块 （ext4 ordered模式： 先前的数据）','日志： 交易开始 （已记录了位图和内节的更改）','期刊： COMMIT 交易已获得批准','在空格地图上标记517块为带 （主要位置）','写成517-块的inode，大小为12 KiB （主要位置）','期刊：交易完成，记录被删除']
+      ['在空闲空间位图中把第 517 块标记为“已占用”','把数据写入第 517 块','在 inode 中写入“517 号块，大小 12 KiB”'],
+      ['把数据写入第 517 块（ext4 的“ordered”模式：先写数据）','日志：事务开始（位图和 inode 的修改已写入日志）','日志：COMMIT——事务已提交','在空闲空间位图中把第 517 块标记为“已占用”（写到正式位置）','在 inode 中写入“517 号块，大小 12 KiB”（写到正式位置）','日志：事务结束，日志记录已释放']
     ];
     var m=0,k=0,cut=false;
     var ol=w.querySelector('.m09-steps'), out=w.querySelector('.m09-out');
@@ -1090,25 +1090,25 @@ print("Fayl ofseti:", k * BLOK, "bayt")
     function reset(){ k=0; cut=false; draw(); say('尚未写入任何内容。',''); }
     function verdict(){
       if(m===0){
-        if(k===0) return ['没有记录过任何东西. 文件系统是旧的，正常状态. 只不过没有新数据被记录下来.','ok'];
-        if(k===S[0].length) return ['，这是正确的.','ok'];
-        if(k===1) return ['文件名： 517-block band，但没有任何文件指向它 空间 缺失. 在上传时 fsck必须检查所有磁盘并找到它. 在大型磁盘中，这可能需要几分钟甚至几个小时.','bad'];
-        return ['NOMUVOFIQLICK：该块已经写了条目和数据，但inode不知道. 文件已被保留在旧大小中，无法显示新的信息，并且该块无需任何内容. 再用fsck进行长时间的检查.','bad'];
+        if(k===0) return ['什么都还没写入——文件系统处于原来的正确状态。只是新数据没有写成。','ok'];
+        if(k===S[0].length) return ['所有步骤都已完成——状态正确。','ok'];
+        if(k===1) return ['不一致：第 517 块“已占用”，却没有任何文件指向它——空间“丢失”了。启动时 fsck 必须检查整个磁盘才能发现。大磁盘上这要几分钟甚至几小时。','bad'];
+        return ['不一致：块已占用且数据已写入，但 inode 对此一无所知——文件仍是旧大小，新数据看不到，块却白白占用着。又需要用 fsck 做漫长的检查。','bad'];
       }
-      if(k<3) return ['Jurnalda COMMIT yo‘q — tranzaksiya tugallanmagan deb hisoblanadi va tashlab yuboriladi. Fayl tizimi eski, to‘g‘ri holatda; tiklanish bir zumda (faqat jurnal o‘qildi). 517-blokka yozilgan bo‘lishi mumkin bo‘lgan ma’lumot hech bir faylga tegishli emas va blok bo‘sh hisoblanadi — yangi ma’lumot yo‘qoldi, lekin hech narsa buzilmadi.','ok'];
-      if(k<S[1].length) return ['COMMIT 存储在日志中！ 在上传时，将重新播放日志： bitmap 和 inode 的更改被重复应用. 结果是新的，正确的状态，恢复仅需几秒钟. 不需要检查整个磁盘.','ok'];
-      return ['交易完全完成的情况是正确的.','ok'];
+      if(k<3) return ['日志中没有 COMMIT——该事务视为未完成并被丢弃。文件系统处于原来的正确状态；恢复瞬间完成（只读取了日志）。可能已写入第 517 块的数据不属于任何文件，该块视为空闲——新数据丢失了，但没有任何东西被破坏。','ok'];
+      if(k<S[1].length) return ['日志中有 COMMIT！启动时重放日志（replay）：重新应用位图和 inode 的修改。结果是新的正确状态，恢复只需几秒。无需检查整个磁盘。','ok'];
+      return ['事务已完整结束——状态正确。','ok'];
     }
     w.addEventListener('click',function(e){
       var b=e.target.closest('button'); if(!b) return;
       if(b.hasAttribute('data-m')){ m=+b.getAttribute('data-m'); [].forEach.call(w.querySelectorAll('.m09-tog button'),function(x){x.className=(x===b?'on':'');}); reset(); return; }
       if(b.classList.contains('m09-step')){
-        if(cut){say('停电！请先点击"重新加载".','bad');return;}
-        if(k<S[m].length){ k++; draw(); say(k===S[m].length?'文件已成功写入. 请尝试在进程中切换模式或关闭流程.':'Bajarilmoqda: '+k+' / '+S[m].length+' qadam.',''); }
+        if(cut){say('断电了！请先点击“重新启动”。','bad');return;}
+        if(k<S[m].length){ k++; draw(); say(k===S[m].length?'文件写入成功。现在试试切换模式，或在过程中途断电。':'正在执行： '+k+' / '+S[m].length+' 步。',''); }
       }
-      else if(b.classList.contains('m09-cut')){ if(cut) return; cut=true; draw(); say('Tok o‘chdi! '+k+' 现在点击"重新上传".','bad'); }
+      else if(b.classList.contains('m09-cut')){ if(cut) return; cut=true; draw(); say('断电了！已执行的步骤数： '+k+' 。现在请点击“重新启动”。','bad'); }
       else if(b.classList.contains('m09-boot')){
-        if(!cut){ say('首先点击"电话关了！"',''); return; }
+        if(!cut){ say('请先点击“断电！”按钮。',''); return; }
         var v=verdict(); k=0; cut=false; draw(); say(v[0],v[1]);
       }
     });
@@ -1119,7 +1119,7 @@ print("Fayl ofseti:", k * BLOK, "bayt")
   <div class="callout note"><span class="ct">日志保护的是什么？</span><p>大多数系统在默认模式下只对<b>元数据</b>记日志（而 ext4 的 <code>ordered</code> 模式保证数据块先于元数据写入）。也就是说，日志能保证文件系统的<b>结构</b>完整，但最后几秒正在写入的文本仍可能丢失。因此程序会用 <code>fsync()</code> 调用把重要数据强制写入磁盘。</p></div>
 
   <div class="w-match" data-title="文件系统及其特点"><script type="application/json">
-  [["FAT32","简单，没有日志，文件 ≤ 4 GiB"],["exFAT","闪存卡和SDXC卡，不限4GB"],["NTFS","MFT，ACL，日志  Windows系统磁盘"],["ext4","inode， extent，期刊  Linux标准"],["APFS","复制写作，快照  iPhone 和 Mac"],["ZFS","文件系统和磁盘管理器在一个 RAID-Z"],["procfs","没有磁盘，核心数据在文件格式中"]]
+  [["FAT32","简单、无日志，文件 ≤ 4 GiB"],["exFAT","U 盘和 SDXC 卡，没有 4 GB 限制"],["NTFS","MFT、ACL、日志——Windows 系统盘"],["ext4","inode、extent、日志——Linux 标准"],["APFS","写时复制、快照——iPhone 和 Mac"],["ZFS","文件系统与卷管理器合一，RAID-Z"],["procfs","不在磁盘上，以文件形式呈现内核数据"]]
   </script></div>
 </section>
 
@@ -1142,7 +1142,7 @@ print("Fayl ofseti:", k * BLOK, "bayt")
   <div class="table-wrap"><div class="cap">表 9.6 最常见的文件系统</div>
   <table><thead><tr><th>特性</th><th>FAT32</th><th>exFAT</th><th>NTFS</th><th>ext4</th><th>APFS</th><th>Btrfs / ZFS</th></tr></thead><tbody>
     <tr><td>最大文件大小</td><td>4 GiB − 1 B</td><td>16 EiB（理论值）</td><td>16 TiB 至 PB 级（取决于簇大小和 Windows 版本）</td><td>16 TiB</td><td>8 EiB</td><td>16 EiB</td></tr>
-    <tr><td>日志 / CoW</td><td>否</td><td>否</td><td>jurnal</td><td>jurnal</td><td>在线</td><td>在线</td></tr>
+    <tr><td>日志 / CoW</td><td>否</td><td>否</td><td>日志</td><td>日志</td><td>CoW</td><td>CoW</td></tr>
     <tr><td>权限</td><td>否</td><td>否</td><td>ACL</td><td>POSIX + ACL</td><td>POSIX + ACL</td><td>POSIX + ACL</td></tr>
     <tr><td>快照（Snapshot）</td><td>否</td><td>否</td><td>通过卷影副本（VSS）</td><td>无（可借助 LVM）</td><td>bor</td><td>bor</td></tr>
     <tr><td>校验和（针对数据）</td><td>否</td><td>否</td><td>否</td><td>仅元数据</td><td>仅元数据</td><td>bor</td></tr>
@@ -1222,35 +1222,35 @@ The type of the file system is FAT32.
     var w=document.getElementById('m09-tanla'); if(!w) return;
     var OP=['FAT32','exFAT','NTFS','ext4','APFS','Btrfs / ZFS','UDF','SMB / NFS','tmpfs'];
     var Q=[
-      {s:'32 GB 硬盘： 6 GB 的电影可以在你的Windows笔记本电脑上，朋友的MacBook或一台现代电视上观看.',a:[1],e:'exFAT：没有4GB的限制，Windows，macOS和大多数现代电视都能理解它. FAT32不能容纳6GB的文件，而NTFS是Mac通常无法写入的，有些电视也不会读取的.'},
-      {s:'在新笔记本上安装Windows 11的SSD部分.',a:[2],e:'NTFS：Windows只能安装在一个NTFS分区上. 需要ACL权限，日志，BitLocker加密系统磁盘.'},
-      {s:'运行大学网站的Ubuntu服务器磁盘.',a:[3,5],e:'ext4是Ubuntu的标准，经过测试和可靠选择.如果您需要快照和检查量，Btrfs或ZFS也是正确的答案 （XFS对服务器来说也很好）.'},
-      {s:'在2010年的自动磁盘上，有8GB的MP3歌曲.',a:[0],e:'FAT32：旧的设备通常只能理解FAT32.MP3文件大于4GB，限制不会影响.'},
-      {s:'一个家庭文件服务器 （NAS），每天晚上都会进行快照，检查盘上的错误.',a:[5],e:'Btrfs或ZFS：复制写入的快照便宜，而检查量只能找到坏的块并修复 （如果是RAID）.'},
-      {s:'新iPhone的内部存储',a:[4],e:'APFS：自2017年起，iOS和macOS的标准文件系统是针对SSD的，内置了加密和快照.'},
-      {s:'将毕业典礼的视频记录到蓝光盘上.',a:[6],e:'UDF： 是DVD和蓝光盘的标准文件系统 （CD使用ISO 9660）.'},
-      {s:'机组计算机通过网络共享在同一服务器上的"命令".',a:[7],e:'SMB （Windows共享文件） 或NFS （Linux）：这些网络文件系统的文件在服务器上，计算机通过网络将其视为磁盘.'},
-      {s:'Dastur oraliq fayllarni juda tez yozib-o‘qishi kerak; kompyuter o‘chganda ular yo‘qolsa ham mayli.',a:[8],e:'tmpfs：文件存储在内存中 比磁盘快几倍，但当重新加载时会被删除.'}
+      {s:'32 GB U 盘：一部 6 GB 的电影要在 Windows 笔记本、朋友的 MacBook 和现代电视上观看。',a:[1],e:'exFAT：没有 4 GB 限制，Windows、macOS 和大多数现代电视都能识别。FAT32 放不下 6 GB 的文件，Mac 通常无法写入 NTFS，有些电视也读不了。'},
+      {s:'新笔记本上准备安装 Windows 11 的 SSD 分区。',a:[2],e:'NTFS：Windows 只能安装在 NTFS 分区上。系统盘需要 ACL 权限、日志和 BitLocker 加密。'},
+      {s:'运行大学网站的 Ubuntu Server 磁盘。',a:[3,5],e:'ext4 是 Ubuntu 的标准选择，久经考验、稳定可靠。如果需要快照和校验和，Btrfs 或 ZFS 也是正确答案（XFS 用于服务器也不错）。'},
+      {s:'给 2010 年的车载音响用的、装 MP3 歌曲的 8 GB U 盘。',a:[0],e:'FAT32：老设备往往只认 FAT32。MP3 文件远小于 4 GB，该限制不会造成妨碍。'},
+      {s:'每晚生成快照、用校验和发现磁盘错误的家庭文件服务器（NAS）。',a:[5],e:'Btrfs 或 ZFS：写时复制快照代价低廉，校验和能发现“静默损坏”的块，并（在有 RAID 时）加以修复。'},
+      {s:'新 iPhone 的内部存储。',a:[4],e:'APFS：自 2017 年起成为 iOS 和 macOS 的标准文件系统——针对 SSD 优化，内置加密和快照。'},
+      {s:'把毕业晚会的视频刻录到 Blu-ray 光盘。',a:[6],e:'UDF：DVD 和 Blu-ray 光盘的标准文件系统（CD 使用 ISO 9660）。'},
+      {s:'院长办公室的电脑通过网络共同使用某台服务器上的“Buyruqlar”文件夹。',a:[7],e:'SMB（Windows 共享文件夹）或 NFS（Linux）：这是网络文件系统——文件在服务器上，各计算机通过网络像访问磁盘一样看到它们。'},
+      {s:'程序需要非常快速地读写中间文件；关机时这些文件丢失也没关系。',a:[8],e:'tmpfs：文件保存在内存中——比磁盘快好几倍，但重启后就消失。'}
     ];
     var i=0, score=0, answered=false;
     var $=function(s){return w.querySelector(s);};
     function show(){
       var q=Q[i]; answered=false;
-      $('.m09-num').textContent='Vaziyat '+(i+1)+' / '+Q.length;
-      $('.m09-score').textContent='To‘g‘ri: '+score;
+      $('.m09-num').textContent='情境 '+(i+1)+' / '+Q.length;
+      $('.m09-score').textContent='正确： '+score;
       $('.m09-prog i').style.width=(i/Q.length*100)+'%';
       $('.m09-sc').textContent=q.s;
       var h=''; OP.forEach(function(o,k){ h+='<button type="button" data-k="'+k+'">'+o+'</button>'; });
       $('.m09-op').innerHTML=h; $('.m09-ex').style.display='none';
-      $('.m09-next').textContent=(i===Q.length-1)?'Natija →':'下一个场景 →';
+      $('.m09-next').textContent=(i===Q.length-1)?'结果 →':'下一个场景 →';
     }
     $('.m09-op').addEventListener('click',function(e){
       var b=e.target.closest('button'); if(!b||answered) return; answered=true;
       var k=+b.getAttribute('data-k'), q=Q[i], ok=q.a.indexOf(k)>=0;
       if(ok) score++;
       [].forEach.call(w.querySelectorAll('.m09-op button'),function(x){ var kk=+x.getAttribute('data-k'); if(q.a.indexOf(kk)>=0) x.className='ok'; else if(x===b) x.className='bad'; });
-      var ex=$('.m09-ex'); ex.style.display='block'; ex.innerHTML=(ok?':ik-ok: <b>To‘g‘ri!</b> ':':ik-yoq: <b>Unchalik emas.</b> ')+q.e;
-      $('.m09-score').textContent='To‘g‘ri: '+score;
+      var ex=$('.m09-ex'); ex.style.display='block'; ex.innerHTML=(ok?':ik-ok: <b>正确！</b> ':':ik-yoq: <b>不完全对。</b> ')+q.e;
+      $('.m09-score').textContent='正确： '+score;
     });
     var done=false;
     $('.m09-next').addEventListener('click',function(){
@@ -1260,18 +1260,18 @@ The type of the file system is FAT32.
       done=true;
       $('.m09-prog i').style.width='100%';
       $('.m09-num').textContent='总结';
-      $('.m09-sc').textContent=Q.length+' ta vaziyatdan '+score+' 你的答案是正确的. '+(score>=8?'你很擅长识别文件系统！':(score>=5?'Yaxshi natija, 9.6-jadvalni yana bir ko‘rib chiqing.':'9.6-jadvalni qayta o‘qib, yana urinib ko‘ring.'));
+      $('.m09-sc').textContent=Q.length+' 个情境中，你答对了 '+score+' 个。 '+(score>=8?'你对各种文件系统分辨得很清楚！':(score>=5?'成绩不错，请再看一遍表 9.6。':'请重读表 9.6，然后再试一次。'));
       $('.m09-op').innerHTML=''; $('.m09-ex').style.display='none';
-      $('.m09-next').textContent='Qaytadan boshlash';
+      $('.m09-next').textContent='重新开始';
     });
     show();
   })();
   </script>
 
   <div class="w-quiz" data-title="快速检测：主题 9.3"><script type="application/json">
-  [{"q":"在 Linux 上的 EFI 启动分区 <code>lsblk -f</code> 在输出时使用哪个文件系统？","o":["vfat (FAT32)","ext4","NTFS","tmpfs"],"a":0,"e":"UEFI standarti yuklash bo‘limi uchun FAT fayl tizimini talab qiladi; Linux uni vfat deb ataydi."},
-   {"q":"在Windows，macOS和Linux上使用Flash，它可以读写并存储超过4GB的文件. 哪个FS？","o":["exFAT","FAT32","NTFS","ext4"],"a":0,"e":"FAT32 — 4 GB cheklovi; NTFS — macOS yozmaydi; ext4 — Windows o‘qimaydi."},
-   {"q":"哪些文件系统也可以计算数据块的检查和？","o":["Btrfs 和 ZFS","FAT32 和 exFAT","NTFS 和 FAT32","ext2 和 ext3"],"a":0,"e":"Btrfs 和 ZFS 仅检测了每个区块的\"漏洞\"，并保存了对其的总和."}]
+  [{"q":"在 Linux 中，EFI 引导分区在 <code>lsblk -f</code> 输出里显示为哪种文件系统？","o":["vfat (FAT32)","ext4","NTFS","tmpfs"],"a":0,"e":"UEFI 标准要求引导分区使用 FAT 文件系统；Linux 称之为 vfat。"},
+   {"q":"U 盘要在 Windows、macOS 和 Linux 中都能读写，并能存放大于 4 GB 的文件。应选哪种文件系统？","o":["exFAT","FAT32","NTFS","ext4"],"a":0,"e":"FAT32 有 4 GB 限制；macOS 不能写 NTFS；Windows 读不了 ext4。"},
+   {"q":"哪些文件系统对数据块也计算校验和？","o":["Btrfs 和 ZFS","FAT32 和 exFAT","NTFS 和 FAT32","ext2 和 ext3"],"a":0,"e":"Btrfs 和 ZFS 为每个块保存校验和，从而发现“静默损坏”。"}]
   </script></div>
 </section>
 
@@ -1293,7 +1293,7 @@ bosh = b.count(1)
 foiz = bosh / len(b) * 10
 print(f"Bo‘sh: {bosh} blok ({foiz:.1f})%")
   </script>
-  <script type="application/json" class="testlar">[{"in":"0011010000","out":"Bo‘sh: 7 blok (70.0%)"},{"in":"111","out":"Bo‘sh: 0 blok (0.0%)","nom":"to‘la disk"},{"in":"000","out":"Bo‘sh: 3 blok (100.0%)","nom":"bo‘sh disk"},{"in":"10","out":"Bo‘sh: 1 blok (50.0%)"}]</script>
+  <script type="application/json" class="testlar">[{"in":"0011010000","out":"Bo‘sh: 7 blok (70.0%)"},{"in":"111","out":"Bo‘sh: 0 blok (0.0%)","nom":"磁盘已满"},{"in":"000","out":"Bo‘sh: 3 blok (100.0%)","nom":"空磁盘"},{"in":"10","out":"Bo‘sh: 1 blok (50.0%)"}]</script>
   <script type="text/plain" class="yechim">
 b = input().strip()
 bosh = b.count("0")
@@ -1317,12 +1317,12 @@ print(f"Bo‘sh: {bosh} blok ({foiz:.1f}%)")
     <div><span class="e">:ik-server:</span><b>大学服务器</b>HEMIS或网站服务器上常见ext4/XFS，备份服务器上则常用带快照的ZFS/Btrfs。</div>
   </div>
   <div class="w-tf" data-title="对还是错？"><script type="application/json">
-  [{"s":"exFAT可以存储超过 4 GB 的文件.","a":true,"e":"exFAT 的目的是消除这种限制."},
-   {"s":"NTFS’da bo‘sh joy xaritasi ham MFT’da qayd etilgan maxsus fayl ($Bitmap).","a":true,"e":"NTFS’da barcha xizmat tuzilmalari ($MFT, $Bitmap, $LogFile…) fayl ko‘rinishida saqlanadi."},
-   {"s":"/proc katalogidagi fayllar diskda joy egallaydi.","a":false,"e":"procfs 虚拟文件系统：当读取文件时，内核会立即生成它们."},
-   {"s":"记录保证在停电时所有记录的数据都能保存下来.","a":false,"e":"Standart rejimda jurnal tuzilmaning butunligini kafolatlaydi; oxirgi soniyalardagi ma’lumot yo‘qolishi mumkin."},
-   {"s":"在复制写入文件系统中，拍摄快照便宜，因为它不会重写旧的块.","a":true,"e":"快照只是保存旧的星座指数，不复制块."},
-   {"s":"在您的辅助工具 Explorer 中打开 Windows ext4 分区.","a":false,"e":"Windows ext4’ni o‘zi o‘qimaydi; WSL yoki uchinchi tomon dasturi kerak."}]
+  [{"s":"exFAT 上可以保存大于 4 GB 的文件。","a":true,"e":"exFAT 正是为了取消这一限制而设计的。"},
+   {"s":"在 NTFS 中，空闲空间位图也是记录在 MFT 中的一个特殊文件（$Bitmap）。","a":true,"e":"在 NTFS 中，所有管理结构（$MFT、$Bitmap、$LogFile……）都以文件形式保存。"},
+   {"s":"/proc 目录中的文件占用磁盘空间。","a":false,"e":"procfs 是虚拟文件系统：“文件”在被读取时由内核即时生成。"},
+   {"s":"日志功能能保证断电时所有正在写入的数据都不丢失。","a":false,"e":"默认模式下，日志保证结构的完整性；最后几秒的数据仍可能丢失。"},
+   {"s":"在写时复制文件系统中生成快照代价很低，因为旧块不会被覆盖。","a":true,"e":"快照只是保留旧的“根”指针，并不复制数据块。"},
+   {"s":"Windows 无需额外工具就能在 Explorer 中打开 ext4 分区。","a":false,"e":"Windows 本身读不了 ext4；需要借助 WSL 或第三方软件。"}]
   </script></div>
 </section>
 
@@ -1337,7 +1337,7 @@ klaster = int(input())
 # Klasterlar: ...
 # Isrof: ... bayt
   </script>
-  <script type="application/json" class="testlar">[{"in":"10000\n4096","out":"Klasterlar: 3\nIsrof: 2288 bayt"},{"in":"4096\n4096","out":"Klasterlar: 1\nIsrof: 0 bayt","nom":"aynan 1 klaster"},{"in":"0\n4096","out":"Klasterlar: 0\nIsrof: 0 bayt","nom":"bo‘sh fayl"},{"in":"1\n32768","out":"Klasterlar: 1\nIsrof: 32767 bayt","nom":"1 bayt, katta klaster"},{"in":"5000000\n65536","out":"Klasterlar: 77\nIsrof: 46272 bayt"}]</script>
+  <script type="application/json" class="testlar">[{"in":"10000\n4096","out":"Klasterlar: 3\nIsrof: 2288 bayt"},{"in":"4096\n4096","out":"Klasterlar: 1\nIsrof: 0 bayt","nom":"恰好 1 个簇"},{"in":"0\n4096","out":"Klasterlar: 0\nIsrof: 0 bayt","nom":"空文件"},{"in":"1\n32768","out":"Klasterlar: 1\nIsrof: 32767 bayt","nom":"1 字节，大簇"},{"in":"5000000\n65536","out":"Klasterlar: 77\nIsrof: 46272 bayt"}]</script>
   <script type="text/plain" class="yechim">
 hajm = int(input())
 klaster = int(input())
@@ -1352,7 +1352,7 @@ fat = list(map(int, input().split()))
 start = int(input())
 # zanjir bo‘ylab yuring
   </script>
-  <script type="application/json" class="testlar">[{"in":"0 0 5 -1 0 3\n2","out":"2 -> 5 -> 3 -> EOF"},{"in":"0 0 3 4 2\n2","out":"2 -> 3 -> 4 -> HALQA","nom":"halqa"},{"in":"0 0 4 -1 0\n2","out":"2 -> 4 -> XATO","nom":"bo‘sh klasterga ishora"},{"in":"-1\n0","out":"0 -> EOF","nom":"bitta klaster"},{"in":"0 0 7 -1 3 0 0 9 0 4\n2","out":"2 -> 7 -> 9 -> 4 -> 3 -> EOF"}]</script>
+  <script type="application/json" class="testlar">[{"in":"0 0 5 -1 0 3\n2","out":"2 -> 5 -> 3 -> EOF"},{"in":"0 0 3 4 2\n2","out":"2 -> 3 -> 4 -> HALQA","nom":"环形"},{"in":"0 0 4 -1 0\n2","out":"2 -> 4 -> XATO","nom":"指向空闲簇"},{"in":"-1\n0","out":"0 -> EOF","nom":"单一簇"},{"in":"0 0 7 -1 3 0 0 9 0 4\n2","out":"2 -> 7 -> 9 -> 4 -> 3 -> EOF"}]</script>
   <script type="text/plain" class="yechim">
 fat = list(map(int, input().split()))
 start = int(input())
@@ -1381,7 +1381,7 @@ print(" -> ".join(qism))
 n = int(input())
 CHEGARA = 4 * 1024**3 - 1
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\nkino.mkv 6442450944\nrasm.jpg 2048000\nubuntu.iso 4294967295","out":"kino.mkv: sig‘maydi\nrasm.jpg: sig‘adi\nubuntu.iso: sig‘adi\nSig‘maydigan: 1"},{"in":"2\na.bin 4294967296\nb.txt 0","out":"a.bin: sig‘maydi\nb.txt: sig‘adi\nSig‘maydigan: 1","nom":"chegaradan 1 bayt ortiq"},{"in":"1\nqoshiq.mp3 7340032","out":"qoshiq.mp3: sig‘adi\nSig‘maydigan: 0"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\nkino.mkv 6442450944\nrasm.jpg 2048000\nubuntu.iso 4294967295","out":"kino.mkv: sig‘maydi\nrasm.jpg: sig‘adi\nubuntu.iso: sig‘adi\nSig‘maydigan: 1"},{"in":"2\na.bin 4294967296\nb.txt 0","out":"a.bin: sig‘maydi\nb.txt: sig‘adi\nSig‘maydigan: 1","nom":"超出临界值 1 字节"},{"in":"1\nqoshiq.mp3 7340032","out":"qoshiq.mp3: sig‘adi\nSig‘maydigan: 0"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 CHEGARA = 4 * 1024**3 - 1
@@ -1403,7 +1403,7 @@ p = int(input())
 d = int(input())
 # k = blokdagi ko‘rsatkichlar soni
   </script>
-  <script type="application/json" class="testlar">[{"in":"1024\n4\n12","out":"Bloklar: 16843020\nHajm: 17247252480 bayt"},{"in":"4096\n4\n12","out":"Bloklar: 1074791436\nHajm: 4402345721856 bayt"},{"in":"512\n4\n10","out":"Bloklar: 2113674\nHajm: 1082201088 bayt"},{"in":"4096\n8\n12","out":"Bloklar: 134480396\nHajm: 550831702016 bayt","nom":"64 bitli ko‘rsatkich"}]</script>
+  <script type="application/json" class="testlar">[{"in":"1024\n4\n12","out":"Bloklar: 16843020\nHajm: 17247252480 bayt"},{"in":"4096\n4\n12","out":"Bloklar: 1074791436\nHajm: 4402345721856 bayt"},{"in":"512\n4\n10","out":"Bloklar: 2113674\nHajm: 1082201088 bayt"},{"in":"4096\n8\n12","out":"Bloklar: 134480396\nHajm: 550831702016 bayt","nom":"64 位指针"}]</script>
   <script type="text/plain" class="yechim">
 blok = int(input())
 p = int(input())
@@ -1424,7 +1424,7 @@ k = int(input())
 # 1) bo‘sh oraliqlarni (boshi, uzunligi) ro‘yxatiga yig‘ing
 # 2) First-fit va Best-fit ni toping
     </script>
-    <script type="application/json" class="testlar">[{"in":"0001000000100\n2","out":"First-fit: 0\nBest-fit: 11","nom":"strategiyalar farq qiladi"},{"in":"0001000000100\n4","out":"First-fit: 4\nBest-fit: 4"},{"in":"0001000000100\n7","out":"First-fit: -1\nBest-fit: -1","nom":"joy yo‘q"},{"in":"1100011100000110001\n3","out":"First-fit: 2\nBest-fit: 2","nom":"teng uzunlik — oldingisi"},{"in":"1111\n1","out":"First-fit: -1\nBest-fit: -1","nom":"to‘la disk"},{"in":"0000\n4","out":"First-fit: 0\nBest-fit: 0"}]</script>
+    <script type="application/json" class="testlar">[{"in":"0001000000100\n2","out":"First-fit: 0\nBest-fit: 11","nom":"各策略结果不同"},{"in":"0001000000100\n4","out":"First-fit: 4\nBest-fit: 4"},{"in":"0001000000100\n7","out":"First-fit: -1\nBest-fit: -1","nom":"没有空间"},{"in":"1100011100000110001\n3","out":"First-fit: 2\nBest-fit: 2","nom":"长度相等 — 取靠前者"},{"in":"1111\n1","out":"First-fit: -1\nBest-fit: -1","nom":"磁盘已满"},{"in":"0000\n4","out":"First-fit: 0\nBest-fit: 0"}]</script>
     <script type="text/plain" class="yechim">
 b = input().strip()
 k = int(input())
@@ -1459,16 +1459,16 @@ print(f"Best-fit: {best}")
 <section class="sec" data-toc="总测验" data-sub="考核">
   <h2>总测验</h2>
   <div class="w-quiz" data-title="讲座 9 结业测试"><script type="application/json">
-  [{"q":"文件系统的最小空间单位是什么？","o":["Blok (klaster)","Bayt","Sektor","Bo‘lim (partition)"],"a":0,"e":"部门是设备的单位，块/集群是文件系统的单位."},
-   {"q":"集群是4KB. 9KB的文件占有多少磁盘空间？","o":["12 KiB","9 KiB","8 KiB","16 KiB"],"a":0,"e":"9/4 = 2,25 → 3 klaster = 12 KiB; 3 KiB — ichki fragmentatsiya."},
-   {"q":"在FAT32中，一个文件的最大大小是多少？","o":["4 GiB − 1 bayt","2 GiB","32 GiB","Cheklov yo‘q"],"a":0,"e":"Fayl hajmi 32 bitli maydonda saqlanadi: 2³² − 1 = 4 294 967 295 bayt."},
-   {"q":"在 Unix 文件系统中，什么不能存储在 inode 中？","o":["Fayl nomi","Fayl hajmi","权限","Blok ko‘rsatkichlari"],"a":0,"e":"名称存储在目录记录中，并指向inode号码."},
-   {"q":"什么是连续配置的主要缺点？","o":["外部碎片化和文件放大难度","随机读取速度","每个文件是否需要索引块","链断裂情况"],"a":0,"e":"空间会被分成小孔，而文件则需要连续的空间."},
-   {"q":"在 NTFS 中，每个文件的记录都存储在主表中？","o":["主文件表 （MFT）","FAT","Superblok","inode bitmap"],"a":0,"e":"MFT — NTFS’ning yuragi; har bir fayl uchun odatda 1 KiB lik yozuv."},
-   {"q":"如何在停电后快速恢复文件系统，而不需要检查整个磁盘？","o":["Jurnallash (journaling)","Defragmentatsiya","Katta klaster","Tezkor formatlash"],"a":0,"e":"在重载时，只读取日志：已确认的交易将被重复."},
-   {"q":"文件系统对支持复制写入和数据检查总数？","o":["Btrfs 和 ZFS","FAT32 和 exFAT","ext3 和 NTFS","ISO 9660 和 UDF 标准"],"a":0,"e":"Btrfs 和 ZFS  CoW，以快照和检查值而闻名."},
-   {"q":"在Linux中，它为不同文件系统提供了单一的open/read/write接口.","o":["虚拟文件系统 （VFS）","MFT","FUSE","BIOS"],"a":0,"e":"通过超级块，inode，dentry和file对象，VFS将所有Fs连接到一起."},
-   {"q":"<code>/proc</code> qanday fayl tizimi?","o":["将虚拟 （pseudo） 核心数据显示为文件","网络文件系统","在磁盘上的日志FS","光学磁盘FS"],"a":0,"e":"procfs diskda joy egallamaydi; masalan, /proc/cpuinfo protsessor haqida ma’lumot beradi."}]
+  [{"q":"文件系统分配空间的最小单位叫什么？","o":["块（簇）","字节","扇区","分区（partition）"],"a":0,"e":"扇区是设备的单位，块/簇是文件系统的单位。"},
+   {"q":"簇大小为 4 KiB。9 KiB 的文件在磁盘上占多少空间？","o":["12 KiB","9 KiB","8 KiB","16 KiB"],"a":0,"e":"9/4 = 2.25 → 3 个簇 = 12 KiB；其中 3 KiB 是内部碎片。"},
+   {"q":"FAT32 中单个文件的最大大小是多少？","o":["4 GiB − 1 字节","2 GiB","32 GiB","没有限制"],"a":0,"e":"文件大小保存在 32 位字段中：2³² − 1 = 4 294 967 295 字节。"},
+   {"q":"在 Unix 文件系统中，inode 里不保存什么？","o":["文件名","文件大小","权限","块指针"],"a":0,"e":"名称保存在目录项中，并指向 inode 编号。"},
+   {"q":"连续分配的主要缺点是什么？","o":["外部碎片以及文件难以扩展","随机读取慢","每个文件都需要索引块","链表可能断裂"],"a":0,"e":"空闲空间碎成小空洞，而文件需要连续的空间。"},
+   {"q":"NTFS 中保存每个文件记录的主要表格是什么？","o":["MFT（主文件表）","FAT","超级块","inode bitmap"],"a":0,"e":"MFT 是 NTFS 的核心；每个文件通常对应一条 1 KiB 的记录。"},
+   {"q":"断电后，靠什么能够不检查整个磁盘就快速恢复文件系统？","o":["日志记录（journaling）","碎片整理","大簇","快速格式化"],"a":0,"e":"重启时只读取日志：重做已提交的事务。"},
+   {"q":"哪一对文件系统采用写时复制并对数据做校验和？","o":["Btrfs 和 ZFS","FAT32 和 exFAT","ext3 和 NTFS","ISO 9660 和 UDF"],"a":0,"e":"Btrfs 和 ZFS 以 CoW、快照和校验和著称。"},
+   {"q":"Linux 中为各种文件系统提供统一 open/read/write 接口的是哪一层？","o":["VFS（虚拟文件系统）","MFT","FUSE","BIOS"],"a":0,"e":"VFS 通过 superblock、inode、dentry 和 file 对象把所有文件系统统一起来。"},
+   {"q":"<code>/proc</code> 是什么类型的文件系统？","o":["虚拟（伪）文件系统——以文件形式呈现内核数据","网络文件系统","磁盘上的日志文件系统","光盘文件系统"],"a":0,"e":"procfs 不占用磁盘空间；例如 /proc/cpuinfo 提供处理器信息。"}]
   </script></div>
 </section>
 
@@ -1497,18 +1497,18 @@ print(f"Best-fit: {best}")
     <li>完成你题号对应的任务（分析，必要时附 Python 程序）。</li>
   </ol>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["FAT32 va exFAT: tuzilishi, cheklovlari va qo‘llanish sohalarini solishtiring; 5 GB faylni fleshkaga yozish bo‘yicha amaliy tavsiya yozing.",
-   "NTFS ning MFT tuzilmasi va $MFT, $Bitmap, $LogFile xizmat fayllari vazifasini tavsiflang; ACL bilan papka ruxsatlarini sozlash namunasini keltiring.",
-   "在 ext4 中的 inode 和 extent： 计算和比较一块 4KB 的 1GB 文件在 ext2 （区块列表） 和 ext4 （extent） 中如何表示.",
-   "在Python中编写一个FAT表模拟器：与文件创建，放大，删除和链接的功能.",
-   "Python’da bitli xarita asosida First-fit, Best-fit va Worst-fit strategiyalarini taqqoslovchi dastur yozing; 20 ta tasodifiy so‘rovda fragmentatsiyani o‘lchang.",
-   "记录模式 （journal， ordered， writeback）：在 ext4 中分析它们的差异以及对可靠性和速度的影响.",
-   "Btrfs yoki ZFS: copy-on-write, snapshot va checksum qanday ishlashini sxema bilan tushuntiring; snapshot’dan faylni tiklash bosqichlarini yozing.",
-   "APFS va F2FS: SSD va flesh xotira uchun fayl tizimlarining o‘ziga xosliklari; nega flesh xotiraga «joyida ustidan yozish» zararli?",
-   "网络文件系统NFS和SMB：运行原理，安全问题以及在大学计算机课堂上的应用计划.",
-   "虚拟文件系统：从 /proc 和 /sys 中学习 10 个有用的文件，然后在表中写下每个文件代表什么.",
-   "在Python中选择集群大小的研究：给出一个文件列表 （100个不同的大小） 计算512B，4KB，32KB和64KB集群中的浪费空间.",
-   "Fayl tizimini tiklash vositalari: chkdsk va fsck qanday tekshiruvlar qiladi, qachon ishlatiladi; virtual mashinada fsck ni sinab, natijani tahlil qiling."]
+  ["FAT32 与 exFAT：比较其结构、限制和应用领域；就向 U 盘写入 5 GB 文件给出实用建议。",
+   "说明 NTFS 的 MFT 结构以及管理文件 $MFT、$Bitmap、$LogFile 的作用；给出用 ACL 设置文件夹权限的示例。",
+   "ext4 中的 inode 与 extent：计算并比较在 4 KiB 块下，ext2（块列表）和 ext4（extent）如何表示 1 GB 文件。",
+   "用 Python 编写 FAT 表模拟器，包含创建、扩大、删除文件和输出链表的功能。",
+   "用 Python 编写程序，在位图上比较 First-fit、Best-fit、Worst-fit 策略；用 20 个随机请求测量碎片情况。",
+   "日志模式（journal、ordered、writeback）：以 ext4 为例分析它们的区别及其对可靠性和速度的影响。",
+   "Btrfs 或 ZFS：用示意图说明写时复制、快照和校验和的工作原理；写出从快照恢复文件的步骤。",
+   "APFS 与 F2FS：面向 SSD 和闪存的文件系统有何特点；为什么“原地覆盖写”对闪存有害？",
+   "网络文件系统 NFS 与 SMB：工作原理、安全问题以及在大学机房中的应用方案。",
+   "虚拟文件系统：研究 /proc 和 /sys 中的 10 个实用文件，把各自显示的内容列成表格。",
+   "用 Python 研究簇大小的选择：对给定的文件列表（100 种不同大小），计算簇为 512 B、4 KiB、32 KiB、64 KiB 时浪费的空间。",
+   "文件系统修复工具：chkdsk 和 fsck 做哪些检查、何时使用；在虚拟机中试用 fsck 并分析结果。"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1706,7 +1706,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1720,7 +1720,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1729,7 +1729,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1852,7 +1852,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

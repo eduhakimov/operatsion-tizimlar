@@ -670,16 +670,16 @@ code{color:var(--accent)}
   <p class="lead-p">First try to recall the term yourself, then click the card to check.</p>
   <div class="w-flip" data-title="10 key terms"><script type="application/json">
   [
-   {"t":"Input/Output (I/O)","d":"The exchange of information between a computer and external devices (disk, keyboard, network, screen, printer)."},
-   {"t":"The device controller","d":"An electronic scheme that controls the device. <b>Registers of</b> And it's a way of communicating with the AI to build things."},
-   {"t":"Port I/O and MMIO","d":"Methods of appeal to the registers of controllers: <code>in</code>/<code>out</code> commands , or memory-mapped I/O of registers ."},
-   {"t":"Bufer (buffer)","d":"An area of memory that temporarily stores information as it is passed between two devices or processes."},
-   {"t":"Polling (so‘rov)","d":"The processor reads the device's status register repeatedly in a cycle and asks are you waiting?, otherwise known as busy-waiting."},
-   {"t":"Interrupt (uzilish)","d":"It sends a signal to the processor: \"I have news\". The processor stops its current work and runs a special processor."},
-   {"t":"IRQ (Interrupt Request)","d":"The disconnect request line or number. On a classic PC: IRQ0 timer, IRQ1 keyboard, IRQ14 first IDE disk channel."},
-   {"t":"ISR (Interrupt Service Routine)","d":"It's a short, disconnect-processing program that takes data from the device and executes it."},
-   {"t":"DMA (Direct Memory Access)","d":"Direct access to memory: large amounts of data are moved between the device and RAM without the involvement of a processor."},
-   {"t":"The device driver","d":"The part of the OT kernel that speaks to a specific device in un language, converting common commands from the OT into machine commands."}
+   {"t":"Input/Output (I/O)","d":"The exchange of data between a computer and external devices (disk, keyboard, network, screen, printer)."},
+   {"t":"Device controller","d":"The electronic circuit that controls a device. Through its <b>registers</b> (status, command, data) the OS gives the device commands."},
+   {"t":"Port I/O and MMIO","d":"Ways of accessing controller registers: with the special <code>in</code>/<code>out</code> instructions, or by mapping the registers to memory addresses (Memory-Mapped I/O)."},
+   {"t":"Buffer","d":"A memory area that temporarily holds data being transferred between two devices or processes. It evens out differences in speed."},
+   {"t":"Polling","d":"The processor reads the device status register over and over in a loop, asking “are you ready?”. Also called busy-waiting."},
+   {"t":"Interrupt","d":"A signal sent by a device to the processor: “I have news”. The processor stops its current work and runs a special handler."},
+   {"t":"IRQ (Interrupt Request)","d":"An interrupt request line or number. On a classic PC: IRQ0 — timer, IRQ1 — keyboard, IRQ14 — the first IDE disk channel."},
+   {"t":"ISR (Interrupt Service Routine)","d":"A short program that handles an interrupt. It takes the data from the device and “wakes up” the relevant process."},
+   {"t":"DMA (Direct Memory Access)","d":"Direct Memory Access: large amounts of data are moved between a device and RAM without the processor’s involvement."},
+   {"t":"Device driver","d":"The part of the OS kernel that talks to a particular device “in its own language”. It turns the OS’s general commands into device commands."}
   ]
   </script></div>
 </section>
@@ -776,14 +776,14 @@ crw-rw-rw- 1 root root    1,   3 Nov 28 08:59 /dev/null</pre></div>
   <p>The gap between a keyboard and RAM is close to a <b>billion</b> times. That is why no single universal method suits every device: slow devices use interrupts, very fast ones use DMA and sometimes polling. You will see this in the simulator in the next topic.</p>
 
   <div class="w-match" data-title="Match each device with its type"><script type="application/json">
-  [["NVMe SSD","Blokli qurilma"],["Klaviatura","Belgili qurilma"],["Wi-Fi adapter","Network device (through socket)"],["<code>/dev/null</code>","Related virtual device"],["SD karta","Blocked device (with blocks, optional input)"]]
+  [["NVMe SSD","Block device"],["Keyboard","Character device"],["Wi-Fi adapter","Network device (through a socket)"],["<code>/dev/null</code>","Character “virtual” device"],["SD card","Block device (in blocks, random access)"]]
   </script></div>
 
   <div class="w-tf" data-title="Quick check: Topic 10.1"><script type="application/json">
-  [{"s":"The computer doesn't talk to the device itself, it talks through its controller registers.","a":true,"e":"The command, status and data registers are the interface between the OT and the device."},
-   {"s":"The network card in Linux <code>/dev/eth0</code> as a file.","a":false,"e":"There are no network devices, they're sockets and <code>ip link</code> It is controlled by the Internet."},
-   {"s":"In an MIME, device registers are read and written like ordinary memory addresses.","a":true,"e":"So there's no need for special in/out commands."},
-   {"s":"On a block device, data can only be read sequentially, without going backwards.","a":false,"e":"That's the property of a labeled device, and in a block-based device you can access any block."}]
+  [{"s":"The OS talks not to the device itself but through the registers of its controller.","a":true,"e":"The command, status and data registers are the “window” between the OS and the device."},
+   {"s":"In Linux a network card appears as the file <code>/dev/eth0</code>.","a":false,"e":"Network devices are not in /dev; they are managed through sockets and <code>ip link</code>."},
+   {"s":"In MMIO device registers are read and written like ordinary memory addresses.","a":true,"e":"So the special in/out instructions are not needed."},
+   {"s":"On a block device data can only be read sequentially, without going back.","a":false,"e":"That is a feature of a character device. On a block device any block can be accessed."}]
   </script></div>
 </section>
 
@@ -850,19 +850,19 @@ crw-rw-rw- 1 root root    1,   3 Nov 28 08:59 /dev/null</pre></div>
     }
     function drawBuf(level,c){
       var h=''; for(var i=0;i<c;i++) h+= i<level?'<b></b>':'<b class="e"></b>';
-      bufEl.innerHTML = c===0 ? '<span style="color:var(--bad)">no buffer displayed immediately upon arrival of each piece</span>' : h;
+      bufEl.innerHTML = c===0 ? '<span style="color:var(--bad)">no buffer — each chunk is shown as soon as it arrives</span>' : h;
     }
     function summ(r,c){
       var cnt=0; for(var i=0;i<r.res.length;i++) if(r.res[i]==='s') cnt++;
-      var baho = cnt>20?'too bad cannot be viewed':cnt>8?'bad stops frequently':cnt>3?'o‘rtacha':'good almost continuous';
-      return 'Bufer = '+c+': ijro etildi '+r.played+' tik, «buferlanmoqda» '+cnt+' tik → '+baho+'.'+(r.lost?' Network due to buffer overflow '+r.lost+' She was waiting for me.':'');
+      var baho = cnt>20?'very bad — impossible to watch':cnt>8?'bad — stops often':cnt>3?'medium':'good — almost without breaks';
+      return 'Bufer = '+c+': executed '+r.played+' ticks, “buffering” '+cnt+' tik → '+baho+'.'+(r.lost?' Because the buffer was full, the network waited '+r.lost+' time(s).':'');
     }
     function track(r,n){ var h=''; for(var i=0;i<NET.length;i++) h+='<i class="'+(i<n?r.res[i]:'')+'"></i>'; tr.innerHTML=h; }
     cap.addEventListener('input',function(){ cv.textContent=cap.value; drawBuf(0,+cap.value); });
     w.querySelector('.m10b-fast').addEventListener('click',function(){ if(timer)clearInterval(timer); var c=+cap.value, r=sim(c); track(r,NET.length); drawBuf(r.levels[NET.length-1],c); out.textContent=summ(r,c); });
     w.querySelector('.m10b-go').addEventListener('click',function(){
       if(timer)clearInterval(timer); var c=+cap.value, r=sim(c), t=0;
-      timer=setInterval(function(){ t++; track(r,t); drawBuf(r.levels[t-1],c); out.textContent='Tik '+t+': tarmoq '+NET[t-1]+' ta bo‘lakcha olib keldi; '+(r.res[t-1]==='p'?'playing video':'BUFERLANMOQDA...');
+      timer=setInterval(function(){ t++; track(r,t); drawBuf(r.levels[t-1],c); out.textContent='Tik '+t+': network '+NET[t-1]+' chunks delivered; '+(r.res[t-1]==='p'?'the video is playing':'BUFERLANMOQDA...');
         if(t>=NET.length){ clearInterval(timer); timer=null; out.textContent=summ(r,c); } },110);
     });
     drawBuf(0,4); track({res:[]},0);
@@ -973,20 +973,20 @@ buyruq_registri   = YOZ;             <span class="tc">// 3. buyruq beramiz</span
   <script>
   (function(){
     var w=document.getElementById('m10-irq'); if(!w) return;
-    var NOM={0:'Taymer',1:'Klaviatura',11:'Tarmoq karta',14:'Disk'};
-    var ISR={0:'timer ISR: current process quantized reduced, scheduler checked',
-             1:'klaviatura ISR: 0x60 portidan skan-kod o‘qildi -> belgi klaviatura buferiga yozildi',
-             11:'network ISR: packet removed from the receiving ring, left for TCP/IP bottom half',
-             14:'disk ISR: reading completed, pending process moved to waiting'};
+    var NOM={0:'Timer',1:'Klaviatura',11:'Network card',14:'Disk'};
+    var ISR={0:'timer ISR: the current process’s quantum was decreased and the scheduler checked',
+             1:'keyboard ISR: the scan code was read from port 0x60 -> the character was written to the keyboard buffer',
+             11:'network ISR: the packet was taken from the receive ring, heavy processing (TCP/IP) left to the bottom half',
+             14:'disk ISR: the read is complete, the waiting process was moved to the “ready” state'};
     var st=w.querySelectorAll('.m10i-st div'), log=w.querySelector('.m10i-log'), qq=w.querySelector('.m10i-qq');
     var q=[], cur=null, stage=-1, user=0, handled=0, tick=0;
     function L(s){ log.textContent+= '\n['+String(tick).padStart(3,'0')+'] '+s; log.scrollTop=log.scrollHeight; }
-    function showQ(){ qq.innerHTML = q.length? q.map(function(x){return '<b>IRQ'+x+' '+NOM[x]+'</b>';}).join(''):'bo‘sh'; }
+    function showQ(){ qq.innerHTML = q.length? q.map(function(x){return '<b>IRQ'+x+' '+NOM[x]+'</b>';}).join(''):'empty'; }
     w.querySelectorAll('[data-irq]').forEach(function(b){ b.addEventListener('click',function(){
-      var n=+b.getAttribute('data-irq'); q.push(n); q.sort(function(a,c){return a-c;}); showQ(); L(NOM[n]+' IRQ'+n+' signal yubordi'+(cur!==null?' (navbatga tushdi)':''));
+      var n=+b.getAttribute('data-irq'); q.push(n); q.sort(function(a,c){return a-c;}); showQ(); L(NOM[n]+' IRQ'+n+' sent a signal'+(cur!==null?' (queued)':''));
     });});
     var cli=w.querySelector('.m10i-cli');
-    cli.addEventListener('change',function(){ L(cli.checked?'cli: masked outages requests waiting in queue':'sti: disconnections allowed again'); });
+    cli.addEventListener('change',function(){ L(cli.checked?'cli: interrupts masked — requests wait in the queue':'sti: interrupts enabled again'); });
     setInterval(function(){
       tick++;
       if(cur===null){
@@ -994,8 +994,8 @@ buyruq_registri   = YOZ;             <span class="tc">// 3. buyruq beramiz</span
         else { user+=1000; w.querySelector('.m10i-u').textContent=user; w.querySelector('.m10i-now').textContent='CPU: Telegram (user mode)'; st.forEach(function(d){d.className='';}); return; }
       }
       st.forEach(function(d,i){ d.className = i===stage?'on':(i<stage?'ok':''); });
-      var m=['IRQ'+cur+' ('+NOM[cur]+') liniyasi faol','APIC: IRQ'+cur+' -> vektor '+(32+cur)+' ('+(q.length?'navbatda yana '+q.length+' ta':'raqobatchi yo‘q')+')','The CPU terminated the current Telegram command','RIP, RFLAGS, registrlar stekka saqlandi; yadro rejimi','IDT['+(32+cur)+'] -> ISR manzili topildi',ISR[cur],'EOI sent and registers restored','Telegram picked up where it left off'];
-      L(m[stage]); w.querySelector('.m10i-now').textContent= stage>=3&&stage<=6?'CPU: '+NOM[cur]+' The ISR (core mode)':'CPU: accepting the shutdown';
+      var m=['IRQ'+cur+' ('+NOM[cur]+') line is active','APIC: IRQ'+cur+' -> vektor '+(32+cur)+' ('+(q.length?'still waiting in the queue: '+q.length+' ta':'no competitor')+')','The CPU finished Telegram’s current instruction','RIP, RFLAGS and registers saved to the stack; kernel mode','IDT['+(32+cur)+'] -> ISR address found',ISR[cur],'EOI sent, registers restored','Telegram continued from where it stopped'];
+      L(m[stage]); w.querySelector('.m10i-now').textContent= stage>=3&&stage<=6?'CPU: '+NOM[cur]+' ISR (kernel mode)':'CPU: accepting the interrupt';
       stage++;
       if(stage>7){ cur=null; handled++; w.querySelector('.m10i-h').textContent=handled; }
     },700);
@@ -1012,7 +1012,7 @@ buyruq_registri   = YOZ;             <span class="tc">// 3. buyruq beramiz</span
   <p>In Linux, <code>/proc/interrupts</code> shows how many times each processor core has handled each interrupt: <code>i8042</code> is the keyboard/mouse controller, <code>nvme0q1</code> an NVMe disk queue, <code>enp3s0</code> a network card (via MSI). In Windows you can see similar information in Resource Monitor and on the “Resources” tab in Device Manager.</p>
 
   <div class="w-order" data-title="Restore the order of interrupt handling" data-desc="Put the steps in the correct order."><script type="application/json">
-  ["The device controller sends an IRQ signal","The APIC gives the processor a vector number","The processor finishes the current instruction","Command counters and flags are stored in the stack","Get the address of the ISR from a vector table (IDT)","The ISR receives data from the device","EOI is sent and context restored","Continuing a suspended program"]
+  ["The device controller sends an IRQ signal","The interrupt controller (APIC) gives the processor the vector number","The processor finishes the current instruction","The program counter and flags are saved to the stack","The ISR address is taken from the vector table (IDT)","The ISR takes the data from the device","EOI is sent and the context restored","The interrupted program continues"]
   </script></div>
 
   <h3>4. DMA: don't turn the processor into a “porter”</h3>
@@ -1052,10 +1052,10 @@ buyruq_registri   = YOZ;             <span class="tc">// 3. buyruq beramiz</span
   (function(){
     var w=document.getElementById('m10-pi'); if(!w) return;
     var D={k:{ev:10,b:1,poll:1000,nom:'klaviatura'},m:{ev:1000,b:8,poll:8000,nom:'sichqoncha'},n:{ev:80000,b:1500,poll:200000,nom:'tarmoq'},d:{ev:500000,b:4096,poll:1000000,nom:'NVMe'}};
-    var NOTE={k:'The keyboard interrupt is the most economical: 10 interrupts are barely noticeable, while Polling asks 1,000 per second for nothing.',
-      m:'Mouse: Interrupt is still cheap, and polling isn\'t hard, but it\'s repetitive.',
-      n:'The number of interrupts in the network increases and takes up a significant portion of the kernel, so that when NAPI mode is overloaded, Linux removes the interrupt and collects packets by polling, while the network cards coalesce the interrupts (interrupt coalescing).',
-      d:'NVMe’da har bir so‘rovga uzilish yuborilsa, bitta yadro bunga ulgurmaydi (100% dan oshadi — livelock). Juda tez qurilmalarda polling (masalan, Linux io_uring’ning IOPOLL rejimi, SPDK) yoki uzilishlarni birlashtirish ishlatiladi; ma’lumot esa albatta DMA bilan ko‘chiriladi.'};
+    var NOTE={k:'For a keyboard an interrupt is the most economical: 10 interrupts are barely noticeable. Polling asks 1000 times a second even when nothing happens — a waste.',
+      m:'Mouse: an interrupt is still cheap. Polling is not heavy either, but it repeats for nothing.',
+      n:'On a network the number of interrupts rises and takes up a noticeable share of the core. So in NAPI mode Linux turns interrupts off under heavy load and collects packets by polling, while network cards combine interrupts (interrupt coalescing). The data itself is moved by DMA.',
+      d:'If NVMe sent an interrupt for every request, one core could not keep up (over 100% — livelock). Very fast devices use polling (for example, the IOPOLL mode of Linux io_uring, SPDK) or interrupt coalescing; the data is of course moved by DMA.'};
     var sel=w.querySelector('.m10p-dev'), bars=w.querySelector('.m10p-bars'), note=w.querySelector('.m10p-note');
     function bar(nom,v,col,izoh){ var p=Math.min(100,v); return '<div class="m10p-bar"><span>'+nom+'</span><div class="m10p-bg"><div class="m10p-fg" style="width:'+p+'%;background:'+col+'"></div></div><span class="m10p-v">'+(v>100?'&gt;100%':v.toFixed(v<1?3:1)+'%')+'</span></div>'+(izoh?'<div style="font-size:.8rem;color:var(--muted);margin:-4px 0 0 160px">'+izoh+'</div>':''); }
     function upd(){
@@ -1064,8 +1064,8 @@ buyruq_registri   = YOZ;             <span class="tc">// 3. buyruq beramiz</span
       var pIrq=d.ev*5/1e6*100;
       var bytes=d.ev*d.b; var pDma=Math.max(1,bytes/65536)*5/1e6*100;
       var pPio=bytes*0.01/1e6*100;
-      bars.innerHTML=bar('Band kutish',100,'var(--bad)','the processor keeps asking for nothing')+bar('Davriy polling',pPoll,'var(--warn)','sekundiga '+d.poll.toLocaleString()+' so‘rov')+bar('Interrupt',pIrq,'var(--info)','sekundiga '+d.ev.toLocaleString()+' uzilish')+bar('Interrupt + DMA',pDma,'var(--ok)','data With DMA, the disconnect is only at the end of the block');
-      note.innerHTML='<b>Xulosa ('+d.nom+'):</b> '+NOTE[sel.value];
+      bars.innerHTML=bar('Busy waiting',100,'var(--bad)','the processor does nothing but keep asking')+bar('Periodic polling',pPoll,'var(--warn)','per second '+d.poll.toLocaleString()+' polls')+bar('Interrupt',pIrq,'var(--info)','per second '+d.ev.toLocaleString()+' interrupts')+bar('Interrupt + DMA',pDma,'var(--ok)','data by DMA, an interrupt only at the end of a block');
+      note.innerHTML='<b>Summary ('+d.nom+'):</b> '+NOTE[sel.value];
     }
     sel.addEventListener('change',upd); upd();
   })();
@@ -1079,9 +1079,9 @@ buyruq_registri   = YOZ;             <span class="tc">// 3. buyruq beramiz</span
   </tbody></table></div>
 
   <div class="w-trials" data-title="Predict, then check"><script type="application/json">
-  [{"t":"Polling and slow printer","task":"<p>The printer prints one character in 1 ms. the processor sends 1000 characters with polling, each check takes 1 mks.</p>","predict":{"q":"Approximately how many times does a processor read the status register?","o":["1000 marta","Taxminan 1 000 000 marta","10 marta","Umuman o‘qimaydi"],"a":1},"result":"Taxminan <b>1 000 000</b> marta","why":"Har bir belgi uchun 1 ms = 1000 mks kutiladi, har mks da bitta tekshiruv → 1000 × 1000 = 10<sup>6</sup>. Deyarli hammasi behuda.","more":"With Interrupt, there would only be 1,000 interrupts, whereas with DMA + buffer one."},
-   {"t":"Uzilishlar maskalansa","task":"<p>In the simulator, turn on Disconnect and press the keyboard button three times.</p>","predict":{"q":"Nima bo‘ladi?","o":["Bosishlar yo‘qoladi","Requests are queued and processed after the ban is lifted","Protsessor to‘xtaydi","Klaviatura o‘chadi"],"a":1},"result":"Queries are <b>waiting in queue</b>","why":"Masking doesn't eliminate the interrupt, it just delays its reception. The kernel does that in short pieces of code that are supposed to be \"unbreakable\".","more":"In a real machine, repeated signals of the same IRQ can be combined thus preventing nuclear breaks for very short periods."},
-   {"t":"Large file copy","task":"<p>A 4 GB file is being read from the SSD to RAM.</p>","predict":{"q":"What's the most effective method?","o":["Interrupt for each byte","Byte-by-byte with polling","DMA: large blocks, break at the end of block","Using the keyboard buffer"],"a":2},"result":"<b>DMA</b>","why":"The processor just starts the transfer and knows when it's finished with a single shutdown."}]
+  [{"t":"Polling and a slow printer","task":"<p>A printer prints one character in 1 ms. The processor sends 1000 characters using polling; each check takes 1 µs.</p>","predict":{"q":"About how many times does the processor read the status register?","o":["1000 times","About 1 000 000 times","10 times","It does not read it at all"],"a":1},"result":"About <b>1 000 000</b> times","why":"For each character the wait is 1 ms = 1000 µs, with one check per µs → 1000 × 1000 = 10<sup>6</sup>. Almost all of them are wasted.","more":"With interrupts there would be just 1000 of them, and with DMA + a buffer only one."},
+   {"t":"If interrupts are masked","task":"<p>In the simulator turn on “Disable interrupts” and press the keyboard button three times.</p>","predict":{"q":"What happens?","o":["The key presses are lost","The requests wait in a queue and are handled once the ban is lifted","The processor halts","The keyboard switches off"],"a":1},"result":"The requests <b>wait in a queue</b>","why":"Masking does not destroy an interrupt, it only delays its acceptance. The kernel does this in short pieces of code that must not be disrupted.","more":"On real hardware repeated signals of the same IRQ may merge, so the kernel disables interrupts only for a very short time."},
+   {"t":"Copying a large file","task":"<p>A 4 GB file is being read from SSD into RAM.</p>","predict":{"q":"Which method is the most efficient?","o":["An interrupt for every byte","Byte by byte with polling","DMA: large blocks, an interrupt at the end of each block","Through the keyboard buffer"],"a":2},"result":"<b>DMA</b>","why":"The processor only starts the transfer and learns of its completion from a single interrupt."}]
   </script></div>
 
   <div class="boss">
@@ -1097,7 +1097,7 @@ while True:
         break
     # put / get buyruqlariga ishlov bering
     </script>
-    <script type="application/json" class="testlar">[{"in":"2\nput a\nput b\nput c\nget\nput d\nget\nget\nget\nend","out":"TO‘LA c\na\nb\nd\nBO‘SH\nQoldi: -","nom":"to‘lib-bo‘shash"},{"in":"3\nput x\nput y\nget\nend","out":"x\nQoldi: y","nom":"oddiy"},{"in":"1\nget\nput q\nput w\nend","out":"BO‘SH\nTO‘LA w\nQoldi: q","nom":"hajm 1"}]</script>
+    <script type="application/json" class="testlar">[{"in":"2\nput a\nput b\nput c\nget\nput d\nget\nget\nget\nend","out":"TO‘LA c\na\nb\nd\nBO‘SH\nQoldi: -","nom":"filling and emptying"},{"in":"3\nput x\nput y\nget\nend","out":"x\nQoldi: y","nom":"ordinary"},{"in":"1\nget\nput q\nput w\nend","out":"BO‘SH\nTO‘LA w\nQoldi: q","nom":"size 1"}]</script>
     <script type="text/plain" class="yechim">
 n = int(input())
 bufer = []
@@ -1149,9 +1149,9 @@ print("Qoldi:", " ".join(bufer) if bufer else "-")
   <p>The “Kernel driver in use” line shows which driver (the <code>igc</code> module) serves this network card. If there is no driver, the line is missing, and in Windows a yellow exclamation mark appears next to the device. We will study the structure of drivers, how they are loaded and how they work with the OS in detail <b>in the next lecture</b>.</p>
   <div class="callout warn"><span class="ct">Why does a driver matter?</span><p>A driver runs in kernel mode and has access to the whole system. That is why, as Microsoft has noted many times, a large share of Windows “blue screen” (BSOD) errors are caused by bugs in third-party drivers. Install drivers only from trusted sources (the manufacturer's website, Windows Update).</p></div>
   <div class="w-quiz" data-title="Quick test on topic 10.3"><script type="application/json">
-  [{"q":"Who usually writes the driver?","o":["Device manufacturer (or IT community)","Foydalanuvchi","Antivirus","BIOS"],"a":0,"e":"The registries and commands of a device are best known to the company that made it."},
-   {"q":"Which task does NOT belong to the driver?","o":["Save file names in the directory","Handling a disconnection","Initializing the device","Power management"],"a":0,"e":"Catalogs are a function of the file system (a layer not dependent on construction)."},
-   {"q":"Which command in Linux displays the kernel modules that are loaded?","o":["lsmod","ls /dev","ps","df"],"a":0,"e":"lsmod /proc/modules with a nice look."}]
+  [{"q":"Who usually writes a driver?","o":["The device manufacturer (or the OS community)","User","Antivirus","BIOS"],"a":0,"e":"The company that made the device knows its registers and commands best."},
+   {"q":"Which task does NOT belong to a driver?","o":["Storing file names in a directory","Handling interrupts","Initializing the device","Managing power modes"],"a":0,"e":"Directories are the job of the file system (the device-independent layer)."},
+   {"q":"Which command shows the loaded kernel modules in Linux?","o":["lsmod","ls /dev","ps","df"],"a":0,"e":"lsmod displays /proc/modules in a neat form."}]
   </script></div>
 </section>
 
@@ -1183,27 +1183,27 @@ print("Qoldi:", " ".join(bufer) if bufer else "-")
     <div><span class="e">:ik-hujjat:</span><b>The dean's office printer</b>Even if 10 people print at once, the pages don't get mixed up — the spooler puts the jobs in a queue.</div>
   </div>
   <div class="w-tf" data-title="True or false?"><script type="application/json">
-  [{"s":"The write pointer on the loop buffer returns to its start when it reaches the end of the array.","a":true,"e":"The Index <code>(i + 1) % N</code> It's called a \"multiple-dimensional\" view."},
-   {"s":"Busy-waiting is the best method for slow devices like keyboards.","a":false,"e":"Interrupt for slow devices: the processor does useful work instead of waiting."},
-   {"s":"DMA transfers large amounts of data to RAM without the involvement of a processor.","a":true,"e":"The processor only adjusts the shift and accepts the termination."},
-   {"s":"The ISR is designed to do long-range computations.","a":false,"e":"ISR qisqa bo‘lishi kerak; og‘ir ish bottom half yoki DPC’ga qoldiriladi."},
-   {"s":"The spool creates a queue for single-function devices, such as printers.","a":true,"e":"The jobs are queued on the disk and printed sequentially."}]
+  [{"s":"In a ring buffer the write pointer returns to the start when it reaches the end of the array.","a":true,"e":"The index is calculated as <code>(i + 1) % N</code>."},
+   {"s":"For slow devices such as a keyboard, busy-waiting is the best method.","a":false,"e":"For slow devices use interrupts: the processor does useful work instead of waiting."},
+   {"s":"DMA moves a large amount of data into RAM without the processor’s involvement.","a":true,"e":"The processor only sets up the transfer and receives the completion interrupt."},
+   {"s":"An ISR is meant for performing long computations.","a":false,"e":"An ISR must be short; heavy work is left to the bottom half or a DPC."},
+   {"s":"Spooling creates a queue for devices that work one job at a time, such as a printer.","a":true,"e":"Jobs are collected in a queue on disk and printed one after another."}]
   </script></div>
 </section>
 
 <section class="sec" data-toc="Final test" data-sub="Assessment">
   <h2>Final test</h2>
   <div class="w-quiz" data-title="Final test for Lecture 10"><script type="application/json">
-  [{"q":"What is an example of a block structure?","o":["SSD disk","Klaviatura","Mouse","COM-port"],"a":0,"e":"SSDs read data in blocks of fixed size, in any order."},
-   {"q":"What's the main flaw in polling?","o":["If the device is slow, processor time will be wasted","Requires very complex hardware","Ma’lumot yo‘qoladi","DMA will fail"],"a":0,"e":"The processor does not do anything useful while waiting, reading the status register over and over again."},
-   {"q":"What's the first thing that a CPU does when there's an outage?","o":["Exit the current command and save context","Shut down the application permanently","Reload the computer","Diskni tozalaydi"],"a":0,"e":"The command ends, the PC and flags are saved then moved to ISR."},
-   {"q":"Why do we need an IDT table?","o":["To find the address of the processor (ISR) by disconnection number","To save the list of files","To save passwords from","To save the pixels of the screen"],"a":0,"e":"Each vector number has a corresponding ISR address."},
-   {"q":"What is the main advantage of DMA?","o":["Moving large amounts of data without a processor","Disconnections will not be needed at all","The device rotates faster","No drivers needed"],"a":0,"e":"Protsessor faqat sozlaydi; ko‘chirish tugaganda bitta uzilish keladi."},
-   {"q":"What is the essence of double buffering?","o":["When one buffer is filled, the other is emptied and then they are not exchanged","Write data twice","Merging two disks","Doubles the size of buffer"],"a":0,"e":"The producer and the consumer don't wait for each other."},
-   {"q":"How do I access the controller registers in a memory-mapped I/O?","o":["Simple memory with read/write commands","Only with in/out commands","Only through BIOS","Tarmoq orqali"],"a":0,"e":"Registers are mapped to a physical address space."},
-   {"q":"In Linux <code>crw-rw-rw- 1 root root 1, 3 /dev/null</code> in the row <code>c</code> what does it mean?","o":["Belgili qurilma","Blokli qurilma","Katalog","Tarmoq qurilmasi"],"a":0,"e":"c character device, b block device."},
-   {"q":"What do you call it when there are so many interrupts per second that the processor is only busy with ISR?","o":["A storm of breaks (livelock)","Deadlock","Spuling","Paging"],"a":0,"e":"This is countered by combining disconnects and hybrid polling like NAPI."},
-   {"q":"What is the role of a device driver?","o":["Convert OT query to controller commands","Verify user password","Jarayonlarni rejalashtirish","Search the file name in the directory"],"a":0,"e":"The driver is the translator between the OT and the actual controller."}]
+  [{"q":"Which device is an example of a block device?","o":["SSD disk","Keyboard","Mouse","COM-port"],"a":0,"e":"An SSD reads data in fixed-size blocks, in any order."},
+   {"q":"What is the main drawback of polling?","o":["If the device is slow, processor time is wasted","It requires very complex hardware","Data gets lost","DMA stops working"],"a":0,"e":"In busy waiting the processor does no useful work and reads the status register over and over."},
+   {"q":"What does the processor do first when an interrupt arrives?","o":["Finishes the current instruction and saves the context","Closes the program completely","Reboots the computer","Cleans the disk"],"a":0,"e":"The instruction completes, the PC and flags are saved, and then control passes to the ISR."},
+   {"q":"What is the interrupt vector table (IDT) needed for?","o":["To find the address of the handler (ISR) by the interrupt number","To store the list of files","To store passwords","To store screen pixels"],"a":0,"e":"An ISR address is assigned to every vector number."},
+   {"q":"What is the main advantage of DMA?","o":["Large amounts of data are moved without the processor’s involvement","Interrupts are not needed at all","The device spins faster","A driver is not needed"],"a":0,"e":"The processor only sets it up; a single interrupt arrives when the transfer is complete."},
+   {"q":"What is the essence of double buffering?","o":["While one buffer is being filled the other is emptied, then they swap","The data is written twice","Two disks are combined","The buffer size doubles"],"a":0,"e":"The producer and the consumer do not wait for each other."},
+   {"q":"How are controller registers accessed in MMIO (memory-mapped I/O)?","o":["With ordinary memory read/write instructions","Only with in/out instructions","Only through the BIOS","Over a network"],"a":0,"e":"The registers are mapped into the physical address space."},
+   {"q":"What does <code>c</code> mean in the Linux line <code>crw-rw-rw- 1 root root 1, 3 /dev/null</code>?","o":["Character device","Block device","Catalogue","Network device"],"a":0,"e":"c — character device, b — block device."},
+   {"q":"What is it called when so many interrupts arrive per second that the processor is busy with nothing but ISRs?","o":["Interrupt storm (livelock)","Deadlock","Spooling","Paging"],"a":0,"e":"Interrupt coalescing and hybrid polling such as NAPI are used against it."},
+   {"q":"Which task belongs to a device driver?","o":["Turning an OS request into controller commands","Checking the user’s password","Scheduling processes","Looking up a file name in a directory"],"a":0,"e":"A driver is the translator between the OS and a particular controller."}]
   </script></div>
 </section>
 
@@ -1232,18 +1232,18 @@ print("Qoldi:", " ".join(bufer) if bufer else "-")
     <li>Extend the ring buffer code from the lecture: add a mode that overwrites the oldest element when the buffer is full (as in audio recorders) and compare the two modes.</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["Keyboard: Explain all the steps (scan-code, IRQ, ISR, buffer, terminal) from pressing a button to the appearance of a letter on the screen.",
-   "Mouse: What does USB polling rate (125, 500, 1000 Hz) mean?",
-   "Printer: how does spuling work? Learn about the Windows Print Spooler and write down a stop/cancel order.",
-   "Video player: Give an example of the trade-off between buffer size and initial delay.",
-   "Gigabit network card: explain the mechanisms of interrupt coalescing and Linux NAPI.",
-   "How does NVMe SSD: submission/completion queues and MSI-X shutdowns work?",
-   "Voice card: How is double-buffering and DMA used when recording from a microphone?",
-   "Video card: double/triple buffering and vertical sync (V-Sync) Why is it necessary in games?",
-   "Arduino/microcontroller: compare the button position with polling and external interrupt reading code.",
-   "USB flash drive: Explain the relationship between DMA and buffer/cache when copying files (Why do you need a Safe removal?)",
-   "Timer interrupt: Why does the operating system need a permanent timer interrupt (for scheduling, timing)?",
-   "Interrupt storm: how to detect when a system is slowing down due to a faulty device (Windows: DPC/ISR time, Linux: /proc/interrupts)?"]
+  ["Keyboard: explain with a diagram all the stages from pressing a key to the letter appearing on screen (scan code, IRQ, ISR, buffer, terminal).",
+   "Mouse: what does the USB “polling rate” (125, 500, 1000 Hz) mean? Calculate its effect on latency and processor load.",
+   "Printer: how does spooling work? Study the print queue (Print Spooler) in Windows and describe how to pause and cancel a job.",
+   "Video player: explain with an example the trade-off between buffer size and initial delay.",
+   "Gigabit network card: explain interrupt coalescing and the Linux NAPI mechanism.",
+   "NVMe SSD: how do the queues (submission/completion queues) and MSI-X interrupts work?",
+   "Sound card: how are double buffering and DMA used when recording from a microphone?",
+   "Video card: double/triple buffering and vertical synchronisation (V-Sync) — why are they needed in games?",
+   "Arduino/microcontroller: compare code that reads a button state by polling and by an external interrupt.",
+   "USB flash drive: explain the link between DMA and buffer/cache when copying a file (why is “Safely remove” needed?).",
+   "Timer interrupt: why does the OS need a constant timer interrupt (scheduling, timekeeping)? Explain the “tickless” mode in Linux.",
+   "Interrupt storm: how can you detect that a faulty device is slowing the system down (Windows: DPC/ISR time, Linux: /proc/interrupts)?"]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1464,7 +1464,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1587,7 +1587,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

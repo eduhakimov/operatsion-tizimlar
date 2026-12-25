@@ -669,14 +669,14 @@ code{color:var(--accent)}
   <h2>Ключевые понятия</h2>
   <div class="w-flip" data-title="8 терминов"><script type="application/json">
   [
-   {"t":"Виртуальная машина (VM)","d":"Компьютер, созданный с помощью программного обеспечения и имеющий собственную операционную систему."},
-   {"t":"Gipervizor (hypervisor)","d":"Программное обеспечение для создания и управления виртуальными машинами."},
-   {"t":"Хост и гостевые ОТ","d":"Хост Основная система (Windows), на которой установлен VirtualBox Гость (guest) Система внутри виртуальной машины (Ubuntu)."},
-   {"t":"ISO obraz","d":"Копия установки в одном файле (<code>.iso</code>И компьютерная машина будет воспроизводить его как DVD."},
-   {"t":"VDI","d":"Изображение диска VirtualBox Файл, который является жестким диском виртуальной машины."},
-   {"t":"VT-x / AMD-V","d":"Аппаратная виртуализация процессора. 64-разрядная VM не будет работать, если она открыта в BIOS/UEFI."},
-   {"t":"Snapshot (мгновенная копия)","d":"Если что-то не работает, вы можете просто нажать кнопку и вернуться в предыдущее состояние."},
-   {"t":"LTS","d":"Long Term Support версия с долгосрочной поддержкой. Ubuntu LTS выходит каждые два года (в апреле), стандартная поддержка 5 лет."}
+   {"t":"Виртуальная машина (VM)","d":"«Компьютер», созданный программными средствами, со своей ОС. Использует ресурсы хоста."},
+   {"t":"Гипервизор (hypervisor)","d":"Программа, создающая VM и управляющая ими. 1-й тип работает на оборудовании (Hyper-V, VMware ESXi), 2-й — поверх обычной ОС (VirtualBox, VMware Workstation)."},
+   {"t":"Хостовая и гостевая ОС","d":"Хост (host) — основная система, где установлен VirtualBox (Windows). Гость (guest) — система внутри VM (Ubuntu)."},
+   {"t":"ISO-образ","d":"Копия установочного диска в одном файле (<code>.iso</code>). VM «вставляет» его как обычный DVD."},
+   {"t":"VDI","d":"VirtualBox Disk Image — файл, служащий жёстким диском VM. Динамический VDI растёт по мере записи данных."},
+   {"t":"VT-x / AMD-V","d":"Аппаратная виртуализация процессора. Если она отключена в BIOS/UEFI, 64-битная VM не запустится."},
+   {"t":"Snapshot (мгновенная копия)","d":"Состояние VM на данный момент. Если что-то сломается, вы вернётесь к нему одним щелчком."},
+   {"t":"LTS","d":"Long Term Support — версия с долгосрочной поддержкой. Ubuntu LTS выходит раз в два года (в апреле), стандартная поддержка — 5 лет."}
   ]
   </script></div>
 </section>
@@ -826,28 +826,28 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
     var vm=null, pts=0, mx=0, inst={}, step=0, timer=null;
     function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
     function grade(ok,good,bad){ mx++; if(ok) pts++; var d=document.createElement('div'); d.className=ok?'p':'m'; d.textContent=(ok?'✓ ':'✕ ')+(ok?good:bad); $('.v-log').appendChild(d); $('.v-pts').textContent=pts; $('.v-max').textContent=mx; }
-    function stage(s){ $('.v-stage').textContent='Bosqich: '+s; }
+    function stage(s){ $('.v-stage').textContent='Этап: '+s; }
     var WZ={name:'',iso:'',ver:'Ubuntu (64-bit)',skip:false,ram:2048,cpu:1,efi:false,disk:20,fmt:'VDI',pre:false};
     function wizard(n){
       var h='';
-      if(n===1) h='<h5>1/4 · Имя виртуальной машины и операционная система</h5>'+
+      if(n===1) h='<h5>1/4 · Virtual machine Name and Operating System</h5>'+
         '<label class="f">Name</label><input type="text" class="w-name" value="'+esc(WZ.name)+'" placeholder="masalan: Ubuntu-OT">'+
         '<label class="f">Folder</label><input type="text" value="C:\\Users\\Talaba\\VirtualBox VMs" disabled>'+
         '<label class="f">ISO Image</label><select class="w-iso"><option value="">&lt;not selected&gt;</option><option'+(WZ.iso==='ubuntu'?' selected':'')+' value="ubuntu">ubuntu-24.04.1-desktop-amd64.iso</option><option'+(WZ.iso==='zip'?' selected':'')+' value="zip">ubuntu-24.04-source.zip</option></select>'+
         '<label class="f">Type / Version</label><select class="w-ver"><option'+(WZ.ver==='Ubuntu (64-bit)'?' selected':'')+'>Ubuntu (64-bit)</option><option'+(WZ.ver==='Ubuntu (32-bit)'?' selected':'')+'>Ubuntu (32-bit)</option><option'+(WZ.ver==='Other Linux (64-bit)'?' selected':'')+'>Other Linux (64-bit)</option></select>'+
         '<label class="f"><input type="checkbox" class="w-skip"'+(WZ.skip?' checked':'')+'> Skip Unattended Installation</label>';
       if(n===2) h='<h5>2/4 · Hardware</h5>'+
-        '<label class="f">Base Memory: <span class="val w-ramv">'+WZ.ram+' MB</span></label><input type="range" class="w-ram" min="512" max="16384" step="256" value="'+WZ.ram+'"><div class="zone"></div><div class="hint">Yashil — xost xotirasining yarmigacha; sariq/qizil — xost uchun xavfli.</div>'+
+        '<label class="f">Base Memory: <span class="val w-ramv">'+WZ.ram+' MB</span></label><input type="range" class="w-ram" min="512" max="16384" step="256" value="'+WZ.ram+'"><div class="zone"></div><div class="hint">Зелёный — до половины памяти хоста; жёлтый/красный — опасно для хоста.</div>'+
         '<label class="f">Processors: <span class="val w-cpuv">'+WZ.cpu+'</span></label><input type="range" class="w-cpu" min="1" max="8" step="1" value="'+WZ.cpu+'"><div class="zone"></div>'+
         '<label class="f"><input type="checkbox" class="w-efi"'+(WZ.efi?' checked':'')+'> Enable EFI (special OSes only)</label>';
-      if(n===3) h='<h5>3/4 · Виртуальный жесткий диск</h5>'+
-        '<label class="f"><input type="radio" checked> Создать виртуальный жесткий диск</label>'+
+      if(n===3) h='<h5>3/4 · Virtual Hard disk</h5>'+
+        '<label class="f"><input type="radio" checked> Create a Virtual Hard Disk Now</label>'+
         '<label class="f">Disk Size: <span class="val w-dv">'+WZ.disk+' GB</span></label><input type="range" class="w-disk" min="4" max="100" step="1" value="'+WZ.disk+'">'+
         '<label class="f">Hard Disk File Type and Format</label><select class="w-fmt"><option'+(WZ.fmt==='VDI'?' selected':'')+'>VDI</option><option'+(WZ.fmt==='VHD'?' selected':'')+'>VHD</option><option'+(WZ.fmt==='VMDK'?' selected':'')+'>VMDK</option></select>'+
         '<label class="f"><input type="checkbox" class="w-pre"'+(WZ.pre?' checked':'')+'> Pre-allocate Full Size</label>';
       if(n===4) h='<h5>4/4 · Summary</h5><div class="table-wrap"><table><tbody>'+
         '<tr><td>Machine Name</td><td>'+esc(WZ.name||'—')+'</td></tr><tr><td>ISO Image</td><td>'+(WZ.iso==='ubuntu'?'ubuntu-24.04.1-desktop-amd64.iso':(WZ.iso?'ubuntu-24.04-source.zip':'—'))+'</td></tr>'+
-        '<tr><td>Тип операционной системы гостя</td><td>'+WZ.ver+'</td></tr><tr><td>Skip Unattended Install (Не наблюдаемая)</td><td>'+(WZ.skip?'true':'false')+'</td></tr>'+
+        '<tr><td>Guest OS Type</td><td>'+WZ.ver+'</td></tr><tr><td>Skip Unattended Install</td><td>'+(WZ.skip?'true':'false')+'</td></tr>'+
         '<tr><td>Base Memory</td><td>'+WZ.ram+' MB</td></tr><tr><td>Processors</td><td>'+WZ.cpu+'</td></tr><tr><td>Disk Size</td><td>'+WZ.disk+' GB, '+WZ.fmt+(WZ.pre?', fixed':', dynamic')+'</td></tr></tbody></table></div>';
       h+='<div class="nav">'+(n>1?'<button class="btn sm w-b" type="button">Back</button>':'')+'<button class="btn sm primary w-n" type="button">'+(n<4?'Next':'Finish')+'</button><button class="btn sm w-c" type="button">Cancel</button></div><div class="fb w-fb"></div>';
       P.innerHTML=h;
@@ -857,69 +857,69 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
         if(q('.w-disk')) WZ.disk=+q('.w-disk').value; if(q('.w-fmt')) WZ.fmt=q('.w-fmt').value; if(q('.w-pre')) WZ.pre=q('.w-pre').checked; }
       P.addEventListener('input',function(){ save(); var a=P.querySelector('.w-ramv'); if(a) a.textContent=WZ.ram+' MB'; var b=P.querySelector('.w-cpuv'); if(b) b.textContent=WZ.cpu; var c=P.querySelector('.w-dv'); if(c) c.textContent=WZ.disk+' GB'; });
       P.querySelector('.w-n').addEventListener('click',function(){ save(); var fb=P.querySelector('.w-fb');
-        if(n===1&&!WZ.name){ fb.textContent='Nom kiriting.'; return; }
-        if(n===1&&WZ.iso==='zip'){ fb.textContent='Это не ISO-образ! VirtualBox не может подключить файл .zip в качестве оптического диска.'; return; }
+        if(n===1&&!WZ.name){ fb.textContent='Введите имя.'; return; }
+        if(n===1&&WZ.iso==='zip'){ fb.textContent='Это не ISO-образ! VirtualBox не может подключить файл .zip как оптический диск.'; return; }
         if(n<4) wizard(n+1); else finish(); });
       var bb=P.querySelector('.w-b'); if(bb) bb.addEventListener('click',function(){ save(); wizard(n-1); });
-      P.querySelector('.w-c').addEventListener('click',function(){ P.innerHTML='<h5>Отменить</h5><p>Нажмите New снова.</p>'; });
+      P.querySelector('.w-c').addEventListener('click',function(){ P.innerHTML='<h5>Отменено</h5><p>Нажмите «New» ещё раз.</p>'; });
     }
     function finish(){
       vm={name:WZ.name,iso:WZ.iso==='ubuntu',ver:WZ.ver,ram:WZ.ram,cpu:WZ.cpu,disk:WZ.disk,fmt:WZ.fmt,pre:WZ.pre,skip:WZ.skip,video:16,net:'NAT',state:'Powered Off'};
       $('.v-vms').innerHTML='<div class="vb-vm"><b>'+esc(vm.name)+'</b><small>'+vm.ver+'</small><small class="v-st">Powered Off</small></div>';
       $('.v-new').disabled=true; $('.v-set').disabled=false; $('.v-start').disabled=false;
       $('.v-log').innerHTML=''; pts=0; mx=0;
-      grade(/^[A-Za-z0-9._-]+$/.test(vm.name),'Имя VM несложное и понятное','Имя VM содержит пробел или специальные символы неудобно в последующих командах');
-      grade(vm.iso,'Ubuntu ISO подключен','ISO не выбран VM No bootable medium found');
-      grade(vm.ver==='Ubuntu (64-bit)','Версия: Ubuntu (64-битная)','Versiya noto‘g‘ri: Ubuntu 24.04 faqat 64-bitli');
-      grade(vm.skip,'Skip Unattended Installation Инсталляция вручную','Установка без присмотра включена VirtualBox делает все сам, вы не учитесь');
-      grade(vm.ram>=4096&&vm.ram<=8192,'RAM '+vm.ram+' MB соответствует рекомендации (40968192)',vm.ram<4096?'RAM '+vm.ram+' MB Недостаточно для Ubuntu (не менее 4096)':'RAM '+vm.ram+' MB более половины хоста, Windows замедляется');
-      grade(vm.cpu>=2&&vm.cpu<=4,vm.cpu+' соответствующий процессору',vm.cpu<2?'1 процессор Очень медленная графическая среда':vm.cpu+' много для одного процессора хоста (вышел из зеленой зоны)');
-      grade(vm.disk>=25,'Disk '+vm.disk+' GB — yetarli','Disk '+vm.disk+' GB установщик требует не менее 25 ГБ');
-      grade(vm.fmt==='VDI'&&!vm.pre,'VDI, динамическая экономия пространства',vm.pre?'Pre-allocate Загрузить весь объем сразу':'Формат не VDI Наиболее подходящий для VirtualBox');
-      stage('Настройка и запуск');
-      P.innerHTML='<h5>'+esc(vm.name)+' создано</h5><p>Теперь <b>Настройки</b> на дисплей и сеть, затем <b>Начало</b>.</p>';
+      grade(/^[A-Za-z0-9._-]+$/.test(vm.name),'Имя VM без пробелов и понятное','В имени VM есть пробелы или спецсимволы — позже неудобно в командах');
+      grade(vm.iso,'ISO Ubuntu подключён','ISO не выбран — VM скажет «No bootable medium found»');
+      grade(vm.ver==='Ubuntu (64-bit)','Версия: Ubuntu (64-bit)','Версия неверная: Ubuntu 24.04 только 64-битная');
+      grade(vm.skip,'Skip Unattended Installation — вы освоите установку вручную','Включена установка Unattended — VirtualBox всё сделает сам, а вы не научитесь');
+      grade(vm.ram>=4096&&vm.ram<=8192,'RAM '+vm.ram+' MB — соответствует рекомендации (4096–8192)',vm.ram<4096?'RAM '+vm.ram+' MB — мало для Ubuntu (минимум 4096)':'RAM '+vm.ram+' MB — больше половины памяти хоста, Windows замедлится');
+      grade(vm.cpu>=2&&vm.cpu<=4,vm.cpu+' проц. — подходит',vm.cpu<2?'1 процессор — графическая среда работает очень медленно':vm.cpu+' проц. — много для хоста (вышли из зелёной зоны)');
+      grade(vm.disk>=25,'Disk '+vm.disk+' ГБ — достаточно','Disk '+vm.disk+' GB — установщику нужно не менее 25 GB');
+      grade(vm.fmt==='VDI'&&!vm.pre,'VDI, динамический — место экономится',vm.pre?'Pre-allocate — весь объём занят сразу':'Формат не VDI — для VirtualBox лучше всего подходит VDI');
+      stage('Настройка (Settings) и запуск');
+      P.innerHTML='<h5>'+esc(vm.name)+' — создана</h5><p>Теперь проверьте Display и Network в <b>Settings</b>, затем <b>Start</b>.</p>';
     }
     function settings(){
-      P.innerHTML='<h5>'+esc(vm.name)+' Настройки</h5><label class="f">Дисплей → Видеопамять: <span class="val s-vv">'+vm.video+' MB</span></label><input type="range" class="s-v" min="16" max="256" step="16" value="'+vm.video+'">'+
+      P.innerHTML='<h5>'+esc(vm.name)+' — Settings</h5><label class="f">Display → Video Memory: <span class="val s-vv">'+vm.video+' MB</span></label><input type="range" class="s-v" min="16" max="256" step="16" value="'+vm.video+'">'+
         '<label class="f">Network → Adapter 1 → Attached to</label><select class="s-n"><option'+(vm.net==='NAT'?' selected':'')+'>NAT</option><option'+(vm.net==='Bridged Adapter'?' selected':'')+'>Bridged Adapter</option><option'+(vm.net==='Internal Network'?' selected':'')+'>Internal Network</option><option'+(vm.net==='Not attached'?' selected':'')+'>Not attached</option></select>'+
         '<div class="nav"><button class="btn sm primary s-ok" type="button">OK</button></div>';
       P.querySelector('.s-v').addEventListener('input',function(e){ vm.video=+e.target.value; P.querySelector('.s-vv').textContent=vm.video+' MB'; });
-      P.querySelector('.s-ok').addEventListener('click',function(){ vm.net=P.querySelector('.s-n').value; vm.setDone=true; P.innerHTML='<h5>Сохранение настроек</h5><p>Видео: '+vm.video+' MB · Tarmoq: '+vm.net+'. Endi <b>Start</b>.</p>'; });
+      P.querySelector('.s-ok').addEventListener('click',function(){ vm.net=P.querySelector('.s-n').value; vm.setDone=true; P.innerHTML='<h5>Настройки сохранены</h5><p>Видео: '+vm.video+' МБ · Сеть: '+vm.net+'. Endi <b>Start</b>.</p>'; });
     }
     var STEPS;
     function start(){
       if(!vm) return;
-      if(!vm.sgraded){ vm.sgraded=true; grade(vm.video>=64,'Video xotira '+vm.video+' MB плавная графика','Video xotira '+vm.video+' MB Убунту с медленной графикой, 128 МБ (Settings → Display)'); grade(vm.net==='NAT'||vm.net==='Bridged Adapter','Tarmoq: '+vm.net+' — internet bor','Tarmoq: '+vm.net+' Не удается подключиться к Интернету'); }
+      if(!vm.sgraded){ vm.sgraded=true; grade(vm.video>=64,'Видеопамять '+vm.video+' MB — графика плавная','Видеопамять '+vm.video+' MB — графика Ubuntu медленная, поставьте 128 MB (Settings → Display)'); grade(vm.net==='NAT'||vm.net==='Bridged Adapter','Сеть: '+vm.net+' — internet bor','Сеть: '+vm.net+' — VM не сможет выйти в интернет'); }
       $('.v-set').disabled=true; $('.v-start').disabled=true; W.querySelector('.v-st').textContent='Running';
-      if(!vm.iso){ P.innerHTML='<div class="scr grub">FATAL: No bootable medium found! Система остановлена.<br><br><span style="color:#aaa">ISO не подключен. Нажмите Снова и выберите ISO.</span></div>'; return; }
-      stage('Ubuntu o‘rnatuvchisi'); step=0; show();
+      if(!vm.iso){ P.innerHTML='<div class="scr grub">FATAL: No bootable medium found! System halted.<br><br><span style="color:#aaa">ISO не подключён. Нажмите «Заново» и выберите ISO.</span></div>'; return; }
+      stage('Установщик Ubuntu'); step=0; show();
     }
     STEPS=[
       {grub:true},
-      {t:'Добро пожаловать в Ubuntu Choose your language',o:['English','Русский','Türkçe'],k:'lang'},
-      {t:'Доступность в Ubuntu',p:'Если понадобится, дополнительные настройки для зрения, слуха и записи.',k:'acc'},
-      {t:'Выберите макет клавиатуры',o:['English (US)','Russian','Uzbek'],k:'kbd'},
-      {t:'Подключиться к Интернету',o:['Использовать проводное соединение','Я не хочу подключаться к интернету на данный момент'],k:'net',good:0,why:'NAT-адаптер представляет собой проводное соединение внутри виртуальной машины для загрузки обновлений во время установки интернета.'},
-      {t:'Что вы хотите сделать с Ubuntu?',o:['Install Ubuntu','Try Ubuntu'],k:'what',good:0,why:'Try только тест с ISO, ничего не записывается на диск.'},
-      {t:'Как бы вы хотели установить Ubuntu?',o:['Interactive installation','Automated installation'],k:'how',good:0,why:'Automated — tayyor autoinstall.yaml fayli bilan ishlaydigan administratorlar uchun.'},
-      {t:'What apps would you like to install to start with? (Какие приложения вы хотели бы установить для начала?)',o:['Default selection','Extended selection'],k:'apps',good:0,why:'Default — brauzer va asosiy utilitalar; Extended — ofis va qo‘shimcha dasturlar ham (ko‘proq joy). Ikkalasi ham xato emas, lekin laboratoriya uchun Default yetarli.'},
-      {t:'Оптимизировать свой компьютер',chk:['Установить стороннее программное обеспечение для графики и Wi-Fi hardware','Загрузить и установить поддержку дополнительных медиаформатов'],k:'opt'},
-      {t:'Как вы хотите установить Ubuntu?',o:['Удалить диск и установить Ubuntu','Manual installation'],k:'disk',good:0,why:'В VM есть один свободный виртуальный диск лучший способ передать его полностью в Ubuntu. Manual Создание разделов вручную (тема лабораторной работы 8).',note:'Примечание: это очистка виртуального диска (файл .vdi объемом 25 ГБ). Не влияет на хост Windows.'},
-      {t:'Создать свою учетную запись',form:true,k:'acct'},
-      {t:'Выберите свою временную зону',o:['Tashkent (UTC+05:00)','London (UTC+00:00)','Moscow (UTC+03:00)'],k:'tz',good:0,why:'Если временной пояс неверен, то время отличается на 25 часов, некоторые сайты могут выдать ошибку сертификата.'},
-      {t:'Пересмотреть свой выбор',review:true},
+      {t:'Welcome to Ubuntu — Choose your language',o:['English','Русский','Türkçe'],k:'lang'},
+      {t:'Accessibility in Ubuntu',p:'Вспомогательные настройки для зрения, слуха и ввода, если нужно. Пока не обязательно.',k:'acc'},
+      {t:'Select your keyboard layout',o:['English (US)','Russian','Uzbek'],k:'kbd'},
+      {t:'Connect to the internet',o:['Use wired connection','I don’t want to connect to the internet for now'],k:'net',good:0,why:'Адаптер NAT внутри VM выглядит как «проводное подключение» — интернет нужен для загрузки обновлений во время установки.'},
+      {t:'What do you want to do with Ubuntu?',o:['Install Ubuntu','Try Ubuntu'],k:'what',good:0,why:'«Try» — только попробовать с ISO, на диск ничего не записывается.'},
+      {t:'How would you like to install Ubuntu?',o:['Interactive installation','Automated installation'],k:'how',good:0,why:'Automated — для администраторов, работающих с готовым файлом autoinstall.yaml.'},
+      {t:'What apps would you like to install to start with?',o:['Default selection','Extended selection'],k:'apps',good:0,why:'Default — браузер и основные утилиты; Extended — ещё офис и дополнительные программы (больше места). Оба варианта не ошибка, но для лабораторной достаточно Default.'},
+      {t:'Optimise your computer',chk:['Install third-party software for graphics and Wi-Fi hardware','Download and install support for additional media formats'],k:'opt'},
+      {t:'How do you want to install Ubuntu?',o:['Erase disk and install Ubuntu','Manual installation'],k:'disk',good:0,why:'В VM один пустой виртуальный диск — отдать его целиком под Ubuntu самый верный путь. Manual — создание разделов вручную (тема лабораторной работы 8).',note:'Внимание: это очищает ВИРТУАЛЬНЫЙ диск (файл .vdi на 25 GB). На Windows хоста это не влияет.'},
+      {t:'Create your account',form:true,k:'acct'},
+      {t:'Select your timezone',o:['Tashkent (UTC+05:00)','Лондон (UTC+00:00)','Moscow (UTC+03:00)'],k:'tz',good:0,why:'Если часовой пояс неверный, часы расходятся на 2–5 часов, некоторые сайты могут выдавать ошибку сертификата.'},
+      {t:'Review your choices',review:true},
       {install:true},
       {done:true}
     ];
     function show(){
       var s=STEPS[step], h='';
       if(s.grub){ P.innerHTML='<div class="scr grub"><div style="text-align:center;margin-bottom:14px">GNU GRUB  version 2.12</div><button class="opt on" type="button" data-g="1">*Try or Install Ubuntu</button><button class="opt" type="button" data-g="2">Ubuntu (safe graphics)</button><button class="opt" type="button" data-g="3">Test memory</button><p style="font-size:12px;color:#999;margin-top:14px">Use the ↑ and ↓ keys to select which entry is highlighted.</p></div>';
-        P.querySelectorAll('[data-g]').forEach(function(b){ b.addEventListener('click',function(){ if(b.getAttribute('data-g')==='1'){ step++; show(); } else if(b.getAttribute('data-g')==='2'){ P.querySelector('p').textContent='Safe graphics проблема с видеокартой. Теперь выберите обычный режим.'; } else P.querySelector('p').textContent='Тест на память занимает много времени, и нам его не нужно.'; }); }); return; }
-      if(s.install){ P.innerHTML='<div class="scr"><h6>Устанавливать Ubuntu...</h6><p class="i-msg">Копировать файлы...</p><div class="pbar"><i></i></div><p style="font-size:13px;margin-top:16px;color:#cdb">Ubuntu быстрый, безопасный и бесплатный. Он содержит тысячи бесплатных приложений: LibreOffice, Firefox, VS Code...</p></div>';
-        var k=0, msgs=['Copying files…','Installing system…','Configuring hardware…','Установка стороннего программного обеспечения...','Настройка учетной записи пользователя...','Cleaning up…'];
+        P.querySelectorAll('[data-g]').forEach(function(b){ b.addEventListener('click',function(){ if(b.getAttribute('data-g')==='1'){ step++; show(); } else if(b.getAttribute('data-g')==='2'){ P.querySelector('p').textContent='Safe graphics нужен при проблемах с видеокартой. Сейчас выберите обычный режим.'; } else P.querySelector('p').textContent='Тест памяти идёт долго и нам не нужен.'; }); }); return; }
+      if(s.install){ P.innerHTML='<div class="scr"><h6>Installing Ubuntu…</h6><p class="i-msg">Copying files…</p><div class="pbar"><i></i></div><p style="font-size:13px;margin-top:16px;color:#cdb">Ubuntu быстрая, безопасная и бесплатная. В ней тысячи бесплатных приложений: LibreOffice, Firefox, VS Code…</p></div>';
+        var k=0, msgs=['Copying files…','Installing system…','Configuring hardware…','Installing third-party software…','Setting up user account…','Cleaning up…'];
         timer=setInterval(function(){ k+=4; P.querySelector('.pbar i').style.width=Math.min(100,k)+'%'; P.querySelector('.i-msg').textContent=msgs[Math.min(msgs.length-1,Math.floor(k/17))]; if(k>=100){ clearInterval(timer); step++; show(); } },120); return; }
       if(s.done){ P.innerHTML='<div class="scr"><h6>Ubuntu 24.04 LTS is installed and ready to use</h6><p>Restart to complete installation or continue testing.</p><button class="go r-now" type="button">Restart now</button></div>';
-        P.querySelector('.r-now').addEventListener('click',function(){ P.innerHTML='<div class="scr grub">Please remove the installation medium, then press ENTER:<br><br><button class="opt" type="button" style="max-width:200px">ENTER</button><p style="color:#aaa;font-size:12px">(VirtualBox ISO ni odatda o‘zi chiqaradi; chiqmasa — Devices → Optical Drives → Remove disk)</p></div>';
+        P.querySelector('.r-now').addEventListener('click',function(){ P.innerHTML='<div class="scr grub">Please remove the installation medium, then press ENTER:<br><br><button class="opt" type="button" style="max-width:200px">ENTER</button><p style="color:#aaa;font-size:12px">(VirtualBox обычно сам извлекает ISO; если нет — Devices → Optical Drives → Remove disk)</p></div>';
           P.querySelector('.opt').addEventListener('click',login); }); return; }
       h='<div class="scr"><h6>'+s.t+'</h6>';
       if(s.p) h+='<p>'+s.p+'</p>';
@@ -927,44 +927,44 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
       if(s.o) s.o.forEach(function(x,i){ h+='<button class="opt'+(inst[s.k]===i?' on':'')+'" type="button" data-i="'+i+'">'+x+'</button>'; });
       if(s.chk) s.chk.forEach(function(x,i){ h+='<label style="display:block;margin:8px 0"><input type="checkbox" class="ck" data-i="'+i+'"> '+x+'</label>'; });
       if(s.form) h+='<label class="f" style="color:#e8d9e2">Your name</label><input type="text" class="a-nm" value="Talaba">'+
-        '<label class="f" style="color:#e8d9e2">Имя компьютера</label><input type="text" class="a-pc" value="ubuntu-ot">'+
+        '<label class="f" style="color:#e8d9e2">Your computer’s name</label><input type="text" class="a-pc" value="ubuntu-ot">'+
         '<label class="f" style="color:#e8d9e2">Your username</label><input type="text" class="a-us" value="">'+
         '<label class="f" style="color:#e8d9e2">Choose a password</label><input type="password" class="a-p1">'+
         '<label class="f" style="color:#e8d9e2">Confirm password</label><input type="password" class="a-p2">'+
-        '<label style="display:block;margin:8px 0"><input type="checkbox" checked> Require my password to log in (требовать пароль для входа)</label><p class="a-er" style="color:#FCA5A5"></p>';
-      if(s.review) h+='<p>Til: '+(STEPS[1].o[inst.lang]||'—')+' · Klaviatura: '+(STEPS[3].o[inst.kbd]||'—')+'<br>O‘rnatish: '+(STEPS[9].o[inst.disk]||'—')+' (VBOX HARDDISK, '+vm.disk+' GB)<br>Foydalanuvchi: '+esc(inst.user||'—')+' · Kompyuter: '+esc(inst.pc||'—')+'<br>Vaqt mintaqasi: '+(STEPS[11].o[inst.tz]||'—')+'</p>';
+        '<label style="display:block;margin:8px 0"><input type="checkbox" checked> Require my password to log in</label><p class="a-er" style="color:#FCA5A5"></p>';
+      if(s.review) h+='<p>Til: '+(STEPS[1].o[inst.lang]||'—')+' · Клавиатура: '+(STEPS[3].o[inst.kbd]||'—')+'<br>Установка: '+(STEPS[9].o[inst.disk]||'—')+' (VBOX HARDDISK, '+vm.disk+' ГБ)<br>Пользователь: '+esc(inst.user||'—')+' · Компьютер: '+esc(inst.pc||'—')+'<br>Часовой пояс: '+(STEPS[11].o[inst.tz]||'—')+'</p>';
       h+='<div><button class="back" type="button">Back</button><button class="go" type="button">'+(s.review?'Install':'Next')+'</button></div><p class="e" style="color:#FCA5A5"></p></div>';
       P.innerHTML=h;
       P.querySelectorAll('.opt').forEach(function(b){ b.addEventListener('click',function(){ inst[s.k]=+b.getAttribute('data-i'); P.querySelectorAll('.opt').forEach(function(x){x.classList.toggle('on',x===b);}); }); });
       P.querySelector('.back').addEventListener('click',function(){ if(step>1){ step--; show(); } });
       P.querySelector('.go').addEventListener('click',function(){
         var e=P.querySelector('.e');
-        if(s.o&&inst[s.k]===undefined){ e.textContent='Variantni tanlang.'; return; }
+        if(s.o&&inst[s.k]===undefined){ e.textContent='Выберите вариант.'; return; }
         if(s.form){ var us=P.querySelector('.a-us').value.trim(), p1=P.querySelector('.a-p1').value, p2=P.querySelector('.a-p2').value, pc=P.querySelector('.a-pc').value.trim();
-          if(!/^[a-z][a-z0-9_-]*$/.test(us)){ e.textContent='Имя пользователя должно начинаться с малой латинской буквы и содержать только малую букву, цифру -, _ (например: студент).'; return; }
-          if(!p1||p1!==p2){ e.textContent='Пароли не совпадают или пустые.'; return; }
-          if(!/^[A-Za-z0-9-]+$/.test(pc)){ e.textContent='В названии компьютера только буквы, цифры и -.'; return; }
+          if(!/^[a-z][a-z0-9_-]*$/.test(us)){ e.textContent='Имя пользователя должно начинаться со строчной латинской буквы и состоять только из строчных букв, цифр, «-», «_» (например: talaba).'; return; }
+          if(!p1||p1!==p2){ e.textContent='Пароли не совпадают или пусты.'; return; }
+          if(!/^[A-Za-z0-9-]+$/.test(pc)){ e.textContent='В имени компьютера могут быть только буквы, цифры и «-».'; return; }
           inst.user=us; inst.pc=pc; inst.pass=p1; }
         if(s.chk) inst.opt=[].map.call(P.querySelectorAll('.ck'),function(c){return c.checked;});
-        if(s.review){ ['net','what','how','apps','disk','tz'].forEach(function(k){ var st=STEPS.filter(function(x){return x.k===k;})[0]; grade(inst[k]===st.good,st.t+': «'+st.o[st.good]+'»',st.t+': «'+st.o[inst[k]]+'» tanlandi. '+st.why); });
-          grade(inst.opt&&inst.opt[0],'Включение сторонних драйверов (графики, Wi-Fi)','Не выбраны сторонние драйверы Возможно , Wi-Fi или видеокарта не работают на реальном компьютере'); }
-        if(s.k==='what'&&inst.what===1){ e.textContent='Try Ubuntu Запускается система из ISO и ничего не устанавливается. Выберите Install Ubuntu для установки.'; return; }
+        if(s.review){ ['net','what','how','apps','disk','tz'].forEach(function(k){ var st=STEPS.filter(function(x){return x.k===k;})[0]; grade(inst[k]===st.good,st.t+': «'+st.o[st.good]+'»',st.t+': «'+st.o[inst[k]]+'» выбрано. '+st.why); });
+          grade(inst.opt&&inst.opt[0],'Сторонние драйверы включены (графика, Wi-Fi)','Сторонние драйверы не выбраны — на настоящем компьютере может не работать Wi-Fi или видеокарта'); }
+        if(s.k==='what'&&inst.what===1){ e.textContent='«Try Ubuntu» — система запускается с ISO и ничего не устанавливается. Для установки выберите «Install Ubuntu».'; return; }
         step++; show(); });
     }
     function login(){
       P.innerHTML='<div class="scr" style="text-align:center"><div style="width:64px;height:64px;border-radius:50%;background:#E95420;margin:20px auto 8px;display:flex;align-items:center;justify-content:center;font-size:26px">'+esc((inst.user||'?').charAt(0).toUpperCase())+'</div><h6>'+esc(inst.user||'')+'</h6><input type="password" class="l-p" placeholder="Password" style="max-width:240px"><br><button class="go l-go" type="button">Sign In</button><p class="l-e" style="color:#FCA5A5"></p></div>';
-      P.querySelector('.l-go').addEventListener('click',function(){ if(P.querySelector('.l-p').value!==inst.pass){ P.querySelector('.l-e').textContent='Извините, это не сработало. Пожалуйста, попробуйте снова.'; return; }
-        stage('Tayyor!'); W.querySelector('.v-st').textContent='Запущен · вошел в систему';
-        P.innerHTML='<div class="scr"><h6>Welcome to Ubuntu 24.04 LTS</h6><p>Tabriklaymiz! Tizim o‘rnatildi. Endi pastdagi terminal simulyatorida birinchi buyruqlarni bajaring.</p><p style="font-family:Ubuntu Mono,monospace;background:#300a24;border-radius:8px;padding:10px">'+esc(inst.user)+'@'+esc(inst.pc)+':~$ _</p></div>';
-        grade(true,'Удачная установка и вход в систему','');
+      P.querySelector('.l-go').addEventListener('click',function(){ if(P.querySelector('.l-p').value!==inst.pass){ P.querySelector('.l-e').textContent='Sorry, that didn’t work. Please try again.'; return; }
+        stage('Готово!'); W.querySelector('.v-st').textContent='Running · logged in';
+        P.innerHTML='<div class="scr"><h6>Welcome to Ubuntu 24.04 LTS</h6><p>Поздравляем! Система установлена. Теперь выполните первые команды в симуляторе терминала ниже.</p><p style="font-family:Ubuntu Mono,monospace;background:#300a24;border-radius:8px;padding:10px">'+esc(inst.user)+'@'+esc(inst.pc)+':~$ _</p></div>';
+        grade(true,'Ubuntu успешно установлена, выполнен вход в систему','');
         if(window.KG&&KG.setScore) KG.setScore('a04-vbox',pts,mx,'Симулятор установки VirtualBox и Ubuntu');
-        if(window.KG&&KG.toast) KG.toast(':ik-tabrik: Ubuntu o‘rnatildi! Natija: '+pts+' / '+mx); });
+        if(window.KG&&KG.toast) KG.toast(':ik-tabrik: Ubuntu установлена! Результат: '+pts+' / '+mx); });
     }
-    $('.v-new').addEventListener('click',function(){ stage('Создание виртуальной машины (New)'); wizard(1); });
+    $('.v-new').addEventListener('click',function(){ stage('Создать VM (New)'); wizard(1); });
     $('.v-set').addEventListener('click',settings);
     $('.v-start').addEventListener('click',start);
     $('.v-reset').addEventListener('click',function(){ if(timer) clearInterval(timer); vm=null; inst={}; pts=0; mx=0; WZ={name:'',iso:'',ver:'Ubuntu (64-bit)',skip:false,ram:2048,cpu:1,efi:false,disk:20,fmt:'VDI',pre:false};
-      $('.v-vms').innerHTML='Виртуальных машин нет. Нажмите «New».'; $('.v-new').disabled=false; $('.v-set').disabled=true; $('.v-start').disabled=true; $('.v-log').innerHTML=''; $('.v-pts').textContent=0; $('.v-max').textContent=0; stage('VM yaratish'); P.innerHTML='<h5>Добро пожаловать!</h5><p>Нажмите кнопку New</p>'; });
+      $('.v-vms').innerHTML='Виртуальных машин нет. Нажмите «New».'; $('.v-new').disabled=false; $('.v-set').disabled=true; $('.v-start').disabled=true; $('.v-log').innerHTML=''; $('.v-pts').textContent=0; $('.v-max').textContent=0; stage('Создать ВМ'); P.innerHTML='<h5>Добро пожаловать!</h5><p>Нажмите кнопку «New».</p>'; });
   })();
   </script>
 
@@ -1003,11 +1003,11 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
     var W=document.getElementById('a04-term'); if(!W) return;
     var O=W.querySelector('.t-out'), I=W.querySelector('.t-in'), PR=W.querySelector('.t-pr'), S=W.querySelector('.t-scr');
     var cwd='~', hist=[], hp=0, pend=null, sudoOk=false, upd=false, upg=false, neo=false, done=0;
-    var M=[['Узнать версию Ubuntu','lsb_release -a',function(c){return /^lsb_release\s+-a/.test(c);}],['Просмотр версии ядра','uname -r',function(c){return /^uname\s+-(r|a)/.test(c);}],['Просмотр объема оперативной памяти','free -h',function(c){return /^free/.test(c);}],['Просмотр свободного места на диске','df -h',function(c){return /^df/.test(c);}],['Определять количество процессоров','nproc',function(c){return /^(nproc|lscpu)/.test(c);}],['IP manzilni toping (10.0.2.15)','ip a',function(c){return /^ip\s+(-br\s+)?a/.test(c);}],['Обновление списка пакетов','sudo apt update',function(){return upd;}],['Обновите систему','sudo apt upgrade -y',function(){return upg;}]];
+    var M=[['Определите версию Ubuntu','lsb_release -a',function(c){return /^lsb_release\s+-a/.test(c);}],['Посмотрите версию ядра','uname -r',function(c){return /^uname\s+-(r|a)/.test(c);}],['Посмотрите объём оперативной памяти','free -h',function(c){return /^free/.test(c);}],['Посмотрите свободное место на диске','df -h',function(c){return /^df/.test(c);}],['Определите число процессоров','nproc',function(c){return /^(nproc|lscpu)/.test(c);}],['Найдите IP-адрес (10.0.2.15)','ip a',function(c){return /^ip\s+(-br\s+)?a/.test(c);}],['Обновите список пакетов','sudo apt update',function(){return upd;}],['Обновите систему','sudo apt upgrade -y',function(){return upg;}]];
     function pr(){ PR.innerHTML=pend?pend.q:'<b>talaba@ubuntu-ot</b>:<i>'+cwd+'</i>$ '; }
     function p(s){ O.appendChild(document.createTextNode(s+'\n')); S.scrollTop=S.scrollHeight; }
     function drawM(){ W.querySelector('.t-ms').innerHTML=M.map(function(m,i){ return '<li class="'+(i<done?'ok':(i===done?'cur':''))+'">'+m[0]+(i===done?' — <code>'+m[1]+'</code>':'')+'</li>'; }).join(''); W.querySelector('.t-prog').textContent=done+' / '+M.length; }
-    function chk(c){ while(done<M.length&&M[done][2](c)){ done++; if(window.KG&&KG.setScore) KG.setScore('a04-term',done,M.length,'Ubuntu terminali'); } drawM(); }
+    function chk(c){ while(done<M.length&&M[done][2](c)){ done++; if(window.KG&&KG.setScore) KG.setScore('a04-term',done,M.length,'Терминал Ubuntu'); } drawM(); }
     function sudo(fn){ if(sudoOk){ fn(); return; } pend={q:'[sudo] password for talaba: ',fn:function(){ sudoOk=true; fn(); }}; }
     var R={
       'lsb_release -a':'No LSB modules are available.\nDistributor ID:\tUbuntu\nDescription:\tUbuntu 24.04.1 LTS\nRelease:\t24.04\nCodename:\tnoble',
@@ -1019,8 +1019,8 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
       'lscpu':'Architecture:             x86_64\n  CPU op-mode(s):         32-bit, 64-bit\nCPU(s):                   2\nVendor ID:                GenuineIntel\n  Model name:             Intel(R) Core(TM) i5-1235U\nHypervisor vendor:        KVM\nVirtualization type:      full',
       'ip a':'1: lo: &lt;LOOPBACK,UP,LOWER_UP&gt; mtu 65536\n    inet 127.0.0.1/8 scope host lo\n2: enp0s3: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu 1500\n    link/ether 08:00:27:5a:3c:1e brd ff:ff:ff:ff:ff:ff\n    inet 10.0.2.15/24 brd 10.0.2.255 scope global dynamic enp0s3',
       'ip -br a':'lo               UNKNOWN        127.0.0.1/8 ::1/128\nenp0s3           UP             10.0.2.15/24',
-      'ls':'Desktop Documents Загрузки Музыка Картинки Общественные снэп Шаблоны Видео',
-      'help':'Команды в симуляторе: lsb_release -a, cat /etc/os-release, uname -r/-a, hostname, whoami, pwd, ls, nproc, lscpu, free -h, df -h, ip a, ip -br a, sudo apt update, sudo apt upgrade -y, sudo apt install ..., neofetch, history, clear'
+      'ls':'Desktop  Documents  Downloads  Music  Pictures  Public  snap  Templates  Videos',
+      'help':'Команды симулятора: lsb_release -a, cat /etc/os-release, uname -r/-a, hostname, whoami, pwd, ls, nproc, lscpu, free -h, df -h, ip a, ip -br a, sudo apt update, sudo apt upgrade -y, sudo apt install ..., neofetch, history, clear'
     };
     R['ip addr']=R['ip a']; R['df -h /']=R['df -h'];
     function run(c){
@@ -1031,12 +1031,12 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
       if(R[k]!==undefined){ p(R[k].replace(/&lt;/g,'<').replace(/&gt;/g,'>')); return; }
       if(k==='neofetch'){ if(!neo){ p("Command 'neofetch' not found, but can be installed with:\nsudo apt install neofetch"); } else p('            .-/+oossssoo+/-.               talaba@ubuntu-ot\n        `:+ssssssssssssssssss+:`           ----------------\n      -+ssssssssssssssssssyyssss+-         OS: Ubuntu 24.04.1 LTS x86_64\n    .ossssssssssssssssssdMMMNysssso.       Host: VirtualBox 1.2\n   /ssssssssssshdmmNNmmyNMMMMhssssss/      Kernel: 6.8.0-45-generic\n  +ssssssssshmydMMMMMMMNddddyssssssss+     Shell: bash 5.2.21\n /sssssssshNMMMyhhyyyyhmNMMMNhssssssss/    CPUs: 2  Memory: 1.1GiB / 3.8GiB'); return; }
       if(/^sudo apt update$/.test(k)){ sudo(function(){ p('Hit:1 http://uz.archive.ubuntu.com/ubuntu noble InRelease\nGet:2 http://uz.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]\nGet:3 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]\nFetched 1,214 kB in 2s (607 kB/s)\nReading package lists... Done\nBuilding dependency tree... Done\nReading state information... Done\n23 packages can be upgraded. Run \'apt list --upgradable\' to see them.'); upd=true; chk(k); }); return; }
-      if(/^sudo apt (full-)?upgrade( -y)?$/.test(k)){ sudo(function(){ if(!upd){ p('Reading package lists... Done\n0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n(Avval sudo apt update bajaring — paketlar ro‘yxati eskirgan!)'); return; } p('Reading package lists... Done\nCalculating upgrade... Done\nThe following packages will be upgraded:\n  firefox libc6 linux-firmware snapd ubuntu-drivers-common ...\n23 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\nNeed to get 318 MB of archives.\n'+(/-y$/.test(k)?'':'Do you want to continue? [Y/n] Y\n')+'Setting up libc6:amd64 ...\nProcessing triggers for man-db ...'); upg=true; chk(k); }); return; }
+      if(/^sudo apt (full-)?upgrade( -y)?$/.test(k)){ sudo(function(){ if(!upd){ p('Reading package lists... Done\n0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n(Сначала выполните sudo apt update — список пакетов устарел!)'); return; } p('Reading package lists... Done\nCalculating upgrade... Done\nThe following packages will be upgraded:\n  firefox libc6 linux-firmware snapd ubuntu-drivers-common ...\n23 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\nNeed to get 318 MB of archives.\n'+(/-y$/.test(k)?'':'Do you want to continue? [Y/n] Y\n')+'Setting up libc6:amd64 ...\nProcessing triggers for man-db ...'); upg=true; chk(k); }); return; }
       if(/^sudo apt install /.test(k)){ var pk=k.replace(/^sudo apt install (-y )?/,''); sudo(function(){ p('Reading package lists... Done\nThe following NEW packages will be installed:\n  '+pk.replace(/\$\(uname -r\)/,'6.8.0-45-generic')+'\nSetting up '+pk.split(' ')[0]+' ...\nDone.'); if(/neofetch/.test(pk)) neo=true; }); return; }
-      if(/^apt (update|upgrade|install)/.test(k)){ p('E: Could not open lock file /var/lib/apt/lists/lock - open (13: Permission denied)\nE: Unable to lock directory /var/lib/apt/lists/\nW: Problem unlinking the file /var/cache/apt/pkgcache.bin - RemoveCaches (13: Permission denied)\n(Maslahat: buyruq oldiga sudo qo‘shing)'); return; }
+      if(/^apt (update|upgrade|install)/.test(k)){ p('E: Could not open lock file /var/lib/apt/lists/lock - open (13: Permission denied)\nE: Unable to lock directory /var/lib/apt/lists/\nW: Problem unlinking the file /var/cache/apt/pkgcache.bin - RemoveCaches (13: Permission denied)\n(Совет: добавьте sudo перед командой)'); return; }
       if(/^cd( |$)/.test(k)){ var a=k.slice(3).trim(); cwd=(!a||a==='~')?'~':(a==='..'?'/home':(a.charAt(0)==='/'?a:'~/'+a)); return; }
-      if(k==='dir'){ p(R.ls+'\n(Linux’da ham dir bor, lekin odatda ls ishlatiladi)'); return; }
-      if(/^(cls|ipconfig|ver)$/.test(k)){ p(k+': command not found\n(Bu Windows Cmd buyrug‘i! Linux’da: '+({cls:'clear',ipconfig:'ip a',ver:'lsb_release -a'}[k])+')'); return; }
+      if(k==='dir'){ p(R.ls+'\n(В Linux тоже есть dir, но обычно используют ls)'); return; }
+      if(/^(cls|ipconfig|ver)$/.test(k)){ p(k+': command not found\n(Это команда Windows Cmd! В Linux: '+({cls:'clear',ipconfig:'ip a',ver:'lsb_release -a'}[k])+')'); return; }
       p(k.split(' ')[0]+': command not found');
     }
     I.addEventListener('keydown',function(e){
@@ -1054,10 +1054,10 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
 
   <h3>Эксперименты: сначала прогноз, затем проверка</h3>
   <div class="w-trials" data-title="Что произойдёт?"><script type="application/json">
-  [{"t":"ISO ulanmagan","task":"<p>В симуляторе VirtualBox нажмите Ново, создайте виртуальную машину без выбора ISO и нажмите Start.</p>","predict":{"q":"Что появится на экране?","o":["Ubuntu o‘rnatuvchisi","FATAL: Не найдено загрузочного среды!","Windows yuklanadi","Ko‘k ekran"],"a":1},"result":"<code>FATAL: No bootable medium found! System halted.</code>","why":"Виртуальный диск пуст, на оптическом диске нет ISO ничего не найдено для загрузки."},
-   {"t":"sudo siz","task":"<p>Записать в терминале Ubuntu: <code>apt update</code></p>","predict":{"q":"Natija?","o":["Paketlar yangilanadi","Ошибка отказа в разрешении","Parol so‘raladi","Hech narsa"],"a":1},"result":"<code>E: Could not open lock file … (13: Permission denied)</code>","why":"Для изменения списка пакетов требуются права администратора: <code>sudo apt update</code>."},
-   {"t":"Команда Windows в Linux","task":"<p>Yozing: <code>ipconfig</code></p>","predict":{"q":"Что произойдёт?","o":["Выводится IP-адрес","ipconfig: команда не найдена","Windows ochiladi","Terminal yopiladi"],"a":1},"result":"<code>ipconfig: command not found</code>","why":"Просмотр сети в Linux <code>ip a</code> (или устаревшие <code>ifconfig</code>)."},
-   {"t":"NAT manzili","task":"<p>Запись: <code>ip -br a</code></p>","predict":{"q":"Какой будет IP-адрес интерфейса enp0s3?","o":["192.168.1.105 (xost bilan bir xil tarmoq)","10.0.2.15","127.0.0.1","IP yo‘q"],"a":1},"result":"<code>10.0.2.15/24</code>","why":"VirtualBox NAT rejimida VM ga odatda 10.0.2.15 manzilini beradi, shlyuz — 10.0.2.2. VM xostning tarmog‘ida alohida ko‘rinmaydi."}]
+  [{"t":"ISO не подключён","task":"<p>В симуляторе VirtualBox нажмите «Заново», создайте VM, не выбирая ISO, и нажмите Start.</p>","predict":{"q":"Что появится на экране?","o":["Установщик Ubuntu","FATAL: No bootable medium found!","Windows загружается","Синий экран"],"a":1},"result":"<code>FATAL: No bootable medium found! System halted.</code>","why":"Виртуальный диск пуст, в оптическом приводе нет ISO — загружать нечего. Подключите ISO в Settings → Storage."},
+   {"t":"Без sudo","task":"<p>Введите в терминале Ubuntu: <code>apt update</code></p>","predict":{"q":"Результат?","o":["Пакеты обновятся","Ошибка Permission denied","Запросится пароль","Ничего"],"a":1},"result":"<code>E: Could not open lock file … (13: Permission denied)</code>","why":"Изменение списка пакетов требует прав администратора: <code>sudo apt update</code>."},
+   {"t":"Команда Windows в Linux","task":"<p>Введите: <code>ipconfig</code></p>","predict":{"q":"Что произойдёт?","o":["Выводится IP-адрес","ipconfig: command not found","Откроется Windows","Терминал закроется"],"a":1},"result":"<code>ipconfig: command not found</code>","why":"Чтобы посмотреть сеть в Linux — <code>ip a</code> (или устаревшая <code>ifconfig</code>)."},
+   {"t":"Адрес NAT","task":"<p>Введите: <code>ip -br a</code></p>","predict":{"q":"Каким будет IP-адрес интерфейса enp0s3?","o":["192.168.1.105 (та же сеть, что у хоста)","10.0.2.15","127.0.0.1","Нет IP"],"a":1},"result":"<code>10.0.2.15/24</code>","why":"В режиме NAT VirtualBox обычно выдаёт VM адрес 10.0.2.15, шлюз — 10.0.2.2. VM не видна отдельно в сети хоста."}]
   </script></div>
 </section>
 
@@ -1065,18 +1065,18 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
   <h2>Самостоятельные задания</h2>
   <p class="lead-p">6 заданий от простых к сложным и Boss level.</p>
   <div class="w-order" data-title="1. Порядок всего процесса" data-desc="Расположите этапы установки Ubuntu в VM в правильном порядке."><script type="application/json">
-  ["Загрузить Ubuntu ISO с официального сайта","Проверка контрольной суммы SHA256","Новое в VirtualBox: имя, ISO, Ubuntu (64-бит), Skip Unattended","4096 МБ оперативной памяти и 2 процессора","Динамический диск VDI объемом 25 ГБ","Settings: 128 МБ видео, сеть NAT","Start → Try or Install Ubuntu → Установить Убунту","Удалить диск и установить Ubuntu (виртуальный диск)","Учетная запись, часовой пояс → Install → Restart","sudo apt update (обновление) &amp;&amp; sudo apt upgrade -y, Дополнения гостя, снимок"]
+  ["Скачать ISO Ubuntu с официального сайта","Проверить контрольную сумму SHA256","New в VirtualBox: имя, ISO, Ubuntu (64-bit), Skip Unattended","4096 MB RAM и 2 процессора","Динамический диск VDI на 25 GB","Settings: видеопамять 128 MB, сеть NAT","Start → Try or Install Ubuntu → Install Ubuntu","Erase disk and install Ubuntu (виртуальный диск)","Учётная запись, часовой пояс → Install → Restart","sudo apt update &amp;&amp; sudo apt upgrade -y, Guest Additions, snapshot"]
   </script></div>
 
   <div class="w-match" data-title="2. Ошибка и её решение"><script type="application/json">
-  [["VT-x отключен в BIOS","Включить Intel Virtualization Technology в BIOS/UEFI"],["В списке версий показываются только 32-битовые опции","Виртуализация открыта или несовместима с Hyper-V Включить VT-x/ Настроить Hyper-V"],["«No bootable medium found»","Включить ISO в Settings → Storage"],["Экран слишком маленький, не расширяется","Установка дополнений для гостей"],["Виртуальная машина не подключается к Интернету","Подключить сеть → NAT"],["Открыть установщик снова и снова","Вывести ISO с оптического диска"]]
+  [["«VT-x is disabled in the BIOS»","Включить Intel Virtualization Technology в BIOS/UEFI"],["В списке Version только 32-битные варианты","Виртуализация отключена или конфликтует с Hyper-V — включить VT-x/настроить Hyper-V"],["«No bootable medium found»","Подключить ISO в Settings → Storage"],["Экран очень маленький и не расширяется","Установить Guest Additions"],["VM не выходит в интернет","Network → подключить адаптер NAT"],["Установщик открывается снова и снова","Извлечь ISO из оптического привода"]]
   </script></div>
 
   <div class="w-quiz" data-title="3. Правильный выбор"><script type="application/json">
-  [{"q":"Хост имеет 8 ГБ оперативной памяти. Лучший выбор для Ubuntu VM?","o":["4096 MB","7680 MB","1024 MB","8192 MB"],"a":0,"e":"Xostning yarmigacha — yashil zona; Ubuntu uchun tavsiya 4 GB."},
-   {"q":"Преимущества динамического ВДИ?","o":["Диск будет занимать только то количество места , которое фактически было записано","Всегда работает быстрее","Другие приложения не смогут его открыть","U snapshot’ni o‘chiradi"],"a":0,"e":"Fixed (pre-allocated) может быть немного быстрее, но загружает весь объем сразу."},
-   {"q":"Самый безопасный сетевой режим для лабораторной виртуальной машины, которая должна подключиться к Интернету?","o":["NAT","Bridged Adapter","Только для хоста (нет интернета)","Не прикреплена (нет ни одной сети)"],"a":0,"e":"В NAT виртуальная машина подключается к Интернету, но не может быть напрямую подключена из внешней сети."},
-   {"q":"Чтобы сохранить состояние VM перед важным экспериментом?","o":["Машинка → Возьми снимок","Удаление VM","Перезагрузить ISO","Увеличить ОЗУ"],"a":0,"e":"Snapshot одно щелчок мыши, чтобы вернуться назад."}]
+  [{"q":"На хосте 8 GB RAM. Какой выбор для VM с Ubuntu самый верный?","o":["4096 MB","7680 MB","1024 МБ","8192 MB"],"a":0,"e":"До половины памяти хоста — зелёная зона; для Ubuntu рекомендуется 4 GB."},
+   {"q":"В чём преимущество динамического VDI?","o":["Занимает на диске лишь столько, сколько реально записано данных","Он всегда работает быстрее","Другие программы не могут его открыть","Он удаляет snapshot"],"a":0,"e":"Fixed (pre-allocated) может быть чуть быстрее, но сразу занимает весь объём."},
+   {"q":"Самый безопасный сетевой режим для лабораторной VM, которой нужен интернет?","o":["NAT","Bridged Adapter","Host-only (без интернета)","Not attached (сети нет вообще)"],"a":0,"e":"При NAT VM выходит в интернет, но из внешней сети к ней напрямую подключиться нельзя."},
+   {"q":"Чтобы сохранить состояние VM перед важным экспериментом?","o":["Machine → Take Snapshot","Удаление VM","Скачать ISO заново","Увеличение ОЗУ"],"a":0,"e":"Snapshot — возможность вернуться назад одним щелчком."}]
   </script></div>
 
   <div class="w-py" id="py-1" data-title="4. Планирование ресурсов VM" data-desc="Вводятся объём RAM хоста (GB) и число логических процессоров. Правила: VM RAM = min(RAM_хоста // 2, 8) GB; если у хоста меньше 4 GB RAM — выведите «Xost xotirasi yetarli emas» и остановитесь. VM CPU = min(max(1, процессоры // 2), 4). Диск всегда 25 GB. Вывод: «RAM: X MB» (1 GB = 1024 MB), «CPU: Y», «Disk: 25 GB»." data-stdin="16\n8">
@@ -1084,7 +1084,7 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
 ram = int(input())
 cpu = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"16\n8","out":"RAM: 8192 MB\nCPU: 4\nDisk: 25 GB"},{"in":"8\n4","out":"RAM: 4096 MB\nCPU: 2\nDisk: 25 GB"},{"in":"6\n2","out":"RAM: 3072 MB\nCPU: 1\nDisk: 25 GB","nom":"kuchsiz noutbuk"},{"in":"32\n16","out":"RAM: 8192 MB\nCPU: 4\nDisk: 25 GB","nom":"chegaralar"},{"in":"2\n2","out":"Xost xotirasi yetarli emas"}]</script>
+  <script type="application/json" class="testlar">[{"in":"16\n8","out":"RAM: 8192 MB\nCPU: 4\nDisk: 25 GB"},{"in":"8\n4","out":"RAM: 4096 MB\nCPU: 2\nDisk: 25 GB"},{"in":"6\n2","out":"RAM: 3072 MB\nCPU: 1\nDisk: 25 GB","nom":"слабый ноутбук"},{"in":"32\n16","out":"RAM: 8192 MB\nCPU: 4\nDisk: 25 GB","nom":"границы"},{"in":"2\n2","out":"Xost xotirasi yetarli emas"}]</script>
   <script type="text/plain" class="yechim">
 ram = int(input())
 cpu = int(input())
@@ -1104,7 +1104,7 @@ import hashlib
 rasmiy = input().strip()
 mazmun = input()
   </script>
-  <script type="application/json" class="testlar">[{"in":"8fb19d4423aae6ff0695025ac069d3ed7841f144522b10b43708aa2cf7623169\nUbuntu 24.04 LTS","out":"OK"},{"in":"8fb19d4423aae6ff0695025ac069d3ed7841f144522b10b43708aa2cf7623169\nUbuntu 24.04 LTS!","out":"BUZILGAN\n35e496383a83269c","nom":"bitta belgi farqi"},{"in":"038F270CA678C66F5BF393F958E8EEBCF98B049E5A0D32A69CABF46B576CABBF\nsalom","out":"OK","nom":"katta harflar"}]</script>
+  <script type="application/json" class="testlar">[{"in":"8fb19d4423aae6ff0695025ac069d3ed7841f144522b10b43708aa2cf7623169\nUbuntu 24.04 LTS","out":"OK"},{"in":"8fb19d4423aae6ff0695025ac069d3ed7841f144522b10b43708aa2cf7623169\nUbuntu 24.04 LTS!","out":"BUZILGAN\n35e496383a83269c","nom":"разница в один символ"},{"in":"038F270CA678C66F5BF393F958E8EEBCF98B049E5A0D32A69CABF46B576CABBF\nsalom","out":"OK","nom":"заглавные буквы"}]</script>
   <script type="text/plain" class="yechim">
 import hashlib
 rasmiy = input().strip().lower()
@@ -1155,7 +1155,7 @@ print(f"Yuklab olish: ~{math.ceil(bayt * 8 / (tezlik * 10**6) / 60)} daqiqa")
 xost = int(input())
 n = int(input())
     </script>
-    <script type="application/json" class="testlar">[{"in":"16\n4\nUbuntu-OT 4096\nWinServer 6144\nKali 4096\nAlpine 512","out":"Ubuntu-OT: ishga tushdi (qoldi 8192 MB)\nWinServer: ishga tushdi (qoldi 2048 MB)\nKali: xotira yetmaydi\nAlpine: ishga tushdi (qoldi 1536 MB)\nIshlayapti: 3 ta, bo‘sh: 1536 MB"},{"in":"4\n1\nUbuntu 2048","out":"VM uchun joy yo‘q","nom":"faqat xost uchun yetadi"},{"in":"8\n2\nA 4096\nB 1","out":"A: ishga tushdi (qoldi 0 MB)\nB: xotira yetmaydi\nIshlayapti: 1 ta, bo‘sh: 0 MB","nom":"aynan sig‘adi"}]</script>
+    <script type="application/json" class="testlar">[{"in":"16\n4\nUbuntu-OT 4096\nWinServer 6144\nKali 4096\nAlpine 512","out":"Ubuntu-OT: ishga tushdi (qoldi 8192 MB)\nWinServer: ishga tushdi (qoldi 2048 MB)\nKali: xotira yetmaydi\nAlpine: ishga tushdi (qoldi 1536 MB)\nIshlayapti: 3 ta, bo‘sh: 1536 MB"},{"in":"4\n1\nUbuntu 2048","out":"VM uchun joy yo‘q","nom":"хватает только для хоста"},{"in":"8\n2\nA 4096\nB 1","out":"A: ishga tushdi (qoldi 0 MB)\nB: xotira yetmaydi\nIshlayapti: 1 ta, bo‘sh: 0 MB","nom":"помещается впритык"}]</script>
     <script type="text/plain" class="yechim">
 xost = int(input())
 n = int(input())
@@ -1181,11 +1181,11 @@ else:
 <section class="sec" data-toc="Закрепление" data-sub="Упражнения">
   <h2>Закрепление</h2>
   <div class="w-quiz" data-title="5 вопросов"><script type="application/json">
-  [{"q":"Гипервизором какого типа является VirtualBox?","o":["2 тип (работает на обычной ОТ)","1-й тур (прямо на аппарате)","Эмулятор, а не гипервизор","Konteyner tizimi"],"a":0,"e":"VirtualBox работает как обычное приложение на Windows, Linux или macOS."},
-   {"q":"Ubuntu 24.04 Desktop uchun rasmiy tavsiya etilgan minimal RAM va disk?","o":["4 ГБ оперативной памяти, 25 ГБ диска","1 ГБ оперативной памяти, 8 ГБ диска","16 ГБ оперативной памяти, 100 ГБ диска","512 МБ оперативной памяти, 5 ГБ диска"],"a":0,"e":"Двухъядерный процессор на частоте 2 ГГц, 4 ГБ оперативной памяти и 25 ГБ диска."},
-   {"q":"Что выключается, если в VM выбрать Erase disk and install Ubuntu?","o":["Содержимое только виртуального диска (.vdi)","Xostdagi C: disk","Все диски на хосте","ISO fayl"],"a":0,"e":"Установщик видит только виртуальный диск, заданный в VM."},
-   {"q":"Зачем проверять SHA256 после загрузки ISO?","o":["Чтобы убедиться , что файл не поврежден и не подделан","Уменьшить размер файла","Быстрее открывать ISO","Получить лицензионный ключ"],"a":0,"e":"Даже если будет разница в одном байте, контрольная сумма будет совсем другой."},
-   {"q":"Что предоставляет Guest Additions?","o":["Настройка экрана, общий буфер и папки, улучшенная графика","Internetga ulanish","Windows litsenziyasi","Новая версия ядра"],"a":0,"e":"Это набор драйверов VirtualBox для гостевых ОТ."}]
+  [{"q":"Гипервизором какого типа является VirtualBox?","o":["2-й тип (работает поверх обычной ОС)","1-й тип (непосредственно на оборудовании)","Не гипервизор, а эмулятор","Контейнерная система"],"a":0,"e":"VirtualBox работает как обычная программа поверх Windows, Linux или macOS."},
+   {"q":"Официально рекомендуемый минимум RAM и диска для Ubuntu 24.04 Desktop?","o":["4 GB RAM, 25 GB диска","1 GB RAM, 8 GB диска","16 GB RAM, 100 GB диска","512 MB RAM, 5 GB диска"],"a":0,"e":"Двухъядерный процессор 2 GHz, 4 GB RAM и 25 GB места."},
+   {"q":"Что сотрётся, если внутри VM выбрать «Erase disk and install Ubuntu»?","o":["Только содержимое виртуального диска (файла .vdi)","Диск C: на хосте","Все диски хоста","ISO-файл"],"a":0,"e":"Установщик видит только виртуальный диск, выделенный VM."},
+   {"q":"Зачем проверять SHA256 после скачивания ISO?","o":["Чтобы убедиться, что файл не повреждён и не подделан","Чтобы уменьшить файл","Чтобы быстрее открыть ISO","Чтобы получить лицензионный ключ"],"a":0,"e":"Если отличается хотя бы один байт, контрольная сумма будет совсем другой."},
+   {"q":"Что дают Guest Additions?","o":["Подстройку размера экрана, общий буфер обмена и папки, лучшую графику","Подключиться к Интернету","Лицензия Windows","Новую версию ядра"],"a":0,"e":"Это набор драйверов VirtualBox для гостевой ОС."}]
   </script></div>
 </section>
 
@@ -1207,7 +1207,7 @@ else:
   <h2>Самостоятельная работа</h2>
   <p>Тема самостоятельной работы из программы дисциплины: <b>«Процесс установки и обновления ОС»</b> (6 часов). Установите в VirtualBox систему из своего варианта (или подробно опишите процесс установки по официальной документации), покажите способ обновления после установки и сравните с Ubuntu.</p>
   <div class="w-variant" data-title="Индивидуальное задание"><script type="application/json">
-  ["Linux Mint (Cinnamon) Дистрибутив на базе Ubuntu","Debian 13 стабильный серверный дистрибутив (по состоянию на 2026 год)","Fedora Workstation Площадка тестирования новых технологий","Ubuntu Server 24.04 LTS — grafik interfeyssiz o‘rnatish","Kubuntu Ubuntu с KDE Plasma","Xubuntu легкий для слабых компьютеров Ubuntu","Alpine Linux очень маленький дистрибутив (популярный для контейнеров)","openSUSE Leap с центром настройки YaST","Rocky Linux для корпоративных серверов","Kali Linux для тестирования кибербезопасности (только на виртуальной машине!)","Windows 11 (тестальная версия) с требованиями TPM и Secure Boot","FreeBSD не Linux, а другой ОТ из семейства UNIX"]
+  ["Linux Mint (Cinnamon) — дистрибутив на основе Ubuntu","Debian 13 — стабильный серверный дистрибутив (по состоянию на 2026 год)","Fedora Workstation — площадка для испытания новых технологий","Ubuntu Server 24.04 LTS — установка без графического интерфейса","Kubuntu — Ubuntu со средой KDE Plasma","Xubuntu — облегчённая Ubuntu для слабых компьютеров","Alpine Linux — очень маленький дистрибутив (популярен для контейнеров)","openSUSE Leap — с центром настройки YaST","Rocky Linux — для корпоративных серверов","Kali Linux — для тестов по кибербезопасности (только в VM!)","Windows 11 (пробная версия) — с требованиями TPM и Secure Boot","FreeBSD — не Linux, другая ОС семейства UNIX"]
   </script></div>
   <div class="table-wrap"><div class="cap">Критерии оценивания (индивидуальное задание)</div>
   <table><thead><tr><th>Критерий</th><th>Баллы</th></tr></thead><tbody>
@@ -1427,7 +1427,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Ключевые понятия','Нажмите на карточку, чтобы увидеть определение');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>нажмите — определение</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' открыто';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Развернуть все'), b=el('button','btn sm','Свернуть все'), s=el('button','btn sm','↻ Перемешать'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1550,7 +1550,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Опыты</span><span class="w-title">'+esc(w.dataset.title||'Попробуйте и объясните')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Выполните каждый опыт в программе: сначала <b>предскажите</b> результат, затем <b>понаблюдайте</b>, потом откройте <b>пояснение</b> и запишите свой вывод. Все отметки сохраняются в этом браузере.';
+  desc.innerHTML=w.dataset.desc||'Выполните каждый опыт в программе: сначала <b>предскажите</b> результат, затем <b>понаблюдайте</b>, после этого откройте <b>объяснение</b> и запишите свой вывод. Все отметки сохраняются в этом браузере.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Развернуть все</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

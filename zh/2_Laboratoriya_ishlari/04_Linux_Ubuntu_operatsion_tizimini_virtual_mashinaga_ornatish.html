@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/04_Linux_Ubuntu_operatsion_tizimini_virtual_mashinaga_ornatish.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/04_Linux_Ubuntu_operatsion_tizimini_virtual_mashinaga_ornatish.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/04_Linux_Ubuntu_operatsion_tizimini_virtual_mashinaga_ornatish.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/04_Linux_Ubuntu_operatsion_tizimini_virtual_mashinaga_ornatish.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/04_Linux_Ubuntu_operatsion_tizimini_virtual_mashinaga_ornatish.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A04", "kind": "laboratoriya", "num": 4, "prog": "ot", "title": "在虚拟机中安装 Linux（Ubuntu）操作系统", "lead": "可以在不改动电脑上Windows的情况下，在安全的“沙箱”里试装Linux——为此需要一个<b>虚拟机</b>。今天你将在免费软件VirtualBox中为Ubuntu 24.04 LTS创建虚拟机，正确配置它，走完安装程序的每个界面，并在终端中执行第一批命令。本页的模拟器逐步还原VirtualBox和Ubuntu安装程序，并对你的每项设置打分。", "duration": "2 个学时（80 分钟）", "goals": ["解释虚拟机、虚拟机监控程序、宿主机和客户机操作系统等概念", "下载 Ubuntu ISO 镜像并用 SHA256 校验和进行验证", "在 VirtualBox 中创建与宿主机资源相匹配的虚拟机（RAM、CPU、磁盘）", "以正确的选项完成 Ubuntu 安装程序的所有步骤", "完成安装后的工作：更新、安装 Guest Additions、创建快照（snapshot）", "识别并排除典型错误（VT-x 未开启、“No bootable medium”）", "编写用于规划虚拟机资源的 Python 程序"], "plan": ["在虚拟机中安装 Linux（Ubuntu）操作系统"], "file": "04_Linux_Ubuntu_operatsion_tizimini_virtual_mashinaga_ornatish.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A04", "kind": "laboratoriya", "num": 4, "prog": "ot", "title": "在虚拟机中安装 Linux（Ubuntu）操作系统", "lead": "可以在不改动电脑上Windows的情况下，在安全的“沙箱”里试装Linux——为此需要一个<b>虚拟机</b>。今天你将在免费软件VirtualBox中为Ubuntu 24.04 LTS创建虚拟机，正确配置它，走完安装程序的每个界面，并在终端中执行第一批命令。本页的模拟器逐步还原VirtualBox和Ubuntu安装程序，并对你的每项设置打分。", "duration": "2课时（80分钟）", "goals": ["解释虚拟机、虚拟机监控程序、宿主机和客户机操作系统等概念", "下载 Ubuntu ISO 镜像并用 SHA256 校验和进行验证", "在 VirtualBox 中创建与宿主机资源相匹配的虚拟机（RAM、CPU、磁盘）", "以正确的选项完成 Ubuntu 安装程序的所有步骤", "完成安装后的工作：更新、安装 Guest Additions、创建快照（snapshot）", "识别并排除典型错误（VT-x 未开启、“No bootable medium”）", "编写用于规划虚拟机资源的 Python 程序"], "plan": ["在虚拟机中安装 Linux（Ubuntu）操作系统"], "file": "04_Linux_Ubuntu_operatsion_tizimini_virtual_mashinaga_ornatish.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -669,14 +669,14 @@ code{color:var(--accent)}
   <h2>关键术语</h2>
   <div class="w-flip" data-title="8 个术语"><script type="application/json">
   [
-   {"t":"虚拟机（VM）","d":"软件创建的计算机，拥有自己的操作系统 （OT），并使用主机的资源."},
-   {"t":"Gipervizor (hypervisor)","d":"创建和管理虚拟机的软件. 它可以在硬件上运行 （Hyper-V，VMware ESXi），也可以在普通OT上运行 （VirtualBox，VMware Workstation）."},
-   {"t":"主机和客户端","d":"主机 （host）  VirtualBox 安装的主系统 （Windows）. 客户端 （guest）  VM 内的系统 （Ubuntu）."},
-   {"t":"ISO obraz","d":"单个文件中的安装磁盘副本 （<code>.iso</code>虚拟机将它放上去，就像DVD一样."},
-   {"t":"VDI","d":"虚拟盒磁盘图像 （VirtualBox Disk Image） 是VM硬盘上的一个文件.随着VDI数据的写入，它会变大."},
-   {"t":"VT-x / AMD-V","d":"处理器的硬件虚拟化.如果在BIOS/UEFI中打开，那么64位VM将无法工作."},
-   {"t":"Snapshot（瞬时副本）","d":"虚拟机的当前状态.如果有任何问题，只需点击即可返回现实状态."},
-   {"t":"LTS","d":"长期支持版本. Ubuntu LTS每两年 （四月） 一次发布，标准支持为5年."}
+   {"t":"虚拟机（VM）","d":"用软件创建、拥有自己操作系统的“计算机”。它使用宿主机的资源。"},
+   {"t":"虚拟机管理程序（hypervisor）","d":"创建和管理 VM 的程序。1 型运行在硬件之上（Hyper-V、VMware ESXi），2 型运行在普通操作系统之上（VirtualBox、VMware Workstation）。"},
+   {"t":"宿主机与客户操作系统","d":"宿主机（host）是安装 VirtualBox 的主系统（Windows）。客户机（guest）是 VM 内的系统（Ubuntu）。"},
+   {"t":"ISO 镜像","d":"安装光盘的单文件副本（<code>.iso</code>）。VM 像插入 DVD 一样“插入”它。"},
+   {"t":"VDI","d":"VirtualBox Disk Image 是充当 VM 硬盘的文件。动态 VDI 随数据写入而增大。"},
+   {"t":"VT-x / AMD-V","d":"处理器的硬件虚拟化。如果在 BIOS/UEFI 中关闭，64 位 VM 无法运行。"},
+   {"t":"Snapshot（瞬时副本）","d":"VM 在某一时刻的状态。出了问题，一键即可回到该状态。"},
+   {"t":"LTS","d":"Long Term Support——长期支持版本。Ubuntu LTS 每两年（4 月）发布一次，标准支持期 5 年。"}
   ]
   </script></div>
 </section>
@@ -826,28 +826,28 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
     var vm=null, pts=0, mx=0, inst={}, step=0, timer=null;
     function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
     function grade(ok,good,bad){ mx++; if(ok) pts++; var d=document.createElement('div'); d.className=ok?'p':'m'; d.textContent=(ok?'✓ ':'✕ ')+(ok?good:bad); $('.v-log').appendChild(d); $('.v-pts').textContent=pts; $('.v-max').textContent=mx; }
-    function stage(s){ $('.v-stage').textContent='Bosqich: '+s; }
+    function stage(s){ $('.v-stage').textContent='阶段： '+s; }
     var WZ={name:'',iso:'',ver:'Ubuntu (64-bit)',skip:false,ram:2048,cpu:1,efi:false,disk:20,fmt:'VDI',pre:false};
     function wizard(n){
       var h='';
-      if(n===1) h='<h5>1/4 · 虚拟机名称和操作系统</h5>'+
+      if(n===1) h='<h5>1/4 · Virtual machine Name and Operating System</h5>'+
         '<label class="f">Name</label><input type="text" class="w-name" value="'+esc(WZ.name)+'" placeholder="masalan: Ubuntu-OT">'+
         '<label class="f">Folder</label><input type="text" value="C:\\Users\\Talaba\\VirtualBox VMs" disabled>'+
         '<label class="f">ISO Image</label><select class="w-iso"><option value="">&lt;not selected&gt;</option><option'+(WZ.iso==='ubuntu'?' selected':'')+' value="ubuntu">ubuntu-24.04.1-desktop-amd64.iso</option><option'+(WZ.iso==='zip'?' selected':'')+' value="zip">ubuntu-24.04-source.zip</option></select>'+
         '<label class="f">Type / Version</label><select class="w-ver"><option'+(WZ.ver==='Ubuntu (64-bit)'?' selected':'')+'>Ubuntu (64-bit)</option><option'+(WZ.ver==='Ubuntu (32-bit)'?' selected':'')+'>Ubuntu (32-bit)</option><option'+(WZ.ver==='Other Linux (64-bit)'?' selected':'')+'>Other Linux (64-bit)</option></select>'+
         '<label class="f"><input type="checkbox" class="w-skip"'+(WZ.skip?' checked':'')+'> Skip Unattended Installation</label>';
       if(n===2) h='<h5>2/4 · Hardware</h5>'+
-        '<label class="f">Base Memory: <span class="val w-ramv">'+WZ.ram+' MB</span></label><input type="range" class="w-ram" min="512" max="16384" step="256" value="'+WZ.ram+'"><div class="zone"></div><div class="hint">Yashil — xost xotirasining yarmigacha; sariq/qizil — xost uchun xavfli.</div>'+
+        '<label class="f">Base Memory: <span class="val w-ramv">'+WZ.ram+' MB</span></label><input type="range" class="w-ram" min="512" max="16384" step="256" value="'+WZ.ram+'"><div class="zone"></div><div class="hint">绿色——不超过宿主机内存的一半；黄色/红色——对宿主机有风险。</div>'+
         '<label class="f">Processors: <span class="val w-cpuv">'+WZ.cpu+'</span></label><input type="range" class="w-cpu" min="1" max="8" step="1" value="'+WZ.cpu+'"><div class="zone"></div>'+
         '<label class="f"><input type="checkbox" class="w-efi"'+(WZ.efi?' checked':'')+'> Enable EFI (special OSes only)</label>';
-      if(n===3) h='<h5>3/4 · 虚拟硬盘</h5>'+
-        '<label class="f"><input type="radio" checked> 现在创建虚拟硬盘</label>'+
+      if(n===3) h='<h5>3/4 · Virtual Hard disk</h5>'+
+        '<label class="f"><input type="radio" checked> Create a Virtual Hard Disk Now</label>'+
         '<label class="f">Disk Size: <span class="val w-dv">'+WZ.disk+' GB</span></label><input type="range" class="w-disk" min="4" max="100" step="1" value="'+WZ.disk+'">'+
         '<label class="f">Hard Disk File Type and Format</label><select class="w-fmt"><option'+(WZ.fmt==='VDI'?' selected':'')+'>VDI</option><option'+(WZ.fmt==='VHD'?' selected':'')+'>VHD</option><option'+(WZ.fmt==='VMDK'?' selected':'')+'>VMDK</option></select>'+
         '<label class="f"><input type="checkbox" class="w-pre"'+(WZ.pre?' checked':'')+'> Pre-allocate Full Size</label>';
       if(n===4) h='<h5>4/4 · Summary</h5><div class="table-wrap"><table><tbody>'+
         '<tr><td>Machine Name</td><td>'+esc(WZ.name||'—')+'</td></tr><tr><td>ISO Image</td><td>'+(WZ.iso==='ubuntu'?'ubuntu-24.04.1-desktop-amd64.iso':(WZ.iso?'ubuntu-24.04-source.zip':'—'))+'</td></tr>'+
-        '<tr><td>客户操作系统类型</td><td>'+WZ.ver+'</td></tr><tr><td>没有安装</td><td>'+(WZ.skip?'true':'false')+'</td></tr>'+
+        '<tr><td>Guest OS Type</td><td>'+WZ.ver+'</td></tr><tr><td>Skip Unattended Install</td><td>'+(WZ.skip?'true':'false')+'</td></tr>'+
         '<tr><td>Base Memory</td><td>'+WZ.ram+' MB</td></tr><tr><td>Processors</td><td>'+WZ.cpu+'</td></tr><tr><td>Disk Size</td><td>'+WZ.disk+' GB, '+WZ.fmt+(WZ.pre?', fixed':', dynamic')+'</td></tr></tbody></table></div>';
       h+='<div class="nav">'+(n>1?'<button class="btn sm w-b" type="button">Back</button>':'')+'<button class="btn sm primary w-n" type="button">'+(n<4?'Next':'Finish')+'</button><button class="btn sm w-c" type="button">Cancel</button></div><div class="fb w-fb"></div>';
       P.innerHTML=h;
@@ -857,69 +857,69 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
         if(q('.w-disk')) WZ.disk=+q('.w-disk').value; if(q('.w-fmt')) WZ.fmt=q('.w-fmt').value; if(q('.w-pre')) WZ.pre=q('.w-pre').checked; }
       P.addEventListener('input',function(){ save(); var a=P.querySelector('.w-ramv'); if(a) a.textContent=WZ.ram+' MB'; var b=P.querySelector('.w-cpuv'); if(b) b.textContent=WZ.cpu; var c=P.querySelector('.w-dv'); if(c) c.textContent=WZ.disk+' GB'; });
       P.querySelector('.w-n').addEventListener('click',function(){ save(); var fb=P.querySelector('.w-fb');
-        if(n===1&&!WZ.name){ fb.textContent='Nom kiriting.'; return; }
-        if(n===1&&WZ.iso==='zip'){ fb.textContent='这不是ISO图像！ 虚拟盒不能将.zip文件连接为光驱.'; return; }
+        if(n===1&&!WZ.name){ fb.textContent='请输入名称。'; return; }
+        if(n===1&&WZ.iso==='zip'){ fb.textContent='这不是 ISO 镜像！VirtualBox 无法把 .zip 文件当作光盘挂载。'; return; }
         if(n<4) wizard(n+1); else finish(); });
       var bb=P.querySelector('.w-b'); if(bb) bb.addEventListener('click',function(){ save(); wizard(n-1); });
-      P.querySelector('.w-c').addEventListener('click',function(){ P.innerHTML='<h5>已取消</h5><p>再按一下"新"</p>'; });
+      P.querySelector('.w-c').addEventListener('click',function(){ P.innerHTML='<h5>已取消</h5><p>请重新点击“New”。</p>'; });
     }
     function finish(){
       vm={name:WZ.name,iso:WZ.iso==='ubuntu',ver:WZ.ver,ram:WZ.ram,cpu:WZ.cpu,disk:WZ.disk,fmt:WZ.fmt,pre:WZ.pre,skip:WZ.skip,video:16,net:'NAT',state:'Powered Off'};
       $('.v-vms').innerHTML='<div class="vb-vm"><b>'+esc(vm.name)+'</b><small>'+vm.ver+'</small><small class="v-st">Powered Off</small></div>';
       $('.v-new').disabled=true; $('.v-set').disabled=false; $('.v-start').disabled=false;
       $('.v-log').innerHTML=''; pts=0; mx=0;
-      grade(/^[A-Za-z0-9._-]+$/.test(vm.name),'虚拟机名称简单易懂','虚拟机名称包含了标记或特殊符号 后面的命令不方便');
-      grade(vm.iso,'已连接Ubuntu ISO','没有选择ISO  VM No bootable medium found表示');
-      grade(vm.ver==='Ubuntu (64-bit)','版本： Ubuntu （64位）','Versiya noto‘g‘ri: Ubuntu 24.04 faqat 64-bitli');
-      grade(vm.skip,'在Skip Unattended Installation 手动安装中学习','启用无人监督安装  VirtualBox会自动进行所有操作，你不需要学习');
-      grade(vm.ram>=4096&&vm.ram<=8192,'RAM '+vm.ram+' 符合建议 （40968192）',vm.ram<4096?'RAM '+vm.ram+' MB  Ubuntu 的少 （至少 4096）':'RAM '+vm.ram+' 超过一半的主机，Windows变慢');
-      grade(vm.cpu>=2&&vm.cpu<=4,vm.cpu+' 每个处理器都适合',vm.cpu<2?'1 个处理器 图形环境运行非常缓慢':vm.cpu+' 对于每个处理器的多个主机 （已超出绿区）');
-      grade(vm.disk>=25,'Disk '+vm.disk+' GB — yetarli','Disk '+vm.disk+' GB 安装器需要至少25GB');
-      grade(vm.fmt==='VDI'&&!vm.pre,'VDI 动态节省空间',vm.pre?'预分配  全容量立即被配置':'格式不是VDI  最适合VirtualBox的VDI');
-      stage('设置和启动');
-      P.innerHTML='<h5>'+esc(vm.name)+' 已创建</h5><p>现在 <b>设置：</b> 在 Display 和 Network 查看，然后 <b>开始</b>.</p>';
+      grade(/^[A-Za-z0-9._-]+$/.test(vm.name),'VM 名称清楚且不含空格','VM 名称含有空格或特殊字符——以后在命令中使用不便');
+      grade(vm.iso,'已挂载 Ubuntu ISO','未选择 ISO——VM 会提示“No bootable medium found”');
+      grade(vm.ver==='Ubuntu (64-bit)','版本：Ubuntu (64-bit)','版本错误：Ubuntu 24.04 只有 64 位');
+      grade(vm.skip,'Skip Unattended Installation——你将学会手动安装','已启用 Unattended 安装——VirtualBox 会全部代劳，你学不到东西');
+      grade(vm.ram>=4096&&vm.ram<=8192,'RAM '+vm.ram+' MB——符合建议值（4096–8192）',vm.ram<4096?'RAM '+vm.ram+' MB——对 Ubuntu 来说太少（至少 4096）':'RAM '+vm.ram+' MB——超过宿主机的一半，Windows 会变慢');
+      grade(vm.cpu>=2&&vm.cpu<=4,vm.cpu+' 个处理器——合适',vm.cpu<2?'1 个处理器——图形环境运行非常慢':vm.cpu+' 个处理器——对宿主机来说过多（超出绿色区域）');
+      grade(vm.disk>=25,'Disk '+vm.disk+' GB——足够','Disk '+vm.disk+' GB——安装程序至少需要 25 GB');
+      grade(vm.fmt==='VDI'&&!vm.pre,'VDI 动态分配——节省空间',vm.pre?'Pre-allocate——全部容量立即占用':'格式不是 VDI——VirtualBox 最适合用 VDI');
+      stage('设置（Settings）并启动');
+      P.innerHTML='<h5>'+esc(vm.name)+' 已创建</h5><p>现在在 <b>Settings</b> 中检查 Display 和 Network，然后点 <b>Start</b>。</p>';
     }
     function settings(){
-      P.innerHTML='<h5>'+esc(vm.name)+' 设置</h5><label class="f">显示 → 视频内存： <span class="val s-vv">'+vm.video+' MB</span></label><input type="range" class="s-v" min="16" max="256" step="16" value="'+vm.video+'">'+
+      P.innerHTML='<h5>'+esc(vm.name)+' — Settings</h5><label class="f">Display → Video Memory: <span class="val s-vv">'+vm.video+' MB</span></label><input type="range" class="s-v" min="16" max="256" step="16" value="'+vm.video+'">'+
         '<label class="f">Network → Adapter 1 → Attached to</label><select class="s-n"><option'+(vm.net==='NAT'?' selected':'')+'>NAT</option><option'+(vm.net==='Bridged Adapter'?' selected':'')+'>Bridged Adapter</option><option'+(vm.net==='Internal Network'?' selected':'')+'>Internal Network</option><option'+(vm.net==='Not attached'?' selected':'')+'>Not attached</option></select>'+
         '<div class="nav"><button class="btn sm primary s-ok" type="button">OK</button></div>';
       P.querySelector('.s-v').addEventListener('input',function(e){ vm.video=+e.target.value; P.querySelector('.s-vv').textContent=vm.video+' MB'; });
-      P.querySelector('.s-ok').addEventListener('click',function(){ vm.net=P.querySelector('.s-n').value; vm.setDone=true; P.innerHTML='<h5>保存了设置</h5><p>视频： '+vm.video+' MB · Tarmoq: '+vm.net+'. Endi <b>Start</b>.</p>'; });
+      P.querySelector('.s-ok').addEventListener('click',function(){ vm.net=P.querySelector('.s-n').value; vm.setDone=true; P.innerHTML='<h5>设置已保存</h5><p>视频： '+vm.video+' MB · 网络： '+vm.net+'. Endi <b>Start</b>.</p>'; });
     }
     var STEPS;
     function start(){
       if(!vm) return;
-      if(!vm.sgraded){ vm.sgraded=true; grade(vm.video>=64,'Video xotira '+vm.video+' MB  平滑的图形','Video xotira '+vm.video+' MB  Ubuntu的图形速度慢，放入128MB （设置 → 显示）'); grade(vm.net==='NAT'||vm.net==='Bridged Adapter','Tarmoq: '+vm.net+' — internet bor','Tarmoq: '+vm.net+' 不能登录网络'); }
+      if(!vm.sgraded){ vm.sgraded=true; grade(vm.video>=64,'显存 '+vm.video+' MB——图形流畅','显存 '+vm.video+' MB——Ubuntu 图形会很慢，请设为 128 MB（Settings → Display）'); grade(vm.net==='NAT'||vm.net==='Bridged Adapter','网络： '+vm.net+' — internet bor','网络： '+vm.net+' ——VM 无法访问互联网'); }
       $('.v-set').disabled=true; $('.v-start').disabled=true; W.querySelector('.v-st').textContent='Running';
-      if(!vm.iso){ P.innerHTML='<div class="scr grub">没有找到可启动媒体！系统停止.<br><br><span style="color:#aaa">没有连接ISO. 点击"重启"，然后选择ISO</span></div>'; return; }
-      stage('Ubuntu o‘rnatuvchisi'); step=0; show();
+      if(!vm.iso){ P.innerHTML='<div class="scr grub">FATAL: No bootable medium found! System halted.<br><br><span style="color:#aaa">未挂载 ISO。请点“重新开始”并选择 ISO。</span></div>'; return; }
+      stage('Ubuntu 安装程序'); step=0; show();
     }
     STEPS=[
       {grub:true},
-      {t:'欢迎来到Ubuntu 选择您的语言',o:['English','Русский','Türkçe'],k:'lang'},
-      {t:'在Ubuntu中访问',p:'如果需要，可以设置视觉，听觉和写字的辅助.',k:'acc'},
-      {t:'选择你的键盘布局',o:['English (US)','Russian','Uzbek'],k:'kbd'},
-      {t:'连接互联网',o:['使用有线连接','我现在不想连接互联网'],k:'net',good:0,why:'NAT 适配器在 VM 中看起来像是有线连接，需要在安装互联网时下载更新.'},
-      {t:'你想用Ubuntu做什么？',o:['Install Ubuntu','Try Ubuntu'],k:'what',good:0,why:'Try 只能从ISO进行测试，不会对磁盘写任何内容.'},
-      {t:'如何安装Ubuntu？',o:['Interactive installation','Automated installation'],k:'how',good:0,why:'Automated — tayyor autoinstall.yaml fayli bilan ishlaydigan administratorlar uchun.'},
-      {t:'您想先安装哪些应用程序？',o:['Default selection','Extended selection'],k:'apps',good:0,why:'Default — brauzer va asosiy utilitalar; Extended — ofis va qo‘shimcha dasturlar ham (ko‘proq joy). Ikkalasi ham xato emas, lekin laboratoriya uchun Default yetarli.'},
-      {t:'优化您的计算机',chk:['安装用于图形和 Wi-Fi 硬件的第三方软件','下载并安装支持额外的媒体格式'],k:'opt'},
-      {t:'如何安装Ubuntu？',o:['删除磁盘并安装Ubuntu','Manual installation'],k:'disk',good:0,why:'虚拟机有一个空虚盘，最好的方式就是把它全部送给Ubuntu. 手动 （实验室工作题目8）.',note:'注意： 此操作可以清除虚拟磁盘 （25 GB 的 .vdi 文件）. 不会影响主机上的 Windows.'},
-      {t:'创建自己的帐户',form:true,k:'acct'},
-      {t:'选择您的时区',o:['Tashkent (UTC+05:00)','London (UTC+00:00)','Moscow (UTC+03:00)'],k:'tz',good:0,why:'如果时间区错误，时差为25小时，某些网站可能会出现证书错误.'},
-      {t:'检查您的选择',review:true},
+      {t:'Welcome to Ubuntu — Choose your language',o:['English','Русский','Türkçe'],k:'lang'},
+      {t:'Accessibility in Ubuntu',p:'如有需要，可设置视觉、听觉和输入方面的辅助功能。暂时不必。',k:'acc'},
+      {t:'Select your keyboard layout',o:['English (US)','Russian','Uzbek'],k:'kbd'},
+      {t:'Connect to the internet',o:['Use wired connection','I don’t want to connect to the internet for now'],k:'net',good:0,why:'NAT 适配器在 VM 内显示为“有线连接”——安装过程中下载更新需要网络。'},
+      {t:'What do you want to do with Ubuntu?',o:['Install Ubuntu','Try Ubuntu'],k:'what',good:0,why:'“Try”只是从 ISO 试用，不向磁盘写入任何内容。'},
+      {t:'How would you like to install Ubuntu?',o:['Interactive installation','Automated installation'],k:'how',good:0,why:'Automated 供使用现成 autoinstall.yaml 文件的管理员使用。'},
+      {t:'What apps would you like to install to start with?',o:['Default selection','Extended selection'],k:'apps',good:0,why:'Default 是浏览器和基本工具；Extended 还包含办公及其他程序（占用更多空间）。两者都没错，但实验用 Default 足够。'},
+      {t:'Optimise your computer',chk:['Install third-party software for graphics and Wi-Fi hardware','Download and install support for additional media formats'],k:'opt'},
+      {t:'How do you want to install Ubuntu?',o:['Erase disk and install Ubuntu','Manual installation'],k:'disk',good:0,why:'VM 中只有一块空虚拟磁盘——整块交给 Ubuntu 是最合适的做法。Manual 是手动创建分区（实验课 8 的内容）。',note:'注意：这会清空虚拟磁盘（25 GB 的 .vdi 文件）。不会影响宿主机上的 Windows。'},
+      {t:'Create your account',form:true,k:'acct'},
+      {t:'Select your timezone',o:['Tashkent (UTC+05:00)','伦敦（UTC+00:00）','Moscow (UTC+03:00)'],k:'tz',good:0,why:'时区错误会使时间相差 2–5 小时，有些网站可能报证书错误。'},
+      {t:'Review your choices',review:true},
       {install:true},
       {done:true}
     ];
     function show(){
       var s=STEPS[step], h='';
       if(s.grub){ P.innerHTML='<div class="scr grub"><div style="text-align:center;margin-bottom:14px">GNU GRUB  version 2.12</div><button class="opt on" type="button" data-g="1">*Try or Install Ubuntu</button><button class="opt" type="button" data-g="2">Ubuntu (safe graphics)</button><button class="opt" type="button" data-g="3">Test memory</button><p style="font-size:12px;color:#999;margin-top:14px">Use the ↑ and ↓ keys to select which entry is highlighted.</p></div>';
-        P.querySelectorAll('[data-g]').forEach(function(b){ b.addEventListener('click',function(){ if(b.getAttribute('data-g')==='1'){ step++; show(); } else if(b.getAttribute('data-g')==='2'){ P.querySelector('p').textContent='可能是视频卡的Safe Graphics问题.现在请选择普通模式.'; } else P.querySelector('p').textContent='记忆测试需要很长时间，我们不需要.'; }); }); return; }
-      if(s.install){ P.innerHTML='<div class="scr"><h6>安装Ubuntu...</h6><p class="i-msg">复制文件...</p><div class="pbar"><i></i></div><p style="font-size:13px;margin-top:16px;color:#cdb">Ubuntu 快速，安全和免费. 它包含了数千个免费应用程序：LibreOffice，Firefox，VS Code...</p></div>';
-        var k=0, msgs=['Copying files…','Installing system…','Configuring hardware…','安装第三方软件...','设置用户帐户...','Cleaning up…'];
+        P.querySelectorAll('[data-g]').forEach(function(b){ b.addEventListener('click',function(){ if(b.getAttribute('data-g')==='1'){ step++; show(); } else if(b.getAttribute('data-g')==='2'){ P.querySelector('p').textContent='Safe graphics 在显卡有问题时使用。现在请选普通模式。'; } else P.querySelector('p').textContent='内存测试耗时很长，我们不需要。'; }); }); return; }
+      if(s.install){ P.innerHTML='<div class="scr"><h6>Installing Ubuntu…</h6><p class="i-msg">Copying files…</p><div class="pbar"><i></i></div><p style="font-size:13px;margin-top:16px;color:#cdb">Ubuntu 快速、安全、免费。其中有成千上万的免费应用：LibreOffice、Firefox、VS Code……</p></div>';
+        var k=0, msgs=['Copying files…','Installing system…','Configuring hardware…','Installing third-party software…','Setting up user account…','Cleaning up…'];
         timer=setInterval(function(){ k+=4; P.querySelector('.pbar i').style.width=Math.min(100,k)+'%'; P.querySelector('.i-msg').textContent=msgs[Math.min(msgs.length-1,Math.floor(k/17))]; if(k>=100){ clearInterval(timer); step++; show(); } },120); return; }
       if(s.done){ P.innerHTML='<div class="scr"><h6>Ubuntu 24.04 LTS is installed and ready to use</h6><p>Restart to complete installation or continue testing.</p><button class="go r-now" type="button">Restart now</button></div>';
-        P.querySelector('.r-now').addEventListener('click',function(){ P.innerHTML='<div class="scr grub">Please remove the installation medium, then press ENTER:<br><br><button class="opt" type="button" style="max-width:200px">ENTER</button><p style="color:#aaa;font-size:12px">(VirtualBox ISO ni odatda o‘zi chiqaradi; chiqmasa — Devices → Optical Drives → Remove disk)</p></div>';
+        P.querySelector('.r-now').addEventListener('click',function(){ P.innerHTML='<div class="scr grub">Please remove the installation medium, then press ENTER:<br><br><button class="opt" type="button" style="max-width:200px">ENTER</button><p style="color:#aaa;font-size:12px">（VirtualBox 通常会自动弹出 ISO；如果没有——Devices → Optical Drives → Remove disk）</p></div>';
           P.querySelector('.opt').addEventListener('click',login); }); return; }
       h='<div class="scr"><h6>'+s.t+'</h6>';
       if(s.p) h+='<p>'+s.p+'</p>';
@@ -927,44 +927,44 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
       if(s.o) s.o.forEach(function(x,i){ h+='<button class="opt'+(inst[s.k]===i?' on':'')+'" type="button" data-i="'+i+'">'+x+'</button>'; });
       if(s.chk) s.chk.forEach(function(x,i){ h+='<label style="display:block;margin:8px 0"><input type="checkbox" class="ck" data-i="'+i+'"> '+x+'</label>'; });
       if(s.form) h+='<label class="f" style="color:#e8d9e2">Your name</label><input type="text" class="a-nm" value="Talaba">'+
-        '<label class="f" style="color:#e8d9e2">您的电脑名</label><input type="text" class="a-pc" value="ubuntu-ot">'+
+        '<label class="f" style="color:#e8d9e2">Your computer’s name</label><input type="text" class="a-pc" value="ubuntu-ot">'+
         '<label class="f" style="color:#e8d9e2">Your username</label><input type="text" class="a-us" value="">'+
         '<label class="f" style="color:#e8d9e2">Choose a password</label><input type="password" class="a-p1">'+
         '<label class="f" style="color:#e8d9e2">Confirm password</label><input type="password" class="a-p2">'+
-        '<label style="display:block;margin:8px 0"><input type="checkbox" checked> 需要我的密码登录</label><p class="a-er" style="color:#FCA5A5"></p>';
-      if(s.review) h+='<p>Til: '+(STEPS[1].o[inst.lang]||'—')+' · Klaviatura: '+(STEPS[3].o[inst.kbd]||'—')+'<br>O‘rnatish: '+(STEPS[9].o[inst.disk]||'—')+' (VBOX HARDDISK, '+vm.disk+' GB)<br>Foydalanuvchi: '+esc(inst.user||'—')+' · Kompyuter: '+esc(inst.pc||'—')+'<br>Vaqt mintaqasi: '+(STEPS[11].o[inst.tz]||'—')+'</p>';
+        '<label style="display:block;margin:8px 0"><input type="checkbox" checked> Require my password to log in</label><p class="a-er" style="color:#FCA5A5"></p>';
+      if(s.review) h+='<p>Til: '+(STEPS[1].o[inst.lang]||'—')+' · 键盘： '+(STEPS[3].o[inst.kbd]||'—')+'<br>安装： '+(STEPS[9].o[inst.disk]||'—')+' (VBOX HARDDISK, '+vm.disk+' GB）<br>用户： '+esc(inst.user||'—')+' · 计算机： '+esc(inst.pc||'—')+'<br>时区： '+(STEPS[11].o[inst.tz]||'—')+'</p>';
       h+='<div><button class="back" type="button">Back</button><button class="go" type="button">'+(s.review?'Install':'Next')+'</button></div><p class="e" style="color:#FCA5A5"></p></div>';
       P.innerHTML=h;
       P.querySelectorAll('.opt').forEach(function(b){ b.addEventListener('click',function(){ inst[s.k]=+b.getAttribute('data-i'); P.querySelectorAll('.opt').forEach(function(x){x.classList.toggle('on',x===b);}); }); });
       P.querySelector('.back').addEventListener('click',function(){ if(step>1){ step--; show(); } });
       P.querySelector('.go').addEventListener('click',function(){
         var e=P.querySelector('.e');
-        if(s.o&&inst[s.k]===undefined){ e.textContent='Variantni tanlang.'; return; }
+        if(s.o&&inst[s.k]===undefined){ e.textContent='请选择一个选项。'; return; }
         if(s.form){ var us=P.querySelector('.a-us').value.trim(), p1=P.querySelector('.a-p1').value, p2=P.querySelector('.a-p2').value, pc=P.querySelector('.a-pc').value.trim();
-          if(!/^[a-z][a-z0-9_-]*$/.test(us)){ e.textContent='用户名必须以小拉丁字母开始，并且只包含小字母，数字，-，_ （例如：学生）.'; return; }
-          if(!p1||p1!==p2){ e.textContent='密码不匹配或为空的'; return; }
-          if(!/^[A-Za-z0-9-]+$/.test(pc)){ e.textContent='电脑的名字只需要一个字母，一个数字和-.'; return; }
+          if(!/^[a-z][a-z0-9_-]*$/.test(us)){ e.textContent='用户名必须以小写拉丁字母开头，只能包含小写字母、数字、“-”和“_”（例如：talaba）。'; return; }
+          if(!p1||p1!==p2){ e.textContent='两次密码不一致或为空。'; return; }
+          if(!/^[A-Za-z0-9-]+$/.test(pc)){ e.textContent='计算机名只能包含字母、数字和“-”。'; return; }
           inst.user=us; inst.pc=pc; inst.pass=p1; }
         if(s.chk) inst.opt=[].map.call(P.querySelectorAll('.ck'),function(c){return c.checked;});
-        if(s.review){ ['net','what','how','apps','disk','tz'].forEach(function(k){ var st=STEPS.filter(function(x){return x.k===k;})[0]; grade(inst[k]===st.good,st.t+': «'+st.o[st.good]+'»',st.t+': «'+st.o[inst[k]]+'» tanlandi. '+st.why); });
-          grade(inst.opt&&inst.opt[0],'启用第三方驱动程序 （图形，Wi-Fi）','没有选择第三方驱动程序  Wi-Fi 或显卡可能无法在真实计算机上工作'); }
-        if(s.k==='what'&&inst.what===1){ e.textContent='尝试Ubuntu 系统从ISO启动，没有任何东西安装. 选择Install Ubuntu进行安装.'; return; }
+        if(s.review){ ['net','what','how','apps','disk','tz'].forEach(function(k){ var st=STEPS.filter(function(x){return x.k===k;})[0]; grade(inst[k]===st.good,st.t+': «'+st.o[st.good]+'»',st.t+': «'+st.o[inst[k]]+'”已选择。 '+st.why); });
+          grade(inst.opt&&inst.opt[0],'已启用第三方驱动（显卡、Wi-Fi）','未选择第三方驱动——在真实计算机上 Wi-Fi 或显卡可能无法工作'); }
+        if(s.k==='what'&&inst.what===1){ e.textContent='“Try Ubuntu”从 ISO 启动系统，不安装任何内容。要安装请选“Install Ubuntu”。'; return; }
         step++; show(); });
     }
     function login(){
       P.innerHTML='<div class="scr" style="text-align:center"><div style="width:64px;height:64px;border-radius:50%;background:#E95420;margin:20px auto 8px;display:flex;align-items:center;justify-content:center;font-size:26px">'+esc((inst.user||'?').charAt(0).toUpperCase())+'</div><h6>'+esc(inst.user||'')+'</h6><input type="password" class="l-p" placeholder="Password" style="max-width:240px"><br><button class="go l-go" type="button">Sign In</button><p class="l-e" style="color:#FCA5A5"></p></div>';
-      P.querySelector('.l-go').addEventListener('click',function(){ if(P.querySelector('.l-p').value!==inst.pass){ P.querySelector('.l-e').textContent='抱歉，没有成功.请再试一次.'; return; }
-        stage('Tayyor!'); W.querySelector('.v-st').textContent='正在运行 · 登录';
-        P.innerHTML='<div class="scr"><h6>Welcome to Ubuntu 24.04 LTS</h6><p>Tabriklaymiz! Tizim o‘rnatildi. Endi pastdagi terminal simulyatorida birinchi buyruqlarni bajaring.</p><p style="font-family:Ubuntu Mono,monospace;background:#300a24;border-radius:8px;padding:10px">'+esc(inst.user)+'@'+esc(inst.pc)+':~$ _</p></div>';
-        grade(true,'成功安装并登录Ubuntu','');
-        if(window.KG&&KG.setScore) KG.setScore('a04-vbox',pts,mx,'虚拟盒和Ubuntu安装模拟器');
-        if(window.KG&&KG.toast) KG.toast(':ik-tabrik: Ubuntu o‘rnatildi! Natija: '+pts+' / '+mx); });
+      P.querySelector('.l-go').addEventListener('click',function(){ if(P.querySelector('.l-p').value!==inst.pass){ P.querySelector('.l-e').textContent='Sorry, that didn’t work. Please try again.'; return; }
+        stage('完成！'); W.querySelector('.v-st').textContent='Running · logged in';
+        P.innerHTML='<div class="scr"><h6>Welcome to Ubuntu 24.04 LTS</h6><p>恭喜！系统已安装。现在在下面的终端模拟器中执行第一批命令。</p><p style="font-family:Ubuntu Mono,monospace;background:#300a24;border-radius:8px;padding:10px">'+esc(inst.user)+'@'+esc(inst.pc)+':~$ _</p></div>';
+        grade(true,'Ubuntu 安装成功并已登录系统','');
+        if(window.KG&&KG.setScore) KG.setScore('a04-vbox',pts,mx,'VirtualBox 与 Ubuntu 安装模拟器');
+        if(window.KG&&KG.toast) KG.toast(':ik-tabrik: Ubuntu 安装完成！结果： '+pts+' / '+mx); });
     }
-    $('.v-new').addEventListener('click',function(){ stage('创建一个虚拟机 （New）'); wizard(1); });
+    $('.v-new').addEventListener('click',function(){ stage('创建 VM（New）'); wizard(1); });
     $('.v-set').addEventListener('click',settings);
     $('.v-start').addEventListener('click',start);
     $('.v-reset').addEventListener('click',function(){ if(timer) clearInterval(timer); vm=null; inst={}; pts=0; mx=0; WZ={name:'',iso:'',ver:'Ubuntu (64-bit)',skip:false,ram:2048,cpu:1,efi:false,disk:20,fmt:'VDI',pre:false};
-      $('.v-vms').innerHTML='还没有虚拟机。请点击“New”。'; $('.v-new').disabled=false; $('.v-set').disabled=true; $('.v-start').disabled=true; $('.v-log').innerHTML=''; $('.v-pts').textContent=0; $('.v-max').textContent=0; stage('VM yaratish'); P.innerHTML='<h5>欢迎来到！</h5><p>点击"新".</p>'; });
+      $('.v-vms').innerHTML='还没有虚拟机。请点击“New”。'; $('.v-new').disabled=false; $('.v-set').disabled=true; $('.v-start').disabled=true; $('.v-log').innerHTML=''; $('.v-pts').textContent=0; $('.v-max').textContent=0; stage('创建虚拟机'); P.innerHTML='<h5>欢迎！</h5><p>请点击“New”按钮。</p>'; });
   })();
   </script>
 
@@ -1003,11 +1003,11 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
     var W=document.getElementById('a04-term'); if(!W) return;
     var O=W.querySelector('.t-out'), I=W.querySelector('.t-in'), PR=W.querySelector('.t-pr'), S=W.querySelector('.t-scr');
     var cwd='~', hist=[], hp=0, pend=null, sudoOk=false, upd=false, upg=false, neo=false, done=0;
-    var M=[['查找 Ubuntu 的版本','lsb_release -a',function(c){return /^lsb_release\s+-a/.test(c);}],['查看内核版本','uname -r',function(c){return /^uname\s+-(r|a)/.test(c);}],['查看 RAM 的容量','free -h',function(c){return /^free/.test(c);}],['查看磁盘空间','df -h',function(c){return /^df/.test(c);}],['设置处理器数量','nproc',function(c){return /^(nproc|lscpu)/.test(c);}],['IP manzilni toping (10.0.2.15)','ip a',function(c){return /^ip\s+(-br\s+)?a/.test(c);}],['更新包列表','sudo apt update',function(){return upd;}],['更新系统','sudo apt upgrade -y',function(){return upg;}]];
+    var M=[['确定 Ubuntu 版本','lsb_release -a',function(c){return /^lsb_release\s+-a/.test(c);}],['查看内核版本','uname -r',function(c){return /^uname\s+-(r|a)/.test(c);}],['查看内存大小','free -h',function(c){return /^free/.test(c);}],['查看磁盘可用空间','df -h',function(c){return /^df/.test(c);}],['确定处理器数量','nproc',function(c){return /^(nproc|lscpu)/.test(c);}],['查找 IP 地址（10.0.2.15）','ip a',function(c){return /^ip\s+(-br\s+)?a/.test(c);}],['更新软件包列表','sudo apt update',function(){return upd;}],['更新系统','sudo apt upgrade -y',function(){return upg;}]];
     function pr(){ PR.innerHTML=pend?pend.q:'<b>talaba@ubuntu-ot</b>:<i>'+cwd+'</i>$ '; }
     function p(s){ O.appendChild(document.createTextNode(s+'\n')); S.scrollTop=S.scrollHeight; }
     function drawM(){ W.querySelector('.t-ms').innerHTML=M.map(function(m,i){ return '<li class="'+(i<done?'ok':(i===done?'cur':''))+'">'+m[0]+(i===done?' — <code>'+m[1]+'</code>':'')+'</li>'; }).join(''); W.querySelector('.t-prog').textContent=done+' / '+M.length; }
-    function chk(c){ while(done<M.length&&M[done][2](c)){ done++; if(window.KG&&KG.setScore) KG.setScore('a04-term',done,M.length,'Ubuntu terminali'); } drawM(); }
+    function chk(c){ while(done<M.length&&M[done][2](c)){ done++; if(window.KG&&KG.setScore) KG.setScore('a04-term',done,M.length,'Ubuntu 终端'); } drawM(); }
     function sudo(fn){ if(sudoOk){ fn(); return; } pend={q:'[sudo] password for talaba: ',fn:function(){ sudoOk=true; fn(); }}; }
     var R={
       'lsb_release -a':'No LSB modules are available.\nDistributor ID:\tUbuntu\nDescription:\tUbuntu 24.04.1 LTS\nRelease:\t24.04\nCodename:\tnoble',
@@ -1019,8 +1019,8 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
       'lscpu':'Architecture:             x86_64\n  CPU op-mode(s):         32-bit, 64-bit\nCPU(s):                   2\nVendor ID:                GenuineIntel\n  Model name:             Intel(R) Core(TM) i5-1235U\nHypervisor vendor:        KVM\nVirtualization type:      full',
       'ip a':'1: lo: &lt;LOOPBACK,UP,LOWER_UP&gt; mtu 65536\n    inet 127.0.0.1/8 scope host lo\n2: enp0s3: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu 1500\n    link/ether 08:00:27:5a:3c:1e brd ff:ff:ff:ff:ff:ff\n    inet 10.0.2.15/24 brd 10.0.2.255 scope global dynamic enp0s3',
       'ip -br a':'lo               UNKNOWN        127.0.0.1/8 ::1/128\nenp0s3           UP             10.0.2.15/24',
-      'ls':'桌面文档 下载音乐图片 公众快照模板 视频',
-      'help':'在模拟器中的命令： lsb_release -a， cat /etc/os-release， uname -r/-a， hostname， whoami， pwd， ls， nproc， lscpu， free -h， df -h， ip a， ip -br a， sudo apt update， sudo apt upgrade -y， sudo apt install ...， neofetch，历史，清除'
+      'ls':'Desktop  Documents  Downloads  Music  Pictures  Public  snap  Templates  Videos',
+      'help':'模拟器支持的命令：lsb_release -a, cat /etc/os-release, uname -r/-a, hostname, whoami, pwd, ls, nproc, lscpu, free -h, df -h, ip a, ip -br a, sudo apt update, sudo apt upgrade -y, sudo apt install ..., neofetch, history, clear'
     };
     R['ip addr']=R['ip a']; R['df -h /']=R['df -h'];
     function run(c){
@@ -1031,12 +1031,12 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
       if(R[k]!==undefined){ p(R[k].replace(/&lt;/g,'<').replace(/&gt;/g,'>')); return; }
       if(k==='neofetch'){ if(!neo){ p("Command 'neofetch' not found, but can be installed with:\nsudo apt install neofetch"); } else p('            .-/+oossssoo+/-.               talaba@ubuntu-ot\n        `:+ssssssssssssssssss+:`           ----------------\n      -+ssssssssssssssssssyyssss+-         OS: Ubuntu 24.04.1 LTS x86_64\n    .ossssssssssssssssssdMMMNysssso.       Host: VirtualBox 1.2\n   /ssssssssssshdmmNNmmyNMMMMhssssss/      Kernel: 6.8.0-45-generic\n  +ssssssssshmydMMMMMMMNddddyssssssss+     Shell: bash 5.2.21\n /sssssssshNMMMyhhyyyyhmNMMMNhssssssss/    CPUs: 2  Memory: 1.1GiB / 3.8GiB'); return; }
       if(/^sudo apt update$/.test(k)){ sudo(function(){ p('Hit:1 http://uz.archive.ubuntu.com/ubuntu noble InRelease\nGet:2 http://uz.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]\nGet:3 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]\nFetched 1,214 kB in 2s (607 kB/s)\nReading package lists... Done\nBuilding dependency tree... Done\nReading state information... Done\n23 packages can be upgraded. Run \'apt list --upgradable\' to see them.'); upd=true; chk(k); }); return; }
-      if(/^sudo apt (full-)?upgrade( -y)?$/.test(k)){ sudo(function(){ if(!upd){ p('Reading package lists... Done\n0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n(Avval sudo apt update bajaring — paketlar ro‘yxati eskirgan!)'); return; } p('Reading package lists... Done\nCalculating upgrade... Done\nThe following packages will be upgraded:\n  firefox libc6 linux-firmware snapd ubuntu-drivers-common ...\n23 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\nNeed to get 318 MB of archives.\n'+(/-y$/.test(k)?'':'Do you want to continue? [Y/n] Y\n')+'Setting up libc6:amd64 ...\nProcessing triggers for man-db ...'); upg=true; chk(k); }); return; }
+      if(/^sudo apt (full-)?upgrade( -y)?$/.test(k)){ sudo(function(){ if(!upd){ p('Reading package lists... Done\n0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n（请先执行 sudo apt update——软件包列表已过时！）'); return; } p('Reading package lists... Done\nCalculating upgrade... Done\nThe following packages will be upgraded:\n  firefox libc6 linux-firmware snapd ubuntu-drivers-common ...\n23 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\nNeed to get 318 MB of archives.\n'+(/-y$/.test(k)?'':'Do you want to continue? [Y/n] Y\n')+'Setting up libc6:amd64 ...\nProcessing triggers for man-db ...'); upg=true; chk(k); }); return; }
       if(/^sudo apt install /.test(k)){ var pk=k.replace(/^sudo apt install (-y )?/,''); sudo(function(){ p('Reading package lists... Done\nThe following NEW packages will be installed:\n  '+pk.replace(/\$\(uname -r\)/,'6.8.0-45-generic')+'\nSetting up '+pk.split(' ')[0]+' ...\nDone.'); if(/neofetch/.test(pk)) neo=true; }); return; }
-      if(/^apt (update|upgrade|install)/.test(k)){ p('E: Could not open lock file /var/lib/apt/lists/lock - open (13: Permission denied)\nE: Unable to lock directory /var/lib/apt/lists/\nW: Problem unlinking the file /var/cache/apt/pkgcache.bin - RemoveCaches (13: Permission denied)\n(Maslahat: buyruq oldiga sudo qo‘shing)'); return; }
+      if(/^apt (update|upgrade|install)/.test(k)){ p('E: Could not open lock file /var/lib/apt/lists/lock - open (13: Permission denied)\nE: Unable to lock directory /var/lib/apt/lists/\nW: Problem unlinking the file /var/cache/apt/pkgcache.bin - RemoveCaches (13: Permission denied)\n（提示：在命令前加 sudo）'); return; }
       if(/^cd( |$)/.test(k)){ var a=k.slice(3).trim(); cwd=(!a||a==='~')?'~':(a==='..'?'/home':(a.charAt(0)==='/'?a:'~/'+a)); return; }
-      if(k==='dir'){ p(R.ls+'\n(Linux’da ham dir bor, lekin odatda ls ishlatiladi)'); return; }
-      if(/^(cls|ipconfig|ver)$/.test(k)){ p(k+': command not found\n(Bu Windows Cmd buyrug‘i! Linux’da: '+({cls:'clear',ipconfig:'ip a',ver:'lsb_release -a'}[k])+')'); return; }
+      if(k==='dir'){ p(R.ls+'\n（Linux 中也有 dir，但通常使用 ls）'); return; }
+      if(/^(cls|ipconfig|ver)$/.test(k)){ p(k+': command not found\n（这是 Windows Cmd 命令！在 Linux 中应使用： '+({cls:'clear',ipconfig:'ip a',ver:'lsb_release -a'}[k])+')'); return; }
       p(k.split(' ')[0]+': command not found');
     }
     I.addEventListener('keydown',function(e){
@@ -1054,10 +1054,10 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
 
   <h3>测试：先预测，再验证</h3>
   <div class="w-trials" data-title="会发生什么？"><script type="application/json">
-  [{"t":"ISO ulanmagan","task":"<p>在VirtualBox模拟器中，单击\"重新启动\"，在不选择ISO的情况下创建虚拟机，然后点击开始.</p>","predict":{"q":"屏幕上会显示什么？","o":["Ubuntu o‘rnatuvchisi","没有找到可启动的媒体！","Windows yuklanadi","Ko‘k ekran"],"a":1},"result":"<code>FATAL: No bootable medium found! System halted.</code>","why":"虚拟磁盘是空的，光驱没有ISO 没找到可装载内容. 在设置 → 存储中插入ISO."},
-   {"t":"sudo siz","task":"<p>在Ubuntu终端中写入： <code>apt update</code></p>","predict":{"q":"Natija?","o":["Paketlar yangilanadi","拒绝许可错误","Parol so‘raladi","Hech narsa"],"a":1},"result":"<code>E: Could not open lock file … (13: Permission denied)</code>","why":"需要管理员权限来更改包列表： <code>sudo apt update</code>."},
-   {"t":"在Linux上使用Windows命令","task":"<p>Yozing: <code>ipconfig</code></p>","predict":{"q":"会发生什么？","o":["会显示 IP 地址","ipconfig： 没有找到命令","Windows ochiladi","Terminal yopiladi"],"a":1},"result":"<code>ipconfig: command not found</code>","why":"在 Linux 上查看网络 <code>ip a</code> （或已过时的 <code>ifconfig</code>)."},
-   {"t":"NAT manzili","task":"<p>记录： <code>ip -br a</code></p>","predict":{"q":"enp0s3 接口的 IP 地址是什么？","o":["192.168.1.105 (xost bilan bir xil tarmoq)","10.0.2.15","127.0.0.1","IP yo‘q"],"a":1},"result":"<code>10.0.2.15/24</code>","why":"VirtualBox NAT rejimida VM ga odatda 10.0.2.15 manzilini beradi, shlyuz — 10.0.2.2. VM xostning tarmog‘ida alohida ko‘rinmaydi."}]
+  [{"t":"未挂载 ISO","task":"<p>在 VirtualBox 模拟器中点“重新开始”，不选 ISO 就创建 VM，然后点击 Start。</p>","predict":{"q":"屏幕上会显示什么？","o":["Ubuntu 安装程序","FATAL: No bootable medium found!","Windows正常启动","蓝屏"],"a":1},"result":"<code>FATAL: No bootable medium found! System halted.</code>","why":"虚拟磁盘是空的，光驱里也没有 ISO——找不到任何可启动的内容。请在 Settings → Storage 中挂载 ISO。"},
+   {"t":"不加 sudo","task":"<p>在 Ubuntu 终端中输入：<code>apt update</code></p>","predict":{"q":"结果是什么？","o":["软件包被更新","出现 Permission denied 错误","要求输入密码","什么都没有"],"a":1},"result":"<code>E: Could not open lock file … (13: Permission denied)</code>","why":"修改软件包列表需要管理员权限：<code>sudo apt update</code>。"},
+   {"t":"在 Linux 上使用 Windows 命令","task":"<p>请输入：<code>ipconfig</code></p>","predict":{"q":"会发生什么？","o":["会显示 IP 地址","ipconfig: command not found","打开 Windows","终端关闭"],"a":1},"result":"<code>ipconfig: command not found</code>","why":"在 Linux 中查看网络用 <code>ip a</code>（或过时的 <code>ifconfig</code>）。"},
+   {"t":"NAT 地址","task":"<p>输入：<code>ip -br a</code></p>","predict":{"q":"enp0s3 接口的 IP 地址会是什么？","o":["192.168.1.105（与宿主机同一网络）","10.0.2.15","127.0.0.1","没有 IP"],"a":1},"result":"<code>10.0.2.15/24</code>","why":"在 NAT 模式下，VirtualBox 通常给 VM 分配地址 10.0.2.15，网关为 10.0.2.2。VM 在宿主机网络中不单独出现。"}]
   </script></div>
 </section>
 
@@ -1065,18 +1065,18 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
   <h2>自主任务</h2>
   <p class="lead-p">按由易到难排列的 6 项任务，外加 Boss level。</p>
   <div class="w-order" data-title="1. 完整流程的顺序" data-desc="将在虚拟机中安装 Ubuntu 的各个步骤按正确顺序排列。"><script type="application/json">
-  ["从官方网站下载Ubuntu ISO","检查 SHA256 的控制总和","在VirtualBox中新增： 名称， ISO， Ubuntu （64位）， Skip Unattended","4096 MB RAM 和两个处理器","25 GB 的动态 VDI 盘","设置： 128 MB 的视频， NAT","开始 → 尝试或安装Ubuntu → 安装Ubuntu","删除磁盘并安装Ubuntu （虚拟磁盘）","帐户，时间区 → 安装 → 重启","sudo apt 更新 &amp;&amp; sudo apt upgrade -y， 客人添加程序， 快照"]
+  ["从官网下载 Ubuntu ISO","核对 SHA256 校验和","在 VirtualBox 中点 New：名称、ISO、Ubuntu (64-bit)、Skip Unattended","4096 MB 内存和 2 个处理器","25 GB 动态 VDI 磁盘","Settings：显存 128 MB、NAT 网络","Start → Try or Install Ubuntu → Install Ubuntu","Erase disk and install Ubuntu（虚拟磁盘）","账户、时区 → Install → Restart","sudo apt update &amp;&amp; sudo apt upgrade -y、Guest Additions、snapshot"]
   </script></div>
 
   <div class="w-match" data-title="2. 错误及其解决办法"><script type="application/json">
-  [["VT-x 在BIOS中已禁用","在BIOS/UEFI中启用英特尔虚拟化技术"],["在版本列表中只显示 32 位选项","打开虚拟化或与Hyper-V冲突 启动 VT-x/设置 Hyper-V"],["«No bootable medium found»","在设置 → 存储中连接ISO"],["屏幕太小，无法扩展","安装客户端添加程序"],["无法连接到网络","连接网络 → NAT 的适配器"],["不断地打开安装程序","从光盘上取出 ISO"]]
+  [["“VT-x is disabled in the BIOS”","在 BIOS/UEFI 中启用 Intel Virtualization Technology"],["Version 列表中只有 32 位选项","虚拟化未开启或与 Hyper-V 冲突——启用 VT-x/配置 Hyper-V"],["«No bootable medium found»","在 Settings → Storage 中挂载 ISO"],["屏幕很小且无法放大","安装 Guest Additions"],["VM 无法上网","Network → 连接 NAT 适配器"],["安装程序反复打开","从光驱中弹出 ISO"]]
   </script></div>
 
   <div class="w-quiz" data-title="3. 正确的选择"><script type="application/json">
-  [{"q":"主机有8GB的RAM. 是否是Ubuntu VM最好的选择？","o":["4096 MB","7680 MB","1024 MB","8192 MB"],"a":0,"e":"Xostning yarmigacha — yashil zona; Ubuntu uchun tavsiya 4 GB."},
-   {"q":"动态视频的优点是什么？","o":["只有实际写入的数据占用磁盘空间","始终运行更快","其他程序无法打开","U snapshot’ni o‘chiradi"],"a":0,"e":"固定的 （预分配） 可能比较快，但它会立即占用整个容量."},
-   {"q":"实验室VM需要上网时，最安全的网络模式是什么？","o":["NAT","Bridged Adapter","只有主机 （没有连接）","不附加 （没有网络）"],"a":0,"e":"在NAT上，虚拟机可以连接到互联网，但无法从外部网络直接连接."},
-   {"q":"在重要操作之前保存 VM 状态？","o":["机器 → 快照","关闭虚拟机","重新下载ISO","增加RAM"],"a":0,"e":"快照 - 一键可以让你回到过去."}]
+  [{"q":"宿主机有 8 GB 内存。给 Ubuntu VM 的最佳选择是？","o":["4096 MB","7680 MB","1024 MB","8192 MB"],"a":0,"e":"不超过宿主机一半是绿色区域；Ubuntu 建议 4 GB。"},
+   {"q":"动态 VDI 的优点是什么？","o":["只占用与实际写入数据量相当的磁盘空间","总是运行得更快","其他程序无法打开它","它会删除快照"],"a":0,"e":"Fixed（pre-allocated）可能略快，但会立即占用全部容量。"},
+   {"q":"需要上网的实验 VM，最安全的网络模式是？","o":["NAT","Bridged Adapter","Host-only（无互联网）","Not attached（完全没有网络）"],"a":0,"e":"NAT 模式下 VM 可以上网，但外部网络无法直接连接它。"},
+   {"q":"重要实验前保存 VM 状态应该怎么做？","o":["Machine → Take Snapshot","关闭虚拟机","重新下载 ISO","扩充内存"],"a":0,"e":"快照让你一键回退。"}]
   </script></div>
 
   <div class="w-py" id="py-1" data-title="4. 规划虚拟机资源" data-desc="输入宿主机内存容量（GB）和逻辑处理器数量。规则：VM RAM = min(宿主机内存 // 2, 8) GB；若宿主机内存不足 4 GB，输出“Xost xotirasi yetarli emas”并结束。VM CPU = min(max(1, 处理器数 // 2), 4)。磁盘固定为 25 GB。输出：“RAM: X MB”（1 GB = 1024 MB）、“CPU: Y”、“Disk: 25 GB”。" data-stdin="16\n8">
@@ -1084,7 +1084,7 @@ PS C:\Users\Talaba\Downloads&gt; Get-FileHash .\ubuntu-24.04.1-desktop-amd64.iso
 ram = int(input())
 cpu = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"16\n8","out":"RAM: 8192 MB\nCPU: 4\nDisk: 25 GB"},{"in":"8\n4","out":"RAM: 4096 MB\nCPU: 2\nDisk: 25 GB"},{"in":"6\n2","out":"RAM: 3072 MB\nCPU: 1\nDisk: 25 GB","nom":"kuchsiz noutbuk"},{"in":"32\n16","out":"RAM: 8192 MB\nCPU: 4\nDisk: 25 GB","nom":"chegaralar"},{"in":"2\n2","out":"Xost xotirasi yetarli emas"}]</script>
+  <script type="application/json" class="testlar">[{"in":"16\n8","out":"RAM: 8192 MB\nCPU: 4\nDisk: 25 GB"},{"in":"8\n4","out":"RAM: 4096 MB\nCPU: 2\nDisk: 25 GB"},{"in":"6\n2","out":"RAM: 3072 MB\nCPU: 1\nDisk: 25 GB","nom":"性能较弱的笔记本"},{"in":"32\n16","out":"RAM: 8192 MB\nCPU: 4\nDisk: 25 GB","nom":"边界值"},{"in":"2\n2","out":"Xost xotirasi yetarli emas"}]</script>
   <script type="text/plain" class="yechim">
 ram = int(input())
 cpu = int(input())
@@ -1104,7 +1104,7 @@ import hashlib
 rasmiy = input().strip()
 mazmun = input()
   </script>
-  <script type="application/json" class="testlar">[{"in":"8fb19d4423aae6ff0695025ac069d3ed7841f144522b10b43708aa2cf7623169\nUbuntu 24.04 LTS","out":"OK"},{"in":"8fb19d4423aae6ff0695025ac069d3ed7841f144522b10b43708aa2cf7623169\nUbuntu 24.04 LTS!","out":"BUZILGAN\n35e496383a83269c","nom":"bitta belgi farqi"},{"in":"038F270CA678C66F5BF393F958E8EEBCF98B049E5A0D32A69CABF46B576CABBF\nsalom","out":"OK","nom":"katta harflar"}]</script>
+  <script type="application/json" class="testlar">[{"in":"8fb19d4423aae6ff0695025ac069d3ed7841f144522b10b43708aa2cf7623169\nUbuntu 24.04 LTS","out":"OK"},{"in":"8fb19d4423aae6ff0695025ac069d3ed7841f144522b10b43708aa2cf7623169\nUbuntu 24.04 LTS!","out":"BUZILGAN\n35e496383a83269c","nom":"相差一个字符"},{"in":"038F270CA678C66F5BF393F958E8EEBCF98B049E5A0D32A69CABF46B576CABBF\nsalom","out":"OK","nom":"大写字母"}]</script>
   <script type="text/plain" class="yechim">
 import hashlib
 rasmiy = input().strip().lower()
@@ -1155,7 +1155,7 @@ print(f"Yuklab olish: ~{math.ceil(bayt * 8 / (tezlik * 10**6) / 60)} daqiqa")
 xost = int(input())
 n = int(input())
     </script>
-    <script type="application/json" class="testlar">[{"in":"16\n4\nUbuntu-OT 4096\nWinServer 6144\nKali 4096\nAlpine 512","out":"Ubuntu-OT: ishga tushdi (qoldi 8192 MB)\nWinServer: ishga tushdi (qoldi 2048 MB)\nKali: xotira yetmaydi\nAlpine: ishga tushdi (qoldi 1536 MB)\nIshlayapti: 3 ta, bo‘sh: 1536 MB"},{"in":"4\n1\nUbuntu 2048","out":"VM uchun joy yo‘q","nom":"faqat xost uchun yetadi"},{"in":"8\n2\nA 4096\nB 1","out":"A: ishga tushdi (qoldi 0 MB)\nB: xotira yetmaydi\nIshlayapti: 1 ta, bo‘sh: 0 MB","nom":"aynan sig‘adi"}]</script>
+    <script type="application/json" class="testlar">[{"in":"16\n4\nUbuntu-OT 4096\nWinServer 6144\nKali 4096\nAlpine 512","out":"Ubuntu-OT: ishga tushdi (qoldi 8192 MB)\nWinServer: ishga tushdi (qoldi 2048 MB)\nKali: xotira yetmaydi\nAlpine: ishga tushdi (qoldi 1536 MB)\nIshlayapti: 3 ta, bo‘sh: 1536 MB"},{"in":"4\n1\nUbuntu 2048","out":"VM uchun joy yo‘q","nom":"仅够宿主机使用"},{"in":"8\n2\nA 4096\nB 1","out":"A: ishga tushdi (qoldi 0 MB)\nB: xotira yetmaydi\nIshlayapti: 1 ta, bo‘sh: 0 MB","nom":"刚好装下"}]</script>
     <script type="text/plain" class="yechim">
 xost = int(input())
 n = int(input())
@@ -1181,11 +1181,11 @@ else:
 <section class="sec" data-toc="巩固" data-sub="练习">
   <h2>巩固</h2>
   <div class="w-quiz" data-title="5 个问题"><script type="application/json">
-  [{"q":"VirtualBox 属于哪种类型的 hypervisor？","o":["2 种 （可在普通的OT上运行）","第1轮 （直接在设备上）","不是超级星球，而是模拟器","Konteyner tizimi"],"a":0,"e":"它可以在Windows，Linux或MacOS上作为一个普通的应用程序运行."},
-   {"q":"Ubuntu 24.04 Desktop uchun rasmiy tavsiya etilgan minimal RAM va disk?","o":["4 GB 的 RAM， 25 GB 的磁盘","1 GB 的 RAM， 8 GB 的磁盘","16GB 的 RAM，100 GB 的磁盘","512 MB RAM，5 GB 的磁盘"],"a":0,"e":"两核2GHz处理器，4GB的RAM和25GB的空间."},
-   {"q":"如果在VM中选择\"擦除磁盘并安装Ubuntu\"，会删除什么？","o":["只有虚拟磁盘 （.vdi文件） 的内容","Xostdagi C: disk","所有主机上的磁盘","ISO fayl"],"a":0,"e":"安装程序只能看到 VM 提供的虚拟磁盘."},
-   {"q":"为什么我们在下载了ISO后检查SHA256？","o":["为了确保文件是正确的","如何缩小文件","快速打开 ISO","获取许可证密钥"],"a":0,"e":"差别只有一个字节，总和就完全不同了."},
-   {"q":"客户添加程序提供了什么？","o":["可调整屏幕大小，共享缓存和文件，更好的图形","Internetga ulanish","Windows litsenziyasi","新的核心版本"],"a":0,"e":"这是一个客户端OT的VirtualBox驱动程序集."}]
+  [{"q":"VirtualBox 属于哪种类型的 hypervisor？","o":["2 型（运行在普通操作系统之上）","1 型（直接运行在硬件上）","不是虚拟机监控程序，而是模拟器","容器系统"],"a":0,"e":"VirtualBox 作为普通程序运行在 Windows、Linux 或 macOS 之上。"},
+   {"q":"Ubuntu 24.04 Desktop 官方建议的最低内存和磁盘是？","o":["4 GB 内存，25 GB 磁盘","1 GB 内存，8 GB 磁盘","16 GB 内存，100 GB 磁盘","512 MB 内存，5 GB 磁盘"],"a":0,"e":"双核 2 GHz 处理器、4 GB 内存和 25 GB 空间。"},
+   {"q":"在 VM 内选择“Erase disk and install Ubuntu”会删除什么？","o":["只删除虚拟磁盘（.vdi 文件）的内容","主机上的 C: 盘","宿主机上的所有磁盘","ISO 文件"],"a":0,"e":"安装程序只能看到分配给 VM 的虚拟磁盘。"},
+   {"q":"下载 ISO 后为什么要核对 SHA256？","o":["确认文件没有损坏、也不是伪造的","为了缩小文件","为了更快打开 ISO","为了获取许可证密钥"],"a":0,"e":"哪怕只差一个字节，校验和也完全不同。"},
+   {"q":"Guest Additions 有什么作用？","o":["调整屏幕尺寸、共享剪贴板和文件夹、更好的图形","连接互联网","Windows 许可证","新的内核版本"],"a":0,"e":"它是一套面向客户操作系统的 VirtualBox 驱动。"}]
   </script></div>
 </section>
 
@@ -1207,7 +1207,7 @@ else:
   <h2>自主学习</h2>
   <p>课程大纲中的自主学习题目：<b>“操作系统的安装与升级过程”</b>（6 学时）。在 VirtualBox 中安装你方案中指定的系统（或依据官方文档详细描述安装过程），说明安装后的更新方法，并与 Ubuntu 进行比较。</p>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["基于Ubuntu的Linux Mint （Cinnamon） 分发器","Debian 13 稳定的服务器发行版 （截至 2026 年）","Fedora Workstation  新技术测试区","Ubuntu Server 24.04 LTS — grafik interfeyssiz o‘rnatish","库本图使用KDE Plasma环境","适用于较弱功能的 Ubuntu","阿尔卑斯Linux 非常小的发行版 （常用于容器）","openSUSE Leap  与 YaST 的配置中心","公司服务器的Rocky Linux","卡利Linux 用于网络安全测试 （仅在虚拟机上！）","Windows 11 （试用版） 具有 TPM 和安全启动要求","FreeBSD  不是Linux，而是UNIX家族中的其他OT"]
+  ["Linux Mint（Cinnamon）——基于 Ubuntu 的发行版","Debian 13——稳定的服务器发行版（截至 2026 年）","Fedora Workstation——新技术的试验场","Ubuntu Server 24.04 LTS——无图形界面安装","Kubuntu——采用 KDE Plasma 桌面的 Ubuntu","Xubuntu——适合低配电脑的轻量版 Ubuntu","Alpine Linux——极小的发行版（常用于容器）","openSUSE Leap——带 YaST 配置中心","Rocky Linux——用于企业服务器","Kali Linux——用于网络安全测试（只能在 VM 中！）","Windows 11（评估版）——带 TPM 和 Secure Boot 要求","FreeBSD——不是 Linux，而是 UNIX 家族的另一个操作系统"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1404,7 +1404,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1418,7 +1418,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1427,7 +1427,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1550,7 +1550,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

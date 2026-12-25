@@ -670,16 +670,16 @@ code{color:var(--accent)}
   <p class="lead-p">First try to recall the meaning of the term yourself, then click the card to check.</p>
   <div class="w-flip" data-title="10 key terms"><script type="application/json">
   [
-   {"t":"File system","d":"A set of rules that organizes, stores and retrieves data on a disk in the form of files and directories, and the part of IT that implements it."},
-   {"t":"Sektor (sector)","d":"The smallest physical bit that a disk drive can read and write: traditional 512 bytes, compared to 4096 bytes (4 KiB) on modern disks."},
-   {"t":"Block or cluster","d":"The smallest unit that a file system allocates space to is several consecutive sectors."},
-   {"t":"Metama’lumot (metadata)","d":"Information about the data: file size, owner, permissions, timestamps and where blocks are located."},
-   {"t":"Superblok (superblock)","d":"The entire file system's passport: block size, number of blocks and inodes, space count, status flag. In Windows it is represented by the boot sector."},
-   {"t":"File allocation table (FAT)","d":"File table: a table that lists the number of files in each cluster, along with the name of the next file system."},
-   {"t":"inode (index button)","d":"A record in a Unix/Linux file system that stores the metadata and block pointers of a single file. The filename is stored in a directory, not an inode."},
-   {"t":"Extent (ekstent)","d":"The group of consecutive blocks is written as initial block + length. ext4, NTFS, XFS, APFS represent large files in this compact way."},
-   {"t":"Jurnallash (journaling)","d":"Write changes to a special log first and then apply them to the main site. In case of power failure, the file system will be restored quickly and correctly."},
-   {"t":"Copy-on-write (CoW)","d":"Copy while writing: Old data is not overwritten, the changed block is written to a new location. Btrfs, ZFS, APFS snapshots using this principle."}
+   {"t":"File system","d":"A set of rules for organising, storing and finding data on a disk as files and directories, and the part of the OS that implements them."},
+   {"t":"Sector","d":"The smallest physical unit a disk device reads and writes: traditionally 512 bytes, 4096 bytes (4 KiB) on modern disks."},
+   {"t":"Block / cluster","d":"The smallest unit the file system allocates — several consecutive sectors. Often 4 KiB. Even a 1-byte file occupies a whole block."},
+   {"t":"Metadata","d":"“Data about data”: file size, owner, permissions, timestamps and where its blocks are."},
+   {"t":"Superblock","d":"The “passport” of the whole file system: block size, number of blocks and inodes, free space accounting, status flag. In Windows the boot sector corresponds to it."},
+   {"t":"FAT (File Allocation Table)","d":"A file allocation table: for every cluster it records the number of the file’s next cluster. There is also a family of file systems of the same name."},
+   {"t":"inode (index node)","d":"In Unix/Linux file systems, a record holding one file’s metadata and pointers to its blocks. The file name is kept in the directory, not in the inode."},
+   {"t":"Extent","d":"A group of consecutive blocks written as “starting block + length”. ext4, NTFS, XFS and APFS describe large files compactly in this way."},
+   {"t":"Journaling","d":"Changes are first written to a special journal and then applied to the main location. If the power fails, the file system recovers quickly and correctly."},
+   {"t":"Copy-on-write (CoW)","d":"“Copy on write”: old data is not overwritten; a changed block is written to a new place. Btrfs, ZFS and APFS take snapshots on this principle."}
   ]
   </script></div>
 </section>
@@ -826,11 +826,11 @@ code{color:var(--accent)}
     function linkChain(f){for(var k=0;k<f.blocks.length;k++){nxt[f.blocks[k]]=(k+1<f.blocks.length)?f.blocks[k+1]:'EOF';}}
     function create(n,silent){
       var fr=freeList(), need=(met==='i')?n+1:n;
-      if(fr.length<need){ if(!silent) msg('Not enough disk space: needed '+need+' blok, bo‘sh '+fr.length+' blok.',false); return null; }
+      if(fr.length<need){ if(!silent) msg('Not enough disk space: blocks needed: '+need+' , free: '+fr.length+' block(s).',false); return null; }
       var id=NAMES.charAt(cnt%26)+(cnt>=26?Math.floor(cnt/26):''), f={id:id,col:COL[cnt%COL.length],blocks:[],ix:null};
       if(met==='c'){
         var s=firstFit(n);
-        if(s<0){ if(!silent) msg('External fragmentation! is empty '+fr.length+' there\'s a block, but in sequence '+n+' there are no empty blocks (longest blank interval: '+maxRun()+'That\'s a major flaw in the continuum approach.',false); return null; }
+        if(s<0){ if(!silent) msg('External fragmentation! Free blocks in total: '+fr.length+' , but there is no run of '+n+' free blocks (longest free gap: '+maxRun()+'). This is the main drawback of the contiguous method.',false); return null; }
         for(var i=0;i<n;i++){f.blocks.push(s+i);take(id,s+i);}
       } else if(met==='f'){
         for(var j=0;j<n;j++){f.blocks.push(fr[j]);take(id,fr[j]);}
@@ -840,38 +840,38 @@ code{color:var(--accent)}
         for(var k=1;k<=n;k++){f.blocks.push(fr[k]);take(id,fr[k]);}
       }
       cnt++; files[id]=f; order.push(id);
-      if(!silent){sel=id; msg('«'+id+'» fayli yaratildi ('+n+' blok'+(met==='i'?' + 1 indeks bloki':'')+').',true);}
+      if(!silent){sel=id; msg('«'+id+'” file has been created ('+n+' blok'+(met==='i'?' + 1 index block':'')+').',true);}
       return id;
     }
     function del(id,silent){
       var f=files[id]; if(!f) return;
       f.blocks.forEach(function(b){disk[b]=null;nxt[b]=null;}); if(f.ix!==null){disk[f.ix]=null;}
       delete files[id]; order.splice(order.indexOf(id),1); if(sel===id) sel=null;
-      if(!silent) msg('«'+id+'deleted. Note that bytes remain on disk, the file system only marks blocks as empty.',true);
+      if(!silent) msg('«'+id+'” was deleted. Note that the bytes remain on the disk; the file system has only marked the blocks as “free”.',true);
     }
     function grow(id,k){
-      var f=files[id]; if(!f){msg('Select a file first.',false);return;}
+      var f=files[id]; if(!f){msg('Choose a file first.',false);return;}
       if(met==='c'){
         var end=f.blocks[f.blocks.length-1], ok=true;
         for(var i=1;i<=k;i++){ if(end+i>=N||disk[end+i]!==null){ok=false;break;} }
-        if(ok){ for(var j=1;j<=k;j++){f.blocks.push(end+j);take(id,end+j);} msg('If the blocks after the end of the file are empty, then is a lucky number because it\'s enlarged in place.',true); return; }
+        if(ok){ for(var j=1;j<=k;j++){f.blocks.push(end+j);take(id,end+j);} msg('The blocks after the end of the file were free — you were lucky, it grew in place.',true); return; }
         var n=f.blocks.length+k; f.blocks.forEach(function(b){disk[b]=null;});
         var s=firstFit(n);
-        if(s<0){ f.blocks.forEach(function(b){disk[b]=id;}); msg('Could not zoom: next block item, '+n+' There are no consecutive empty blocks.',false); return; }
+        if(s<0){ f.blocks.forEach(function(b){disk[b]=id;}); msg('Could not enlarge it: the next block is occupied, and no run of '+n+' consecutive free blocks was found either. Growth is a big problem with contiguous allocation.',false); return; }
         var old=f.blocks[0]; f.blocks=[]; for(var q=0;q<n;q++){f.blocks.push(s+q);take(id,s+q);}
-        msg('The next block was empty, so ALL the files '+old+'-blokdan '+s+'-blokka ko‘chirildi ('+n+' It\'s slow!',true); return;
+        msg('The next block was occupied, so the WHOLE file was moved from block '+old+'to block '+s+'(blocks rewritten:'+n+' ). This is slow!',true); return;
       }
-      var fr=freeList(); if(fr.length<k){msg('There\'s not enough disk space.',false);return;}
+      var fr=freeList(); if(fr.length<k){msg('Not enough disk space.',false);return;}
       for(var t=0;t<k;t++){f.blocks.push(fr[t]);take(id,fr[t]);}
-      if(met==='f'){linkChain(f); msg('In FAT, new blocks have been added to the end of a chain: a new block number has been written in place of the previous EOF.',true);}
-      else msg('New indexes have been added to the index block. The file has not moved from its location.',true);
+      if(met==='f'){linkChain(f); msg('In FAT the new blocks were attached to the end of the chain: the new block number was written where EOF had been.',true);}
+      else msg('New pointers were added to the index block. The file did not move.',true);
     }
     function reset(){
       disk=[];nxt=[];for(var i=0;i<N;i++){disk.push(null);nxt.push(null);} files={};order=[];cnt=0;sel=null;
       var sz=[5,3,6,4,5,3,6,5,3], ids=[], dd=(met==='i')?1:0;
       for(var s=0;s<sz.length;s++) ids.push(create(sz[s]-dd,true));
       del(ids[1],true); del(ids[3],true); del(ids[5],true); del(ids[8],true);
-      msg('Disk ready: 9 files created and 4 deleted. '+freeList().length+' block, but the longest empty interval '+maxRun()+' Now try to create a 7-block file.',true);
+      msg('The disk is ready: 9 files were created and 4 deleted. Free blocks in total: '+freeList().length+' , but the longest free gap in blocks is only '+maxRun()+' . Now try to create a 7-block file.',true);
     }
     function contig(f){for(var i=1;i<f.blocks.length;i++) if(f.blocks[i]!==f.blocks[i-1]+1) return false; return true;}
     function render(){
@@ -879,35 +879,35 @@ code{color:var(--accent)}
       for(var i=0;i<N;i++){
         var id=disk[i], f=id?files[id]:null, cls='m09-c', inner='<span class="n">'+i+'</span>', st='';
         if(f){ cls+=' f'; st=' style="background:'+f.col+'"'; if(sel===id) cls+=' sel';
-          if(f.ix===i){cls+=' ix'; inner+='<b>'+id+'</b><small>indeks</small>';}
+          if(f.ix===i){cls+=' ix'; inner+='<b>'+id+'</b><small>index</small>';}
           else { inner+='<b>'+id+'</b>'; if(met==='f') inner+='<small>→ '+nxt[i]+'</small>'; else if(met==='i') inner+='<small>#'+(f.blocks.indexOf(i)+1)+'</small>'; }
-        } else inner+='<small style="opacity:.45">bo‘sh</small>';
+        } else inner+='<small style="opacity:.45">empty</small>';
         h+='<div class="'+cls+'" data-id="'+(id||'')+'"'+st+'>'+inner+'</div>';
       }
       g.innerHTML=h;
       var fl=$('.m09-files'), fh='';
-      order.forEach(function(id){var f=files[id]; fh+='<span class="m09-chip'+(sel===id?' sel':'')+'" data-id="'+id+'" style="background:'+f.col+'">'+id+' · '+f.blocks.length+' blok</span>';});
-      fl.innerHTML=fh||'<i>No files on disk</i>';
+      order.forEach(function(id){var f=files[id]; fh+='<span class="m09-chip'+(sel===id?' sel':'')+'" data-id="'+id+'" style="background:'+f.col+'">'+id+' · '+f.blocks.length+' block(s)</span>';});
+      fl.innerHTML=fh||'<i>There are no files on the disk</i>';
       var fr=freeList().length, frag=0; order.forEach(function(id){ if(!contig(files[id])) frag++; });
       var ixc=0; order.forEach(function(id){ if(files[id].ix!==null) ixc++; });
-      $('.m09-st').innerHTML='<span>Band: '+(N-fr)+' / '+N+'</span><span>Bo‘sh: '+fr+'</span><span>Maximum spacing: '+maxRun()+'</span><span>Bo‘laklangan fayllar: '+frag+'</span>'+(met==='i'?'<span>Indeks bloklari: '+ixc+'</span>':'');
+      $('.m09-st').innerHTML='<span>Busy: '+(N-fr)+' / '+N+'</span><span>Free: '+fr+'</span><span>Longest free gap: '+maxRun()+'</span><span>Fragmented files: '+frag+'</span>'+(met==='i'?'<span>Index blocks: '+ixc+'</span>':'');
       var inf=$('.m09-info'), t='';
-      if(met==='c') t='USUL: uzluksiz. Katalog yozuvi: (nom, boshlang‘ich blok, uzunlik).\n';
+      if(met==='c') t='METHOD: contiguous. Directory entry: (name, starting block, length).\n';
       else if(met==='f') t='USUL: FAT. Katalogda faqat boshlang‘ich klaster; qolgani FAT jadvalida: FAT[blok] = keyingi blok yoki EOF.\n';
-      else t='USUL: indeksli. Katalog → inode/indeks bloki → ma’lumot bloklari ro‘yxati.\n';
+      else t='METHOD: indexed. Directory → inode/index block → list of data blocks.\n';
       if(sel&&files[sel]){
         var f=files[sel];
-        if(met==='c') t+='\nKatalogda: «'+f.id+'»  start='+f.blocks[0]+'  uzunlik='+f.blocks.length;
-        else if(met==='f'){ t+='\nKatalogda: «'+f.id+'»  boshlang‘ich klaster='+f.blocks[0]+'\nZanjir: '+f.blocks.join(' → ')+' → EOF\nFAT jadvali qismi:'; f.blocks.forEach(function(b){t+='\n  FAT['+b+'] = '+nxt[b];}); t+='\n'+f.blocks.length+'-cross the chain to read a block '+(f.blocks.length-1)+' You have to move forward.'; }
-        else t+='\nKatalogda: «'+f.id+'» → indeks bloki #'+f.ix+'\nIndeks bloki ichida: ['+f.blocks.join(', ')+']\nIstalgan blok bitta murojaatda topiladi: k-blok = indeks['+'k'+'].';
-      } else t+='\nFayl tanlanmagan.';
+        if(met==='c') t+='\nKatalogda: «'+f.id+'”  start='+f.blocks[0]+'  length='+f.blocks.length;
+        else if(met==='f'){ t+='\nKatalogda: «'+f.id+'”  starting cluster='+f.blocks[0]+'\nZanjir: '+f.blocks.join(' → ')+' → EOF\nPart of the FAT table:'; f.blocks.forEach(function(b){t+='\n  FAT['+b+'] = '+nxt[b];}); t+='\n'+f.blocks.length+': to read this block, the number of steps to walk along the chain is '+(f.blocks.length-1)+' .'; }
+        else t+='\nKatalogda: «'+f.id+'” → index block #'+f.ix+'\nInside the index block: ['+f.blocks.join(', ')+']\nAny block is found in a single access: block k = index['+'k'+'].';
+      } else t+='\nNo file selected.';
       inf.textContent=t;
     }
     w.addEventListener('click',function(e){
       var c=e.target.closest('[data-id]'); if(c&&c.getAttribute('data-id')){ sel=c.getAttribute('data-id'); render(); return; }
-      if(e.target.closest('.m09-new')){ var n=parseInt($('.m09-n').value,10); if(!(n>=1&&n<=12)){msg('Let the volume be between 1 and 12.',false);return;} create(n,false); render(); }
+      if(e.target.closest('.m09-new')){ var n=parseInt($('.m09-n').value,10); if(!(n>=1&&n<=12)){msg('The size must be from 1 to 12.',false);return;} create(n,false); render(); }
       else if(e.target.closest('.m09-grow')){ grow(sel,2); render(); }
-      else if(e.target.closest('.m09-del')){ if(!sel){msg('Select a file first.',false);return;} del(sel,false); render(); }
+      else if(e.target.closest('.m09-del')){ if(!sel){msg('Choose a file first.',false);return;} del(sel,false); render(); }
       else if(e.target.closest('.m09-reset')){ reset(); render(); }
     });
     $('.m09-met').addEventListener('change',function(){ met=this.value; reset(); render(); });
@@ -975,10 +975,10 @@ print("Fayl ofseti:", k * BLOK, "bayt")
   </script></div>
 
   <div class="w-tf" data-title="Quick check: Topic 9.1"><script type="application/json">
-  [{"s":"If the cluster is 4 KB, a 1 byte file will take up 4 KB of disk space.","a":true,"e":"Space is allocated only to whole clusters the rest are internal fragmentation (slack)."},
-   {"s":"inode will store the file name.","a":false,"e":"The name is in the directory entry, and the inode is the metadata and block indexes. Therefore, one inode can have multiple names (hard links)."},
-   {"s":"When allocating continuous space, the file may be overloaded even though there is enough space overall.","a":true,"e":"It's an external fragmentation: the empty blocks are broken into tiny holes."},
-   {"s":"In FAT mode, you only need one access to get to block 1000 of a file.","a":false,"e":"You have to walk 999 steps in a chain (even if the FAT table is stored in memory , it will still be running sequentially)."}]
+  [{"s":"If the cluster is 4 KiB, a 1-byte file occupies 4 KiB on disk.","a":true,"e":"Space is allocated only in whole clusters — the rest is internal fragmentation (slack)."},
+   {"s":"The file name is stored in the inode.","a":false,"e":"The name is in the directory entry, while the inode holds metadata and block pointers. That is why one inode can have several names (hard links)."},
+   {"s":"With contiguous allocation a file may fail to fit even if the total free space is sufficient.","a":true,"e":"This is external fragmentation: the free blocks are split into small holes."},
+   {"s":"With the FAT method a single access is enough to reach the 1000th block of a file.","a":false,"e":"You have to walk 999 steps from the start of the chain (even if the FAT table is in memory, it is still traversed sequentially)."}]
   </script></div>
 </section>
 
@@ -1023,9 +1023,9 @@ print("Fayl ofseti:", k * BLOK, "bayt")
 
   <h3>4. For large servers: XFS, Btrfs, ZFS</h3>
   <div class="grid c3">
-    <div class="feature"><div class="ic">X is</div><h4>XFS</h4><p>1993, by SGI. Strong at parallel work with very large files and disks. The default file system since Red Hat Enterprise Linux 7.</p></div>
-    <div class="feature"><div class="ic">B. Other</div><h4>Btrfs</h4><p>“B-tree FS”. Copy-on-write, <b>snapshots</b>, checksums for data and metadata, combining several disks. The default since Fedora 33 and also the main one in openSUSE.</p></div>
-    <div class="feature"><div class="ic">Z is</div><h4>ZFS</h4><p>2005, Sun Microsystems. A file system and volume manager in one: RAID-Z, snapshots, checksums, compression. Popular on storage servers (NAS), in FreeBSD and TrueNAS.</p></div>
+    <div class="feature"><div class="ic">X</div><h4>XFS</h4><p>1993, by SGI. Strong at parallel work with very large files and disks. The default file system since Red Hat Enterprise Linux 7.</p></div>
+    <div class="feature"><div class="ic">B</div><h4>Btrfs</h4><p>“B-tree FS”. Copy-on-write, <b>snapshots</b>, checksums for data and metadata, combining several disks. The default since Fedora 33 and also the main one in openSUSE.</p></div>
+    <div class="feature"><div class="ic">Z</div><h4>ZFS</h4><p>2005, Sun Microsystems. A file system and volume manager in one: RAID-Z, snapshots, checksums, compression. Popular on storage servers (NAS), in FreeBSD and TrueNAS.</p></div>
   </div>
 
   <h3>5. Apple and mobile devices: APFS, HFS+, F2FS</h3>
@@ -1080,8 +1080,8 @@ print("Fayl ofseti:", k * BLOK, "bayt")
   (function(){
     var w=document.getElementById('m09-jur'); if(!w) return;
     var S=[
-      ['Marking block 517 as band on the space map','Write data to block 517','write 517-block to inode, size 12 KiB'],
-      ['Write data to block 517 (ext4 ordered mode: previous information)','JURNAL: transaction started (bitmap and inode changes are logged)','JURNAL: COMMIT Transaction has been approved','Marking block 517 as band on the space map (to the main location)','write 517-block to the inode, size 12 KiB (to the main location)','JURNAL: Transaction completed, record released']
+      ['Mark block 517 as “used” in the free space map','Write the data to block 517','Write “block 517, size 12 KiB” into the inode'],
+      ['Write the data to block 517 (ext4 “ordered” mode: data first)','JOURNAL: transaction begun (bitmap and inode changes written to the journal)','JOURNAL: COMMIT — the transaction is confirmed','Mark block 517 as “used” in the free space map (in the main location)','Write “block 517, size 12 KiB” into the inode (in the main location)','JOURNAL: transaction completed, the record is released']
     ];
     var m=0,k=0,cut=false;
     var ol=w.querySelector('.m09-steps'), out=w.querySelector('.m09-out');
@@ -1090,25 +1090,25 @@ print("Fayl ofseti:", k * BLOK, "bayt")
     function reset(){ k=0; cut=false; draw(); say('Nothing has been written yet.',''); }
     function verdict(){
       if(m===0){
-        if(k===0) return ['Nothing was written The file system is old, in good condition.','ok'];
-        if(k===S[0].length) return ['All the steps were done.','ok'];
-        if(k===1) return ['NOTE: 517-block band, but no file points to it space missed. When uploading fsck has to scan the entire disk and find it. On a large disk this can take minutes or even hours.','bad'];
-        return ['NOTE: the block is full of items and data, but inode doesn\'t know about it file has been kept to its old size, no new information can be displayed, and the block is empty.','bad'];
+        if(k===0) return ['Nothing had been written — the file system is in the old, correct state. Only the new data was not written.','ok'];
+        if(k===S[0].length) return ['All steps had finished — the state is correct.','ok'];
+        if(k===1) return ['INCONSISTENCY: block 517 is “used”, but no file points to it — the space is “lost”. At boot fsck has to check the WHOLE disk to find this. On a large disk that takes minutes or even hours.','bad'];
+        return ['INCONSISTENCY: the block is used and the data written, but the inode does not know about it — the file kept its old size, the new data is invisible and the block is occupied for nothing. Again a long fsck check is needed.','bad'];
       }
-      if(k<3) return ['Jurnalda COMMIT yo‘q — tranzaksiya tugallanmagan deb hisoblanadi va tashlab yuboriladi. Fayl tizimi eski, to‘g‘ri holatda; tiklanish bir zumda (faqat jurnal o‘qildi). 517-blokka yozilgan bo‘lishi mumkin bo‘lgan ma’lumot hech bir faylga tegishli emas va blok bo‘sh hisoblanadi — yangi ma’lumot yo‘qoldi, lekin hech narsa buzilmadi.','ok'];
-      if(k<S[1].length) return ['COMMIT is in the log! The log will be replayed during upload: bitmap and inode changes are reapplied. The result new, correct state, recovery takes a few seconds. No need to scan the entire disk.','ok'];
-      return ['Transaction completed is true.','ok'];
+      if(k<3) return ['There is no COMMIT in the journal — the transaction is considered unfinished and is discarded. The file system is in the old, correct state; recovery is instant (only the journal was read). Any data that may have been written to block 517 belongs to no file and the block counts as free — the new data is lost, but nothing is damaged.','ok'];
+      if(k<S[1].length) return ['The COMMIT is in the journal! At boot the journal is replayed: the bitmap and inode changes are applied again. The result is the new, correct state, and recovery takes a few seconds. There is no need to check the whole disk.','ok'];
+      return ['The transaction had completed fully — the state is correct.','ok'];
     }
     w.addEventListener('click',function(e){
       var b=e.target.closest('button'); if(!b) return;
       if(b.hasAttribute('data-m')){ m=+b.getAttribute('data-m'); [].forEach.call(w.querySelectorAll('.m09-tog button'),function(x){x.className=(x===b?'on':'');}); reset(); return; }
       if(b.classList.contains('m09-step')){
-        if(cut){say('Power out! Click Reload first.','bad');return;}
-        if(k<S[m].length){ k++; draw(); say(k===S[m].length?'The file was written successfully. Now try switching modes or shutting down the stream in-between processes.':'Bajarilmoqda: '+k+' / '+S[m].length+' qadam.',''); }
+        if(cut){say('The power has gone off! Press “Reboot” first.','bad');return;}
+        if(k<S[m].length){ k++; draw(); say(k===S[m].length?'The file was written successfully. Now try changing the mode or cutting the power in the middle of the process.':'Executing: '+k+' / '+S[m].length+' steps.',''); }
       }
-      else if(b.classList.contains('m09-cut')){ if(cut) return; cut=true; draw(); say('Tok o‘chdi! '+k+' Now click on "Reload" and you\'ll see that it\'s already loaded.','bad'); }
+      else if(b.classList.contains('m09-cut')){ if(cut) return; cut=true; draw(); say('The power has failed! Steps completed: '+k+' . Now press “Reboot”.','bad'); }
       else if(b.classList.contains('m09-boot')){
-        if(!cut){ say('First, click the Talk is off! button.',''); return; }
+        if(!cut){ say('Press the “Power failure!” button first.',''); return; }
         var v=verdict(); k=0; cut=false; draw(); say(v[0],v[1]);
       }
     });
@@ -1119,7 +1119,7 @@ print("Fayl ofseti:", k * BLOK, "bayt")
   <div class="callout note"><span class="ct">What does the journal protect?</span><p>By default most systems journal only the <b>metadata</b> (and the <code>ordered</code> mode of ext4 guarantees that data blocks are written before the metadata). So the journal keeps the file system <b>structure</b> intact, but the text being written in the last few seconds may still be lost. That is why programs force important data to disk with the <code>fsync()</code> call.</p></div>
 
   <div class="w-match" data-title="A file system and its feature"><script type="application/json">
-  [["FAT32","Plain, without logs, file ≤ 4 GiB"],["exFAT","Flash and SDXC cards, up to 4 GB"],["NTFS","MFT, ACL, log Windows system drive"],["ext4","inode, extent, journal The Linux standard is"],["APFS","Copy-on-write, snapshot iPhone and Mac"],["ZFS","File system and disk manager in one, RAID-Z"],["procfs","No disk, core data is in file view"]]
+  [["FAT32","Simple, no journal, files ≤ 4 GiB"],["exFAT","Flash drives and SDXC cards, without the 4 GB limit"],["NTFS","MFT, ACL, journal — the Windows system disk"],["ext4","inode, extent, journal — the Linux standard"],["APFS","Copy-on-write, snapshot — iPhone and Mac"],["ZFS","File system and volume manager in one, RAID-Z"],["procfs","Not on the disk; kernel data shown as files"]]
   </script></div>
 </section>
 
@@ -1142,7 +1142,7 @@ print("Fayl ofseti:", k * BLOK, "bayt")
   <div class="table-wrap"><div class="cap">Table 9.6. The most common file systems</div>
   <table><thead><tr><th>Feature</th><th>FAT32</th><th>exFAT</th><th>NTFS</th><th>ext4</th><th>APFS</th><th>Btrfs / ZFS</th></tr></thead><tbody>
     <tr><td>Max. file size</td><td>4 GiB − 1 B</td><td>16 EiB (theoretical)</td><td>From 16 TiB up to petabytes (depends on the cluster size and Windows version)</td><td>16 TiB</td><td>8 EiB</td><td>16 EiB</td></tr>
-    <tr><td>Journal / CoW</td><td>no</td><td>no</td><td>jurnal</td><td>jurnal</td><td>CoW</td><td>CoW</td></tr>
+    <tr><td>Journal / CoW</td><td>no</td><td>no</td><td>log</td><td>log</td><td>CoW</td><td>CoW</td></tr>
     <tr><td>Permissions</td><td>no</td><td>no</td><td>ACL</td><td>POSIX + ACL</td><td>POSIX + ACL</td><td>POSIX + ACL</td></tr>
     <tr><td>Snapshot</td><td>no</td><td>no</td><td>via shadow copies (VSS)</td><td>no (via LVM)</td><td>bor</td><td>bor</td></tr>
     <tr><td>Checksum (for data)</td><td>no</td><td>no</td><td>no</td><td>metadata only</td><td>metadata only</td><td>bor</td></tr>
@@ -1222,35 +1222,35 @@ The type of the file system is FAT32.
     var w=document.getElementById('m09-tanla'); if(!w) return;
     var OP=['FAT32','exFAT','NTFS','ext4','APFS','Btrfs / ZFS','UDF','SMB / NFS','tmpfs'];
     var Q=[
-      {s:'32 GB flash drive: 6 GB of storage for watching movies on a Windows laptop, your friend\'s MacBook and a modern TV.',a:[1],e:'exFAT: There is no 4 GB limit, and Windows, macOS, and most modern TVs understand it. FAT32 doesn\'t support 6 GB files, while NTFS isn\'t something that Macs can typically write to or some TVs will read.'},
-      {s:'The SSD partition where Windows 11 will be installed on the new laptop.',a:[2],e:'NTFS: Windows is only installed on an NTFS partition. ACL permissions, logs, BitLocker encryption are required for the system disk.'},
-      {s:'The Ubuntu Server drive that runs the university site.',a:[3,5],e:'ext4 Ubuntu\'s standard, tried-and-true choice. If you need a snapshot and checksum, either Btrfs or ZFS is the right answer (XFS is also good for servers).'},
-      {s:'MP3 songs on an 8 GB flash drive for the 2010 cartridge.',a:[0],e:'FAT32: Older devices often only understand FAT32. MP3 files are much smaller than 4 GB, so the limitation doesn\'t bother you.'},
-      {s:'A family file server (NAS) that takes snapshots every night, checksums for disk failures.',a:[5],e:'Btrfs or ZFS: copy-on-write snapshots are inexpensive, and checksum only finds broken blocks and fixes them (if there\'s a RAID).'},
-      {s:'The internal memory of the new iPhone.',a:[4],e:'APFS: Since 2017, the standard file system for iOS and macOS is SSD-compatible, with encryption and snapshot built in.'},
-      {s:'Burn the graduation night videos to a Blu-ray disc.',a:[6],e:'UDF: the standard file system for DVD and Blu-ray discs (CDs used ISO 9660)'},
-      {s:'Decanat computers share the Commands folder on a single server over a network.',a:[7],e:'SMB (Windows Shared Folders) or NFS (Linux): these are network file systems files on a server, which computers view as disks over the network.'},
-      {s:'Dastur oraliq fayllarni juda tez yozib-o‘qishi kerak; kompyuter o‘chganda ular yo‘qolsa ham mayli.',a:[8],e:'tmpfs: files stored in memory several times faster than disk, but erased when reloaded.'}
+      {s:'A 32 GB flash drive: a 6 GB film has to be watched on a Windows laptop, on a friend’s MacBook and on a modern TV.',a:[1],e:'exFAT: there is no 4 GB limit, and Windows, macOS and most modern TVs understand it. A 6 GB file does not fit on FAT32, a Mac usually cannot write to NTFS, and some TVs cannot read it.'},
+      {s:'An SSD partition on a new laptop where Windows 11 will be installed.',a:[2],e:'NTFS: Windows is installed only on an NTFS partition. ACL permissions, journaling and BitLocker encryption are needed for a system disk.'},
+      {s:'The disk of an Ubuntu Server that runs the university website.',a:[3,5],e:'ext4 is Ubuntu’s standard, proven and reliable choice. If snapshots and checksums are needed, Btrfs or ZFS are also correct answers (XFS is good for a server too).'},
+      {s:'An 8 GB flash drive with MP3 songs for a car stereo from 2010.',a:[0],e:'FAT32: old devices often understand only FAT32. MP3 files are far smaller than 4 GB, so the limit does not get in the way.'},
+      {s:'A family file server (NAS) that takes a snapshot every night and detects disk errors with checksums.',a:[5],e:'Btrfs or ZFS: copy-on-write snapshots are cheap, and checksums find “silently corrupted” blocks and (with RAID) repair them.'},
+      {s:'The internal storage of a new iPhone.',a:[4],e:'APFS: the standard file system of iOS and macOS since 2017 — adapted to SSDs, with encryption and snapshots built in.'},
+      {s:'Burning graduation party videos to a Blu-ray disc.',a:[6],e:'UDF: the standard file system for DVD and Blu-ray discs (CDs used ISO 9660).'},
+      {s:'The dean’s office computers share the “Buyruqlar” folder on one server over the network.',a:[7],e:'SMB (Windows shared folders) or NFS (Linux): these are network file systems — the files are on the server and computers see them over the network as if they were a disk.'},
+      {s:'A program needs to write and read intermediate files very quickly; it does not matter if they are lost when the computer is switched off.',a:[8],e:'tmpfs: the files are kept in main memory — several times faster than disk, but they vanish on reboot.'}
     ];
     var i=0, score=0, answered=false;
     var $=function(s){return w.querySelector(s);};
     function show(){
       var q=Q[i]; answered=false;
-      $('.m09-num').textContent='Vaziyat '+(i+1)+' / '+Q.length;
-      $('.m09-score').textContent='To‘g‘ri: '+score;
+      $('.m09-num').textContent='Situation '+(i+1)+' / '+Q.length;
+      $('.m09-score').textContent='Correct: '+score;
       $('.m09-prog i').style.width=(i/Q.length*100)+'%';
       $('.m09-sc').textContent=q.s;
       var h=''; OP.forEach(function(o,k){ h+='<button type="button" data-k="'+k+'">'+o+'</button>'; });
       $('.m09-op').innerHTML=h; $('.m09-ex').style.display='none';
-      $('.m09-next').textContent=(i===Q.length-1)?'Natija →':'Next situation →';
+      $('.m09-next').textContent=(i===Q.length-1)?'Result →':'Next situation →';
     }
     $('.m09-op').addEventListener('click',function(e){
       var b=e.target.closest('button'); if(!b||answered) return; answered=true;
       var k=+b.getAttribute('data-k'), q=Q[i], ok=q.a.indexOf(k)>=0;
       if(ok) score++;
       [].forEach.call(w.querySelectorAll('.m09-op button'),function(x){ var kk=+x.getAttribute('data-k'); if(q.a.indexOf(kk)>=0) x.className='ok'; else if(x===b) x.className='bad'; });
-      var ex=$('.m09-ex'); ex.style.display='block'; ex.innerHTML=(ok?':ik-ok: <b>To‘g‘ri!</b> ':':ik-yoq: <b>Unchalik emas.</b> ')+q.e;
-      $('.m09-score').textContent='To‘g‘ri: '+score;
+      var ex=$('.m09-ex'); ex.style.display='block'; ex.innerHTML=(ok?':ik-ok: <b>Correct!</b> ':':ik-yoq: <b>Not quite.</b> ')+q.e;
+      $('.m09-score').textContent='Correct: '+score;
     });
     var done=false;
     $('.m09-next').addEventListener('click',function(){
@@ -1260,18 +1260,18 @@ The type of the file system is FAT32.
       done=true;
       $('.m09-prog i').style.width='100%';
       $('.m09-num').textContent='Wrap-up';
-      $('.m09-sc').textContent=Q.length+' ta vaziyatdan '+score+' And you answered the question correctly. '+(score>=8?'You\'re good at distinguishing between file systems!':(score>=5?'Yaxshi natija, 9.6-jadvalni yana bir ko‘rib chiqing.':'9.6-jadvalni qayta o‘qib, yana urinib ko‘ring.'));
+      $('.m09-sc').textContent=Q.length+' situations in total; you answered '+score+' of them correctly. '+(score>=8?'You can tell file systems apart very well!':(score>=5?'A good result; look through Table 9.6 once more.':'Reread Table 9.6 and try again.'));
       $('.m09-op').innerHTML=''; $('.m09-ex').style.display='none';
-      $('.m09-next').textContent='Qaytadan boshlash';
+      $('.m09-next').textContent='Start again';
     });
     show();
   })();
   </script>
 
   <div class="w-quiz" data-title="Quick check: Topic 9.3"><script type="application/json">
-  [{"q":"EFI loading partition in Linux <code>lsblk -f</code> what file system is displayed on output?","o":["vfat (FAT32)","ext4","NTFS","tmpfs"],"a":0,"e":"UEFI standarti yuklash bo‘limi uchun FAT fayl tizimini talab qiladi; Linux uni vfat deb ataydi."},
-   {"q":"The flash drive should read and write the same on Windows, macOS, and Linux and store files larger than 4 GB.","o":["exFAT","FAT32","NTFS","ext4"],"a":0,"e":"FAT32 — 4 GB cheklovi; NTFS — macOS yozmaydi; ext4 — Windows o‘qimaydi."},
-   {"q":"Which file systems also calculate checksums for blocks of data?","o":["Btrfs and ZFS","FAT32 and exFAT","NTFS and FAT32","ext2 and ext3"],"a":0,"e":"Btrfs and ZFS store the sum of checks for each block, detecting only a single violation."}]
+  [{"q":"With which file system does the Linux EFI boot partition appear in the <code>lsblk -f</code> output?","o":["vfat (FAT32)","ext4","NTFS","tmpfs"],"a":0,"e":"The UEFI standard requires a FAT file system for the boot partition; Linux calls it vfat."},
+   {"q":"A flash drive must be readable and writable alike in Windows, macOS and Linux and hold files larger than 4 GB. Which FS?","o":["exFAT","FAT32","NTFS","ext4"],"a":0,"e":"FAT32 has the 4 GB limit; macOS does not write to NTFS; Windows does not read ext4."},
+   {"q":"Which file systems compute checksums for data blocks as well?","o":["Btrfs and ZFS","FAT32 and exFAT","NTFS and FAT32","ext2 and ext3"],"a":0,"e":"Btrfs and ZFS keep a checksum for every block and detect “silent corruption”."}]
   </script></div>
 </section>
 
@@ -1293,7 +1293,7 @@ bosh = b.count(1)
 foiz = bosh / len(b) * 10
 print(f"Bo‘sh: {bosh} blok ({foiz:.1f})%")
   </script>
-  <script type="application/json" class="testlar">[{"in":"0011010000","out":"Bo‘sh: 7 blok (70.0%)"},{"in":"111","out":"Bo‘sh: 0 blok (0.0%)","nom":"to‘la disk"},{"in":"000","out":"Bo‘sh: 3 blok (100.0%)","nom":"bo‘sh disk"},{"in":"10","out":"Bo‘sh: 1 blok (50.0%)"}]</script>
+  <script type="application/json" class="testlar">[{"in":"0011010000","out":"Bo‘sh: 7 blok (70.0%)"},{"in":"111","out":"Bo‘sh: 0 blok (0.0%)","nom":"full disk"},{"in":"000","out":"Bo‘sh: 3 blok (100.0%)","nom":"empty disk"},{"in":"10","out":"Bo‘sh: 1 blok (50.0%)"}]</script>
   <script type="text/plain" class="yechim">
 b = input().strip()
 bosh = b.count("0")
@@ -1317,12 +1317,12 @@ print(f"Bo‘sh: {bosh} blok ({foiz:.1f}%)")
     <div><span class="e">:ik-server:</span><b>University server</b>HEMIS or website servers use ext4/XFS, while backup servers often use ZFS/Btrfs with snapshots.</div>
   </div>
   <div class="w-tf" data-title="True or false?"><script type="application/json">
-  [{"s":"exFAT can store a file larger than 4 GB.","a":true,"e":"exFAT was designed to remove that restriction."},
-   {"s":"NTFS’da bo‘sh joy xaritasi ham MFT’da qayd etilgan maxsus fayl ($Bitmap).","a":true,"e":"NTFS’da barcha xizmat tuzilmalari ($MFT, $Bitmap, $LogFile…) fayl ko‘rinishida saqlanadi."},
-   {"s":"/proc katalogidagi fayllar diskda joy egallaydi.","a":false,"e":"procfs virtual file system: The kernel generates files instantly when read."},
-   {"s":"Journaling ensures that all recorded information is preserved in the event of a power outage.","a":false,"e":"Standart rejimda jurnal tuzilmaning butunligini kafolatlaydi; oxirgi soniyalardagi ma’lumot yo‘qolishi mumkin."},
-   {"s":"In a copy-on-write file system, taking snapshots is cheaper because old blocks are not overwritten.","a":true,"e":"Snapshot simply preserves the old star index, blocks are not copied."},
-   {"s":"Windows ext4 opens the partition in Explorer with your add-in.","a":false,"e":"Windows ext4’ni o‘zi o‘qimaydi; WSL yoki uchinchi tomon dasturi kerak."}]
+  [{"s":"A file larger than 4 GB can be stored on exFAT.","a":true,"e":"exFAT was created precisely to remove this limit."},
+   {"s":"In NTFS the free space map is also a special file ($Bitmap) registered in the MFT.","a":true,"e":"In NTFS all service structures ($MFT, $Bitmap, $LogFile…) are stored as files."},
+   {"s":"The files in the /proc directory take up disk space.","a":false,"e":"procfs is a virtual file system: the kernel generates the “files” at the moment they are read."},
+   {"s":"Journaling guarantees that all data being written is preserved if the power fails.","a":false,"e":"In the default mode the journal guarantees the integrity of the structure; data from the last few seconds may be lost."},
+   {"s":"In a copy-on-write file system taking a snapshot is cheap, because old blocks are not overwritten.","a":true,"e":"A snapshot simply keeps the old “root” pointer; no blocks are copied."},
+   {"s":"Windows opens an ext4 partition in Explorer without extra tools.","a":false,"e":"Windows cannot read ext4 by itself; WSL or third-party software is needed."}]
   </script></div>
 </section>
 
@@ -1337,7 +1337,7 @@ klaster = int(input())
 # Klasterlar: ...
 # Isrof: ... bayt
   </script>
-  <script type="application/json" class="testlar">[{"in":"10000\n4096","out":"Klasterlar: 3\nIsrof: 2288 bayt"},{"in":"4096\n4096","out":"Klasterlar: 1\nIsrof: 0 bayt","nom":"aynan 1 klaster"},{"in":"0\n4096","out":"Klasterlar: 0\nIsrof: 0 bayt","nom":"bo‘sh fayl"},{"in":"1\n32768","out":"Klasterlar: 1\nIsrof: 32767 bayt","nom":"1 bayt, katta klaster"},{"in":"5000000\n65536","out":"Klasterlar: 77\nIsrof: 46272 bayt"}]</script>
+  <script type="application/json" class="testlar">[{"in":"10000\n4096","out":"Klasterlar: 3\nIsrof: 2288 bayt"},{"in":"4096\n4096","out":"Klasterlar: 1\nIsrof: 0 bayt","nom":"exactly 1 cluster"},{"in":"0\n4096","out":"Klasterlar: 0\nIsrof: 0 bayt","nom":"empty file"},{"in":"1\n32768","out":"Klasterlar: 1\nIsrof: 32767 bayt","nom":"1 byte, large cluster"},{"in":"5000000\n65536","out":"Klasterlar: 77\nIsrof: 46272 bayt"}]</script>
   <script type="text/plain" class="yechim">
 hajm = int(input())
 klaster = int(input())
@@ -1352,7 +1352,7 @@ fat = list(map(int, input().split()))
 start = int(input())
 # zanjir bo‘ylab yuring
   </script>
-  <script type="application/json" class="testlar">[{"in":"0 0 5 -1 0 3\n2","out":"2 -> 5 -> 3 -> EOF"},{"in":"0 0 3 4 2\n2","out":"2 -> 3 -> 4 -> HALQA","nom":"halqa"},{"in":"0 0 4 -1 0\n2","out":"2 -> 4 -> XATO","nom":"bo‘sh klasterga ishora"},{"in":"-1\n0","out":"0 -> EOF","nom":"bitta klaster"},{"in":"0 0 7 -1 3 0 0 9 0 4\n2","out":"2 -> 7 -> 9 -> 4 -> 3 -> EOF"}]</script>
+  <script type="application/json" class="testlar">[{"in":"0 0 5 -1 0 3\n2","out":"2 -> 5 -> 3 -> EOF"},{"in":"0 0 3 4 2\n2","out":"2 -> 3 -> 4 -> HALQA","nom":"ring"},{"in":"0 0 4 -1 0\n2","out":"2 -> 4 -> XATO","nom":"pointer to a free cluster"},{"in":"-1\n0","out":"0 -> EOF","nom":"a single cluster"},{"in":"0 0 7 -1 3 0 0 9 0 4\n2","out":"2 -> 7 -> 9 -> 4 -> 3 -> EOF"}]</script>
   <script type="text/plain" class="yechim">
 fat = list(map(int, input().split()))
 start = int(input())
@@ -1381,7 +1381,7 @@ print(" -> ".join(qism))
 n = int(input())
 CHEGARA = 4 * 1024**3 - 1
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\nkino.mkv 6442450944\nrasm.jpg 2048000\nubuntu.iso 4294967295","out":"kino.mkv: sig‘maydi\nrasm.jpg: sig‘adi\nubuntu.iso: sig‘adi\nSig‘maydigan: 1"},{"in":"2\na.bin 4294967296\nb.txt 0","out":"a.bin: sig‘maydi\nb.txt: sig‘adi\nSig‘maydigan: 1","nom":"chegaradan 1 bayt ortiq"},{"in":"1\nqoshiq.mp3 7340032","out":"qoshiq.mp3: sig‘adi\nSig‘maydigan: 0"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\nkino.mkv 6442450944\nrasm.jpg 2048000\nubuntu.iso 4294967295","out":"kino.mkv: sig‘maydi\nrasm.jpg: sig‘adi\nubuntu.iso: sig‘adi\nSig‘maydigan: 1"},{"in":"2\na.bin 4294967296\nb.txt 0","out":"a.bin: sig‘maydi\nb.txt: sig‘adi\nSig‘maydigan: 1","nom":"1 byte over the limit"},{"in":"1\nqoshiq.mp3 7340032","out":"qoshiq.mp3: sig‘adi\nSig‘maydigan: 0"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 CHEGARA = 4 * 1024**3 - 1
@@ -1403,7 +1403,7 @@ p = int(input())
 d = int(input())
 # k = blokdagi ko‘rsatkichlar soni
   </script>
-  <script type="application/json" class="testlar">[{"in":"1024\n4\n12","out":"Bloklar: 16843020\nHajm: 17247252480 bayt"},{"in":"4096\n4\n12","out":"Bloklar: 1074791436\nHajm: 4402345721856 bayt"},{"in":"512\n4\n10","out":"Bloklar: 2113674\nHajm: 1082201088 bayt"},{"in":"4096\n8\n12","out":"Bloklar: 134480396\nHajm: 550831702016 bayt","nom":"64 bitli ko‘rsatkich"}]</script>
+  <script type="application/json" class="testlar">[{"in":"1024\n4\n12","out":"Bloklar: 16843020\nHajm: 17247252480 bayt"},{"in":"4096\n4\n12","out":"Bloklar: 1074791436\nHajm: 4402345721856 bayt"},{"in":"512\n4\n10","out":"Bloklar: 2113674\nHajm: 1082201088 bayt"},{"in":"4096\n8\n12","out":"Bloklar: 134480396\nHajm: 550831702016 bayt","nom":"64-bit pointer"}]</script>
   <script type="text/plain" class="yechim">
 blok = int(input())
 p = int(input())
@@ -1424,7 +1424,7 @@ k = int(input())
 # 1) bo‘sh oraliqlarni (boshi, uzunligi) ro‘yxatiga yig‘ing
 # 2) First-fit va Best-fit ni toping
     </script>
-    <script type="application/json" class="testlar">[{"in":"0001000000100\n2","out":"First-fit: 0\nBest-fit: 11","nom":"strategiyalar farq qiladi"},{"in":"0001000000100\n4","out":"First-fit: 4\nBest-fit: 4"},{"in":"0001000000100\n7","out":"First-fit: -1\nBest-fit: -1","nom":"joy yo‘q"},{"in":"1100011100000110001\n3","out":"First-fit: 2\nBest-fit: 2","nom":"teng uzunlik — oldingisi"},{"in":"1111\n1","out":"First-fit: -1\nBest-fit: -1","nom":"to‘la disk"},{"in":"0000\n4","out":"First-fit: 0\nBest-fit: 0"}]</script>
+    <script type="application/json" class="testlar">[{"in":"0001000000100\n2","out":"First-fit: 0\nBest-fit: 11","nom":"the strategies differ"},{"in":"0001000000100\n4","out":"First-fit: 4\nBest-fit: 4"},{"in":"0001000000100\n7","out":"First-fit: -1\nBest-fit: -1","nom":"no space"},{"in":"1100011100000110001\n3","out":"First-fit: 2\nBest-fit: 2","nom":"equal length — the earlier one"},{"in":"1111\n1","out":"First-fit: -1\nBest-fit: -1","nom":"full disk"},{"in":"0000\n4","out":"First-fit: 0\nBest-fit: 0"}]</script>
     <script type="text/plain" class="yechim">
 b = input().strip()
 k = int(input())
@@ -1459,16 +1459,16 @@ print(f"Best-fit: {best}")
 <section class="sec" data-toc="Final test" data-sub="Assessment">
   <h2>Final test</h2>
   <div class="w-quiz" data-title="Final test for Lecture 9"><script type="application/json">
-  [{"q":"What's the smallest unit of space that a file system allocates?","o":["Blok (klaster)","Bayt","Sektor","Bo‘lim (partition)"],"a":0,"e":"Sector unit of a device, block/cluster unit of a file system."},
-   {"q":"How much disk space does a Cluster 4 KB 9 KB file take up?","o":["12 KiB","9 KiB","8 KiB","16 KiB"],"a":0,"e":"9/4 = 2,25 → 3 klaster = 12 KiB; 3 KiB — ichki fragmentatsiya."},
-   {"q":"What is the maximum size of a single file in FAT32?","o":["4 GiB − 1 bayt","2 GiB","32 GiB","Cheklov yo‘q"],"a":0,"e":"Fayl hajmi 32 bitli maydonda saqlanadi: 2³² − 1 = 4 294 967 295 bayt."},
-   {"q":"What is NOT stored in the inode on Unix file systems?","o":["Fayl nomi","Fayl hajmi","Permissions","Blok ko‘rsatkichlari"],"a":0,"e":"The name is stored in the directory record and refers to an inode number."},
-   {"q":"What's the main disadvantage of continuous space allocation?","o":["External fragmentation and difficulty in enlarging the file","Random read rate","Whether each file needs an index block","Chain breaking"],"a":0,"e":"The space is divided into tiny holes, and the file takes up consecutive spaces."},
-   {"q":"The main table in NTFS where records about each file are stored?","o":["MFT (Master File Table) is","FAT","Superblok","inode bitmap"],"a":0,"e":"MFT — NTFS’ning yuragi; har bir fayl uchun odatda 1 KiB lik yozuv."},
-   {"q":"What makes it possible to quickly restore the file system after a power outage without having to scan the entire disk?","o":["Jurnallash (journaling)","Defragmentatsiya","Katta klaster","Tezkor formatlash"],"a":0,"e":"Only the log is read when reloading: confirmed transactions are repeated."},
-   {"q":"A pair of file systems that support copy-on-write and checksum for data?","o":["Btrfs and ZFS","FAT32 and exFAT","ext3 and NTFS","ISO 9660 and UDF"],"a":0,"e":"Btrfs and ZFS CoW, known for snapshots and checksums."},
-   {"q":"A layer in Linux that provides a single open/read/write interface to different file systems?","o":["VFS (virtual file system)","MFT","FUSE","BIOS"],"a":0,"e":"The VFS connects all the FSs via a superblock, inode, dentry and file objects."},
-   {"q":"<code>/proc</code> qanday fayl tizimi?","o":["Displays virtual (pseudo) kernel data as a file","Network file system","FS with log on disk","Optical drive FS"],"a":0,"e":"procfs diskda joy egallamaydi; masalan, /proc/cpuinfo protsessor haqida ma’lumot beradi."}]
+  [{"q":"What is the smallest unit in which a file system allocates space called?","o":["Block (cluster)","Byte","Sector","Partition"],"a":0,"e":"A sector is the device’s unit; a block/cluster is the file system’s unit."},
+   {"q":"The cluster is 4 KiB. How much space does a 9 KiB file occupy on disk?","o":["12 KiB","9 KiB","8 KiB","16 KiB"],"a":0,"e":"9/4 = 2.25 → 3 clusters = 12 KiB; 3 KiB is internal fragmentation."},
+   {"q":"What is the maximum size of a single file in FAT32?","o":["4 GiB − 1 byte","2 GiB","32 GiB","There are no limits"],"a":0,"e":"The file size is stored in a 32-bit field: 2³² − 1 = 4 294 967 295 bytes."},
+   {"q":"What is NOT stored in an inode in Unix file systems?","o":["File name","File size","Permissions","Block pointers"],"a":0,"e":"The name is stored in the directory entry and points to the inode number."},
+   {"q":"What is the main drawback of contiguous allocation?","o":["External fragmentation and difficulty in growing a file","Slow random reads","Every file needs an index block","The chain may break"],"a":0,"e":"Free space splits into small holes, while a file needs consecutive space."},
+   {"q":"What is the main table in NTFS that holds the records about every file?","o":["MFT (Master File Table)","FAT","Superblock","inode bitmap"],"a":0,"e":"The MFT is the heart of NTFS; usually a 1 KiB record for each file."},
+   {"q":"What makes it possible to recover a file system quickly after a power failure without checking the whole disk?","o":["Journaling","Defragmentation","A large cluster","Quick format"],"a":0,"e":"On reboot only the journal is read: confirmed transactions are repeated."},
+   {"q":"Which pair of file systems uses copy-on-write and checksums for data?","o":["Btrfs and ZFS","FAT32 and exFAT","ext3 and NTFS","ISO 9660 and UDF"],"a":0,"e":"Btrfs and ZFS are known for CoW, snapshots and checksums."},
+   {"q":"Which layer in Linux gives different file systems a single open/read/write interface?","o":["VFS (Virtual File System)","MFT","FUSE","BIOS"],"a":0,"e":"VFS unites all file systems through superblock, inode, dentry and file objects."},
+   {"q":"What kind of file system is <code>/proc</code>?","o":["Virtual (pseudo) — shows kernel data as files","A network file system","A journaling FS on disk","An optical disc FS"],"a":0,"e":"procfs takes up no disk space; for example, /proc/cpuinfo gives information about the processor."}]
   </script></div>
 </section>
 
@@ -1497,18 +1497,18 @@ print(f"Best-fit: {best}")
     <li>Complete the task for your variant (analysis, plus a Python program if required).</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["FAT32 va exFAT: tuzilishi, cheklovlari va qo‘llanish sohalarini solishtiring; 5 GB faylni fleshkaga yozish bo‘yicha amaliy tavsiya yozing.",
-   "NTFS ning MFT tuzilmasi va $MFT, $Bitmap, $LogFile xizmat fayllari vazifasini tavsiflang; ACL bilan papka ruxsatlarini sozlash namunasini keltiring.",
-   "Inodes and extensions in ext4: Calculate how an ext2 (block list) and ext4 (extent) represent a 1 GB file on a 4 KiB block.",
-   "Write a FAT table simulator in Python with file creation, enlargement, deletion and chain extraction functions.",
-   "Python’da bitli xarita asosida First-fit, Best-fit va Worst-fit strategiyalarini taqqoslovchi dastur yozing; 20 ta tasodifiy so‘rovda fragmentatsiyani o‘lchang.",
-   "Journal, ordered, writeback modes: in the ext4 example, analyze differences and their impact on reliability and speed.",
-   "Btrfs yoki ZFS: copy-on-write, snapshot va checksum qanday ishlashini sxema bilan tushuntiring; snapshot’dan faylni tiklash bosqichlarini yozing.",
-   "APFS va F2FS: SSD va flesh xotira uchun fayl tizimlarining o‘ziga xosliklari; nega flesh xotiraga «joyida ustidan yozish» zararli?",
-   "Network file systems NFS and SMB: operating principle, security issues, and a plan for use in university computer class.",
-   "Virtual file systems: Learn 10 useful files from /proc and /sys, and write down what each represents.",
-   "Cluster size selection study in Python: Calculate the wasted space in 512 B, 4 KiB, 32 KiB and 64 KiB clusters for a given list of files (100 different sizes).",
-   "Fayl tizimini tiklash vositalari: chkdsk va fsck qanday tekshiruvlar qiladi, qachon ishlatiladi; virtual mashinada fsck ni sinab, natijani tahlil qiling."]
+  ["FAT32 and exFAT: compare their structure, limits and areas of use; write a practical recommendation on copying a 5 GB file to a flash drive.",
+   "Describe the MFT structure of NTFS and the roles of the service files $MFT, $Bitmap and $LogFile; give an example of setting folder permissions with ACLs.",
+   "inodes and extents in ext4: calculate and compare how ext2 (block list) and ext4 (extents) represent a 1 GB file with 4 KiB blocks.",
+   "Write a FAT table simulator in Python with functions to create, enlarge and delete a file and to print the chain.",
+   "Write a Python program that compares the First-fit, Best-fit and Worst-fit strategies on a bitmap; measure fragmentation over 20 random requests.",
+   "Journaling modes (journal, ordered, writeback): using ext4 as an example, analyse their differences and effect on reliability and speed.",
+   "Btrfs or ZFS: explain with a diagram how copy-on-write, snapshots and checksums work; describe the steps for restoring a file from a snapshot.",
+   "APFS and F2FS: the special features of file systems for SSD and flash memory; why is in-place overwriting harmful to flash memory?",
+   "The network file systems NFS and SMB: how they work, security issues and a plan for using them in a university computer classroom.",
+   "Virtual file systems: study 10 useful files from /proc and /sys and note in a table what each one shows.",
+   "A study of cluster size choice in Python: for a given list of files (100 different sizes) calculate the wasted space with 512 B, 4 KiB, 32 KiB and 64 KiB clusters.",
+   "File system recovery tools: what checks chkdsk and fsck perform and when they are used; try fsck in a virtual machine and analyse the result."]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1729,7 +1729,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1852,7 +1852,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

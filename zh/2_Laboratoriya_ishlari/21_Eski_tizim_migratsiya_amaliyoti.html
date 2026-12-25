@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/21_Eski_tizim_migratsiya_amaliyoti.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/21_Eski_tizim_migratsiya_amaliyoti.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/21_Eski_tizim_migratsiya_amaliyoti.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/21_Eski_tizim_migratsiya_amaliyoti.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/21_Eski_tizim_migratsiya_amaliyoti.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A21", "kind": "laboratoriya", "num": 21, "prog": "ot", "title": "旧系统迁移实践", "lead": "本课程的最后一次实验课，是真正的系统管理员日常中责任最重的工作：<b>把旧系统迁移到新系统</b>。我们将清点资产、检查兼容性、带校验和迁移数据、编写<b>回滚计划</b>，并在<b>迁移规划器</b>中演练“切换之夜”。最后还有一个综合全课程技能的结课项目在等着你。", "duration": "2 个学时（80 分钟）", "goals": ["从 EOL、安全性和兼容性角度论证更换遗留（legacy）系统的必要性", "在 Linux 和 Windows 中清点服务、软件包、用户和数据", "建立兼容性矩阵，为每个应用选择策略（升级、替换、虚拟化、容器化）", "用 rsync/robocopy 迁移数据，并借助 sha256 清单证明数据完整性", "制定 Go/No-Go 标准、迁移窗口和回滚（rollback）计划，并主持割接（cutover）", "用 Python 编写清单分析器、manifest 比较器、依赖排序器和回滚决策机", "在结课项目中综合运用本课程所学技能"], "plan": ["旧系统迁移实践"], "file": "21_Eski_tizim_migratsiya_amaliyoti.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A21", "kind": "laboratoriya", "num": 21, "prog": "ot", "title": "旧系统迁移实践", "lead": "本课程的最后一次实验课，是真正的系统管理员日常中责任最重的工作：<b>把旧系统迁移到新系统</b>。我们将清点资产、检查兼容性、带校验和迁移数据、编写<b>回滚计划</b>，并在<b>迁移规划器</b>中演练“切换之夜”。最后还有一个综合全课程技能的结课项目在等着你。", "duration": "2课时（80分钟）", "goals": ["从 EOL、安全性和兼容性角度论证更换遗留（legacy）系统的必要性", "在 Linux 和 Windows 中清点服务、软件包、用户和数据", "建立兼容性矩阵，为每个应用选择策略（升级、替换、虚拟化、容器化）", "用 rsync/robocopy 迁移数据，并借助 sha256 清单证明数据完整性", "制定 Go/No-Go 标准、迁移窗口和回滚（rollback）计划，并主持割接（cutover）", "用 Python 编写清单分析器、manifest 比较器、依赖排序器和回滚决策机", "在结课项目中综合运用本课程所学技能"], "plan": ["旧系统迁移实践"], "file": "21_Eski_tizim_migratsiya_amaliyoti.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -669,16 +669,16 @@ code{color:var(--accent)}
   <h2>关键术语</h2>
   <div class="w-flip" data-title="10 个术语"><script type="application/json">
   [
-   {"t":"旧系统","d":"它仍然运行，但它使用的技术已经过时了：不支持的OT，旧的库和没有文件的脚本. 删除是危险的，保留更危险."},
-   {"t":"生命终结 （EOL）","d":"制造商终止支持日期：不会发布安全更新. 例如，Windows 7 2020 年 1 月 14 日，Windows 10 2025 年 10 月 14 日."},
-   {"t":"Migratsiya","d":"从旧平台迁移到新平台的应用程序，数据和设置."},
-   {"t":"Inventarizatsiya","d":"查看旧系统中包含的全部NIMA：OT版本，包，服务，端口，cron任务，用户，数据量，依赖."},
-   {"t":"Moslik matritsasi","d":"对于每个应用程序/组件：当前版本，是否在新的OT上运行，需要做什么 （更新，替换，VM，容器）."},
-   {"t":"在位置和旁边","d":"在本地  在本地更新OT （do-release-upgrade， Windows Setup）. 侧边  将新系统清洁安装在旁边并移动数据 （更安全，更容易回滚）."},
-   {"t":"Cutover","d":"用户从旧系统迁移到新系统的特定时间 （迁移窗口），通常是晚上或周末."},
-   {"t":"Rollback rejasi","d":"如果出现问题，我们会计划如何恢复原来的状态，在多长时间内以及根据哪些标准：快照，备份，DNS恢复."},
-   {"t":"RPO 与 RTO","d":"RPO 我们愿意丢失的数据量 （例如，过去 1 小时）.RTO 需要多少时间才能恢复系统 （如 2 小时）."},
-   {"t":"Smoke test","d":"切割后的快速基本检查：登录，关键操作 （添加值），报告. 如果没有回滚."}
+   {"t":"遗留（legacy）系统","d":"仍在运行但技术过时的系统：不再受支持的操作系统、旧版库、没有文档的脚本。关掉它有风险，保留它风险更大。"},
+   {"t":"EOL（End of Life，生命周期终止）","d":"厂商停止支持产品的日期：不再发布安全更新。例如 Windows 7 为 2020 年 1 月 14 日，Windows 10 为 2025 年 10 月 14 日。"},
+   {"t":"迁移","d":"有计划地把应用、数据和设置从旧平台迁移到新平台的过程。"},
+   {"t":"资产清查","d":"完整清点旧系统里有什么：操作系统版本、软件包、服务、端口、cron 任务、用户、数据量、依赖关系。"},
+   {"t":"兼容性矩阵","d":"针对每个应用/组件：当前版本、能否在新系统上运行、应采取什么措施（升级、替换、虚拟机、容器）。"},
+   {"t":"In-place 与 side-by-side","d":"In-place——就地升级操作系统（do-release-upgrade、Windows Setup）。Side-by-side——在旁边全新安装系统并迁移数据（更安全，回滚容易）。"},
+   {"t":"系统切换（Cutover）","d":"把用户从旧系统切换到新系统的确切时间段（迁移窗口），通常在夜间或休息日。"},
+   {"t":"回滚方案","d":"出现问题时回到原状态的方案：怎样回退、需多长时间、按什么标准：快照、备份、改回 DNS。"},
+   {"t":"RPO 与 RTO","d":"RPO——可接受丢失多少数据（例如最近 1 小时）。RTO——系统必须在多长时间内恢复（例如 2 小时）。"},
+   {"t":"冒烟测试（Smoke test）","d":"Cutover 之后的快速基本检查：登录、主要操作（录入成绩）、报表。不通过就回滚。"}
   ]
   </script></div>
 </section>
@@ -741,12 +741,12 @@ code{color:var(--accent)}
     <figcaption><b>图 21.1</b> 迁移阶段：大部分时间花在准备上；回滚路径在第 4 阶段建立</figcaption>
   </figure>
   <div class="w-match" data-title="场景与策略"><script type="application/json">
-  [["旧的 16 位计算程序，已关闭","主机：与旧的 OT 独立的 VM，离网"],
-   ["Ubuntu 22.04 serverdagi standart nginx sayti","In-place: do-release-upgrade bilan 24.04 ga"],
-   ["在不同服务器上运行的Flask网站","容器化： Dockerfile + compose"],
-   ["自动写的邮件服务器， 3 人使用","替换：现成的企业邮政服务"],
-   ["2015年发布会的网站， 两年来没有人登录","退回：保存，删除"],
-   ["重要评价数据库和 250 GB 的文档","并排： 新服务器 + 经过验证的迁移"]]
+  [["开发商已倒闭的 16 位旧会计程序","Rehost：单独的旧系统虚拟机，与网络隔离"],
+   ["Ubuntu 22.04 服务器上的默认 nginx 网站","In-place：用 do-release-upgrade 升级到 24.04"],
+   ["基于 Flask 的教研室网站，需在不同服务器上运行","容器化：Dockerfile + compose"],
+   ["自行编写的邮件服务器，有 3 人使用","替换：现成的企业邮件服务"],
+   ["2015 年的会议网站，2 年来无人访问","Retire：归档后下线"],
+   ["重要的成绩数据库和 250 GB 文档","Side-by-side：新服务器 + 经过校验的迁移"]]
   </script></div>
 </section>
 
@@ -826,41 +826,41 @@ PS C:\&gt; Get-Volume | Select-Object DriveLetter, FileSystem, SizeRemaining, Si
   (function(){
     var w=document.getElementById('a21-mp'); if(!w) return;
     var B=[
-      ['Inventarizatsiya','svc','服务和开放端口的列表 （systemctl， ss -tulpn）',2,0],
-      ['Inventarizatsiya','cron','发现 cron 任务和夜间脚本',2,0],
-      ['Inventarizatsiya','perm','导出用户，组，Samba 和 ACL',1,0],
-      ['Moslik','php','Sayt kodi PHP 8.3 da sinov serverda tekshirildi',3,1],
-      ['Moslik','db','MySQL 5.7 dump MySQL 8.0 sinov bazasiga import qilinib sinaldi',3,1],
-      ['Moslik','py2','已将 Python 2 的备份脚本迁移到 Python 3',2,0],
-      ['Reja','notice','调整迁移窗口，提醒用户',1,0],
-      ['Reja','criteria','已下载了Go/No-Go和回滚标准',2,1],
-      ['Zaxira','backup','已备份并尝试恢复',3,1],
-      ['Zaxira','snapshot','获取旧服务器快照 / 磁盘图像',2,1],
-      ['Pilot','pilot','2名教师进行试点测试',2,0],
-      ['Cutover','dns','DNS TTL 预先降低到 300 秒',1,0],
-      ['Cutover','data','通过 rsync + sha256 进行迁移检查的计划',3,1],
-      ['Cutover','smoke','烟雾测试清单：入门，评价和报告',2,0],
-      ['Yopish','keep','旧服务器将在 30 天的只读模式下保存',1,0],
-      ['Yopish','docs','新系统已备份，密码在保险箱中',1,0]
+      ['Inventarizatsiya','svc','服务和开放端口清单（systemctl、ss -tulpn）',2,0],
+      ['Inventarizatsiya','cron','找到了 cron 任务和夜间脚本',2,0],
+      ['Inventarizatsiya','perm','已导出用户、组、Samba 和 ACL',1,0],
+      ['匹配','php','网站代码已在测试服务器上用 PHP 8.3 验证',3,1],
+      ['匹配','db','MySQL 5.7 转储已导入 MySQL 8.0 测试库验证',3,1],
+      ['匹配','py2','Python 2 备份脚本已移植到 Python 3',2,0],
+      ['计划','notice','迁移窗口已商定，用户已通知',1,0],
+      ['计划','criteria','已写明 Go/No-Go 和回滚标准',2,1],
+      ['储备','backup','已做完整备份，并且测试过从中恢复',3,1],
+      ['储备','snapshot','已制作旧服务器的快照/磁盘镜像',2,1],
+      ['Pilot','pilot','已与 2 名教师进行试点测试',2,0],
+      ['Cutover','dns','已提前把 DNS TTL 降到 300 秒',1,0],
+      ['Cutover','data','用 rsync + sha256 清单校验迁移的方案',3,1],
+      ['Cutover','smoke','冒烟测试清单：登录、录入成绩、报表',2,0],
+      ['关闭','keep','旧服务器以“只读”模式保留 30 天',1,0],
+      ['关闭','docs','新系统已编写文档，密码存入保险柜',1,0]
     ];
     var EV=[
-      ['22:00','notice','用户已被提前通知 没有人会在中途停留.','三位老师正在评估，他们最后的笔记被丢失了.',1],
-      ['22:10','snapshot','旧服务器的快照回点已经准备好了.','没有快照：如果出现问题，就无法恢复！',1],
-      ['22:20','backup','从备份恢复 预测的备份是可靠的.','检查后发现：备份脚本已经停用了三个月.',1],
-      ['23:30','data','移动了251GB，sha256sum -c：所有文件都正常.','没有检查计划：在网络中断时，没有人知道有12个文件被移动了.',2],
-      ['00:40','db','Baza MySQL 8.0 ga import qilindi, kodirovka oldindan sinalgan.','库存进口后，乌兹别克字母变成了？？？？.',2],
-      ['01:20','php','Baholar sayti PHP 8.3 da ochildi.','Oq ekran: kod mysql_connect() ishlatadi — bu funksiya PHP 7.0 dan beri yo‘q.',2],
-      ['01:50','svc','所有服务都运行在新的服务器上.','列表中没有打印机服务器 （CUPS） 无法移动.',1],
-      ['02:10','perm','恢复了Samba的权限和ACL.','没有移动权限：所有用户都可以看到账户文件！',1],
-      ['02:30','dns','在5分钟内，所有东西都在新的服务器上.','一天的DNS TTL 一半的计算机将在明天之前连接到旧服务器.',1],
-      ['02:50','pilot','之前在飞行员中发现的错误已经被修复.','非试点：用户将在周一首次看到新的界面.',1],
-      ['03:00','smoke','我经历了各种考验：入学，评估和报告.','没有烟雾测试列表，学生们在周一发现错误.',1]
+      ['22:00','notice','用户已提前收到通知——没有人在工作中途被打断。','3 名教师当时正在录入成绩——他们最后的记录丢失了。',1],
+      ['22:10','snapshot','已对旧服务器做快照——回退点已就绪。','没有快照：一旦出问题，没有可回到原状态的回退点！',1],
+      ['22:20','backup','已提前测试过从备份恢复——备份可靠。','检查备份时发现：备份脚本 3 个月前就已停止运行。',1],
+      ['23:30','data','已迁移 251 GB，sha256sum -c：所有文件 OK。','没有校验方案：网络中断时有 12 个文件只复制了一半，却无人知晓。',2],
+      ['00:40','db','数据库已导入 MySQL 8.0，编码已提前测试。','数据库导入后乌兹别克语字母变成了“????”——编码没有测试过。',2],
+      ['01:20','php','成绩网站在 PHP 8.3 上成功打开。','白屏：代码使用了 mysql_connect()——该函数自 PHP 7.0 起已不存在。',2],
+      ['01:50','svc','所有服务都在新服务器上正常运行。','打印服务器（CUPS）不在清单中——没有迁移。',1],
+      ['02:10','perm','Samba 权限和 ACL 已恢复。','权限没有迁移：所有用户都能看到会计文件夹！',1],
+      ['02:30','dns','DNS 已更新——5 分钟内所有人都访问新服务器。','DNS TTL 为 1 天——一半电脑直到明天仍会连接旧服务器。',1],
+      ['02:50','pilot','试点中发现的错误已提前修复。','没有试点：用户周一才第一次见到新界面。',1],
+      ['03:00','smoke','冒烟测试通过：登录、录入成绩、报表。','没有冒烟测试清单——错误将在周一由学生发现。',1]
     ];
     var POST=[
-      ['Keyingi kecha','cron','在新服务器上运行了夜间备份.','没有移动 cron 任务  2 周未备份.',1],
-      ['Keyingi kecha','py2','备份脚本在 Python 3 中运行.','备份脚本： python： command not found 没有Python 2.',1],
-      ['1 haftadan so‘ng','keep','从旧服务器上恢复一个被遗忘的报告文件.','已删除旧服务器的被遗忘的报告文件完全消失了.',1],
-      ['1 oydan so‘ng','docs','新的管理员用文件和密码在10分钟内重新启动.','没有文件：新管理员无法找到root的密码.',1]
+      ['第二天夜里','cron','夜间备份在新服务器上正常运行。','cron 任务没有迁移——2 周没有做备份。',1],
+      ['第二天夜里','py2','备份脚本在 Python 3 下运行成功。','备份脚本：“python: command not found”——没有 Python 2。',1],
+      ['1 周后','keep','从旧服务器上找回了一个被遗忘的报表文件。','旧服务器已被清除——被遗忘的报表文件彻底丢失。',1],
+      ['1 个月后','docs','新管理员凭文档和密码在 10 分钟内接手了工作。','没有文档：新管理员找不到 root 密码。',1]
     ];
     var list=w.querySelector('.a21-list'), lg=w.querySelector('.a21-log'), prev='';
     B.forEach(function(b,i){ if(b[0]!==prev){ var h=document.createElement('div'); h.className='a21-ph'; h.textContent=b[0]; list.appendChild(h); prev=b[0]; }
@@ -872,9 +872,9 @@ PS C:\&gt; Get-Volume | Select-Object DriveLetter, FileSystem, SizeRemaining, Si
       var sc=Math.round(got*100/tot); w.querySelector('.a21-sc').textContent=sc+'%';
       var m=w.querySelector('.a21-meter i'); m.style.width=sc+'%'; m.style.background=(krit.length||sc<80)?(sc<50?'var(--bad)':'var(--warn)'):'var(--ok)';
       var v=w.querySelector('.a21-ver'), r=w.querySelector('.a21-risk');
-      if(krit.length){ v.innerHTML='<span style="color:var(--bad)">NO-GO</span>'; r.innerHTML='没有执行的关键项目： '+krit.length+' ta — '+krit.join('; ')+'.'; }
-      else if(sc<80){ v.innerHTML='<span style="color:var(--warn)">NO-GO</span>'; r.textContent='虽然关键点已经完成，但得分低于80%的风险仍然很大.'; }
-      else { v.innerHTML='<span style="color:var(--ok)">GO</span>'; r.textContent='计划已经完成：关键项目已完成，得分超过80%.'; }
+      if(krit.length){ v.innerHTML='<span style="color:var(--bad)">NO-GO</span>'; r.innerHTML='未完成的关键项： '+krit.length+' ta — '+krit.join('; ')+'.'; }
+      else if(sc<80){ v.innerHTML='<span style="color:var(--warn)">NO-GO</span>'; r.textContent='关键项已完成，但得分低于 80%——风险仍然很大。'; }
+      else { v.innerHTML='<span style="color:var(--ok)">GO</span>'; r.textContent='计划就绪：关键项已完成且得分高于 80%。'; }
     }
     function line(t,cls){ var s=document.createElement('span'); if(cls) s.className=cls; s.textContent=t+'\n'; lg.appendChild(s); }
     var runId=0;
@@ -896,17 +896,17 @@ PS C:\&gt; Get-Volume | Select-Object DriveLetter, FileSystem, SizeRemaining, Si
         var canRB=done('snapshot')&&done('backup'), quick=done('criteria');
         line('');
         if(fatal.length){
-          line('03:30  Kritik nosozlik: '+fatal.length+' 关于回归的决定...','t');
-          if(!quick) line('03:30  ✗ Rollback mezonlari yozilmagan — 2 soat bahs, vaqt ketdi.','warn');
-          if(canRB && quick){ line('03:45  ✓ ROLLBACK: snapshot va tekshirilgan zaxiradan eski server 40 daqiqada tiklandi.','ok'); line('结果：可靠了.星期一，旧系统运行，没有数据丢失. 修复错误并下周再试一次.','ok'); }
-          else if(canRB){ line('05:50  ROLLBACK kechikib boshlandi — dushanba 08:00 gacha zo‘rg‘a ulgurildi.','warn'); line('结果：部分失败 数据被保存了，但在今天早上两小时系统停机.','warn'); }
-          else { line('04:00  ✗ Qaytish nuqtasi yo‘q: snapshot yoki ishonchli zaxira mavjud emas.','bad'); line('结果是，无论旧系统还是新系统都不起作用.','bad'); }
+          line('03:30  严重故障： '+fatal.length+' 个。正在决定是否回滚……','t');
+          if(!quick) line('03:30  ✗ 未写明回滚标准——争论 2 小时，时间白白流失。','warn');
+          if(canRB && quick){ line('03:45  ✓ ROLLBACK：用快照和经过校验的备份在 40 分钟内恢复了旧服务器。','ok'); line('结果：挽回成功——周一旧系统正常运行，数据没有丢失。修复错误后下周再试。','ok'); }
+          else if(canRB){ line('05:50  ROLLBACK 启动过晚——勉强赶在周一 08:00 前完成。','warn'); line('结果：部分失败——数据保住了，但早上系统停了 2 小时。','warn'); }
+          else { line('04:00  ✗ 没有回退点：既没有快照，也没有可靠备份。','bad'); line('结果：灾难——新旧系统都无法运行。部分数据丢失。','bad'); }
           return;
         }
-        line('03:15  Go qarori: yangi tizim ishga tushirildi.','ok');
+        line('03:15  决定 Go：新系统上线。','ok');
         POST.forEach(function(e){ var ok=done(e[1]); line(e[0]+'  '+(ok?'✓ ':'✗ ')+(ok?e[2]:e[3]), ok?'ok':'warn'); if(!ok) minor++; });
         line('');
-        line(minor?('结果：成功，但 '+minor+' 每个人都有自己的问题.'):'结果：绝对成功 用户周一发现的唯一差异是速度.', minor?'warn':'ok');
+        line(minor?('结果：成功，但存在问题 '+minor+' 个。每一个都是计划中遗漏的项目。'):'结果：圆满成功——周一用户只在速度上察觉到变化。', minor?'warn':'ok');
         lg.scrollTop=lg.scrollHeight;
       }
       step();
@@ -940,9 +940,9 @@ HAMMASI OK</pre></div>
     <tr><td>21:30</td><td>Go/No-Go 会议：核对准备清单</td><td>项目负责人</td><td>所有关键项均已完成</td></tr>
     <tr><td>22:00</td><td>停止服务、做快照、做最终备份</td><td>admin</td><td>快照已出现在列表中，备份大小正确</td></tr>
     <tr><td>22:30</td><td>最终 rsync、sha256 校验</td><td>admin</td><td><code>sha256sum -c</code>：0 个错误</td></tr>
-    <tr><td>23:30</td><td>数据库：mysqldump → 导入，网站配置</td><td>dasturchi</td><td>表数量和行数一致</td></tr>
+    <tr><td>23:30</td><td>数据库：mysqldump → 导入，网站配置</td><td>开发人员</td><td>表数量和行数一致</td></tr>
     <tr><td>01:00</td><td>把 DNS 指向新服务器</td><td>网络管理员</td><td><code>nslookup</code> 显示新 IP</td></tr>
-    <tr><td>01:30</td><td>Smoke testlar</td><td>2 名教师</td><td>登录、录入成绩、生成报表——全部正常</td></tr>
+    <tr><td>01:30</td><td>冒烟测试</td><td>2 名教师</td><td>登录、录入成绩、生成报表——全部正常</td></tr>
     <tr><td>03:00</td><td><b>决策点</b>：Go 还是 Rollback</td><td>项目负责人</td><td>按标准执行，不争论</td></tr>
   </tbody></table></div>
   <ul>
@@ -951,14 +951,14 @@ HAMMASI OK</pre></div>
     <li><b>RPO/RTO</b>：切换期间停止写入，因此 RPO ≈ 0；1 小时内完成回滚（RTO）。</li>
   </ul>
   <div class="w-order" data-title="将切换步骤排序"><script type="application/json">
-  ["围棋/no-go会议：检查关键点",
-   "警告用户并停止服务",
-   "快照和最终备份",
-   "最后rsync和sha256的检查",
-   "导入数据库并配置应用程序",
+  ["Go/No-Go 会议：检查关键项",
+   "通知用户并停止服务",
+   "制作快照和最终备份",
+   "最终 rsync 与 sha256 清单校验",
+   "导入数据库并配置应用",
    "把 DNS 指向新服务器",
-   "Smoke testlar",
-   "选择： 去 （新系统） 或 回转 （旧系统）"]
+   "冒烟测试",
+   "决定：Go（新系统）还是 Rollback（旧系统）"]
   </script></div>
 
   <h3>示例任务 5（选做）：原地升级 Ubuntu 20.04 → 22.04 → 24.04</h3>
@@ -971,11 +971,11 @@ $ systemctl --failed                               # ishga tushmagan xizmatlar b
 
   <h3>测试：先预测，再验证</h3>
   <div class="w-trials" data-title="先说出结果"><script type="application/json">
-  [{"t":"16-bitli dastur","task":"<p>会计使用的是1995年的16位软件. 计算机已升级为Windows 11 （64位）.</p>","predict":{"q":"Dastur ishlaydimi?","o":["是的，通过WoW64","没有  64位 Windows 不支持 16位应用程序","是的，在兼容模式下","仅使用管理员权限"],"a":1},"result":"Ishlamaydi","why":"WoW64仅适用于32位应用程序. NTVDM只在32位Windows中运行16位应用程序.","more":"解决方案：用旧的OT替换一个单独的VM （离网），DOSBox或应用程序."},
-   {"t":"虽然我有备份，但...","task":"<p>管理员每天晚上都会备份，但从来没有恢复过.数据库在迁移时被破坏了.</p>","predict":{"q":"储备可以靠谱吗？","o":["是的，只要有备份就好了.","未知 恢复未经测试的备份不保证","是的，如果文件大小很大","只有存储在云端"],"a":1},"result":"Kafolat yo‘q","why":"备份脚本可能失效，文件可能空缺或密钥丢失.只有恢复试验才能证明这一点.","more":"规则：未恢复的备份不是备份."},
-   {"t":"rsync 和 slash","task":"<pre class=\"code\">rsync -a /srv/doc 管理员@新：/srv/doc</pre>","predict":{"q":"文件会落在哪里？","o":["/srv/hujjatlar/ ichiga to‘g‘ridan-to‘g‘ri","/srv/hujjatlar/hujjatlar/ ichiga","Xato beradi","仅移动空的目录"],"a":1},"result":"<code>/srv/hujjatlar/hujjatlar/…</code>","why":"在源尾 <code>/</code> 如果没有，rsync将会移动目录本身. <code>/srv/hujjatlar/</code> 里面的东西.","more":"所以总是首先 <code>--dry-run</code>."},
-   {"t":"DNS TTL","task":"<p>Sayt domenining DNS yozuvida TTL = 86400 soniya. Cutover kechasi IP yangi serverga o‘zgartirildi.</p>","predict":{"q":"什么时候用户会迁移到新服务器？","o":["Darhol hammasi","有些用户使用旧IP长达24小时","Hech qachon","只有在浏览器更新时"],"a":1},"result":"截断的记录存储时间长达24小时","why":"计算机和DNS服务器将在TTL期间切割记录 （910实验室）.","more":"几天前将TTL降低到300秒，然后在剪辑后重复."},
-   {"t":"Ubuntu 20.04 → 24.04","task":"<pre class=\"code\">sudo do-release-upgrade</pre><p>Ubuntu 20.04 da bajarildi.</p>","predict":{"q":"您可以提供哪个版本？","o":["24.04 LTS","22.04 LTS","23.10","Hech qaysi"],"a":1},"result":"22.04 LTS","why":"LTS’dan LTS’ga yangilash ketma-ket: avval keyingi LTS. 24.04 ga ikkinchi qadamda o‘tiladi.","more":"在每一步之后 <code>systemctl --failed</code> 查看附录文件."}]
+  [{"t":"16 位程序","task":"<p>会计室使用 1995 年的 16 位程序。电脑升级到了 Windows 11（64 位）。</p>","predict":{"q":"程序能运行吗？","o":["能，通过 WoW64","不能——64 位 Windows 不运行 16 位程序","能，用兼容模式","只有用管理员权限才行"],"a":1},"result":"无法运行","why":"WoW64 只支持 32 位程序。运行 16 位程序的 NTVDM 只存在于 32 位 Windows 中。","more":"解决办法：单独的旧系统虚拟机（与网络隔离）、DOSBox 或更换程序。"},
+   {"t":"有备份，但是……","task":"<p>管理员每晚做备份，但从没试过从中恢复。迁移时数据库损坏了。</p>","predict":{"q":"这个备份能信赖吗？","o":["能，既然有备份就没问题","不确定——未经恢复测试的备份不算保障","能，只要文件够大","只有存在云端才行"],"a":1},"result":"无保证","why":"备份脚本可能出错运行、文件可能是空的，或加密密钥已丢失。只有恢复测试才能发现。","more":"规则：“没有试过恢复的备份，不算备份”。"},
+   {"t":"rsync 与斜杠","task":"<pre class=\"code\">rsync -a /srv/hujjatlar admin@yangi:/srv/hujjatlar/</pre>","predict":{"q":"文件会放到哪里？","o":["直接放入 /srv/hujjatlar/","放入 /srv/hujjatlar/hujjatlar/","报错","只复制空目录"],"a":1},"result":"<code>/srv/hujjatlar/hujjatlar/…</code>","why":"源路径末尾没有 <code>/</code> 时，rsync 复制目录本身。写成 <code>/srv/hujjatlar/</code> 则复制目录里面的内容。","more":"所以务必先执行 <code>--dry-run</code>。"},
+   {"t":"DNS TTL","task":"<p>网站域名 DNS 记录的 TTL = 86400 秒。Cutover 当晚把 IP 改成了新服务器。</p>","predict":{"q":"用户什么时候会切到新服务器？","o":["一次性全部","部分用户在长达 24 小时内仍访问旧 IP","从不","只有刷新浏览器时"],"a":1},"result":"缓存的记录最长保留 24 小时","why":"计算机和 DNS 服务器在 TTL 期间缓存该记录（实验 9–10）。","more":"提前几天把 TTL 降到 300 秒，cutover 后再改回。"},
+   {"t":"Ubuntu 20.04 → 24.04","task":"<pre class=\"code\">sudo do-release-upgrade</pre><p>已在 Ubuntu 20.04 上执行。</p>","predict":{"q":"会提供升级到哪个版本？","o":["24.04 LTS","22.04 LTS","23.10","都不是"],"a":1},"result":"22.04 LTS","why":"LTS 到 LTS 的升级是逐级的：先升到下一个 LTS。第二步才升到 24.04。","more":"每一步之后检查 <code>systemctl --failed</code> 和各应用。"}]
   </script></div>
 </section>
 
@@ -988,7 +988,7 @@ $ systemctl --failed                               # ishga tushmagan xizmatlar b
 from datetime import date
 bugun = date.fromisoformat(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"2026-11-28\nWindows 7;2020-01-14\nWindows 10;2025-10-14\nKafedra-OS 2;2027-03-01\nKafedra-OS 3;2031-04-30\nEND","out":"Windows 7: muddati tugagan (2510 kun oldin)\nWindows 10: muddati tugagan (410 kun oldin)\nKafedra-OS 2: 93 kun qoldi, rejalashtiring!\nKafedra-OS 3: 1614 kun qoldi\nShoshilinch: 3 ta"},{"in":"2025-01-01\nCentOS 7;2024-06-30\nX;2025-01-01\nY;2025-06-30\nZ;2025-06-29\nEND","out":"CentOS 7: muddati tugagan (185 kun oldin)\nX: muddati tugagan (0 kun oldin)\nY: 180 kun qoldi, rejalashtiring!\nZ: 179 kun qoldi, rejalashtiring!\nShoshilinch: 4 ta","nom":"chegaralar 0 va 180"},{"in":"2026-01-01\nYangi;2030-01-01\nEND","out":"Yangi: 1461 kun qoldi\nShoshilinch: 0 ta"}]</script>
+  <script type="application/json" class="testlar">[{"in":"2026-11-28\nWindows 7;2020-01-14\nWindows 10;2025-10-14\nKafedra-OS 2;2027-03-01\nKafedra-OS 3;2031-04-30\nEND","out":"Windows 7: muddati tugagan (2510 kun oldin)\nWindows 10: muddati tugagan (410 kun oldin)\nKafedra-OS 2: 93 kun qoldi, rejalashtiring!\nKafedra-OS 3: 1614 kun qoldi\nShoshilinch: 3 ta"},{"in":"2025-01-01\nCentOS 7;2024-06-30\nX;2025-01-01\nY;2025-06-30\nZ;2025-06-29\nEND","out":"CentOS 7: muddati tugagan (185 kun oldin)\nX: muddati tugagan (0 kun oldin)\nY: 180 kun qoldi, rejalashtiring!\nZ: 179 kun qoldi, rejalashtiring!\nShoshilinch: 4 ta","nom":"边界值 0 和 180"},{"in":"2026-01-01\nYangi;2030-01-01\nEND","out":"Yangi: 1461 kun qoldi\nShoshilinch: 0 ta"}]</script>
   <script type="text/plain" class="yechim">
 from datetime import date
 bugun = date.fromisoformat(input())
@@ -1019,7 +1019,7 @@ while True:
         break
     holat, paket, versiya, arx = s.split()
   </script>
-  <script type="application/json" class="testlar">[{"in":"python2,php5,openssl1.0\nii  bash  5.0-6ubuntu1  amd64\nii  python2.7  2.7.18-1  amd64\nrc  php5-cli  5.6.40  amd64\nii  php5.6-mysql  5.6.40  amd64\nii  nginx  1.18.0  amd64\nEND","out":"O‘rnatilgan: 4\nQoldiq konfiguratsiya (rc): 1\nEskirgan: python2.7 (2.7.18-1), php5.6-mysql (5.6.40)"},{"in":"python2\nii  python3  3.12.3  amd64\nii  vim  9.1  amd64\nEND","out":"O‘rnatilgan: 2\nQoldiq konfiguratsiya (rc): 0\nEskirgan: yo‘q"},{"in":"libssl1.0,mysql-server-5\nrc  libssl1.0.0  1.0.2  amd64\nii  mysql-server-5.7  5.7.42  amd64\nii  libssl1.1  1.1.1  amd64\nEND","out":"O‘rnatilgan: 2\nQoldiq konfiguratsiya (rc): 1\nEskirgan: mysql-server-5.7 (5.7.42)","nom":"rc paket eskirgan sanalmaydi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"python2,php5,openssl1.0\nii  bash  5.0-6ubuntu1  amd64\nii  python2.7  2.7.18-1  amd64\nrc  php5-cli  5.6.40  amd64\nii  php5.6-mysql  5.6.40  amd64\nii  nginx  1.18.0  amd64\nEND","out":"O‘rnatilgan: 4\nQoldiq konfiguratsiya (rc): 1\nEskirgan: python2.7 (2.7.18-1), php5.6-mysql (5.6.40)"},{"in":"python2\nii  python3  3.12.3  amd64\nii  vim  9.1  amd64\nEND","out":"O‘rnatilgan: 2\nQoldiq konfiguratsiya (rc): 0\nEskirgan: yo‘q"},{"in":"libssl1.0,mysql-server-5\nrc  libssl1.0.0  1.0.2  amd64\nii  mysql-server-5.7  5.7.42  amd64\nii  libssl1.1  1.1.1  amd64\nEND","out":"O‘rnatilgan: 2\nQoldiq konfiguratsiya (rc): 1\nEskirgan: mysql-server-5.7 (5.7.42)","nom":"rc 状态的软件包不算过时"}]</script>
   <script type="text/plain" class="yechim">
 prefikslar = input().split(",")
 ornatilgan = 0
@@ -1049,7 +1049,7 @@ while True:
         break
     ilova, bit, muhit = s.split()
   </script>
-  <script type="application/json" class="testlar">[{"in":"1C 32 -\nBuxDOS 16 -\nzaxira 64 py2\nbrauzer 64 -\nEND","out":"1C: ishlaydi (WoW64)\nBuxDOS: ishlamaydi: VM yoki almashtirish\nzaxira: ishlamaydi: Python 3 ga ko‘chirish\nbrauzer: ishlaydi\nTayyor: 2/4"},{"in":"eski 16 py2\nhisob 32 py3\nEND","out":"eski: ishlamaydi: VM yoki almashtirish\nhisob: ishlaydi (WoW64)\nTayyor: 1/2","nom":"16 bit birinchi tekshiriladi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"1C 32 -\nBuxDOS 16 -\nzaxira 64 py2\nbrauzer 64 -\nEND","out":"1C: ishlaydi (WoW64)\nBuxDOS: ishlamaydi: VM yoki almashtirish\nzaxira: ishlamaydi: Python 3 ga ko‘chirish\nbrauzer: ishlaydi\nTayyor: 2/4"},{"in":"eski 16 py2\nhisob 32 py3\nEND","out":"eski: ishlamaydi: VM yoki almashtirish\nhisob: ishlaydi (WoW64)\nTayyor: 1/2","nom":"首先检查 16 位"}]</script>
   <script type="text/plain" class="yechim">
 jami = 0
 tayyor = 0
@@ -1087,7 +1087,7 @@ def oqi():
 eski = oqi()
 yangi = oqi()
   </script>
-  <script type="application/json" class="testlar">[{"in":"a1 ./baho.xlsx\nb2 ./jadval.pdf\nc3 ./buyruq.docx\n---\na1 ./baho.xlsx\nff ./jadval.pdf\nd4 ./tmp.log\nEND","out":"Yo‘q: ./buyruq.docx\nO‘zgargan: ./jadval.pdf\nOrtiqcha: ./tmp.log\nMuammolar: 3"},{"in":"a1 ./x\nb2 ./y\n---\nb2 ./y\na1 ./x\nEND","out":"OK: 2 ta fayl mos","nom":"tartibi boshqa, lekin mos"},{"in":"a1 ./b\na2 ./a\na3 ./c\n---\na3 ./c\nEND","out":"Yo‘q: ./a\nYo‘q: ./b\nMuammolar: 2","nom":"alifbo tartibi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"a1 ./baho.xlsx\nb2 ./jadval.pdf\nc3 ./buyruq.docx\n---\na1 ./baho.xlsx\nff ./jadval.pdf\nd4 ./tmp.log\nEND","out":"Yo‘q: ./buyruq.docx\nO‘zgargan: ./jadval.pdf\nOrtiqcha: ./tmp.log\nMuammolar: 3"},{"in":"a1 ./x\nb2 ./y\n---\nb2 ./y\na1 ./x\nEND","out":"OK: 2 ta fayl mos","nom":"顺序不同但匹配"},{"in":"a1 ./b\na2 ./a\na3 ./c\n---\na3 ./c\nEND","out":"Yo‘q: ./a\nYo‘q: ./b\nMuammolar: 2","nom":"字母顺序"}]</script>
   <script type="text/plain" class="yechim">
 def oqi():
     m = {}
@@ -1123,7 +1123,7 @@ tezlik = float(input())
 oyna = float(input())
 rollback = float(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"251\n110\n8\n1.5","out":"Ko‘chirish: 0.65 soat\nZaxira bilan: 0.78 soat\nJami: 2.28 soat\nOyna yetadi"},{"in":"2000\n50\n8\n2","out":"Ko‘chirish: 11.38 soat\nZaxira bilan: 13.65 soat\nJami: 15.65 soat\nOyna yetmaydi: kamida 16 soat kerak"},{"in":"300\n100\n2\n1","out":"Ko‘chirish: 0.85 soat\nZaxira bilan: 1.02 soat\nJami: 2.02 soat\nOyna yetmaydi: kamida 3 soat kerak","nom":"ozgina oshib ketadi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"251\n110\n8\n1.5","out":"Ko‘chirish: 0.65 soat\nZaxira bilan: 0.78 soat\nJami: 2.28 soat\nOyna yetadi"},{"in":"2000\n50\n8\n2","out":"Ko‘chirish: 11.38 soat\nZaxira bilan: 13.65 soat\nJami: 15.65 soat\nOyna yetmaydi: kamida 16 soat kerak"},{"in":"300\n100\n2\n1","out":"Ko‘chirish: 0.85 soat\nZaxira bilan: 1.02 soat\nJami: 2.02 soat\nOyna yetmaydi: kamida 3 soat kerak","nom":"略微超出"}]</script>
   <script type="text/plain" class="yechim">
 import math
 gb = float(input())
@@ -1152,7 +1152,7 @@ while True:
     nom, qolgan = s.split(":")
     boglik[nom.strip()] = qolgan.split()
   </script>
-  <script type="application/json" class="testlar">[{"in":"sayt: baza dns\nbaza: disk\ndisk:\ndns:\nzaxira: baza disk\nEND","out":"1. disk\n2. baza\n3. dns\n4. sayt\n5. zaxira"},{"in":"a: b\nb: c\nc: a\nEND","out":"Sikl bor: tartib tuzib bo‘lmaydi"},{"in":"web: api\napi: db kesh\nkesh:\ndb:\nEND","out":"1. db\n2. kesh\n3. api\n4. web","nom":"zanjir"}]</script>
+  <script type="application/json" class="testlar">[{"in":"sayt: baza dns\nbaza: disk\ndisk:\ndns:\nzaxira: baza disk\nEND","out":"1. disk\n2. baza\n3. dns\n4. sayt\n5. zaxira"},{"in":"a: b\nb: c\nc: a\nEND","out":"Sikl bor: tartib tuzib bo‘lmaydi"},{"in":"web: api\napi: db kesh\nkesh:\ndb:\nEND","out":"1. db\n2. kesh\n3. api\n4. web","nom":"链状"}]</script>
   <script type="text/plain" class="yechim">
 boglik = {}
 while True:
@@ -1190,7 +1190,7 @@ while True:
         break
     qism = s.split()
   </script>
-  <script type="application/json" class="testlar">[{"in":"+ 3 ! Zaxiradan tiklash sinaldi\n+ 2 ! Snapshot olindi\n- 1 Foydalanuvchilar ogohlantirildi\n+ 3 ! sha256 tekshiruv rejasi\n+ 2 Smoke testlar\nEND","out":"Ball: 91%\nGO"},{"in":"+ 3 ! Zaxira\n- 2 ! Snapshot olindi\n+ 5 Smoke testlar\n- 3 ! Rollback mezonlari\nEND","out":"Ball: 62%\nNO-GO: kritik bandlar bajarilmagan\n- Snapshot olindi\n- Rollback mezonlari"},{"in":"+ 1 ! Zaxira\n- 2 Pilot\n- 1 DNS TTL\nEND","out":"Ball: 25%\nNO-GO: ball 80% dan past","nom":"kritiklar bajarilgan, ball past"}]</script>
+  <script type="application/json" class="testlar">[{"in":"+ 3 ! Zaxiradan tiklash sinaldi\n+ 2 ! Snapshot olindi\n- 1 Foydalanuvchilar ogohlantirildi\n+ 3 ! sha256 tekshiruv rejasi\n+ 2 Smoke testlar\nEND","out":"Ball: 91%\nGO"},{"in":"+ 3 ! Zaxira\n- 2 ! Snapshot olindi\n+ 5 Smoke testlar\n- 3 ! Rollback mezonlari\nEND","out":"Ball: 62%\nNO-GO: kritik bandlar bajarilmagan\n- Snapshot olindi\n- Rollback mezonlari"},{"in":"+ 1 ! Zaxira\n- 2 Pilot\n- 1 DNS TTL\nEND","out":"Ball: 25%\nNO-GO: ball 80% dan past","nom":"关键项已完成，得分低"}]</script>
   <script type="text/plain" class="yechim">
 jami = 0
 bajar = 0
@@ -1242,7 +1242,7 @@ if eski == yangi or xato = 0:
 else:
     print("ROLLBACK")
   </script>
-  <script type="application/json" class="testlar">[{"in":"1200\n1200\n0","out":"OK"},{"in":"1200\n1199\n0","out":"ROLLBACK","nom":"bitta fayl yetishmaydi"},{"in":"1200\n1200\n3","out":"ROLLBACK","nom":"xatolar bor"},{"in":"0100\n100\n0","out":"OK","nom":"bosh nol"}]</script>
+  <script type="application/json" class="testlar">[{"in":"1200\n1200\n0","out":"OK"},{"in":"1200\n1199\n0","out":"ROLLBACK","nom":"缺少一个文件"},{"in":"1200\n1200\n3","out":"ROLLBACK","nom":"存在错误"},{"in":"0100\n100\n0","out":"OK","nom":"前导零"}]</script>
   <script type="text/plain" class="yechim">
 eski = int(input())
 yangi = int(input())
@@ -1277,7 +1277,7 @@ while True:
         break
     d, xato, javob, smoke = s.split()
     </script>
-    <script type="application/json" class="testlar">[{"in":"5 800 3\n1 1.2 420 ok\n2 6.5 450 ok\n3 7.0 900 ok\n4 2.0 500 ok\n5 8.1 1200 ok\n6 9.0 1300 ok\n7 9.5 1250 ok\n8 0.5 300 ok\nEND","out":"daqiqa 1: OK\ndaqiqa 2: OGOH (xato 6.5%)\ndaqiqa 3: OGOH (xato 7.0%, javob 900 ms)\ndaqiqa 4: OK\ndaqiqa 5: OGOH (xato 8.1%, javob 1200 ms)\ndaqiqa 6: OGOH (xato 9.0%, javob 1300 ms)\ndaqiqa 7: OGOH (xato 9.5%, javob 1250 ms)\nROLLBACK (daqiqa 7): 3 daqiqa ketma-ket chegaradan oshdi"},{"in":"5 800 3\n1 0.4 300 ok\n2 0.9 350 ok\n3 6.0 400 ok\n4 1.0 950 ok\n5 0.3 310 ok\nEND","out":"daqiqa 1: OK\ndaqiqa 2: OK\ndaqiqa 3: OGOH (xato 6.0%)\ndaqiqa 4: OGOH (javob 950 ms)\ndaqiqa 5: OK\nQABUL: 5 daqiqa barqaror","nom":"2 ta OGOH — rollback emas"},{"in":"2 500 2\n1 0.1 200 ok\n2 0.1 210 fail\n3 9.0 900 ok\nEND","out":"daqiqa 1: OK\nROLLBACK (daqiqa 2): smoke test muvaffaqiyatsiz","nom":"smoke fail, keyingi qatorlar e’tiborsiz"},{"in":"5 800 1\n1 5.0 800 ok\n2 5.1 100 ok\nEND","out":"daqiqa 1: OK\ndaqiqa 2: OGOH (xato 5.1%)\nROLLBACK (daqiqa 2): 1 daqiqa ketma-ket chegaradan oshdi","nom":"chegaraga teng — OK"}]</script>
+    <script type="application/json" class="testlar">[{"in":"5 800 3\n1 1.2 420 ok\n2 6.5 450 ok\n3 7.0 900 ok\n4 2.0 500 ok\n5 8.1 1200 ok\n6 9.0 1300 ok\n7 9.5 1250 ok\n8 0.5 300 ok\nEND","out":"daqiqa 1: OK\ndaqiqa 2: OGOH (xato 6.5%)\ndaqiqa 3: OGOH (xato 7.0%, javob 900 ms)\ndaqiqa 4: OK\ndaqiqa 5: OGOH (xato 8.1%, javob 1200 ms)\ndaqiqa 6: OGOH (xato 9.0%, javob 1300 ms)\ndaqiqa 7: OGOH (xato 9.5%, javob 1250 ms)\nROLLBACK (daqiqa 7): 3 daqiqa ketma-ket chegaradan oshdi"},{"in":"5 800 3\n1 0.4 300 ok\n2 0.9 350 ok\n3 6.0 400 ok\n4 1.0 950 ok\n5 0.3 310 ok\nEND","out":"daqiqa 1: OK\ndaqiqa 2: OK\ndaqiqa 3: OGOH (xato 6.0%)\ndaqiqa 4: OGOH (javob 950 ms)\ndaqiqa 5: OK\nQABUL: 5 daqiqa barqaror","nom":"2 个 OGOH — 不回滚"},{"in":"2 500 2\n1 0.1 200 ok\n2 0.1 210 fail\n3 9.0 900 ok\nEND","out":"daqiqa 1: OK\nROLLBACK (daqiqa 2): smoke test muvaffaqiyatsiz","nom":"smoke 失败，后续行被忽略"},{"in":"5 800 1\n1 5.0 800 ok\n2 5.1 100 ok\nEND","out":"daqiqa 1: OK\ndaqiqa 2: OGOH (xato 5.1%)\nROLLBACK (daqiqa 2): 1 daqiqa ketma-ket chegaradan oshdi","nom":"等于阈值 — OK"}]</script>
     <script type="text/plain" class="yechim">
 xc, jc, kk = input().split()
 xc, jc, kk = float(xc), float(jc), int(kk)
@@ -1343,11 +1343,11 @@ if not qaror:
 <section class="sec" data-toc="巩固" data-sub="练习">
   <h2>巩固</h2>
   <div class="w-quiz" data-title="5 个问题"><script type="application/json">
-  [{"q":"哪个迁移阶段会产生反转的可能性？","o":["备份并尝试恢复，快照","Smoke test","DNS’ni o‘zgartirish","Hujjatlashtirish"],"a":0,"e":"倒退点是在转折之前创建的."},
-   {"q":"在64位Windows中运行16位应用程序的最佳方式？","o":["替换旧的独立虚拟机或应用程序","启用兼容模式","作为管理员运行","启动 WoW64"],"a":0,"e":"64位的 Windows 完全无法执行 16位代码."},
-   {"q":"<code>sha256sum -c manifest.txt</code> nima uchun kerak?","o":["证明已移动文件的内容与源文件完全一致","用于加密文件","压缩文件","为了去除磁盘碎片"],"a":0,"e":"每一个比特都会改变哈希值."},
-   {"q":"什么时候应该写回滚标准？","o":["在Cutover之前，在规划阶段","Muammo chiqqanda","截图后的第二天","完全不需要"],"a":0,"e":"晚上不是压力，而是平静的数字."},
-   {"q":"侧边迁移的最大优势是什么？","o":["旧系统将保持不变 简单的回滚","总是更快","不需要传输数据","不需要新设备"],"a":0,"e":"旧系统只会被停止，而不是被删除."}]
+  [{"q":"迁移的哪个阶段为回滚创造了条件？","o":["做备份并测试从中恢复，以及快照","冒烟测试（Smoke test）","修改 DNS","编写文档"],"a":0,"e":"回退点要在 cutover 之前建立。"},
+   {"q":"在 64 位 Windows 上运行 16 位程序，最正确的办法是什么？","o":["单独的旧系统虚拟机，或更换程序","开启兼容模式","以管理员身份运行","启用 WoW64"],"a":0,"e":"64 位 Windows 根本不执行 16 位代码。"},
+   {"q":"<code>sha256sum -c manifest.txt</code> 有什么用？","o":["证明每个迁移文件的内容与源文件完全一致","加密文件","用于压缩文件","用于磁盘碎片整理"],"a":0,"e":"哪怕只差一个比特，哈希值也会改变。"},
+   {"q":"回滚标准应当在何时写明？","o":["在 cutover 之前的规划阶段","出现问题时","cutover 之后的第二天","完全不需要"],"a":0,"e":"应在冷静时用数字写清楚，而不是在深夜的压力下。"},
+   {"q":"side-by-side 迁移相比 in-place 的主要优势是什么？","o":["旧系统保持不动——回滚容易","总是更快","无须迁移数据","不需要新硬件"],"a":0,"e":"旧系统只是停用而不删除——把 DNS 改回即可回退。"}]
   </script></div>
 </section>
 
@@ -1370,18 +1370,18 @@ if not qaror:
   <h2>自主学习</h2>
   <p>课程大纲中的自主学习主题：<b>“操作系统的安装与升级过程”</b>（6 学时）。为你所选变体中的旧系统制定完整的迁移计划：资产清单、兼容性矩阵、策略选择及理由、切换时间表、Go/No-Go 和回滚标准、冒烟测试。如有条件，在 VirtualBox 中试做计划的一部分。</p>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["学校计算机类：15台Windows 7 → Windows 11或Ubuntu （考虑TPM的要求）.",
-   "Kollej serveri: Ubuntu 18.04 + Apache + PHP 7.2 sayti → Ubuntu 24.04 (in-place yoki side-by-side).",
-   "临床接待室：Windows XP中的32位队列程序 → 现代的OT （VM，兼容性）.",
-   "库： CentOS 7 的目录系统 （EOL 2024） → Rocky Linux 或 Ubuntu，数据库迁移.",
-   "会计：旧的16位程序及其数据 → 新程序，数据转换.",
-   "文件服务器：Windows Server 2012 R2中的共享文件 （1TB） → 新的服务器，机器人拷贝和NTFS权限.",
-   "部门网站：旧的物理服务器 → Docker容器 （compose），卷.",
-   "商店柜台：旧的POS电脑 （Windows 7） →新的OT，打印机和扫描仪驱动程序.",
-   "Universitet laboratoriyasi: Python 2 dagi o‘lchov skriptlari → Python 3 va Ubuntu 24.04.",
-   "Mehmonxona: bron qilish tizimi va MySQL 5.5 bazasi → MySQL 8.0, kodirovka muammolari.",
-   "生产部门：工作台 （Windows XP，无网络） 主机VM和隔离.",
-   "您的笔记本电脑：从 Windows 10 转换为 Windows 11 或 Ubuntu 文件，应用程序和设置迁移计划."]
+  ["学校机房：15 台 Windows 7 电脑 → Windows 11 或 Ubuntu（注意 TPM 要求）。",
+   "学院服务器：Ubuntu 18.04 + Apache + PHP 7.2 网站 → Ubuntu 24.04（in-place 或 side-by-side）。",
+   "门诊挂号处：Windows XP 上的 32 位排号程序 → 现代操作系统（虚拟机、兼容性）。",
+   "图书馆：CentOS 7 上的目录系统（2024 年 EOL）→ Rocky Linux 或 Ubuntu，数据库迁移。",
+   "会计室：旧的 16 位程序及其数据 → 新程序、数据转换。",
+   "文件服务器：Windows Server 2012 R2 上的共享文件夹（1 TB）→ 新服务器，robocopy 和 NTFS 权限。",
+   "教研室网站：旧物理服务器 → Docker 容器（compose）、volume。",
+   "商店收银台：旧 POS 电脑（Windows 7）→ 新操作系统，打印机和扫描仪驱动。",
+   "大学实验室：Python 2 测量脚本 → Python 3 和 Ubuntu 24.04。",
+   "酒店：预订系统和 MySQL 5.5 数据库 → MySQL 8.0，编码问题。",
+   "生产车间：机床控制电脑（Windows XP，未联网）——rehost 虚拟机与隔离。",
+   "你自己的笔记本：从 Windows 10 升级到 Windows 11 或转向 Ubuntu——文档、程序和设置的迁移方案。"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1580,7 +1580,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1594,7 +1594,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1603,7 +1603,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1726,7 +1726,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

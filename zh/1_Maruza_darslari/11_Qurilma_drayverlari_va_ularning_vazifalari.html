@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/11_Qurilma_drayverlari_va_ularning_vazifalari.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/1_Maruza_darslari/11_Qurilma_drayverlari_va_ularning_vazifalari.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/1_Maruza_darslari/11_Qurilma_drayverlari_va_ularning_vazifalari.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/1_Maruza_darslari/11_Qurilma_drayverlari_va_ularning_vazifalari.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/11_Qurilma_drayverlari_va_ularning_vazifalari.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "M11", "kind": "maruza", "num": 11, "prog": "ot", "title": "设备驱动程序及其职责", "lead": "插上一个新U盘——2秒后“此电脑”里出现一个新磁盘。插上一台旧扫描仪——设备管理器里出现黄色感叹号。区别只在一点：<b>驱动程序</b>。上一讲我们看到驱动程序是I/O系统中的“翻译”。今天深入一步：驱动程序的结构是怎样的、有哪些入口点、操作系统如何找到并加载它、如何把请求传给它。你将在设备管理器模拟器中“追捕”驱动，并用Python编写自己的第一个“虚拟驱动程序”。", "duration": "2 个学时（80 分钟）", "goals": ["给设备驱动程序下定义，并区分其类型（内核态与用户态、类驱动与厂商驱动、过滤驱动、虚拟驱动）", "解释驱动程序的主要任务和入口点（probe、open、read、write、ioctl、ISR、remove）", "逐步说明在即插即用（Plug and Play）过程中如何识别设备以及如何选择匹配的驱动程序（VID/PID、INF、modalias）", "画出从程序到设备的请求路径（系统调用 → I/O 管理器/VFS → 驱动程序栈 → 设备）", "使用Windows和Linux中查看和管理驱动程序的工具（devmgmt.msc、driverquery、pnputil、lsmod、modinfo、dmesg）", "阐述驱动程序错误如何影响系统的稳定性和安全性"], "plan": ["设备驱动程序的概念", "设备驱动程序的主要任务", "设备驱动程序与操作系统的协作"], "file": "11_Qurilma_drayverlari_va_ularning_vazifalari.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "M11", "kind": "maruza", "num": 11, "prog": "ot", "title": "设备驱动程序及其职责", "lead": "插上一个新U盘——2秒后“此电脑”里出现一个新磁盘。插上一台旧扫描仪——设备管理器里出现黄色感叹号。区别只在一点：<b>驱动程序</b>。上一讲我们看到驱动程序是I/O系统中的“翻译”。今天深入一步：驱动程序的结构是怎样的、有哪些入口点、操作系统如何找到并加载它、如何把请求传给它。你将在设备管理器模拟器中“追捕”驱动，并用Python编写自己的第一个“虚拟驱动程序”。", "duration": "2课时（80分钟）", "goals": ["给设备驱动程序下定义，并区分其类型（内核态与用户态、类驱动与厂商驱动、过滤驱动、虚拟驱动）", "解释驱动程序的主要任务和入口点（probe、open、read、write、ioctl、ISR、remove）", "逐步说明在即插即用（Plug and Play）过程中如何识别设备以及如何选择匹配的驱动程序（VID/PID、INF、modalias）", "画出从程序到设备的请求路径（系统调用 → I/O 管理器/VFS → 驱动程序栈 → 设备）", "使用Windows和Linux中查看和管理驱动程序的工具（devmgmt.msc、driverquery、pnputil、lsmod、modinfo、dmesg）", "阐述驱动程序错误如何影响系统的稳定性和安全性"], "plan": ["设备驱动程序的概念", "设备驱动程序的主要任务", "设备驱动程序与操作系统的协作"], "file": "11_Qurilma_drayverlari_va_ularning_vazifalari.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -669,16 +669,16 @@ code{color:var(--accent)}
   <h2>关键术语</h2>
   <div class="w-flip" data-title="10个核心术语"><script type="application/json">
   [
-   {"t":"核心模块 （内核模块）","d":"这是一个可以在运行核心中添加的代码片段，而不需要重新下载. 在Linux上，驱动程序主要是 <code>.ko</code> 这是一个模块."},
-   {"t":"插入和运行 （PnP）","d":"当设备连接时，计算机自动识别它，分配资源并加载相应的驱动程序."},
-   {"t":"VID / PID","d":"Vendor ID va Product ID — USB/PCI qurilmaning «pasporti». Masalan, <code>0781:5567</code> — SanDisk Cruzer Blade fleshkasi."},
-   {"t":"类驱动器 （class driver）","d":"整个设备类型的通用驱动程序：USB存储器，键盘/鼠标 （HID），网络摄像头 （UVC）."},
-   {"t":"INF fayl","d":"在Windows中安装驱动程序的描述：哪些设备ID相匹配，哪些文件可以迁移到哪里，什么设置."},
-   {"t":"IRP （输出请求包）","d":"在Windows中，I/O请求是包. I/O 管理器会创建它并通过驱动程序堆发送."},
-   {"t":"Drayverlar steki","d":"服务于同一设备的多层驱动器：过器 → 功能 → 轮胎 （巴士） 驱动器."},
-   {"t":"ioctl","d":"I/O control 系统调用不支持读写的特殊命令 （音量，屏幕亮度，磁盘几何）."},
-   {"t":"数字签名 （driver signing）","d":"签名，证明驱动程序是由谁发行而不是修改. 64位 Windows 不能加载未经签名的核心驱动器."},
-   {"t":"BSOD / 核心 oops","d":"严重的核心级别错误结果：在Windows上蓝屏，在Linux中oops/panic. 通常原因是故障驱动程序."}
+   {"t":"内核模块（kernel module）","d":"无需重启即可加入运行中内核的一段代码。Linux 中的驱动大多是 <code>.ko</code> 模块形式。"},
+   {"t":"即插即用（Plug and Play，PnP）","d":"设备接入时，操作系统自动识别它、分配资源并加载合适的驱动。"},
+   {"t":"VID / PID","d":"Vendor ID 和 Product ID 是 USB/PCI 设备的“护照”。例如 <code>0781:5567</code> 是 SanDisk Cruzer Blade U 盘。"},
+   {"t":"类驱动程序（class driver）","d":"适用于整类设备的通用驱动：U 盘、键盘/鼠标（HID）、网络摄像头（UVC）。"},
+   {"t":"INF 文件","d":"Windows 中的驱动安装说明：匹配哪些设备 ID、哪些文件复制到哪里、有哪些设置。"},
+   {"t":"IRP（I/O 请求包）","d":"Windows 中 I/O 请求的“数据包”。I/O 管理器创建它并沿驱动程序栈发送。"},
+   {"t":"驱动程序栈","d":"为同一设备服务的多层驱动：过滤驱动 → 功能驱动 → 总线（bus）驱动。"},
+   {"t":"ioctl","d":"“I/O control”是用于 read/write 无法表达的特殊命令（音量、屏幕亮度、磁盘几何参数）的系统调用。"},
+   {"t":"驱动数字签名（driver signing）","d":"用于证明驱动由谁发布且未被篡改的签名。64 位 Windows 不加载未签名的内核驱动。"},
+   {"t":"BSOD / kernel oops","d":"内核级严重错误的结果：Windows 中是“蓝屏”，Linux 中是 oops/panic。原因往往是有缺陷的驱动。"}
   ]
   </script></div>
 </section>
@@ -780,11 +780,11 @@ name:           usb_storage</pre></div>
   (function(){
     var w=document.getElementById('m11-dm'); if(!w) return;
     var D=[
-      {n:'SanDisk Cruzer Blade',id:'USB\\VID_0781&PID_5567',cls:'Mass Storage (08/06/50)',kat:'Disk qurilmalari',drv:'usbstor.sys (sinf drayveri)',how:'class'},
+      {n:'SanDisk Cruzer Blade',id:'USB\\VID_0781&PID_5567',cls:'Mass Storage (08/06/50)',kat:'磁盘驱动器',drv:'usbstor.sys (sinf drayveri)',how:'class'},
       {n:'Logitech K120',id:'USB\\VID_046D&PID_C31C',cls:'HID (03)',kat:'Klaviaturalar',drv:'kbdhid.sys (HID sinf drayveri)',how:'class'},
-      {n:'TP-Link Archer T2U',id:'USB\\VID_2357&PID_0138',cls:'提供者特定 （FF）',kat:'Tarmoq adapterlari',drv:'Realtek mtku/rtwlanu.sys (ishlab chiqaruvchi)',how:'wu'},
-      {n:'Mustek ScanExpress',id:'USB\\VID_055F&PID_0219',cls:'提供者特定 （FF）',kat:'Tasvir qurilmalari',drv:'mustek_usb.sys (faqat ishlab chiqaruvchi saytida)',how:'vendor'},
-      {n:'USB 视频摄像头',id:'USB\\VID_0C45&PID_6366',cls:'Video (0E) — UVC',kat:'Kameralar',drv:'usbvideo.sys (UVC sinf drayveri)',how:'class'}
+      {n:'TP-Link Archer T2U',id:'USB\\VID_2357&PID_0138',cls:'Vendor Specific (FF)',kat:'网络适配器',drv:'Realtek mtku/rtwlanu.sys（制造商）',how:'wu'},
+      {n:'Mustek ScanExpress',id:'USB\\VID_055F&PID_0219',cls:'Vendor Specific (FF)',kat:'图像设备',drv:'mustek_usb.sys（仅在制造商网站提供）',how:'vendor'},
+      {n:'USB Video Camera',id:'USB\\VID_0C45&PID_6366',cls:'Video (0E) — UVC',kat:'Kameralar',drv:'usbvideo.sys (UVC sinf drayveri)',how:'class'}
     ];
     var st=[null,null,null,null,null], sel=-1, tree=w.querySelector('.m11d-tree'), log=w.querySelector('.m11d-log');
     function L(s){ log.textContent+='\n'+s; log.scrollTop=log.scrollHeight; }
@@ -792,38 +792,38 @@ name:           usb_storage</pre></div>
       var h='DESKTOP-OT11', ok=0;
       D.forEach(function(d,i){ if(st[i]===null) return;
         var cls = st[i]==='ok'?'m11d-ok':st[i]==='virus'?'m11d-r':'m11d-y';
-        var bel = st[i]==='ok'?'[ishlayapti]':st[i]==='virus'?'[XAVF: zararli drayver!]':'[ ! drayver yo‘q]';
+        var bel = st[i]==='ok'?'[ishlayapti]':st[i]==='virus'?'[XAVF: zararli drayver!]':'[ ! 无驱动]';
         if(st[i]==='ok') ok++;
-        h+='<div data-i="'+i+'" class="'+(sel===i?'sel':'')+'">├ '+(st[i]==='ok'?d.kat:'Boshqa qurilmalar')+': '+(st[i]==='ok'?d.n:'Noma’lum qurilma')+' <span class="'+cls+'">'+bel+'</span></div>';
+        h+='<div data-i="'+i+'" class="'+(sel===i?'sel':'')+'">├ '+(st[i]==='ok'?d.kat:'其他设备')+': '+(st[i]==='ok'?d.n:'未知设备')+' <span class="'+cls+'">'+bel+'</span></div>';
       });
-      tree.innerHTML=h; w.querySelector('.m11d-sc').textContent=ok+' / 5 qurilma ishlayapti';
-      tree.querySelectorAll('[data-i]').forEach(function(el){ el.addEventListener('click',function(){ sel=+el.getAttribute('data-i'); draw(); L('Tanlandi: '+D[sel].id+' 现在选择驱动程序源'); }); });
+      tree.innerHTML=h; w.querySelector('.m11d-sc').textContent=ok+' / 5 个设备正常工作';
+      tree.querySelectorAll('[data-i]').forEach(function(el){ el.addEventListener('click',function(){ sel=+el.getAttribute('data-i'); draw(); L('已选择： '+D[sel].id+' ——现在请选择驱动来源'); }); });
     }
     w.querySelectorAll('[data-d]').forEach(function(b){ b.addEventListener('click',function(){
-      var i=+b.getAttribute('data-d'), d=D[i]; if(st[i]!==null){ L(d.n+' allaqachon ulangan.'); return; }
-      L('--- USB: yangi qurilma ---\nDeskriptor o‘qildi: '+d.id+', sinf: '+d.cls);
-      L('1） 在DriverStore中使用特定的ID （'+d.id.split('\\')[1]+') bo‘yicha izlash...');
-      if(d.how==='class'){ L('   aniq mos topilmadi\n2) Sinf ID bo‘yicha izlash... topildi: '+d.drv+'\n   yuklandi, qurilma ishga tushirildi (probe/AddDevice OK)'); st[i]='ok'; }
-      else { L('   topilmadi\n2) Sinf ID bo‘yicha izlash: «Vendor Specific» — umumiy drayver yo‘q\n   Natija: Noma’lum qurilma, kod 28 (drayver o‘rnatilmagan)'); st[i]='no'; sel=i; }
+      var i=+b.getAttribute('data-d'), d=D[i]; if(st[i]!==null){ L(d.n+' 已经连接。'); return; }
+      L('--- USB：新设备 ---\n已读取描述符： '+d.id+'，类别： '+d.cls);
+      L('1) 在 DriverStore 中按精确 ID（'+d.id.split('\\')[1]+'）查找……');
+      if(d.how==='class'){ L('   未找到精确匹配\n2) 按类 ID 查找……已找到： '+d.drv+'\n   已加载，设备已启动（probe/AddDevice OK）'); st[i]='ok'; }
+      else { L('   未找到\n2) 按类 ID 查找：“Vendor Specific”——没有通用驱动\n   结果：未知设备，代码 28（未安装驱动程序）'); st[i]='no'; sel=i; }
       draw();
     });});
     w.querySelectorAll('[data-a]').forEach(function(b){ b.addEventListener('click',function(){
-      if(sel<0||st[sel]==='ok'){ L('首先选择黄色标记的设备 （没有驱动器）.'); return; }
+      if(sel<0||st[sel]==='ok'){ L('请先选中带黄色标记（没有驱动）的设备。'); return; }
       var a=b.getAttribute('data-a'), d=D[sel];
-      if(a==='random'){ st[sel]='virus'; L('Noma’lum saytdan «driver_pack_2026.exe» yuklandi...\nImzo: YO‘Q. Ichida reklama dasturi va yadroga yuklanadigan noma’lum drayver!\nXulosa: drayverlar yadro huquqi bilan ishlaydi — shubhali manba butun tizimni xavf ostiga qo‘yadi. Qurilmani olib tashlab, qayta urinib ko‘ring.'); draw(); setTimeout(function(){ st[sel]='no'; draw(); },2500); return; }
-      if(a==='wu'){ if(d.how==='wu'){ st[sel]='ok'; L('Windows Update: Microsoft imzolagan paket topildi -> '+d.drv+'\nO‘rnatildi. Qurilma ishlayapti.'); } else L('Windows 更新：未找到此设备的软件包. 请查看厂商网站.'); }
-      if(a==='vendor'){ st[sel]='ok'; L('已从制造商网站上下载签名的包： '+d.drv+'\nINF fayl ID’ni o‘z ichiga oladi: '+d.id+' -> o‘rnatildi. Qurilma ishlayapti.'); }
+      if(a==='random'){ st[sel]='virus'; L('已从不明网站下载“driver_pack_2026.exe”……\n签名：无。里面有广告软件和一个要装入内核的不明驱动！\n结论：驱动以内核权限运行——可疑来源会危及整个系统。请拔掉设备后重试。'); draw(); setTimeout(function(){ st[sel]='no'; draw(); },2500); return; }
+      if(a==='wu'){ if(d.how==='wu'){ st[sel]='ok'; L('Windows Update：找到 Microsoft 签名的软件包 -> '+d.drv+'\n安装完成。设备工作正常。'); } else L('Windows Update：未找到适用于此设备的软件包。请到制造商网站查找。'); }
+      if(a==='vendor'){ st[sel]='ok'; L('已从制造商网站下载带签名的软件包： '+d.drv+'\nINF 文件中包含该 ID： '+d.id+' -> 安装完成。设备工作正常。'); }
       draw();
-      if(st.every(function(x){return x==='ok';})) L('\nTABRIKLAYMIZ! Barcha 5 qurilma ishlayapti.');
+      if(st.every(function(x){return x==='ok';})) L('\n恭喜！5 个设备全部正常工作。');
     });});
   })();
   </script>
 
   <div class="w-tf" data-title="快速检测：主题 11.1"><script type="application/json">
-  [{"s":"通常情况下，USB存储器不需要单独的制造商驱动程序.","a":true,"e":"仅需要一个带有标准 OT 的质量存储类的类驱动器."},
-   {"s":"用户模式驱动器错误会导致整个系统进入蓝屏.","a":false,"e":"用户模式的驱动程序在单独的进程中运行， 错误主要是自停止."},
-   {"s":"过器驱动程序可以在其他驱动程序的上方或下面进行监控或调整请求.","a":true,"e":"这就是防病毒，加密和备份的运作原理."},
-   {"s":"VPN 应用程序的网络适配器是真正的硬件驱动程序.","a":false,"e":"这是一个虚拟的驱动程序：没有硬件，是软件创建的."}]
+  [{"s":"U 盘通常不需要单独的厂商驱动。","a":true,"e":"Mass Storage 类是标准类——操作系统自带的类驱动就够用了。"},
+   {"s":"用户模式驱动出错会导致整个系统“蓝屏”。","a":false,"e":"用户模式驱动运行在独立进程中——它出错基本上只会让自己停止。"},
+   {"s":"过滤驱动可以位于另一个驱动之上或之下，监视或修改请求。","a":true,"e":"杀毒、加密和备份软件就是这样工作的。"},
+   {"s":"VPN 软件的网络适配器是真正的硬件驱动。","a":false,"e":"它是虚拟驱动：没有硬件，“设备”由软件创建。"}]
   </script></div>
 </section>
 
@@ -936,7 +936,7 @@ for _ in range(k):
     buyruq, _, arg = satr.partition(" ")
     # buyruqlarga ishlov bering
     </script>
-    <script type="application/json" class="testlar">[{"in":"6\nwrite salom\nread 3\nread 10\nread 2\nioctl SIZE\nfoo","out":"OK 5\nsal\nom\nEOF\n5\nEINVAL","nom":"asosiy"},{"in":"7\nwrite abc\nwrite def\nseek 2\nread 3\nioctl CLEAR\nread 1\nioctl SIZE","out":"OK 3\nOK 3\nOK\ncde\nOK\nEOF\n0","nom":"seek va clear"},{"in":"3\nioctl BLINK\nread 1\nwrite Andijon","out":"EINVAL\nEOF\nOK 7","nom":"bo‘sh qurilma"}]</script>
+    <script type="application/json" class="testlar">[{"in":"6\nwrite salom\nread 3\nread 10\nread 2\nioctl SIZE\nfoo","out":"OK 5\nsal\nom\nEOF\n5\nEINVAL","nom":"主记录"},{"in":"7\nwrite abc\nwrite def\nseek 2\nread 3\nioctl CLEAR\nread 1\nioctl SIZE","out":"OK 3\nOK 3\nOK\ncde\nOK\nEOF\n0","nom":"seek va clear"},{"in":"3\nioctl BLINK\nread 1\nwrite Andijon","out":"EINVAL\nEOF\nOK 7","nom":"空设备"}]</script>
     <script type="text/plain" class="yechim">
 k = int(input())
 bufer = ""
@@ -971,7 +971,7 @@ for _ in range(k):
   <h3>错误处理与电源</h3>
   <p>真实设备很“娇气”：线缆松脱、磁盘扇区读不出、Wi-Fi 信号丢失。好的驱动程序会：(1) 为每条命令设置<b>超时</b>；(2) 遇到暂时性错误时<b>重试</b>几次；(3) 尝试通过<b>复位</b>恢复设备；(4) 向操作系统返回明确的<b>错误代码</b>（Linux 中为 <code>-EIO</code>、<code>-ETIMEDOUT</code>、<code>-ENODEV</code>）。在笔记本电脑上，驱动程序还会把闲置设备切换到低功耗状态：Windows 中有从 D0（全速工作）到 D3（关闭）的多个状态。</p>
   <div class="w-match" data-title="事件 → 调用驱动程序的哪个入口点？"><script type="application/json">
-  [["连接Flash到USB端口","probe() / AddDevice"],["应用程序运行了cat /dev/hello","open() va read()"],["已点击了音量按","ioctl()"],["网络卡接收了数据包","工厂 （加工商） 的"],["笔记本封面已关闭","suspend() / IRP_MJ_POWER"],["已删除的文件","remove()"]]
+  [["U 盘插入了 USB 接口","probe() / AddDevice"],["程序执行了 cat /dev/salom","open() 和 read()"],["按下了音量键","ioctl()"],["网卡收到一个数据包","ISR（中断服务程序）"],["合上了笔记本盖子","suspend() / IRP_MJ_POWER"],["U 盘被拔出","remove()"]]
   </script></div>
 </section>
 
@@ -1012,7 +1012,7 @@ for _ in range(n):
     drayverlar.append((nom, mos))
 # eng aniq mos drayverni toping
   </script>
-  <script type="application/json" class="testlar">[{"in":"USB\\VID_0781&PID_5567|USB\\Class_08&SubClass_06|USB\\Class_08\n3\nusbstor USB\\Class_08&SubClass_06\nsandisk_tool USB\\VID_0781&PID_5567\ngeneric USB\\Class_08","out":"sandisk_tool","nom":"aniq VID/PID"},{"in":"USB\\VID_046D&PID_C31C|USB\\Class_03&SubClass_01|USB\\Class_03\n2\nmouhid USB\\Class_03&SubClass_02\nkbdhid USB\\Class_03\n","out":"kbdhid","nom":"faqat sinf"},{"in":"USB\\VID_055F&PID_0219|USB\\Class_FF\n2\nusbstor USB\\Class_08\nkbdhid USB\\Class_03","out":"Kod 28: drayver topilmadi","nom":"topilmadi"},{"in":"PCI\\VEN_8086&DEV_15F3|PCI\\CC_0200\n3\ne1000 PCI\\CC_0200\nigc PCI\\VEN_8086&DEV_15F3\nigc_old PCI\\VEN_8086&DEV_15F3","out":"igc","nom":"teng aniqlik"}]</script>
+  <script type="application/json" class="testlar">[{"in":"USB\\VID_0781&PID_5567|USB\\Class_08&SubClass_06|USB\\Class_08\n3\nusbstor USB\\Class_08&SubClass_06\nsandisk_tool USB\\VID_0781&PID_5567\ngeneric USB\\Class_08","out":"sandisk_tool","nom":"精确的 VID/PID"},{"in":"USB\\VID_046D&PID_C31C|USB\\Class_03&SubClass_01|USB\\Class_03\n2\nmouhid USB\\Class_03&SubClass_02\nkbdhid USB\\Class_03\n","out":"kbdhid","nom":"仅类别"},{"in":"USB\\VID_055F&PID_0219|USB\\Class_FF\n2\nusbstor USB\\Class_08\nkbdhid USB\\Class_03","out":"Kod 28: drayver topilmadi","nom":"未找到"},{"in":"PCI\\VEN_8086&DEV_15F3|PCI\\CC_0200\n3\ne1000 PCI\\CC_0200\nigc PCI\\VEN_8086&DEV_15F3\nigc_old PCI\\VEN_8086&DEV_15F3","out":"igc","nom":"匹配精度相同"}]</script>
   <script type="text/plain" class="yechim">
 idlar = input().split("|")
 n = int(input())
@@ -1052,14 +1052,14 @@ print(eng if eng else "Kod 28: drayver topilmadi")
   <script>
   (function(){
     var w=document.getElementById('m11-path'); if(!w) return;
-    var P={win:{L:[['应用程序 （照片查看器）','ReadFile(h, buf, 65536)'],['ntdll.dll → tizim chaqiruvi','切换到 NtReadFile，核心模式'],['I/O menejer','创建一个IRP_MJ_READ包'],['文件系统驱动程序','exfat.sys / ntfs.sys: fayl ofsetini disk bloklariga aylantiradi'],['磁盘类驱动器','disk.sys: SCSI READ buyrug‘ini tayyorlaydi'],['Funksional drayver','usbstor.sys: buyruqni USB Bulk paketlariga o‘raydi'],['Shina drayveri','USB主机控制器驱动程序：使用DMA传输'],['Apparat','读取Flash控制器的NAND内存']],
-      M:['应用程序调用了Windows API功能. 目前，所有内容都在用户模式中.','ntdll.dll tizim chaqiruvini bajaradi: protsessor yadro rejimiga o‘tadi.','I/O 管理器将请求放入 IRP 的标准包中，并将其发送到设备堆的顶部.','Fayl tizimi: «rasm.jpg ning 0-baytidan 64 KB» → «diskning 12 345 678-sektoridan 128 ta sektor». Kesh tekshiriladi — ma’lumot keshda bo‘lsa, yo‘l shu yerda tugaydi!','Disk drayveri umumiy disk buyrug‘ini (SCSI READ(10)) shakllantiradi.','usbstor.sys buyruqni USB «Bulk-Only Transport» formatiga o‘raydi.','USB主机驱动器将开始通过DMA传输数据. 处理器可以放松，并从事其他工作.','传输到闪存 → 将数据写入 DMA RAM → 断开连接 → 每个驱动器都返回 IRP （IoCompleteRequest） → 返回 ReadFile']},
-      lin:{L:[['应用程序 （eog / Python）','read(fd, buf, 65536)'],['glibc → syscall','read 系统调用，核心模式'],['VFS','umumiy fayl qatlami: file->f_op->read_iter'],['文件系统 （exfat/vfat）','fayl ofseti → bloklar; sahifa keshi tekshiriladi'],['Blok qatlami','生物查询，I/O调度器 （mq-deadline）'],['SCSI + usb-storage','SCSI READ(10) → USB Bulk-Only Transport'],['xhci_hcd','USB主机控制器驱动程序，DMA'],['Apparat','Fleshka kontrolleri']],
-      M:['Dastur oddiy read() chaqiradi — u qurilma turini bilmaydi.','执行glibc的syscall命令：将处理器切换到核心模式.','虚拟文件系统 （VFS） 是所有文件系统的通用层.它通过文件对象中的函数表 （f_op） 来调用所需的文件系统.','文件系统会计算所需的块. 如果数据已存储在页面缓冲 （page cache） 中，则完全无法访问磁盘！','区块层将请求放入生物结构，并将其置于I/O调度队列中.','这时，SCSI 层和 usb-storage 驱动器将命令包装成 USB 格式.','xhci_hcd DMA uzatishni boshlaydi; jarayon kutish holatiga o‘tadi, protsessor boshqa jarayonga beriladi.','Ma’lumot keldi → uzilish → bio yakunlandi → jarayon uyg‘otildi → read() o‘qilgan baytlar sonini qaytardi.']}};
+    var P={win:{L:[['程序（图片查看器）','ReadFile(h, buf, 65536)'],['ntdll.dll → 系统调用','NtReadFile，切换到内核模式'],['I/O menejer','创建 IRP_MJ_READ 请求包'],['文件系统驱动','exfat.sys / ntfs.sys：把文件偏移量转换为磁盘块'],['磁盘类驱动','disk.sys：准备 SCSI READ 命令'],['功能驱动程序','usbstor.sys：把命令封装成 USB Bulk 数据包'],['总线驱动程序','USB 主机控制器驱动：通过 DMA 传输'],['硬件','U 盘控制器从 NAND 闪存读取']],
+      M:['程序调用了 Windows API 函数。目前一切还在用户模式下。','ntdll.dll 执行系统调用：处理器切换到内核模式。','I/O 管理器把请求装入 IRP 这一标准“数据包”，发送到设备栈顶部。','文件系统：“rasm.jpg 从第 0 字节起的 64 KB” → “磁盘第 12 345 678 号扇区起的 128 个扇区”。检查缓存——如果数据在缓存中，旅程到此结束！','磁盘驱动生成通用磁盘命令（SCSI READ(10)）。','usbstor.sys 把命令封装成 USB“Bulk-Only Transport”格式。','USB 主机驱动启动 DMA 数据传输。处理器腾出身来处理其他工作。','U 盘发送数据 → DMA 写入内存 → 中断 → 各层驱动把 IRP 逐层上交（IoCompleteRequest）→ ReadFile 返回。']},
+      lin:{L:[['程序（eog / Python）','read(fd, buf, 65536)'],['glibc → syscall','read 系统调用，内核模式'],['VFS','通用文件层：file->f_op->read_iter'],['文件系统（exfat/vfat）','文件偏移量 → 块；检查页缓存'],['块层','bio 请求，I/O 调度程序（mq-deadline）'],['SCSI + usb-storage','SCSI READ(10) → USB Bulk-Only Transport'],['xhci_hcd','USB 主机控制器驱动，DMA'],['硬件','U 盘主控']],
+      M:['程序调用普通的 read()——它并不知道设备类型。','glibc 执行 syscall 指令：处理器切换到内核模式。','VFS（虚拟文件系统）是所有文件系统的公共层。它通过文件对象中的函数表（f_op）调用相应的文件系统。','文件系统计算所需的块。如果数据在页缓存（page cache）中，就完全不会访问磁盘！','块层把请求放入 bio 结构，并排入 I/O 调度程序队列。','SCSI 层和 usb-storage 驱动把命令封装成 USB 格式。','xhci_hcd 启动 DMA 传输；进程进入等待状态，处理器交给其他进程。','数据到达 → 中断 → bio 完成 → 进程被唤醒 → read() 返回读到的字节数。']}};
     var os='win', k=-1, lay=w.querySelector('.m11p-lay'), msg=w.querySelector('.m11p-msg');
     function draw(){ var d=P[os], n=d.L.length;
       lay.innerHTML=d.L.map(function(x,i){ var c=''; if(k>=n){c='up';} else if(i===k)c='on'; else if(i<k)c='up'; return '<div class="'+c+'"><b>'+x[0]+'</b><small class="m11p-k">'+x[1]+'</small></div>'; }).join('');
-      msg.innerHTML = k<0?'请点击“下一步”。':(k<n?'<b>'+(k+1)+'-qadam.</b> '+d.M[k]:'<b>答案又回到了顶部.</b> 整个过程需要几微秒到几毫秒的时间，这主要取决于设备本身.');
+      msg.innerHTML = k<0?'请点击“下一步”。':(k<n?'<b>'+(k+1)+'步。</b> '+d.M[k]:'<b>应答已返回上层。</b>整个过程耗时从几微秒到几毫秒——这段时间主要取决于设备本身。');
     }
     w.querySelectorAll('[data-os]').forEach(function(b){ b.addEventListener('click',function(){ os=b.getAttribute('data-os'); k=-1; w.querySelectorAll('[data-os]').forEach(function(x){x.classList.toggle('primary',x===b);}); draw(); }); });
     w.querySelector('[data-x=next]').addEventListener('click',function(){ if(k<P[os].L.length) k++; draw(); });
@@ -1086,7 +1086,7 @@ WUDFRd       Windows Driver Foundation -  Kernel</pre></div>
   <p><code>driverquery /v</code> 显示每个驱动的状态（Running/Stopped）和文件路径，<code>driverquery /si</code> 显示是否已签名。<code>pnputil /enum-drivers</code> 列出 DriverStore 中已安装的驱动包。</p>
 
   <div class="w-order" data-title="从插入 U 盘到 /dev/sdb 出现" data-desc="请将步骤按正确顺序排列。"><script type="application/json">
-  ["主机控制器驱动程序检测新设备","读取设备描述符：VID，PID，类","通过同名/INF查找相应的驱动程序","usb-storage moduli yuklanadi va probe() chaqiriladi","磁盘驱动器将该设备注册为一个区块链设备","创建一个 udev /dev/sdb节点"]
+  ["主机控制器驱动发现新设备","读取设备描述符：VID、PID、类","按 alias/INF 查找匹配的驱动","加载 usb-storage 模块并调用 probe()","磁盘驱动把该设备注册为块设备","udev 创建 /dev/sdb 节点"]
   </script></div>
 </section>
 
@@ -1118,27 +1118,27 @@ WUDFRd       Windows Driver Foundation -  Kernel</pre></div>
     <div><span class="e">:ik-hujjat:</span><b>系办公室的打印机</b>“打印机不工作”的投诉很大一部分是因为驱动错误或过旧；从制造商网站安装对应型号的驱动往往就能解决问题。</div>
   </div>
   <div class="w-tf" data-title="对还是错？"><script type="application/json">
-  [{"s":"在Linux上 <code>cat /dev/salom</code> 命令调用驱动器的read输入点.","a":true,"e":"调用cat open/read，然后通过file_operations向驱动程序指导."},
-   {"s":"当PNP找到多个相符的驱动程序时，它会按字母顺序选择第一个.","a":false,"e":"Eng aniq ID’ga mos (VID/PID → sinf) drayver tanlanadi; imzo va versiya ham hisobga olinadi."},
-   {"s":"在Windows中，IRP驱动程序是从上到下沿着堆的.","a":true,"e":"Filtr → funksional → shina; yakunlanganda javob yuqoriga qaytadi."},
-   {"s":"Ma’lumot sahifa keshida bo‘lsa ham read() har doim qurilmagacha boradi.","a":false,"e":"如果缓存被除，请求将在文件系统层面完成，而不会调用驱动程序."},
-   {"s":"<code>ioctl</code> 用于非支持 read/write 的特殊控制命令.","a":true,"e":"例如调用磁盘的几何或更改终端模式."}]
+  [{"s":"在 Linux 中，命令 <code>cat /dev/salom</code> 会调用驱动的 read 入口点。","a":true,"e":"cat 调用 open/read，VFS 通过 file_operations 把调用转给驱动。"},
+   {"s":"如果 PnP 找到多个匹配的驱动，就按字母顺序选第一个。","a":false,"e":"选择与最精确 ID 匹配（VID/PID → 类）的驱动；同时还考虑签名和版本。"},
+   {"s":"在 Windows 中，IRP 沿驱动程序栈自上而下传递。","a":true,"e":"过滤 → 功能 → 总线；完成后应答向上返回。"},
+   {"s":"即使数据在页缓存中，read() 也总是要一直访问到设备。","a":false,"e":"缓存命中时，请求在文件系统层就结束了——不会调用驱动。"},
+   {"s":"<code>ioctl</code> 用于 read/write 无法表达的特殊控制命令。","a":true,"e":"例如查询磁盘几何参数或更改终端模式。"}]
   </script></div>
 </section>
 
 <section class="sec" data-toc="总测验" data-sub="考核">
   <h2>总测验</h2>
   <div class="w-quiz" data-title="讲座 11 结业测试"><script type="application/json">
-  [{"q":"什么是设备驱动器？","o":["提供特定设备控制器和标准接口的软件模块","设备外","BIOS sozlamasi","Foydalanuvchi interfeysi"],"a":0,"e":"驱动程序将OT请求转换为设备命令."},
-   {"q":"哪些设备通常会在OT中使用类驱动器？","o":["USB 键盘 （HID）","Professional skaner","Diskret videokarta","专用测量仪器"],"a":0,"e":"我们有标准级的 HID 驱动器， kbdhid/usbhid."},
-   {"q":"在Linux中，当设备连接时会调用哪个驱动程序函数？","o":["probe()","main()","printf()","exit()"],"a":0,"e":"probe() qurilmani ishga tushiradi va resurslarni ajratadi."},
-   {"q":"在 Windows 中，运载 I/O 请求的结构叫什么？","o":["IRP （输出请求包）","PCB","FAT","MBR"],"a":0,"e":"一个I/O经理创建一个IRP，然后将其发送到驱动程序堆中."},
-   {"q":"过器驱动器的作用是什么？","o":["监视或更改其他驱动程序请求","供电设备","仅更新屏幕","BIOS’ni yangilash"],"a":0,"e":"杀毒软件，加密程序使用过驱动器."},
-   {"q":"根据什么信息，pnP会选择驱动程序？","o":["设备ID （VID/PID，类） 和INF/别名兼容性","Qurilma rangi","Foydalanuvchi ismi","Fayl kengaytmasi"],"a":0,"e":"选择最准确的 ID 的驱动程序."},
-   {"q":"在 Linux 中，命令显示已加载的核心模块？","o":["lsmod","ls","top","mount"],"a":0,"e":"lsmod; batafsil ma’lumot — modinfo."},
-   {"q":"为什么64位的Windows无法加载未签名的核心驱动程序？","o":["为了阻止核授权的恶意代码或修改代码","为了提高速度","节省磁盘空间","对于许可价格"],"a":0,"e":"签名证明了作者和完整性."},
-   {"q":"Ma’lumot sahifa keshida bo‘lsa, read() so‘rovi qayerda yakunlanadi?","o":["在文件系统/缓存层面，不会访问设备","始终在安装中","BIOS’da","Tarmoqda"],"a":0,"e":"完全跳过缓存的磁盘访问."},
-   {"q":"在用户模式下使用的驱动程序的主要优点是什么？","o":["错误不会导致整个系统崩","始终运行更快","不需要签名","自动接收截止"],"a":0,"e":"它在一个独立的程序中运行，具有限制权限."}]
+  [{"q":"什么是设备驱动程序？","o":["控制特定设备并向操作系统提供标准接口的软件模块","设备的外壳","BIOS 设置","用户界面"],"a":0,"e":"驱动程序把操作系统的请求转换为设备命令。"},
+   {"q":"哪种设备通常使用操作系统自带的类驱动？","o":["USB 键盘（HID）","专业扫描仪","独立显卡","专用测量仪器"],"a":0,"e":"HID 是标准类，有 kbdhid/usbhid 驱动。"},
+   {"q":"在 Linux 中，设备接入时调用驱动的哪个函数？","o":["probe()","main()","printf()","exit()"],"a":0,"e":"probe() 初始化设备并分配资源。"},
+   {"q":"Windows 中承载 I/O 请求的结构叫什么？","o":["IRP（I/O 请求包）","PCB","FAT","MBR"],"a":0,"e":"I/O 管理器创建 IRP 并发给驱动程序栈。"},
+   {"q":"过滤驱动的作用是什么？","o":["监视或修改另一个驱动的请求","为设备供电","只负责刷新屏幕","更新BIOS"],"a":0,"e":"杀毒软件和加密软件使用过滤驱动。"},
+   {"q":"PnP 根据什么信息选择驱动？","o":["设备 ID（VID/PID、类）以及 INF/alias 匹配","设备颜色","用户名","文件扩展名"],"a":0,"e":"选用 ID 匹配最精确的驱动。"},
+   {"q":"Linux 中显示已加载内核模块的命令是什么？","o":["lsmod","ls","top","mount"],"a":0,"e":"lsmod；详细信息用 modinfo。"},
+   {"q":"为什么 64 位 Windows 不加载未签名的内核驱动？","o":["阻止拥有内核权限的恶意或被篡改代码","为了提高速度","节省磁盘空间","因为许可证价格"],"a":0,"e":"签名用于确认作者和完整性。"},
+   {"q":"如果数据在页缓存中，read() 请求在哪里结束？","o":["在文件系统/缓存层，不会到达设备","总是在设备处","在 BIOS 中","在网络上"],"a":0,"e":"缓存使磁盘访问完全省去。"},
+   {"q":"用户模式驱动的主要优点是什么？","o":["它出错不会让整个系统崩溃","总是运行得更快","不需要签名","它自己接收中断"],"a":0,"e":"它以有限权限运行在独立进程中。"}]
   </script></div>
 </section>
 
@@ -1167,18 +1167,18 @@ WUDFRd       Windows Driver Foundation -  Kernel</pre></div>
     <li>扩展讲座中的“虚拟驱动”模型：增加命令 <code>ioctl UPPER</code>（把缓冲区转为大写）和 <code>ioctl STAT</code>（read/write 被调用的次数）。</li>
   </ol>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["USB 闪存：从连接到读取文件 （包含dmesg/Event Viewer记录）.",
-   "USB 键盘： HID 类驱动器和按到应用程序的路径.",
-   "Wi-Fi 适配器：驱动程序，固件和网络之间的连接.",
-   "打印机：连接器，打印机驱动程序和端口监视器 （Windows打印架构）.",
-   "网络摄像头：UVC课堂驱动器，视频缓冲区和一个应用程序 （Zoom/Telegram）.",
-   "NVMe SSD: nvme drayveri, navbatlar, read() yo‘li.",
-   "音频卡：ALSA （Linux） 或WASAPI （Windows） 和一个音频驱动器.",
-   "显卡：用户和核心部件 （例如，DirectX/Vulkan → 驱动器 → GPU）.",
-   "蓝牙耳机：蓝牙插座，A2DP配置文件和驱动器.",
-   "虚拟网络适配器 （VPN/VirtualBox）：这就是无驱动程序的工作原理.",
-   "传感器屏幕 （笔记本电脑/平板电脑）： HID-over-I2C 和断路.",
-   "智能手机摄像头 （Android）：Linux内核中的驱动程序和HAL层."]
+  ["U 盘：从插入到读取文件（附 dmesg/Event Viewer 记录）。",
+   "USB 键盘：HID 类驱动以及从按键到程序的路径。",
+   "Wi-Fi 适配器：驱动、固件与网络协议栈之间的关系。",
+   "打印机：假脱机程序、打印机驱动和端口监视器（Windows 打印体系结构）。",
+   "网络摄像头：UVC 类驱动、视频帧缓冲区与应用（Zoom/Telegram）。",
+   "NVMe SSD：nvme 驱动、队列、read() 的路径。",
+   "声卡：ALSA（Linux）或 WASAPI（Windows）与音频驱动。",
+   "显卡：用户态与内核态部分（例如 DirectX/Vulkan → 驱动 → GPU）。",
+   "蓝牙耳机：蓝牙协议栈、配置文件（A2DP）与驱动。",
+   "虚拟网络适配器（VPN/VirtualBox）：没有硬件的驱动如何工作。",
+   "触摸屏（笔记本/平板）：HID-over-I2C 与中断。",
+   "智能手机相机（Android）：Linux 内核中的驱动与 HAL 层。"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1376,7 +1376,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1390,7 +1390,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1399,7 +1399,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1522,7 +1522,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

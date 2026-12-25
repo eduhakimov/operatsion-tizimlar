@@ -670,16 +670,16 @@ code{color:var(--accent)}
   <p class="lead-p">Сначала попробуйте сами вспомнить значение термина, а затем нажмите на карточку и проверьте себя.</p>
   <div class="w-flip" data-title="10 основных терминов"><script type="application/json">
   [
-   {"t":"Yadro (kernel)","d":"Это центральная часть ИТ, которая постоянно хранится в памяти и непосредственно управляет аппаратурой."},
-   {"t":"Режим ядра","d":"Преимущественный режим процессора: открыт для всех команд и всей памяти. 0-кольцо (кольце 0) в x86 ."},
-   {"t":"Режим пользователя","d":"Ограниченный режим: привилегированные команды запрещены, доступ только к собственной памяти (рисунок 3)."},
-   {"t":"Вызов системы (system call)","d":"Ilovaning yadrodan xizmat so‘rash usuli: fayl ochish, xotira olish, jarayon yaratish va h.k."},
-   {"t":"Monolit yadro","d":"Практически все услуги ИТ (файловая система, драйверы, сеть) работают в одном ядре адреса."},
-   {"t":"Mikroyadro (microkernel)","d":"Yadroda faqat minimal qism (IPC, rejalashtirish, xotira asoslari); qolgan xizmatlar foydalanuvchi rejimidagi serverlar. Masalan: MINIX 3, QNX, seL4."},
-   {"t":"Gibrid yadro","d":"Архитектура, объединяющая идеи микроядра и монолитную скорость."},
-   {"t":"Загружаемый модуль (LKM)","d":"Часть кода (обычно драйвер), добавляемая / извлекаемая в ядре во время работы . В Linux: <code>lsmod</code>, <code>modprobe</code>."},
-   {"t":"Qobiq (shell)","d":"Программное обеспечение, которое принимает команды пользователя и передает их в ОТ: cmd, PowerShell, bash или графический корпус."},
-   {"t":"Uzilish (interrupt)","d":"Сигнал, посылаемый устройством или программой в процессор: текущая работа прекращается и запускается обработчик ОТ."}
+   {"t":"Ядро (kernel)","d":"Центральная часть ОС, постоянно находящаяся в памяти и напрямую управляющая аппаратурой."},
+   {"t":"Режим ядра (kernel mode)","d":"Привилегированный режим процессора: доступны все команды и вся память. В x86 — «кольцо 0» (ring 0)."},
+   {"t":"Режим пользователя (user mode)","d":"Ограниченный режим: привилегированные команды запрещены, доступна только своя память (ring 3)."},
+   {"t":"Системный вызов (system call)","d":"Способ, которым приложение запрашивает услугу у ядра: открыть файл, получить память, создать процесс и т. д."},
+   {"t":"Монолитное ядро","d":"Почти все службы ОС (файловая система, драйверы, сеть) работают в одном адресном пространстве ядра. Пример: Linux."},
+   {"t":"Микроядро (microkernel)","d":"В ядре только минимум (IPC, планирование, основы управления памятью); остальные службы — серверы в режиме пользователя. Например: MINIX 3, QNX, seL4."},
+   {"t":"Гибридное ядро","d":"Архитектура, объединяющая идеи микроядра и скорость монолита. Например: семейство Windows NT, macOS (XNU)."},
+   {"t":"Загружаемый модуль (LKM)","d":"Фрагмент кода (часто драйвер), который добавляется в ядро и удаляется во время работы. В Linux: <code>lsmod</code>, <code>modprobe</code>."},
+   {"t":"Оболочка (shell)","d":"Программа, которая принимает команды пользователя и передаёт их ОС: cmd, PowerShell, bash или графическая оболочка."},
+   {"t":"Прерывание (interrupt)","d":"Сигнал процессору от устройства или программы: текущая работа приостанавливается, и запускается обработчик ОС."}
   ]
   </script></div>
 </section>
@@ -774,14 +774,14 @@ code{color:var(--accent)}
   (function(){
     var W=document.getElementById('m04-arch'); if(!W) return;
     var $=function(s){return W.querySelector(s);};
-    var N={app:'Ilova (Word)',lib:'libc / kernel32.dll',sched:'Rejalashtiruvchi',mem:'Xotira boshqaruvi',ipc:'IPC',fs:'Fayl tizimi',drv:'Disk drayveri',net:'Tarmoq steki',gui:'Grafika'};
+    var N={app:'Приложение (Word)',lib:'libc / kernel32.dll',sched:'Rejalashtiruvchi',mem:'Управление памятью',ipc:'IPC',fs:'Файловая система',drv:'Драйвер диска',net:'Сетевой стек',gui:'Графика'};
     var A={
       mono:{user:['app','lib'],kern:['sched','mem','ipc','fs','drv','net','gui'],sp:95,rl:45,
-        path:[['app','Word: read(fd, buf, 4096) chaqiradi',0,0],['lib','libc: команда syscall → переход в ядро',1,0],['fs','Файловая система: находит блоки файлов (простой вызов функции)',0,0],['drv','Дисковый драйвер: отправка команд на SSD',0,0],['disk','SSD: восстановление данных (отключение)',0,0],['fs','Система файлов: переносит в буфер',0,0],['app','Возвращение в пользовательский режим',1,0]]},
+        path:[['app','Word: вызывает read(fd, buf, 4096)',0,0],['lib','libc: команда syscall → переход в режим ядра',1,0],['fs','Файловая система: находит блоки файла (обычный вызов функции)',0,0],['drv','Драйвер диска: отправляет команду SSD',0,0],['disk','SSD: возвращает данные (прерывание)',0,0],['fs','Файловая система: копирует в буфер',0,0],['app','Результат приложению: возврат в режим пользователя',1,0]]},
       micro:{user:['app','lib','fs','drv','net','gui'],kern:['sched','mem','ipc'],sp:60,rl:95,
-        path:[['app','Word: read() chaqiradi',0,0],['lib','libc: преобразует запрос в сообщение → ядро',1,0],['ipc','Микроядро: передает сообщение на сервер файловой системы',1,1],['fs','FS сервер (в пользовательском режиме): находит номер блока, сообщает драйверу',1,1],['ipc','Микроядро: передает сообщение на сервер драйвера диска',1,1],['drv','Драйвер сервера: обращается и возвращается к ядру для работы с устройством',2,0],['disk','SSD: возвращает данные',0,0],['ipc','Ответы: драйвер → FS → приложение',2,1],['app','Результат достиг приложения',0,0]]},
+        path:[['app','Word: вызывает read()',0,0],['lib','libc: превращает запрос в сообщение → ядру',1,0],['ipc','Микроядро: доставляет сообщение серверу файловой системы',1,1],['fs','Сервер ФС (в режиме пользователя): находит номер блока и шлёт сообщение драйверу',1,1],['ipc','Микроядро: доставляет сообщение серверу драйвера диска',1,1],['drv','Сервер драйвера: обращается к ядру для работы с устройством и возвращается',2,0],['disk','SSD: возвращает данные',0,0],['ipc','Ответные сообщения: драйвер → ФС → приложение',2,1],['app','Результат дошёл до приложения',0,0]]},
       hyb:{user:['app','lib'],kern:['sched','mem','ipc','fs','drv','net','gui'],sp:88,rl:62,
-        path:[['app','Word: ReadFile() chaqiradi',0,0],['lib','kernel32.dll → ntdll.dll: NtReadFile → yadroga',1,0],['ipc','Менеджер ввода-вывода: создание пакета запросов (IRP)',0,0],['fs','Драйвер NTFS: находит блоки файлов',0,0],['drv','Дисковый драйвер: команда для SSD',0,0],['disk','SSD: восстановление данных (отключение)',0,0],['app','Возвращение в пользовательский режим',1,0]]}
+        path:[['app','Word: вызывает ReadFile()',0,0],['lib','kernel32.dll → ntdll.dll: NtReadFile → в ядро',1,0],['ipc','Диспетчер ввода-вывода: создаёт пакет запроса (IRP)',0,0],['fs','Драйвер NTFS: находит блоки файла',0,0],['drv','Драйвер диска (stornvme): команда SSD',0,0],['disk','SSD: возвращает данные (прерывание)',0,0],['app','Результат приложению: возврат в режим пользователя',1,0]]}
     };
     var cur='mono', busy=false, tried={}, ms=0, ipc=0, crashed=false;
     function node(k){ return '<span class="nd" data-n="'+k+'">'+N[k]+'</span>'; }
@@ -791,25 +791,25 @@ code{color:var(--accent)}
       $('.a-boom').className='boom a-boom'; crashed=false;
     }
     function log(s,add){ var L=$('.a-log'); L.textContent=add?L.textContent+'\n'+s:s; L.scrollTop=L.scrollHeight; }
-    function mark(k){ var n=Object.keys(tried).length; $('.a-done').textContent=n; if(n===6&&window.KG){ KG.setScore('m04-arch',1,1,'Симулятор ядерной архитектуры'); KG.toast(':ik-kubok: Uchta arxitekturada ikkala tajriba bajarildi!'); } }
+    function mark(k){ var n=Object.keys(tried).length; $('.a-done').textContent=n; if(n===6&&window.KG){ KG.setScore('m04-arch',1,1,'Симулятор архитектуры ядра'); KG.toast(':ik-kubok: Оба опыта выполнены на всех трёх архитектурах!'); } }
     function hl(k){ W.querySelectorAll('.nd').forEach(function(e){ e.classList.toggle('hl',e.getAttribute('data-n')===k); }); }
     W.querySelectorAll('.a-tabs button').forEach(function(b){ b.addEventListener('click',function(){ if(busy) return; cur=b.getAttribute('data-a'); W.querySelectorAll('.a-tabs button').forEach(function(x){x.classList.toggle('on',x===b);}); draw();
-      log({mono:'MONOLIT: файловая система, драйверы, сеть - все в ядре, в одном адресном пространстве.',micro:'МИКРОЙДРУ: в ядре только планирование, основы памяти и IPC. Файловая система и драйверы отдельные процессы (сервера).',hyb:'ГИБРИД: структура похожа на микроядро (подсистемы, сообщения), но для скорости файловая система и драйверы внутри ядра.'}[cur]); }); });
+      log({mono:'МОНОЛИТ: файловая система, драйверы, сеть — всё внутри ядра, в одном адресном пространстве.',micro:'МИКРОЯДРО: в ядре только планирование, основы управления памятью и IPC. Файловая система и драйверы — отдельные процессы (серверы).',hyb:'ГИБРИД: по устройству похоже на микроядро (подсистемы, сообщения), но ради скорости файловая система и драйверы внутри ядра.'}[cur]); }); });
     $('.a-read').addEventListener('click',function(){
-      if(busy||crashed) return; busy=true; ms=0; ipc=0; var p=A[cur].path, i=0; log('▶ So‘rov: «hisobot.docx» faylidan 4 KB o‘qish');
+      if(busy||crashed) return; busy=true; ms=0; ipc=0; var p=A[cur].path, i=0; log('▶ Запрос: «прочитать 4 КБ из файла hisobot.docx»');
       var tm=setInterval(function(){
         if(i>=p.length){ clearInterval(tm); hl(''); busy=false; tried[cur+'r']=1; mark();
-          log('Jami: '+ms+' смены режимов, '+ipc+' сообщение IPC.'+(cur==='micro'?' Больше путей но каждый сервер защищен отдельно.':' Дорога короткая поэтому быстрая.'),true); return; }
+          log('Jami: '+ms+' перекл. режима, '+ipc+' IPC-сообщ.'+(cur==='micro'?' Путь длиннее — зато каждый сервер защищён отдельно.':' Путь короткий — поэтому быстро.'),true); return; }
         var s=p[i]; hl(s[0]); ms+=s[2]; ipc+=s[3]; $('.a-ms').textContent=ms; $('.a-ipc').textContent=ipc; log((i+1)+'. '+s[1],true); i++;
       },700);
     });
     $('.a-crash').addEventListener('click',function(){
       if(busy||crashed) return; var d=W.querySelector('.nd[data-n="drv"]'); d.classList.add('dead'); tried[cur+'c']=1; mark();
-      if(cur==='micro'){ log('Сервер дискового драйвера потерпел крах с ошибкой NULL index.'); busy=true;
-        setTimeout(function(){ log('Сервер реинкарнации обнаружил сбой...',true); },700);
-        setTimeout(function(){ d.classList.remove('dead'); d.classList.add('rest'); log('✓ Драйвер перезагружен. Word, браузер и другие приложения продолжают работать почти без замечания пользователя.',true); busy=false; },1600); }
-      else { crashed=true; var b=$('.a-boom'); b.innerHTML=cur==='mono'?'Паника ядра - не синхронизация: Fatal exception<br><br>Ошибка внутреннего драйвера остановила всю систему. Нажмите на кнопку Перезагрузка':':( Kompyuteringizda muammo yuz berdi va uni qayta ishga tushirish kerak.<br>Stop code: DRIVER_IRQL_NOT_LESS_OR_EQUAL<br><br>Drayver yadro ichida edi — butun tizim to‘xtadi.'; b.classList.add('on');
-        log('Драйвер работает в фазе адреса ядра: его ошибка может повредить данные ядра, поэтому ОТ приостанавливает всю систему для безопасности.'); }
+      if(cur==='micro'){ log('✕ Сервер драйвера диска упал из-за ошибки нулевого указателя (NULL).'); busy=true;
+        setTimeout(function(){ log('Сервер перезапуска (reincarnation server) обнаружил сбой…',true); },700);
+        setTimeout(function(){ d.classList.remove('dead'); d.classList.add('rest'); log('✓ Драйвер перезапущен. Word, браузер и другие приложения продолжают работать. Пользователь почти ничего не заметил.',true); busy=false; },1600); }
+      else { crashed=true; var b=$('.a-boom'); b.innerHTML=cur==='mono'?'Kernel panic - not syncing: Fatal exception<br><br>Ошибка драйвера внутри ядра — остановилась вся система. Нажмите «Перезагрузить».':':( На вашем компьютере возникла проблема, и его нужно перезагрузить.<br>Stop code: DRIVER_IRQL_NOT_LESS_OR_EQUAL<br><br>Драйвер был внутри ядра — остановилась вся система.'; b.classList.add('on');
+        log('✕ Драйвер работает в адресном пространстве ядра: его ошибка может повредить данные ядра, поэтому ради безопасности ОС останавливает всю систему.'); }
     });
     $('.a-rst').addEventListener('click',function(){ if(busy) return; draw(); log('Система перезагружена.'); });
     draw();
@@ -817,10 +817,10 @@ code{color:var(--accent)}
   </script>
 
   <div class="w-tf" data-title="Быстрая проверка: тема 4.1"><script type="application/json">
-  [{"s":"Приложение может выполнять команду отключения в пользовательском режиме.","a":false,"e":"Эта привилегированная команда используется только в ядре."},
-   {"s":"В микроядерной системе файловая система обычно работает как отдельный сервер в пользовательском режиме.","a":true,"e":"В ядре остаются лишь минимальные сервисы, файловые системы и драйверы серверы."},
-   {"s":"Linux операционная система с микроядром.","a":false,"e":"Linux монолитное, но поддерживающее загружаемые модули (модульное) ядро."},
-   {"s":"Монолитное ядро обычно работает быстрее, чем микроядро.","a":true,"e":"Сервисы общаются с помощью простого вызова функции, без сообщений IPC и дополнительных переключений режимов."}]
+  [{"s":"Приложение в режиме пользователя может выполнить команду отключения прерываний.","a":false,"e":"Это привилегированная команда — только в режиме ядра. Попытка приводит к исключению (exception)."},
+   {"s":"В микроядерной системе файловая система обычно работает как отдельный сервер в режиме пользователя.","a":true,"e":"В ядре остаются только минимальные службы, файловая система и драйверы — это серверы."},
+   {"s":"Linux — операционная система с микроядром.","a":false,"e":"Linux — монолитное ядро, но с поддержкой загружаемых модулей (модульное)."},
+   {"s":"Монолитное ядро обычно работает быстрее микроядра.","a":true,"e":"Службы общаются обычными вызовами функций — без IPC-сообщений и лишних переключений режима."}]
   </script></div>
 </section>
 
@@ -865,7 +865,7 @@ C:\&gt; sc query state= all | more</pre></div>
   <p class="cap" style="font-size:.85rem;color:var(--muted)">Номера версий и списки зависят от компьютера — это пример вывода.</p>
 
   <div class="w-match" data-title="Часть и её задача"><script type="application/json">
-  [["Управление процессами","Решает , какой процесс будет получать процессор"],["Xotirani boshqarish","Распределяет и защищает оперативную память процессов"],["Fayl tizimi","Привязывает имена файлов к блокам на диске"],["I/O quyi tizimi","Работает с устройствами через драйверы и буферы"],["Подсистема безопасности","Кто может проверять , какие файлы читать"],["Qobiq","Принимает команды пользователя"]]
+  [["Управление процессами","Решает, какой процесс получит процессор"],["Управление памятью","Распределяет RAM между процессами и защищает её"],["Файловая система","Связывает имена файлов с блоками на диске"],["Подсистема ввода-вывода","Работает с устройствами через драйверы и буферы"],["Подсистема безопасности","Проверяет, кто какой файл может читать"],["Оболочка","Принимает команды пользователя"]]
   </script></div>
 
   <h3>«Постоянные» и «загружаемые» части ядра</h3>
@@ -916,7 +916,7 @@ close(3)                                = 0</pre></div>
   <h3>Запуск ОС — части просыпаются по очереди</h3>
   <p>При включении компьютера части запускаются в определённом порядке. Расставьте этапы в правильной последовательности:</p>
   <div class="w-order" data-title="Последовательность загрузки" data-desc="Упорядочьте строки перетаскиванием или кнопками ↑ ↓."><script type="application/json">
-  ["Подача питания: процессор начинает работу с микропрограммы (BIOS/UEFI)","POST: аппарат проверяет себя (RAM, клавиатура, диски)","Загрузчик (GRUB или Windows Boot Manager) читается с диска","Загрузка ядра в память и запуск аппарата","Запускает первый пользовательский процесс (в Linux systemd, PID 1)","Запускает услуги и вход (логин)"]
+  ["Подано питание: процессор начинает работу с микропрограммы (BIOS/UEFI)","POST: аппаратура проверяет себя (RAM, клавиатура, диски)","С диска читается загрузчик (GRUB или Windows Boot Manager)","Ядро загружается в память и запускает аппаратуру","Запускается первый пользовательский процесс (в Linux systemd, PID 1)","Запускаются службы и экран входа (login)"]
   </script></div>
 
   <h3>Моделируем на Python: таблица системных вызовов</h3>
@@ -968,11 +968,11 @@ print("Rejim almashinuvlari:", 2 * len(ilova_sorovlari))
     <div><span class="e">:ik-telefon:</span><b>Android</b>Поверх ядра Linux (монолит + модули) приложения работают в отдельных «песочницах» (sandbox).</div>
   </div>
   <div class="w-tf" data-title="Верно или неверно?"><script type="application/json">
-  [{"s":"Системный вызов переводит процессор из пользовательского режима в основной режим.","a":true,"e":"Команда syscall/trap изменяет биты режима и переходит в оператор ядра."},
-   {"s":"В MS-DOS приложения могли обращаться непосредственно к аппаратному обеспечению.","a":true,"e":"В MS-DOS не было режимов и защиты памяти одна ошибка программы могла привести к потере системы."},
-   {"s":"Ядро macOS XNU - чистое монолитное ядро.","a":false,"e":"XNU гибрид: сочетание микроядра Маха и частей BSD."},
-   {"s":"В Linux можно загрузить драйвер как модуль, не перекомпилируя ядро.","a":true,"e":"Загружаемые ядерные модули (LKM): modprobe, insmod, lsmod."},
-   {"s":"Python’dagi print() hech qanday tizim chaqiruvisiz ishlaydi.","a":false,"e":"Natijani ekranga (standart chiqishga) chiqarish uchun oxir-oqibat write() tizim chaqiruvi bajariladi."}]
+  [{"s":"Системный вызов переводит процессор из режима пользователя в режим ядра.","a":true,"e":"Команда syscall/trap меняет бит режима и передаёт управление обработчику в ядре."},
+   {"s":"В MS-DOS приложения могли обращаться к аппаратуре напрямую.","a":true,"e":"В MS-DOS не было режимов и защиты памяти — одна ошибочная программа могла подвесить всю систему."},
+   {"s":"XNU, ядро macOS, — чисто монолитное ядро.","a":false,"e":"XNU гибридное: сочетание микроядра Mach и частей BSD."},
+   {"s":"В Linux драйвер можно загрузить как модуль, не перекомпилируя ядро.","a":true,"e":"Загружаемые модули ядра (LKM): modprobe, insmod, lsmod."},
+   {"s":"print() в Python работает без каких-либо системных вызовов.","a":false,"e":"Чтобы вывести результат на экран (в стандартный вывод), в конце концов выполняется системный вызов write()."}]
   </script></div>
 </section>
 
@@ -986,7 +986,7 @@ raqamlar = list(map(int, input().split()))
 jadval = {0: "read", 1: "write", 2: "open", 3: "close",
           39: "getpid", 57: "fork", 59: "execve", 60: "exit"}
   </script>
-  <script type="application/json" class="testlar">[{"in":"2 0 1 3","out":"open\nread\nwrite\nclose\nRejim almashinuvi: 8","nom":"open-read-write-close"},{"in":"57 59 60","out":"fork\nexecve\nexit\nRejim almashinuvi: 6","nom":"jarayon yaratish"},{"in":"39 500","out":"getpid\nENOSYS\nRejim almashinuvi: 4","nom":"noma’lum raqam"}]</script>
+  <script type="application/json" class="testlar">[{"in":"2 0 1 3","out":"open\nread\nwrite\nclose\nRejim almashinuvi: 8","nom":"open-read-write-close"},{"in":"57 59 60","out":"fork\nexecve\nexit\nRejim almashinuvi: 6","nom":"создание процесса"},{"in":"39 500","out":"getpid\nENOSYS\nRejim almashinuvi: 4","nom":"неизвестный номер"}]</script>
   <script type="text/plain" class="yechim">
 raqamlar = list(map(int, input().split()))
 jadval = {0: "read", 1: "write", 2: "open", 3: "close",
@@ -1002,7 +1002,7 @@ n = int(input())
 for i in range(n):
     qator = input()
   </script>
-  <script type="application/json" class="testlar">[{"in":"5\nopenat(AT_FDCWD, a.txt) = 3\nread(3, buf, 100) = 18\nwrite(1, buf, 18) = 18\nread(3, buf, 100) = 0\nclose(3) = 0","out":"close: 1\nopenat: 1\nread: 2\nwrite: 1","nom":"cat buyrug‘i"},{"in":"3\nwrite(1, x, 2) = 2\nwrite(1, y, 2) = 2\nwrite(1, z, 2) = 2","out":"write: 3","nom":"faqat write"},{"in":"4\nbrk(NULL) = 0x55\nmmap(NULL, 8192) = 0x7f\nbrk(0x76) = 0x76\ngetpid() = 4242","out":"brk: 2\ngetpid: 1\nmmap: 1","nom":"xotira chaqiruvlari"}]</script>
+  <script type="application/json" class="testlar">[{"in":"5\nopenat(AT_FDCWD, a.txt) = 3\nread(3, buf, 100) = 18\nwrite(1, buf, 18) = 18\nread(3, buf, 100) = 0\nclose(3) = 0","out":"close: 1\nopenat: 1\nread: 2\nwrite: 1","nom":"команда cat"},{"in":"3\nwrite(1, x, 2) = 2\nwrite(1, y, 2) = 2\nwrite(1, z, 2) = 2","out":"write: 3","nom":"только write"},{"in":"4\nbrk(NULL) = 0x55\nmmap(NULL, 8192) = 0x7f\nbrk(0x76) = 0x76\ngetpid() = 4242","out":"brk: 2\ngetpid: 1\nmmap: 1","nom":"вызовы памяти"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 sanoq = {}
@@ -1022,7 +1022,7 @@ for nom in sorted(sanoq):
 n = int(input())
 imtiyozli = {"cli", "hlt", "out", "lgdt"}
     </script>
-    <script type="application/json" class="testlar">[{"in":"5\nuser add\nuser mov\nkernel cli\nuser cli\nuser add","out":"OK\nOK\nOK\nEXCEPTION: cli\nKILLED\nIstisnolar: 1","nom":"asosiy holat"},{"in":"3\nkernel hlt\nkernel out\nuser mov","out":"OK\nOK\nOK\nIstisnolar: 0","nom":"xatosiz"},{"in":"4\nuser out\nkernel lgdt\nuser hlt\nkernel cli","out":"EXCEPTION: out\nOK\nKILLED\nOK\nIstisnolar: 1","nom":"o‘ldirilgandan keyin kernel ishlaydi"}]</script>
+    <script type="application/json" class="testlar">[{"in":"5\nuser add\nuser mov\nkernel cli\nuser cli\nuser add","out":"OK\nOK\nOK\nEXCEPTION: cli\nKILLED\nIstisnolar: 1","nom":"основной случай"},{"in":"3\nkernel hlt\nkernel out\nuser mov","out":"OK\nOK\nOK\nIstisnolar: 0","nom":"без ошибок"},{"in":"4\nuser out\nkernel lgdt\nuser hlt\nkernel cli","out":"EXCEPTION: out\nOK\nKILLED\nOK\nIstisnolar: 1","nom":"после убийства работает kernel"}]</script>
     <script type="text/plain" class="yechim">
 n = int(input())
 imtiyozli = {"cli", "hlt", "out", "lgdt"}
@@ -1046,16 +1046,16 @@ print("Istisnolar:", k)
 <section class="sec" data-toc="Итоговый тест" data-sub="Контроль">
   <h2>Итоговый тест</h2>
   <div class="w-quiz" data-title="Итоговый тест по лекции 4"><script type="application/json">
-  [{"q":"Какой слой напрямую управляет аппаратурой?","o":["Ядро","Qobiq","Tizim kutubxonalari","Приложения"],"a":0,"e":"Ядро - это то, что работает с аппаратным обеспечением и хранится в памяти."},
-   {"q":"Что произойдет, если вы попытаетесь запустить привилегированную команду в пользовательском режиме?","o":["Процессор делает исключение и получает управление ОТ","Использовать команду медленнее","Автоматическая перезагрузка","Ничего не произойдёт"],"a":0,"e":"Это защитный механизм: приложение не может обходить ОТ."},
-   {"q":"Какой пример микроядерной архитектуры ИТ?","o":["QNX","Linux","MS-DOS","Windows 98"],"a":0,"e":"QNX, MINIX 3, seL4 микроядерные системы."},
-   {"q":"Каковы основные преимущества монолитного ядра?","o":["Высокая скорость: услуги взаимодействуют с вызовом функции в одной адресной фазе","Ошибка драйвера не влияет на систему","Код слишком мал","Каждая услуга защищена отдельно"],"a":0,"e":"Недостатком является то, что одна ошибка может повлиять на всё ядро."},
-   {"q":"К какой архитектуре относится семейство Windows NT?","o":["Gibrid","Sof mikroyadro","Tuzilmasiz","Qatlamli (THE)"],"a":0,"e":"Микроядровые идеи + многосервисный режим ядра."},
-   {"q":"Где работает файловая система в микроядерной системе?","o":["В пользовательском режиме отдельного сервера","Yadro ichida","BIOS da","Disk kontrollerida"],"a":0,"e":"В ядре остаются только элементы IPC, планирования и памяти."},
-   {"q":"Какие типы системных вызовов включают в себя открытие, чтение и запись файлов?","o":["Работа с файлами","Управление процессами","Защита","Взаимодействие (IPC)"],"a":0,"e":"open/read/write/close — fayl chaqiruvlari; Windows’da CreateFile/ReadFile/WriteFile."},
-   {"q":"Какая команда показывает загруженные модули ядра в Linux?","o":["lsmod","ls /home","uname -a","ps aux"],"a":0,"e":"lsmod выводит /proc/modules в красивом виде."},
-   {"q":"Какой из событий, вызывающих ОТ, будет вызван программой?","o":["Ловушка вызов системы","Прерывание таймера","Klaviatura uzilishi","Disk uzilishi"],"a":0,"e":"Trap программный сбой: команда syscall или ошибка (например, деление на ноль)."},
-   {"q":"Какой пользовательский процесс (PID 1) обычно запускается первым при загрузке Linux?","o":["systemd (или init)","bash","GRUB","Xorg"],"a":0,"e":"GRUB — yuklovchi, u yadrodan oldin ishlaydi; yadro esa PID 1 sifatida systemd/init ni ishga tushiradi."}]
+  [{"q":"Какой слой напрямую управляет аппаратурой?","o":["Ядро","Оболочка","Системные библиотеки","Приложения"],"a":0,"e":"Ядро — часть, которая работает с аппаратурой и постоянно находится в памяти."},
+   {"q":"Что произойдёт при попытке выполнить привилегированную команду в режиме пользователя?","o":["Процессор вызывает исключение, и ОС берёт управление","Команда выполняется медленнее","Компьютер автоматически перезагружается","Ничего не произойдёт"],"a":0,"e":"Это механизм защиты: приложение не может обойти ОС."},
+   {"q":"Какая ОС является примером микроядерной архитектуры?","o":["QNX","Linux","MS-DOS","Windows 98"],"a":0,"e":"QNX, MINIX 3, seL4 — микроядерные системы."},
+   {"q":"В чём главное преимущество монолитного ядра?","o":["Высокая скорость: службы в одном адресном пространстве общаются вызовами функций","Ошибка драйвера не влияет на систему","Его код очень мал","Каждая служба защищена отдельно"],"a":0,"e":"Недостаток — одна ошибка затрагивает всё ядро."},
+   {"q":"К какой архитектуре относится семейство Windows NT?","o":["Гибридное","Чистое микроядро","Без структуры","Слоистая (THE)"],"a":0,"e":"Идеи микроядра + много служб в режиме ядра."},
+   {"q":"Где работает файловая система в микроядерной системе?","o":["В отдельном серверном процессе в режиме пользователя","Внутри ядра","BIOS da","В контроллере диска"],"a":0,"e":"В ядре остаются только IPC, планирование и основы управления памятью."},
+   {"q":"К какому виду системных вызовов относятся открытие, чтение и запись файла?","o":["Работа с файлами","Управление процессами","Защита","Взаимодействие (IPC)"],"a":0,"e":"open/read/write/close — файловые вызовы; в Windows это CreateFile/ReadFile/WriteFile."},
+   {"q":"Какая команда показывает загруженные модули ядра в Linux?","o":["lsmod","ls /home","uname -a","ps aux"],"a":0,"e":"lsmod выводит содержимое /proc/modules в удобном виде."},
+   {"q":"Какое из событий, «будящих» ОС, программа вызывает намеренно?","o":["Ловушка (trap) — системный вызов","Прерывание таймера","Прерывание клавиатуры","Прерывание диска"],"a":0,"e":"Trap — программное прерывание: команда syscall или ошибка (например, деление на ноль)."},
+   {"q":"Какой пользовательский процесс обычно запускается первым (PID 1) при загрузке Linux?","o":["systemd (или init)","bash","GRUB","Xorg"],"a":0,"e":"GRUB — загрузчик, работающий до ядра; а ядро запускает systemd/init как PID 1."}]
   </script></div>
 </section>
 
@@ -1084,7 +1084,7 @@ print("Istisnolar:", k)
     <li>По возможности с помощью <code>strace</code> в Linux или Process Monitor в Windows проследите за системными вызовами какой-нибудь простой программы (например, <code>cat</code> или Блокнота) и приложите снимок экрана.</li>
   </ol>
   <div class="w-variant" data-title="Индивидуальное задание (ОС для анализа)"><script type="application/json">
-  ["Linux (Ubuntu) монолит + загружаемые модули","Гибридное ядро Windows 11 (NT)","гибридное ядро XNU (Mach + BSD)","Платформа приложений Android на ядре Linux","Микроядро и сервер восстановления MINIX 3","QNX микроядерная ОТ в реальном времени","FreeBSD монолитное ядро и модули","seL4 формально проверенное микроядро","ОТ без структуры MS-DOS и ее ограничения","Ядро и ящик приложений iOS XNU","Интерфейс на основе ядра Linux и браузера Chrome OS","Ядро реального времени для микроконтроллеров FreeRTOS"]
+  ["Linux (Ubuntu) — монолит + загружаемые модули","Windows 11 — гибридное ядро (NT)","macOS — гибридное ядро XNU (Mach + BSD)","Android — платформа приложений поверх ядра Linux","MINIX 3 — микроядро и сервер перезапуска","QNX — микроядерная ОС реального времени","FreeBSD — монолитное ядро и модули","seL4 — формально верифицированное микроядро","MS-DOS — ОС без структуры и её ограничения","iOS — ядро XNU и песочница (sandbox) приложений","Chrome OS — ядро Linux и интерфейс на основе браузера","FreeRTOS — ядро реального времени для микроконтроллеров"]
   </script></div>
   <div class="table-wrap"><div class="cap">Критерии оценивания (индивидуальное задание)</div>
   <table><thead><tr><th>Критерий</th><th>Баллы</th></tr></thead><tbody>
@@ -1305,7 +1305,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Ключевые понятия','Нажмите на карточку, чтобы увидеть определение');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>нажмите — определение</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' открыто';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Развернуть все'), b=el('button','btn sm','Свернуть все'), s=el('button','btn sm','↻ Перемешать'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1428,7 +1428,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Опыты</span><span class="w-title">'+esc(w.dataset.title||'Попробуйте и объясните')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Выполните каждый опыт в программе: сначала <b>предскажите</b> результат, затем <b>понаблюдайте</b>, потом откройте <b>пояснение</b> и запишите свой вывод. Все отметки сохраняются в этом браузере.';
+  desc.innerHTML=w.dataset.desc||'Выполните каждый опыт в программе: сначала <b>предскажите</b> результат, затем <b>понаблюдайте</b>, после этого откройте <b>объяснение</b> и запишите свой вывод. Все отметки сохраняются в этом браузере.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Развернуть все</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

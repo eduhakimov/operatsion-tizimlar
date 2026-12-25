@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "M03", "kind": "maruza", "num": 3, "prog": "ot", "title": "Processes & threads: states, context switching", "lead": "On your laptop 15 tabs in Chrome, Telegram, Spotify and VS Code are open. The processor has, say, 8 cores. How can more than 300 “jobs” seem to run at the same time? The answer is <b>processes</b>, <b>threads</b> and <b>context switching</b> that happens thousands of times a second. In this lesson you will steer a process's “life path” yourself in a state machine simulator and calculate the cost of a context switch.", "duration": "2 academic hours (80 minutes)", "goals": ["distinguish between a program, a process and a thread, and explain the memory layout of a process (code, data, heap, stack)", "list the contents of the process control block (PCB)", "apply the five basic process states and the transitions between them (admit, dispatch, timeout, wait, wakeup, exit)", "read the Linux state codes R, S, D, T and Z using ps and /proc", "explain the steps of a context switch and its direct and indirect costs", "model a state machine, context switch efficiency and a Round Robin queue in Python"], "plan": ["The concept of processes and threads", "Basic process states", "Context switching and its importance"], "file": "03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "M03", "kind": "maruza", "num": 3, "prog": "ot", "title": "Processes and threads: states, context switching", "lead": "On your laptop 15 tabs in Chrome, Telegram, Spotify and VS Code are open. The processor has, say, 8 cores. How can more than 300 “jobs” seem to run at the same time? The answer is <b>processes</b>, <b>threads</b> and <b>context switching</b> that happens thousands of times a second. In this lesson you will steer a process's “life path” yourself in a state machine simulator and calculate the cost of a context switch.", "duration": "2 academic hours (80 minutes)", "goals": ["distinguish between a program, a process and a thread, and explain the memory layout of a process (code, data, heap, stack)", "list the contents of the process control block (PCB)", "apply the five basic process states and the transitions between them (admit, dispatch, timeout, wait, wakeup, exit)", "read the Linux state codes R, S, D, T and Z using ps and /proc", "explain the steps of a context switch and its direct and indirect costs", "model a state machine, context switch efficiency and a Round Robin queue in Python"], "plan": ["The concept of processes and threads", "Basic process states", "Context switching and its importance"], "file": "03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="Contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>Operating Systems</span></a>
@@ -670,16 +670,16 @@ code{color:var(--accent)}
   <p class="lead-p">First try to recall it yourself, then click the card to check.</p>
   <div class="w-flip" data-title="10 key terms"><script type="application/json">
   [
-   {"t":"Jarayon (process)","d":"A copy of the program being executed: code, data, stack, heap, open files and processor state."},
-   {"t":"Oqim (thread)","d":"A self-contained execution path within a process. Streams of the same process share code, data and files, but each has its own stack and registers."},
-   {"t":"PID (process identifier)","d":"The OT assigns a unique number to each process. In Linux, the first process (systemd) is PID 1."},
-   {"t":"The process control block (PCB)","d":"The process control block: the passport PID, state, registries, memory map, open files, priority of a process in the core."},
-   {"t":"State of the process","d":"The current state of the process: new, ready, in progress, waiting, finished."},
-   {"t":"Ready queue","d":"A list of processes waiting for the processor, fully ready to run."},
-   {"t":"Kontekst (context)","d":"Everything you need to pick up the process from where it left off later: registers, application calculator (PC), stack pointer, memory map."},
-   {"t":"Context switch","d":"Transferring the processor from one process (flow) to another: save the current context on the PCB and load a new one."},
-   {"t":"Dispetcher (dispatcher)","d":"The part of the kernel that actually assigns a processor to the process selected by the programmer: replaces the context and returns it to user mode."},
-   {"t":"Zombie process (which is also called zombie)","d":"A process that is finished, but the parent hasn't read its source code yet."}
+   {"t":"Process","d":"A running instance of a program: code, data, stack, heap, open files and processor state. The OS allocates resources to processes."},
+   {"t":"Thread","d":"An independent path of execution inside a process. Threads of one process share code, data and files, but each has its own stack and registers."},
+   {"t":"PID (process identifier)","d":"The unique number the OS gives to every process. In Linux the first process (systemd) has PID 1."},
+   {"t":"PCB (process control block)","d":"Process control block: a process’s “passport” in the OS kernel — PID, state, registers, memory map, open files, priority."},
+   {"t":"Process state","d":"The situation of a process at a given moment: new, ready, running, waiting, terminated."},
+   {"t":"Ready queue","d":"The list of processes that are fully ready to run and are waiting for the processor."},
+   {"t":"Context","d":"All the information needed to resume a process later exactly where it stopped: registers, program counter (PC), stack pointer, memory map."},
+   {"t":"Context switch","d":"Moving the processor from one process (thread) to another: saving the current context to the PCB and loading the new one."},
+   {"t":"Dispatcher","d":"The part of the kernel that actually gives the processor to the process chosen by the scheduler: it switches the context and returns to user mode."},
+   {"t":"Zombie process","d":"A process that has finished but whose exit code the parent process has not yet read. Its state in Linux is Z."}
   ]
   </script></div>
 </section>
@@ -792,7 +792,7 @@ code{color:var(--accent)}
     var ffState='S (sleeping)', ffStat='Sl', hist=[], hi=0;
     function ps(){return "    PID STAT CMD\n      1 Ss   /sbin/init\n    612 Ss   /usr/sbin/sshd -D\n   1630 Ss   -bash\n   2417 "+(ffStat+'   ').slice(0,4)+" /usr/lib/firefox/firefox\n   2503 Sl   /usr/lib/firefox/firefox -contentproc -childID 1\n   2560 Sl   /usr/lib/firefox/firefox -contentproc -childID 2\n   3011 R+   python3 hisob.py\n   3044 D    cp katta_fayl.iso /media/fleshka/\n   3102 Z    [skript.sh] &lt;defunct&gt;\n   3150 R+   ps -e -o pid,stat,cmd\n";}
     var O={
-      help:"Buyruqlar:\n  ps -e -o pid,stat,cmd     jarayonlar va ularning holati (STAT)\n  ps -o nlwp,cmd -p 2417    firefox nechta oqimdan iborat\n  ps -T -p 2417 | head      firefox oqimlari (SPID)\n  cat /proc/2417/status     PCB’ning bir qismi: holat, oqimlar, almashinuvlar\n  pstree -p 1630            jarayonlar daraxti\n  vmstat 1 3                cs ustuni — soniyasiga kontekst almashinuvlari\n  nproc                     yadrolar soni\n  kill -STOP 2417 / kill -CONT 2417   jarayonni to‘xtatish / davom ettirish\n  clear\n",
+      help:"Commands:\n  ps -e -o pid,stat,cmd     processes and their state (STAT)\n  ps -o nlwp,cmd -p 2417    how many threads firefox has\n  ps -T -p 2417 | head      firefox threads (SPID)\n  cat /proc/2417/status     part of the PCB: state, threads, switches\n  pstree -p 1630            process tree\n  vmstat 1 3                cs column — context switches per second\n  nproc                     number of cores\n  kill -STOP 2417 / kill -CONT 2417   stop / resume a process\n  clear\n",
       nlwp:"NLWP CMD\n  87 /usr/lib/firefox/firefox\n",
       threads:"    PID    SPID TTY          TIME CMD\n   2417    2417 ?        00:02:11 firefox\n   2417    2421 ?        00:00:00 gmain\n   2417    2422 ?        00:00:03 gdbus\n   2417    2431 ?        00:00:14 IPC I/O Parent\n   2417    2433 ?        00:00:02 Timer\n   2417    2440 ?        00:00:09 Socket Thread\n   2417    2452 ?        00:00:31 Renderer\n   2417    2455 ?        00:00:04 AudioIPC\n   2417    2460 ?        00:00:01 DOM Worker\n",
       pstree:"bash(1630)─┬─firefox(2417)─┬─firefox(2503)\n           │               └─firefox(2560)\n           ├─python3(3011)\n           ├─cp(3044)\n           └─skript.sh(3102)\n",
@@ -808,26 +808,26 @@ code{color:var(--accent)}
       if(/^ps -e -o pid,stat,cmd/.test(s)||s==='ps -e'||s==='ps ax'||s==='ps aux') return ps();
       if(/^ps -o nlwp/.test(s)) return O.nlwp;
       if(/^ps -T -p 2417/.test(s)||/^ps -Lf? -p 2417/.test(s)) return O.threads;
-      if(s==='Cat /proc/2417/status is deleted') return status();
-      if(/^cat \/proc\/\d+\/status$/.test(s)) return "cat: "+s.slice(4)+": No such file or directory\n(Simulyatorda faqat 2417 bor)\n";
+      if(s==='cat /proc/2417/status') return status();
+      if(/^cat \/proc\/\d+\/status$/.test(s)) return "cat: "+s.slice(4)+": No such file or directory\n(Only 2417 exists in the simulator)\n";
       if(/^pstree/.test(s)) return O.pstree;
       if(/^vmstat/.test(s)) return O.vmstat;
       if(s==='nproc') return O.nproc;
       if(s==='kill -STOP 2417'){ffState='T (stopped)';ffStat='Tl';return "[firefox to‘xtatildi: holat T. ps yoki cat /proc/2417/status bilan tekshiring]\n";}
       if(s==='kill -CONT 2417'){ffState='S (sleeping)';ffStat='Sl';return "[firefox davom ettirildi: holat yana S]\n";}
-      return s.split(' ')[0]+": command not found (simulyator: help)\n";
+      return s.split(' ')[0]+": command not found (simulator: help)\n";
     }
     function esc(t){return t.replace(/&(?!lt;|gt;)/g,'&amp;').replace(/</g,'&lt;');}
     function exec(c){var r=run(c); if(r===null) return; scr.innerHTML+='<span style="color:#8AE234">talaba@ot-lab</span>:<span style="color:#729FCF">~</span>$ '+esc(c)+'\n'+r; scr.scrollTop=scr.scrollHeight; if(c.trim()){hist.push(c);hi=hist.length;}}
     inp.addEventListener('keydown',function(e){ if(e.key==='Enter'){exec(inp.value);inp.value='';} else if(e.key==='ArrowUp'&&hi>0){hi--;inp.value=hist[hi];e.preventDefault();} });
-    [['ps','ps -e -o pid,stat,cmd is the'],['oqimlar soni','ps -o nlwp,cmd -p is 2417'],['oqimlar','ps -T -p 2417 | head'],['/proc status','Cat /proc/2417/status is deleted'],['pstree','pstree -p 1630'],['vmstat','vmstat 1 3'],['STOP','kill -STOP 2417'],['CONT','kill -CONT 2417'],['help','help']].forEach(function(b){var x=document.createElement('button');x.type='button';x.textContent=b[0];x.addEventListener('click',function(){exec(b[1]);});bt.appendChild(x);});
+    [['ps','ps -e -o pid,stat,cmd'],['thread count','ps -o nlwp,cmd -p 2417'],['oqimlar','ps -T -p 2417 | head'],['/proc status','cat /proc/2417/status'],['pstree','pstree -p 1630'],['vmstat','vmstat 1 3'],['STOP','kill -STOP 2417'],['CONT','kill -CONT 2417'],['help','help']].forEach(function(b){var x=document.createElement('button');x.type='button';x.textContent=b[0];x.addEventListener('click',function(){exec(b[1]);});bt.appendChild(x);});
   })();
   </script>
 
   <div class="w-trials" data-title="Predicting with the terminal"><script type="application/json">
-  [{"t":"How many streams does Firefox have?","task":"<p>At the terminal <b>number of flows</b> and click the button.</p>","predict":{"q":"How many streams can there be in a browsing process?","o":["1 ta","A few dozen","Exactly 8 nuclei","0 ta"],"a":1},"result":"NLWP = 87","why":"NLWP number of lightweight processes, i.e., the number of flows is independent of the number of cores: most are in standby mode for a long time."},
-   {"t":"Why is cp in position D?","task":"<p><b>psh</b> click the button and look at line PID 3044.</p>","predict":{"q":"What does D stand for?","o":["Unable to disconnect waiting Waiting for disk/device response","Process deleted","Debugging the current disk","The process has the highest priority"],"a":0},"result":"3044 D cp katta_fayl.iso /media/fleshka/","why":"Fleshkaga katta fayl yozilmoqda; jarayon qurilma javobini kutadi va bu vaqtda signal bilan ham uzib bo‘lmaydi."},
-   {"t":"Kontekst almashinuvlari","task":"<p><b>/proc status</b> tugmasini bosing, oxirgi ikki qatorga qarang.</p>","predict":{"q":"Which exchanges should be more?","o":["voluntary the process itself has been put on hold","nonvoluntary (obligatory) the timer has stopped","Both are always equal","Ikkalasi 0"],"a":0},"result":"voluntary 15234, nonvoluntary 842","why":"The browser spends a lot of time waiting for the network and the user to free up processor space."}]
+  [{"t":"How many Firefox threads?","task":"<p>In the terminal, press the <b>thread count</b> button.</p>","predict":{"q":"How many threads can a browser process have?","o":["1 ta","Several dozen","Exactly 8 — equal to the number of cores","0 ta"],"a":1},"result":"NLWP = 87","why":"NLWP means number of lightweight processes, that is, the number of threads. It does not depend on the number of cores: most threads spend much of their time waiting."},
+   {"t":"Why is cp in state D?","task":"<p><b>Press the </b>ps button and look at the line for PID 3044.</p>","predict":{"q":"What does state D mean?","o":["Uninterruptible sleep — waiting for a disk/device to respond","The process has been deleted","The process is being debugged","The process has the highest priority"],"a":0},"result":"3044 D cp katta_fayl.iso /media/fleshka/","why":"A large file is being written to a flash drive; the process is waiting for the device and cannot be interrupted even by a signal during this time."},
+   {"t":"Context switches","task":"<p><b>Press the </b>/proc status button and look at the last two lines.</p>","predict":{"q":"Which kind of switches should be more numerous?","o":["voluntary — the process itself went to wait","nonvoluntary — stopped by the timer","The two are always equal","Both 0"],"a":0},"result":"voluntary 15234, nonvoluntary 842","why":"A browser spends much of its time waiting for the network and the user, so it releases the processor itself. Compute-heavy programs have more forced switches."}]
   </script></div>
 </section>
 
@@ -921,23 +921,23 @@ code{color:var(--accent)}
     var SN=['New','Ready','Bajarilmoqda','Waiting','Terminated'];
     var EV=[['admit','admit',0,1],['dispatch','dispatch',1,2],['timeout','timeout',2,1],['wait','wait (I/O)',2,3],['wakeup','wakeup (I/O finished)',3,1],['exit','exit',2,4]];
     var P,sel,run,last,cs,ready,log,did;
-    function reset(){P=[{id:101,n:'telegram'},{id:102,n:'spotify'},{id:103,n:'python3 hisob.py'},{id:104,n:'chrome'}].map(function(x){x.s=0;return x;});sel=0;run=-1;last=-1;cs=0;ready=[];log=[];did={wait:0,term:0};draw();msg('Select the action, then click event.','');}
+    function reset(){P=[{id:101,n:'telegram'},{id:102,n:'spotify'},{id:103,n:'python3 hisob.py'},{id:104,n:'chrome'}].map(function(x){x.s=0;return x;});sel=0;run=-1;last=-1;cs=0;ready=[];log=[];did={wait:0,term:0};draw();msg('Select a process, then press an event. To begin, apply admit to all processes.','');}
     var tb=w.querySelector('.m03-tb'), m=w.querySelector('.m03-msg');
     function msg(t,c){m.className='m03-msg'+(c?' '+c:'');m.innerHTML=t;}
     function draw(){
       tb.innerHTML='';
       P.forEach(function(p,i){var tr=document.createElement('tr');tr.className='p'+(i===sel?' sel':'');tr.innerHTML='<td>'+p.id+'</td><td>'+p.n+'</td><td><span class="st s'+p.s+'">'+SN[p.s]+'</span></td>';tr.addEventListener('click',function(){sel=i;draw();});tb.appendChild(tr);});
-      w.querySelector('.m03-run').textContent=run<0?'bo‘sh':(P[run].id+' '+P[run].n);
-      w.querySelector('.m03-q').textContent='Tayyor navbati: ['+ready.map(function(i){return P[i].id;}).join(', ')+']   Kutishda: ['+P.filter(function(p){return p.s===3;}).map(function(p){return p.id;}).join(', ')+']';
-      w.querySelector('.m03-cs').textContent='Kontekst almashinuvlari: '+cs;
+      w.querySelector('.m03-run').textContent=run<0?'empty':(P[run].id+' '+P[run].n);
+      w.querySelector('.m03-q').textContent='Ready queue: ['+ready.map(function(i){return P[i].id;}).join(', ')+']   Waiting: ['+P.filter(function(p){return p.s===3;}).map(function(p){return p.id;}).join(', ')+']';
+      w.querySelector('.m03-cs').textContent='Context switches: '+cs;
       w.querySelector('.m03-log').textContent=log.slice(-8).join('\n');
-      var M=[['Set all 4 processes to Standby',P.every(function(p){return p.s>0;})],['Make at least 3 context swaps',cs>=3],['Putting a process into Standby and then Ready again',did.wait>0],['Bring at least 2 processes to the End state',P.filter(function(p){return p.s===4;}).length>=2]];
+      var M=[['Move all 4 processes to the Ready state',P.every(function(p){return p.s>0;})],['Make at least 3 context switches',cs>=3],['Put one process into the Waiting state and make it Ready again',did.wait>0],['Bring at least 2 processes to the Terminated state',P.filter(function(p){return p.s===4;}).length>=2]];
       w.querySelector('.m03-mis').innerHTML=M.map(function(x){return '<div class="'+(x[1]?'ok':'')+'">'+(x[1]?'✓ ':'– ')+x[0]+'</div>';}).join('');
     }
     function apply(i,k,quiet){
       var p=P[i], e=EV[k];
-      if(p.s!==e[2]){ if(!quiet) msg(':ik-xato: <b>'+e[0]+'</b> faqat «'+SN[e[2]]+'» holatidan mumkin, '+p.id+' esa hozir «'+SN[p.s]+'».'+(k===1&&p.s===3?' A pending process cannot go directly to the CPU must first be ready with wakeup.':'')+(p.s===4?' When it\'s finished, it can\'t be resurrected.':''),'bad'); return false; }
-      if(k===1&&run>=0){ if(!quiet) msg(':ik-taqiq: Protsessor band: '+P[run].id+' There\'s only one process going on in each core at a time, so you can either release it with a timeout or wait or exit.','bad'); return false; }
+      if(p.s!==e[2]){ if(!quiet) msg(':ik-xato: <b>'+e[0]+'</b> is only possible from the “'+SN[e[2]]+'” state, '+p.id+' is now “'+SN[p.s]+'».'+(k===1&&p.s===3?' A waiting process cannot get onto the processor directly — it must first become Ready through wakeup.':'')+(p.s===4?' A terminated process does not come back to life.':''),'bad'); return false; }
+      if(k===1&&run>=0){ if(!quiet) msg(':ik-taqiq: The CPU is busy: '+P[run].id+' is running. On a single core only one process runs at a time. First free it with timeout, wait or exit.','bad'); return false; }
       p.s=e[3];
       if(k===0) ready.push(i);
       if(k===1){ ready.splice(ready.indexOf(i),1); if(last>=0&&last!==i){cs++;} run=i; last=i; }
@@ -946,7 +946,7 @@ code{color:var(--accent)}
       if(k===4){ ready.push(i); if(did.w) did.wait=1; }
       if(k===5){ run=-1; }
       log.push(p.id+': '+e[0]+' → '+SN[p.s]);
-      if(!quiet) msg(':ik-ok: '+p.id+' ('+p.n+'): '+SN[e[2]]+' → <b>'+SN[e[3]]+'</b>.'+(k===1&&cs>0?' Context switched: the previous process registers were stored on the PCB, and the new one was uploaded.':''),'ok');
+      if(!quiet) msg(':ik-ok: '+p.id+' ('+p.n+'): '+SN[e[2]]+' → <b>'+SN[e[3]]+'</b>.'+(k===1&&cs>0?' The context has switched: the previous process’s registers were saved to its PCB and the new one’s were loaded.':''),'ok');
       draw(); return true;
     }
     var evb=w.querySelector('.m03-ev');
@@ -959,7 +959,7 @@ code{color:var(--accent)}
       if(wt>=0&&Math.random()<0.5){apply(wt,4,false);return;}
       if(ready.length){apply(ready[0],1,false);return;}
       if(wt>=0){apply(wt,4,false);return;}
-      msg(':ik-tabrik: Barcha jarayonlar tugadi. Qaytadan boshlash uchun «Qaytadan» ni bosing.','ok');
+      msg(':ik-tabrik: All processes have terminated. Press “Start over” to begin again.','ok');
     });
     w.querySelector('.m03-rs').addEventListener('click',reset);
     reset();
@@ -979,7 +979,7 @@ code{color:var(--accent)}
   <div class="callout warn"><span class="ct">Zombie and orphan processes</span><p>When a process ends, its PCB is not deleted at once: the parent must call <code>wait()</code> and collect the child’s exit code. Until it does, the child is a <b>zombie</b> (Z). If the parent finishes before its child, the child becomes an <b>orphan</b> and is “adopted” by <code>systemd</code> (PID 1). In Lab work 15 you will see this in practice with <code>fork()</code> and <code>wait()</code>.</p></div>
 
   <div class="w-match" data-title="Match the situation with the transition"><script type="application/json">
-  [["Python dasturi input() ga yetdi","wait: Running → Waiting"],["The user clicked Enter","wakeup: Waiting → Ready"],["The timer is off: quantum over","timeout: Running → Ready"],["The organizer selected Spotify","dispatch: Ready → Running"],["End task in the Task Manager","exit: Running → Ended"],["Open the application by clicking an icon","admit: New → Ready"]]
+  [["The Python program reached input()","wait: Running → Waiting"],["The user pressed Enter","wakeup: Waiting → Ready"],["Timer interrupt: the quantum is over","timeout: Running → Ready"],["The scheduler picked Spotify","dispatch: Ready → Running"],["“End task” in Task Manager","exit: Running → Terminated"],["You opened a program by clicking its icon","admit: New → Ready"]]
   </script></div>
 </section>
 
@@ -1043,9 +1043,9 @@ code{color:var(--accent)}
       tl.innerHTML=''; var t=0,k=0;
       while(t<100){ var a=Math.min(q,100-t); var i=document.createElement('i'); i.style.width=a+'%'; i.style.background=col[k%col.length]; i.title='P'+(k%n+1)+': '+a+' ms'; tl.appendChild(i); t+=a; if(t>=100) break; var b=Math.min(c,100-t); var j=document.createElement('i'); j.style.width=b+'%'; j.style.background='#EF4444'; j.title='almashinuv '+b+' ms'; tl.appendChild(j); t+=b; k++; }
       var v=w.querySelector('.m03-verd');
-      if(ef<0.8) v.innerHTML=':ik-xato: Kvant juda kichik: protsessor vaqtining '+((1-ef)*100).toFixed(0)+'%i is going to the exchange. The system has little useful work in traffic.';
-      else if(rt>200) v.innerHTML=':ik-kutish: Samaradorlik yaxshi, lekin javob kutish '+rt.toFixed(0)+' ms the user perceives a delay (more than about 100200 ms).';
-      else v.innerHTML=':ik-ok: Muvozanat: samaradorlik '+(ef*100).toFixed(0)+'%, javob '+rt.toFixed(0)+' Ms. Real ATs choose quantum with the same compromise.';
+      if(ef<0.8) v.innerHTML=':ik-xato: The quantum is too small: '+((1-ef)*100).toFixed(0)+'% of processor time goes on switching. The system is “jammed” — little useful work gets done.';
+      else if(rt>200) v.innerHTML=':ik-kutish: Efficiency is good, but the response wait is '+rt.toFixed(0)+' ms — the user notices a “freeze” (delays over roughly 100–200 ms are perceptible).';
+      else v.innerHTML=':ik-ok: Balanced: efficiency '+(ef*100).toFixed(0)+'%, response '+rt.toFixed(0)+' ms. Real operating systems choose the quantum through the same kind of compromise.';
     }
     [Q,C,N].forEach(function(x){x.addEventListener('input',upd);}); upd();
   })();
@@ -1061,10 +1061,10 @@ code{color:var(--accent)}
   </tbody></table></div>
 
   <div class="w-tf" data-title="Quick check: Topic 3.3"><script type="application/json">
-  [{"s":"During context switching, the CPU does a useful job.","a":false,"e":"Overhead: It's just preparation for the next useful job."},
-   {"s":"The interchange between streams of a process is typically cheaper than the exchange between processes.","a":true,"e":"Address space does not change Pages table, TLB and cache are stored."},
-   {"s":"The smaller the quantum, the more efficient the system becomes.","a":false,"e":"A small quantum is a lot of exchange, a lot of waste."},
-   {"s":"A timer interrupt causes a nonvoluntary change.","a":true,"e":"The process stops even if it doesn't want to because the quantum is exhausted."}]
+  [{"s":"The processor does useful work during a context switch.","a":false,"e":"A switch is pure overhead: it is only preparation for the next piece of useful work."},
+   {"s":"Switching between threads of one process is usually cheaper than switching between processes.","a":true,"e":"The address space does not change — the page table, TLB and cache are preserved."},
+   {"s":"The smaller we make the quantum, the more efficient the system is.","a":false,"e":"A small quantum means many switches and much waste. A large quantum means a slow response. A compromise is needed."},
+   {"s":"A timer interrupt causes a forced (nonvoluntary) switch.","a":true,"e":"The process is stopped because its quantum has run out, even if it does not want to be."}]
   </script></div>
 </section>
 
@@ -1095,11 +1095,11 @@ code{color:var(--accent)}
     <div><span class="e">:ik-globus:</span><b>Browser</b>Each tab is a separate process: if one site crashes, the others keep working.</div>
   </div>
   <div class="w-tf" data-title="True or false?"><script type="application/json">
-  [{"s":"In a single-core processor, two processes can be running at the same time.","a":false,"e":"One nucleus is one current flowing at a time."},
-   {"s":"The PCB is stored in the core memory.","a":true,"e":"User applications cannot modify the PCB this is important for security."},
-   {"s":"The R state in Linux means that the process is currently inside the CPU.","a":false,"e":"R Running or ready to run (in queue)."},
-   {"s":"The flows of a process use one common stack.","a":false,"e":"Har bir oqimning o‘z steki bor; kod, ma’lumot va fayllar umumiy."},
-   {"s":"When you switch to a different process in context switching, the memory map changes.","a":true,"e":"Each process has its own page table."}]
+  [{"s":"On a single-core processor two processes can be in the Running state at once.","a":false,"e":"One core means one running thread at a time."},
+   {"s":"The PCB is kept in kernel memory.","a":true,"e":"User programs cannot modify the PCB — this is important for protection."},
+   {"s":"In Linux, state R means the process is on the processor right now.","a":false,"e":"R means running or ready to run (in the queue)."},
+   {"s":"Threads of one process use a single shared stack.","a":false,"e":"Each thread has its own stack; code, data and files are shared."},
+   {"s":"If a context switch moves to another process, the memory map changes too.","a":true,"e":"Each process has its own page table."}]
   </script></div>
 </section>
 
@@ -1137,7 +1137,7 @@ n = int(input())
 holat = "Yangi"
 # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"4\nadmit\ndispatch\nwait\ndispatch","out":"admit: Tayyor\ndispatch: Bajarilmoqda\nwait: Kutish\nXato: Kutish holatida dispatch mumkin emas","nom":"kutishdan to‘g‘ri protsessorga — xato"},{"in":"5\nadmit\ndispatch\ntimeout\ndispatch\nexit","out":"admit: Tayyor\ndispatch: Bajarilmoqda\ntimeout: Tayyor\ndispatch: Bajarilmoqda\nexit: Tugagan","nom":"to‘liq hayot"},{"in":"2\ndispatch\nadmit","out":"Xato: Yangi holatida dispatch mumkin emas","nom":"admitsiz"},{"in":"7\nadmit\ndispatch\nwait\nwakeup\ndispatch\nexit\nadmit","out":"admit: Tayyor\ndispatch: Bajarilmoqda\nwait: Kutish\nwakeup: Tayyor\ndispatch: Bajarilmoqda\nexit: Tugagan\nXato: Tugagan holatida admit mumkin emas","nom":"tugagandan keyin"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4\nadmit\ndispatch\nwait\ndispatch","out":"admit: Tayyor\ndispatch: Bajarilmoqda\nwait: Kutish\nXato: Kutish holatida dispatch mumkin emas","nom":"from waiting straight to the processor — error"},{"in":"5\nadmit\ndispatch\ntimeout\ndispatch\nexit","out":"admit: Tayyor\ndispatch: Bajarilmoqda\ntimeout: Tayyor\ndispatch: Bajarilmoqda\nexit: Tugagan","nom":"full life cycle"},{"in":"2\ndispatch\nadmit","out":"Xato: Yangi holatida dispatch mumkin emas","nom":"admitsiz"},{"in":"7\nadmit\ndispatch\nwait\nwakeup\ndispatch\nexit\nadmit","out":"admit: Tayyor\ndispatch: Bajarilmoqda\nwait: Kutish\nwakeup: Tayyor\ndispatch: Bajarilmoqda\nexit: Tugagan\nXato: Tugagan holatida admit mumkin emas","nom":"after termination"}]</script>
   <script type="text/plain" class="yechim">
 OTISH = {
     ("Yangi", "admit"): "Tayyor",
@@ -1183,7 +1183,7 @@ qoldi = [int(input()) for _ in range(n)]
 navbat = deque(range(n))
 # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"4\n1\n3\n10\n4\n6","out":"P1: 25\nP2: 9\nP3: 22\nAlmashinuvlar: 5\nJami: 25","nom":"3 jarayon"},{"in":"5\n0\n2\n3\n3","out":"P1: 3\nP2: 6\nAlmashinuvlar: 1\nJami: 6","nom":"almashinuv bepul"},{"in":"2\n1\n1\n5","out":"P1: 5\nAlmashinuvlar: 0\nJami: 5","nom":"yolg‘iz jarayon"},{"in":"3\n2\n4\n2\n7\n4\n1","out":"P1: 2\nP2: 26\nP3: 23\nP4: 15\nAlmashinuvlar: 6\nJami: 26","nom":"4 jarayon"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4\n1\n3\n10\n4\n6","out":"P1: 25\nP2: 9\nP3: 22\nAlmashinuvlar: 5\nJami: 25","nom":"3 processes"},{"in":"5\n0\n2\n3\n3","out":"P1: 3\nP2: 6\nAlmashinuvlar: 1\nJami: 6","nom":"free context switch"},{"in":"2\n1\n1\n5","out":"P1: 5\nAlmashinuvlar: 0\nJami: 5","nom":"a single process"},{"in":"3\n2\n4\n2\n7\n4\n1","out":"P1: 2\nP2: 26\nP3: 23\nP4: 15\nAlmashinuvlar: 6\nJami: 26","nom":"4 processes"}]</script>
   <script type="text/plain" class="yechim">
 from collections import deque
 q = int(input())
@@ -1235,16 +1235,16 @@ if son["Z"] > 0:
 <section class="sec" data-toc="Final test" data-sub="Assessment">
   <h2>Final test</h2>
   <div class="w-quiz" data-title="Final test for Lecture 3"><script type="application/json">
-  [{"q":"Jarayon nima?","o":["The running program: code, data, resources and processor state","The .exe file on the disk","A single processor core","Foydalanuvchi paroli"],"a":0,"e":"The program is passive, the process is active."},
-   {"q":"What are the flows of a process not?","o":["Stakes and registers","Kodni","Global ma’lumotlarni","Ochiq fayllarni"],"a":0,"e":"Each stream has its own stack and registers."},
-   {"q":"What isn't stored on a PCB?","o":["Drawing of the user ' s desktop","PID and status","Registries and Program Calculator","List of open files"],"a":0,"e":"A PCB is the data needed to control a process."},
-   {"q":"The process you're running asks the disk to read it.","o":["Waiting","Ready","Terminated","New"],"a":0,"e":"wait: Running → Waiting"},
-   {"q":"The expected I/O is over. Where does the process go?","o":["Ready","Bajarilmoqda","Terminated","New"],"a":0,"e":"wakeup: Kutish → Tayyor; protsessorni hali dispetcher berishi kerak."},
-   {"q":"What is the most common cause of Running → Standby?","o":["Timer break (quantum is up)","Fayl o‘qilishi","Jarayonning tugashi","Jarayonning yaratilishi"],"a":0,"e":"timeout is a preemptive stop."},
-   {"q":"In Linux <code>ps</code> and the <code>Z</code> what does it mean?","o":["Zombie: over, but the parent didn't get the exit code","Uxlayotgan","To‘xtatilgan","Fastest process"],"a":0,"e":"Ota-jarayon wait() chaqirishi kerak."},
-   {"q":"What is the first thing you do in context switching?","o":["Save the context of the current process to the PCB","Load new process registers","Diskni formatlash","Request permission from the user"],"a":0,"e":"Save → select → upload"},
-   {"q":"Why is it cheaper to switch between the streams?","o":["Address field (table of pages, TLB) does not change","No registers in the streams","Streams run on disk","The flows are quantum-free"],"a":0,"e":"The flows within a process in a single memory map."},
-   {"q":"q = 4 ms, c = 1 ms bo‘lsa, samaradorlik q/(q+c) qancha?","o":["80%","75%","96%","25%"],"a":0,"e":"4 / 5 = 0.8."}]
+  [{"q":"What is a process?","o":["A program in execution: code, data, resources and processor state","An .exe file on the disk","One core of the processor","User password"],"a":0,"e":"A program is passive, a process is active."},
+   {"q":"What do threads of one process not share?","o":["The stack and registers","The code","Global data","Open files"],"a":0,"e":"Each thread has its own stack and registers."},
+   {"q":"What is not stored in the PCB?","o":["The user’s desktop picture","PID and state","Registers and program counter","The list of open files"],"a":0,"e":"The PCB holds the information needed to manage a process."},
+   {"q":"A running process has requested a read from disk. Which state does it move to?","o":["Waiting","Ready","Terminated","New"],"a":0,"e":"wait: Running → Waiting."},
+   {"q":"The awaited I/O has finished. Where does the process move?","o":["Ready","Running","Terminated","New"],"a":0,"e":"wakeup: Waiting → Ready; the dispatcher still has to give it the processor."},
+   {"q":"What usually causes the Running → Ready transition?","o":["A timer interrupt (the quantum is over)","Reading a file","Termination of the process","Creation of the process"],"a":0,"e":"timeout is a forced (preemptive) stop."},
+   {"q":"What does <code>Z</code> mean in the output of <code>ps</code> in Linux?","o":["A zombie: finished, but the parent process has not collected the exit code","Sleeping","Paused","The fastest process"],"a":0,"e":"The parent process must call wait()."},
+   {"q":"What is done first in a context switch?","o":["Saving the current process’s context to the PCB","Loading the new process’s registers","Formatting a disk","Asking the user for permission"],"a":0,"e":"Save → select → load."},
+   {"q":"Why is switching between threads cheaper?","o":["The address space (page table, TLB) does not change","Threads have no registers","Threads run on the disk","Threads run without a quantum"],"a":0,"e":"Threads within one process share a single memory map."},
+   {"q":"If q = 4 ms and c = 1 ms, what is the efficiency q/(q+c)?","o":["80%","75%","96%","25%"],"a":0,"e":"4 / 5 = 0.8."}]
   </script></div>
 </section>
 
@@ -1273,7 +1273,7 @@ if son["Z"] > 0:
     <li>Explain your observations using the five-state model and prepare a one-page report (with screenshots).</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["Google Chrome: number of processes and streams when 5 tabs are open","Mozilla Firefox: process tree and stream names","Telegram Desktop: status when it is empty and sending a file","VS Code: editors, extensions and terminal processes","Python skripti: cheksiz hisoblash sikli (R holati) va input() kutishi (S holati)","Spotify or other music player: stream and context swaps","Microsoft Word: streams at auto-saving time","Zoom or Google Meet: CPU and streams during a video call","Copy a large file to the flash drive: D state and wait for I/O","A game (or its launcher): number of streams and CPU load","Windows Explorer: when opening a folder and searching","Linux’da sleep 100 va yes > /dev/null buyruqlari: S va R holatlarini solishtirish"]
+  ["Google Chrome: the number of processes and threads with 5 tabs open","Mozilla Firefox: the process tree and thread names","Telegram Desktop: its state when idle and while sending a file","VS Code: editor, extension and terminal processes","A Python script: an endless computing loop (state R) and waiting on input() (state S)","Spotify or another music player: the audio thread and context switches","Microsoft Word: threads during autosave","Zoom or Google Meet: CPU and threads during a video call","Copying a large file to a flash drive: state D and I/O waiting","A computer game (or its launcher): thread count and CPU load","Windows Explorer: when a folder is opened and during a search","The sleep 100 and yes > /dev/null commands in Linux: comparing states S and R"]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1494,7 +1494,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1617,7 +1617,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

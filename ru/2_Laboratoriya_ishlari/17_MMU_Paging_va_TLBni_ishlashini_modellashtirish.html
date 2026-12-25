@@ -669,14 +669,14 @@ code{color:var(--accent)}
   <h2>Ключевые понятия</h2>
   <div class="w-flip" data-title="8 терминов"><script type="application/json">
   [
-   {"t":"Memory Management Unit (Единица управления памятью)","d":"Аппаратный блок в процессоре: преобразует каждый виртуальный адрес в физический и проверяет права доступа."},
-   {"t":"VPN и офсет","d":"Верхние биты виртуального адреса номер виртуальной страницы (VPN), нижние биты офсет внутри страницы."},
-   {"t":"Kadr (frame)","d":"Раздел физической памяти размером с страницу. Статья таблицы дает VPN → номер фрейма (PFN)."},
-   {"t":"Вход в таблицу страниц (PTE)","d":"Запись таблицы страниц: число кадров и биты valid, R/W, U/S, accessed, dirty."},
-   {"t":"Буфер переводчика Lookaside","d":"Небольшой, очень быстрый кэш внутри MMU: хранит последние переводы (VPN → кадры), обычно десятки несколько тысяч записей."},
-   {"t":"TLB hit / miss (показать)","d":"Hit перевод найден в TLB (быстро). Miss нужно пройти по таблице страниц из памяти (page walk), затем TLB будет обновлен."},
-   {"t":"Page fault","d":"В PTE нет страницы с valid bit 0 в памяти. Происходит разрыв, ОТ загружает страницу с диска или выделяет кадр."},
-   {"t":"Время эффективного доступа","d":"Среднее эффективное время обращения: средняя величина времени хита и мисс по коэффициенту хита."}
+   {"t":"MMU (Memory Management Unit)","d":"Аппаратный блок процессора: переводит каждый виртуальный адрес в физический и проверяет права доступа."},
+   {"t":"VPN и offset","d":"Старшие биты виртуального адреса — номер виртуальной страницы (VPN), младшие — смещение внутри страницы (offset). При странице 4 КБ offset — 12 бит."},
+   {"t":"Кадр (frame)","d":"Участок физической памяти размером со страницу. Таблица страниц по VPN даёт номер кадра (PFN)."},
+   {"t":"PTE (Page Table Entry)","d":"Запись таблицы страниц: номер кадра и биты — valid (присутствует), R/W, U/S, accessed (было обращение), dirty (была запись)."},
+   {"t":"TLB (Translation Lookaside Buffer)","d":"Небольшой, очень быстрый кэш внутри MMU: хранит последние преобразования (VPN → кадр). Обычно от десятков до нескольких тысяч записей."},
+   {"t":"TLB hit / miss","d":"Hit — преобразование найдено в TLB (быстро). Miss — нужно обойти таблицу страниц в памяти (page walk), затем TLB обновляется."},
+   {"t":"Страничное прерывание (Page fault)","d":"Бит valid в PTE равен 0 — страницы нет в памяти. Возникает прерывание, ОС загружает страницу с диска или выделяет кадр."},
+   {"t":"EAT (Effective Access Time)","d":"Среднее эффективное время доступа: среднее времён hit и miss, взвешенное по hit ratio."}
   ]
   </script></div>
 </section>
@@ -734,10 +734,10 @@ code{color:var(--accent)}
     <figcaption><b>Рис. 17.1.</b> 4-уровневая страничная адресация в x86-64: 9+9+9+9+12 бит</figcaption>
   </figure>
   <div class="w-tf" data-title="Разминка: 4 мысли"><script type="application/json">
-  [{"s":"Если размер страницы составляет 4 КБ, то нижний бит виртуального адреса будет офсетом в 12 битов.","a":true,"e":"2¹² = 4096."},
-   {"s":"TLB miss всегда означает page fault.","a":false,"e":"TLB miss — faqat tarjima keshda yo‘q. Sahifa xotirada bo‘lishi mumkin: page walk bilan topiladi. Page fault — PTE da valid = 0."},
-   {"s":"Оффсет не меняется в процессе перевода.","a":true,"e":"Только VPN будет заменен на кадровый номер, и сдвиг внутри страницы останется прежним."},
-   {"s":"Многоуровневая таблица снижает стоимость TLB miss.","a":false,"e":"В отличие от этого, мед требует больше обращений к памяти. Многоуровневая таблица сохраняет объем таблицы в памяти."}]
+  [{"s":"При размере страницы 4 КБ младшие 12 бит виртуального адреса — это offset.","a":true,"e":"2¹² = 4096."},
+   {"s":"TLB miss всегда означает page fault.","a":false,"e":"TLB miss — это лишь отсутствие преобразования в кэше. Страница может быть в памяти: её найдут через page walk. Page fault — это valid = 0 в PTE."},
+   {"s":"Offset в процессе преобразования не меняется.","a":true,"e":"Только VPN заменяется номером кадра, смещение внутри страницы остаётся тем же."},
+   {"s":"Многоуровневая таблица снижает стоимость TLB miss.","a":false,"e":"Наоборот, при miss нужно больше обращений к памяти. Многоуровневая таблица экономит объём таблицы в памяти."}]
   </script></div>
 </section>
 
@@ -862,8 +862,8 @@ else:
       var c=['',''];
       for(i=0;i<16;i++){ var p=pt[i], cl=(m.pte===i?(m.fault?'flt':'look'):'')+(p.v?'':' inv');
         c[i<8?0:1]+='<tr class="'+cl+'"><td>'+i+'</td><td>'+p.v+'</td><td>'+(p.v?p.f:'—')+'</td></tr>'; }
-      w.querySelector('.a17-pt').innerHTML=c.map(function(x){ return '<table><thead><tr><th>VPN</th><th>V</th><th>Kadr</th></tr></thead><tbody>'+x+'</tbody></table>'; }).join('');
-      h=''; for(i=0;i<8;i++) h+='<div class="'+(fr[i]===null?'':(m.frame===i?'n':'u'))+'">K'+i+'<br>'+(fr[i]===null?'bo‘sh':'VPN '+fr[i])+'</div>';
+      w.querySelector('.a17-pt').innerHTML=c.map(function(x){ return '<table><thead><tr><th>VPN</th><th>V</th><th>Кадр</th></tr></thead><tbody>'+x+'</tbody></table>'; }).join('');
+      h=''; for(i=0;i<8;i++) h+='<div class="'+(fr[i]===null?'':(m.frame===i?'n':'u'))+'">K'+i+'<br>'+(fr[i]===null?'пусто':'VPN '+fr[i])+'</div>';
       w.querySelector('.a17-fr').innerHTML=h;
     }
     function stats(){
@@ -876,31 +876,31 @@ else:
       clk++; S.n++; bits(va);
       log.push('1) VA 0x'+hx(va,4)+' → VPN '+vpn+', offset 0x'+hx(off,3));
       for(i=0;i<tlb.length;i++) if(tlb[i].vpn===vpn) e=tlb[i];
-      if(e){ S.h++; e.t=clk; m.tlbHit=vpn; log.push('2) VPN в TLB '+vpn+' topildi → HIT (vaqt: ε + m = 110 ns)'); }
+      if(e){ S.h++; e.t=clk; m.tlbHit=vpn; log.push('2) В TLB VPN '+vpn+' topildi → HIT (vaqt: ε + m = 110 ns)'); }
       else {
-        S.m++; log.push('2) VPN в TLB '+vpn+' нет → MISS . Читается таблица страниц (еще раз + 100 нс).');
+        S.m++; log.push('2) В TLB VPN '+vpn+' нет → MISS. Читается таблица страниц (ещё +100 нс).');
         m.pte=vpn;
         if(!pt[vpn].v){
           S.f++; m.fault=true; var f=fr.indexOf(null);
           if(f<0){ var vic=fifo.shift(); f=pt[vic].f; pt[vic]={v:0,f:null};
             tlb=tlb.filter(function(x){ return x.vpn!==vic; });
-            log.push('3) PTE['+vpn+'].valid = 0 → PAGE FAULT! Bo‘sh kadr yo‘q: FIFO bo‘yicha VPN '+vic+' chiqarildi (kadr '+f+'), его запись в ТЛБ аннулирована .'); }
-          else log.push('3) PTE['+vpn+'].valid = 0 → PAGE FAULT! OT bo‘sh kadr '+f+' (в реальной системе загрузка с диска, миллисекунды).');
+            log.push('3) PTE['+vpn+'].valid = 0 → PAGE FAULT! Свободного кадра нет: по FIFO VPN '+vic+' вытеснена (кадр '+f+'), его запись в TLB аннулирована.'); }
+          else log.push('3) PTE['+vpn+'].valid = 0 → PAGE FAULT! ОС выделила свободный кадр '+f+' (в реальной системе — загрузка с диска, миллисекунды).');
           pt[vpn]={v:1,f:f}; fr[f]=vpn; fifo.push(vpn);
         } else log.push('3) PTE['+vpn+']: valid = 1, kadr = '+pt[vpn].f);
-        if(tlb.length>=4){ var o=0; for(i=1;i<tlb.length;i++) if(tlb[i].t<tlb[o].t) o=i; log.push('4) Полный TLB: VPN по LRU '+tlb[o].vpn+' chiqarildi'); tlb.splice(o,1); }
-        else log.push('4) Зарегистрировано в ЛТП');
+        if(tlb.length>=4){ var o=0; for(i=1;i<tlb.length;i++) if(tlb[i].t<tlb[o].t) o=i; log.push('4) TLB заполнен: по LRU VPN '+tlb[o].vpn+' извлечено'); tlb.splice(o,1); }
+        else log.push('4) Записано в TLB');
         tlb.push({vpn:vpn,f:pt[vpn].f,t:clk}); m.tlbNew=vpn;
       }
       var pa=(pt[vpn].f<<12)|off; m.frame=pt[vpn].f;
       log.push('5) PA = (kadr '+pt[vpn].f+' << 12) | 0x'+hx(off,3)+' = 0x'+hx(pa,4));
       draw(m); stats(); w.querySelector('.a17-log').textContent=log.join('\n');
     }
-    function next(){ var t=TR[ti]; if(pos>=t.length){ w.querySelector('.a17-log').textContent+='\n— Trassa tugadi. Ikkinchi trassani ham sinab, hit ratio larni solishtiring.'; return; } access(t[pos]); pos++; trace(); }
+    function next(){ var t=TR[ti]; if(pos>=t.length){ w.querySelector('.a17-log').textContent+='\n— Трасса закончилась. Попробуйте и вторую трассу и сравните hit ratio.'; return; } access(t[pos]); pos++; trace(); }
     w.querySelector('.a17-nx').addEventListener('click',next);
     w.querySelector('.a17-all').addEventListener('click',function(){ while(pos<TR[ti].length){ access(TR[ti][pos]); pos++; } trace(); });
     w.querySelector('.a17-rs').addEventListener('click',reset);
-    w.querySelector('.a17-one').addEventListener('click',function(){ var v=parseInt(w.querySelector('.a17-in').value,16); if(isNaN(v)||v<0||v>0xFFFF){ w.querySelector('.a17-log').textContent='Пусть адрес будет гексадольным числом в диапазоне 0x0000 ... 0xFFFF'; return; } access(v); });
+    w.querySelector('.a17-one').addEventListener('click',function(){ var v=parseInt(w.querySelector('.a17-in').value,16); if(isNaN(v)||v<0||v>0xFFFF){ w.querySelector('.a17-log').textContent='Адрес должен быть шестнадцатеричным числом в диапазоне 0x0000 … 0xFFFF.'; return; } access(v); });
     w.querySelectorAll('[data-t]').forEach(function(b){ b.addEventListener('click',function(){ w.querySelectorAll('[data-t]').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); ti=+b.getAttribute('data-t'); reset(); }); });
     ti=0; reset();
   })();
@@ -975,10 +975,10 @@ print(f"Offset: 0x{offset:X}")
 
   <h3>Эксперименты: сначала прогноз, затем проверка</h3>
   <div class="w-trials" data-title="Предскажите результат заранее"><script type="application/json">
-  [{"t":"Размер страницы и офсет","task":"<p>Размер страницы 2 КБ. Виртуальный адрес 32 бита</p>","predict":{"q":"Сколько бит составляют офсет и VPN?","o":["offset 11, VPN 21","offset 12, VPN 20","offset 10, VPN 22","offset 2, VPN 30"],"a":0},"result":"offset 11 бит, VPN 21 бит","why":"2 KB = 2¹¹ bayt → 11 bit offset, qolgan 32 − 11 = 21 bit — sahifa raqami."},
-   {"t":"Влияние на коэффициент попадания","task":"<p>ε = 0 (TLB vaqtini hisobga olmaymiz), m = 100 ns, bir darajali jadval. h 0.90 dan 0.99 ga oshdi.</p>","predict":{"q":"Насколько снизится ЕАЭС?","o":["110 → 101 ns","200 → 110 ns","110 → 100 ns","O‘zgarmaydi"],"a":0},"result":"110 ns → 101 ns","why":"0.9·100 + 0.1·200 = 110; 0.99·100 + 0.01·200 = 101."},
-   {"t":"Контекстный обмен и ОКР","task":"<p>OT перешел из процесса A в процесс B. В записях TLB нет идентификатора процесса (ASID/PCID).</p>","predict":{"q":"Что делать с ТБЛ?","o":["Полностью очистить (флюш)","Ничего записи общие","Удалить только последнюю запись","Удвоение объемов"],"a":0},"result":"Очистка (поток) TLB","why":"Перевод VPN 5 → кадр 9 для A недействителен для B. Если это ASID/PCID, записи определяются процессом и не требуют очистки.","more":"Поэтому переключение контекста увеличивает число промахов TLB в следующие несколько микросекунд (лекция 3)."},
-   {"t":"Jadval hajmi","task":"<p>32-битный адрес, 4 КБ страницы, PTE 4 байта.</p>","predict":{"q":"Сколько места занимает таблица для каждого процесса?","o":["4 MB","4 KB","1 MB","16 MB"],"a":0},"result":"4 MB","why":"2²⁰ yozuv × 4 bayt = 4 MB. 100 ta jarayon — 400 MB faqat jadvallarga! Shuning uchun ko‘p darajali jadvallar ishlatiladi: ishlatilmagan qismlar uchun jadval yaratilmaydi."}]
+  [{"t":"Размер страницы и offset","task":"<p>Размер страницы 2 КБ. Виртуальный адрес 32-битный.</p>","predict":{"q":"Из скольких бит состоят offset и VPN?","o":["offset 11, VPN 21","offset 12, VPN 20","offset 10, VPN 22","offset 2, VPN 30"],"a":0},"result":"offset 11 бит, VPN 21 бит","why":"2 KB = 2¹¹ байт → 11 бит offset, остальные 32 − 11 = 21 бит — номер страницы."},
+   {"t":"Влияние hit ratio","task":"<p>ε = 0 (время TLB не учитываем), m = 100 нс, одноуровневая таблица. h выросло с 0,90 до 0,99.</p>","predict":{"q":"На сколько уменьшится EAT?","o":["110 → 101 ns","200 → 110 ns","110 → 100 ns","Не меняется"],"a":0},"result":"110 ns → 101 ns","why":"0.9·100 + 0.1·200 = 110; 0.99·100 + 0.01·200 = 101."},
+   {"t":"Переключение контекста и TLB","task":"<p>ОС переключилась с процесса A на процесс B. В записях TLB нет идентификатора процесса (ASID/PCID).</p>","predict":{"q":"Что нужно сделать с TLB?","o":["Полностью очистить (flush)","Ничего — записи общие","Удалить только последнюю запись","Удвоить размер"],"a":0},"result":"TLB очищается (flush)","why":"Преобразование процесса A «VPN 5 → кадр 9» неверно для B. При наличии ASID/PCID записи помечены процессом, и очистка не нужна.","more":"Поэтому после переключения контекста в следующие несколько микросекунд растёт число TLB miss (3-я лекция)."},
+   {"t":"Размер таблицы","task":"<p>32-битный адрес, страница 4 КБ, PTE — 4 байта. Одноуровневая таблица.</p>","predict":{"q":"Сколько места занимает таблица каждого процесса?","o":["4 MB","4 KB","1 МБ","16 MB"],"a":0},"result":"4 MB","why":"2²⁰ записей × 4 байта = 4 МБ. 100 процессов — 400 МБ только на таблицы! Поэтому используют многоуровневые таблицы: для неиспользуемых частей таблицы не создаются."}]
   </script></div>
 </section>
 
@@ -991,7 +991,7 @@ print(f"Offset: 0x{offset:X}")
 sahifa = int(input())
 va = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"4096\n20000","out":"Offset bitlari: 12\nVPN: 4\nOffset: 3616"},{"in":"1024\n5000","out":"Offset bitlari: 10\nVPN: 4\nOffset: 904"},{"in":"256\n255","out":"Offset bitlari: 8\nVPN: 0\nOffset: 255","nom":"birinchi sahifa oxiri"},{"in":"65536\n1000000","out":"Offset bitlari: 16\nVPN: 15\nOffset: 16960","nom":"64 KB sahifa"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4096\n20000","out":"Offset bitlari: 12\nVPN: 4\nOffset: 3616"},{"in":"1024\n5000","out":"Offset bitlari: 10\nVPN: 4\nOffset: 904"},{"in":"256\n255","out":"Offset bitlari: 8\nVPN: 0\nOffset: 255","nom":"конец первой страницы"},{"in":"65536\n1000000","out":"Offset bitlari: 16\nVPN: 15\nOffset: 16960","nom":"страница 64 KB"}]</script>
   <script type="text/plain" class="yechim">
 sahifa = int(input())
 va = int(input())
@@ -1010,7 +1010,7 @@ for _ in range(m):
     va = int(input(), 16)
     # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"4096\n2 7 - 5\n3\n0x1A3F\n0x2010\n0x3FFF","out":"0x1A3F -> 0x7A3F\n0x2010 -> PAGE FAULT\n0x3FFF -> 0x5FFF"},{"in":"4096\n2 7 - 5\n2\n0x0000\n0x4000","out":"0x0000 -> 0x2000\n0x4000 -> SEGFAULT","nom":"jadvaldan tashqari"},{"in":"1024\n3 - 0 12 1\n4\n0x0405\n0x0C00\n0x13FF\n0x0805","out":"0x0405 -> PAGE FAULT\n0x0C00 -> 0x3000\n0x13FF -> 0x07FF\n0x0805 -> 0x0005","nom":"1 KB sahifa"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4096\n2 7 - 5\n3\n0x1A3F\n0x2010\n0x3FFF","out":"0x1A3F -> 0x7A3F\n0x2010 -> PAGE FAULT\n0x3FFF -> 0x5FFF"},{"in":"4096\n2 7 - 5\n2\n0x0000\n0x4000","out":"0x0000 -> 0x2000\n0x4000 -> SEGFAULT","nom":"вне таблицы"},{"in":"1024\n3 - 0 12 1\n4\n0x0405\n0x0C00\n0x13FF\n0x0805","out":"0x0405 -> PAGE FAULT\n0x0C00 -> 0x3000\n0x13FF -> 0x07FF\n0x0805 -> 0x0005","nom":"страница 1 KB"}]</script>
   <script type="text/plain" class="yechim">
 sahifa = int(input())
 jadval = input().split()
@@ -1033,7 +1033,7 @@ for _ in range(m):
 kengliklar = list(map(int, input().split()))
 va = int(input(), 16)
   </script>
-  <script type="application/json" class="testlar">[{"in":"10 10 12\n0x00403004","out":"1-daraja: 1\n2-daraja: 3\nOffset: 0x004","nom":"32-bit x86"},{"in":"9 9 9 9 12\n0x7F3A12345678","out":"1-daraja: 254\n2-daraja: 232\n3-daraja: 145\n4-daraja: 325\nOffset: 0x678","nom":"x86-64"},{"in":"4 4 8\n0xABCD","out":"1-daraja: 10\n2-daraja: 11\nOffset: 0xCD","nom":"16 bitli o‘yinchoq"},{"in":"4 4 8\n0x1ABCD","out":"XATO: manzil juda katta"}]</script>
+  <script type="application/json" class="testlar">[{"in":"10 10 12\n0x00403004","out":"1-daraja: 1\n2-daraja: 3\nOffset: 0x004","nom":"32-bit x86"},{"in":"9 9 9 9 12\n0x7F3A12345678","out":"1-daraja: 254\n2-daraja: 232\n3-daraja: 145\n4-daraja: 325\nOffset: 0x678","nom":"x86-64"},{"in":"4 4 8\n0xABCD","out":"1-daraja: 10\n2-daraja: 11\nOffset: 0xCD","nom":"16-битная учебная модель"},{"in":"4 4 8\n0x1ABCD","out":"XATO: manzil juda katta"}]</script>
   <script type="text/plain" class="yechim">
 kengliklar = list(map(int, input().split()))
 va = int(input(), 16)
@@ -1054,7 +1054,7 @@ else:
 h, eps, m, k = input().split()
 h, eps, m, k = float(h), float(eps), float(m), int(k)
   </script>
-  <script type="application/json" class="testlar">[{"in":"0.8 20 100 1","out":"EAT = 140.00 ns\nSekinlashuv: 40.0%"},{"in":"0.98 20 100 1","out":"EAT = 122.00 ns\nSekinlashuv: 22.0%"},{"in":"0.99 1 100 4","out":"EAT = 105.00 ns\nSekinlashuv: 5.0%","nom":"4 darajali"},{"in":"0 10 80 2","out":"EAT = 250.00 ns\nSekinlashuv: 212.5%","nom":"TLB yo‘qdek"}]</script>
+  <script type="application/json" class="testlar">[{"in":"0.8 20 100 1","out":"EAT = 140.00 ns\nSekinlashuv: 40.0%"},{"in":"0.98 20 100 1","out":"EAT = 122.00 ns\nSekinlashuv: 22.0%"},{"in":"0.99 1 100 4","out":"EAT = 105.00 ns\nSekinlashuv: 5.0%","nom":"4-уровневая"},{"in":"0 10 80 2","out":"EAT = 250.00 ns\nSekinlashuv: 212.5%","nom":"TLB yo‘qdek"}]</script>
   <script type="text/plain" class="yechim">
 h, eps, m, k = input().split()
 h, eps, m, k = float(h), float(eps), float(m), int(k)
@@ -1068,7 +1068,7 @@ print(f"Sekinlashuv: {(eat / m - 1) * 100:.1f}%")
 hajm = int(input())
 vpnlar = input().split()
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 1 4 1 2 5 1","out":"MMMHMHMMH\nHit: 3 / 9\nHit ratio: 33.33%"},{"in":"2\n7 7 7 8 7 8 9 9","out":"MHHMHHMH\nHit: 5 / 8\nHit ratio: 62.50%","nom":"lokallik"},{"in":"4\n1 2 3 4 5 1 2 3 4 5","out":"MMMMMMMMMM\nHit: 0 / 10\nHit ratio: 0.00%","nom":"thrashing"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 1 4 1 2 5 1","out":"MMMHMHMMH\nHit: 3 / 9\nHit ratio: 33.33%"},{"in":"2\n7 7 7 8 7 8 9 9","out":"MHHMHHMH\nHit: 5 / 8\nHit ratio: 62.50%","nom":"локальность"},{"in":"4\n1 2 3 4 5 1 2 3 4 5","out":"MMMMMMMMMM\nHit: 0 / 10\nHit ratio: 0.00%","nom":"thrashing"}]</script>
   <script type="text/plain" class="yechim">
 from collections import OrderedDict
 hajm = int(input())
@@ -1095,7 +1095,7 @@ print(f"Hit ratio: {100 * h / len(vpnlar):.2f}%")
 hajm = int(input())
 vpnlar = input().split()
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 1 4 1 2 5 1","out":"FIFO: 2 hit\nLRU: 3 hit\nLRU yaxshiroq"},{"in":"2\n1 2 1 3 1 2","out":"FIFO: 1 hit\nLRU: 2 hit\nLRU yaxshiroq","nom":"tez-tez ishlatiladigan sahifa"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 3 hit\nLRU: 2 hit\nFIFO yaxshiroq","nom":"Belady ketma-ketligi"},{"in":"2\n5 6 5 6","out":"FIFO: 2 hit\nLRU: 2 hit\nTeng"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 1 4 1 2 5 1","out":"FIFO: 2 hit\nLRU: 3 hit\nLRU yaxshiroq"},{"in":"2\n1 2 1 3 1 2","out":"FIFO: 1 hit\nLRU: 2 hit\nLRU yaxshiroq","nom":"часто используемая страница"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 3 hit\nLRU: 2 hit\nFIFO yaxshiroq","nom":"последовательность Белади"},{"in":"2\n5 6 5 6","out":"FIFO: 2 hit\nLRU: 2 hit\nTeng"}]</script>
   <script type="text/plain" class="yechim">
 from collections import OrderedDict, deque
 hajm = int(input())
@@ -1135,7 +1135,7 @@ print("LRU yaxshiroq" if b > a else ("FIFO yaxshiroq" if a > b else "Teng"))
   <script type="text/plain" class="kod">
 va_bit, sahifa, pte = map(int, input().split())
   </script>
-  <script type="application/json" class="testlar">[{"in":"32 4096 4","out":"Yozuvlar: 1048576\nBir darajali jadval: 4096 KB\nBir sahifaga sig‘adigan PTE: 1024\nKerakli darajalar: 2","nom":"32-bit x86"},{"in":"48 4096 8","out":"Yozuvlar: 68719476736\nBir darajali jadval: 536870912 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 4","nom":"x86-64"},{"in":"57 4096 8","out":"Yozuvlar: 35184372088832\nBir darajali jadval: 274877906944 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 5","nom":"5 darajali (LA57)"},{"in":"39 4096 8","out":"Yozuvlar: 134217728\nBir darajali jadval: 1048576 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 3","nom":"RISC-V Sv39"}]</script>
+  <script type="application/json" class="testlar">[{"in":"32 4096 4","out":"Yozuvlar: 1048576\nBir darajali jadval: 4096 KB\nBir sahifaga sig‘adigan PTE: 1024\nKerakli darajalar: 2","nom":"32-bit x86"},{"in":"48 4096 8","out":"Yozuvlar: 68719476736\nBir darajali jadval: 536870912 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 4","nom":"x86-64"},{"in":"57 4096 8","out":"Yozuvlar: 35184372088832\nBir darajali jadval: 274877906944 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 5","nom":"5-уровневая (LA57)"},{"in":"39 4096 8","out":"Yozuvlar: 134217728\nBir darajali jadval: 1048576 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 3","nom":"RISC-V Sv39"}]</script>
   <script type="text/plain" class="yechim">
 va_bit, sahifa, pte = map(int, input().split())
 k = sahifa.bit_length() - 1
@@ -1155,7 +1155,7 @@ print("Kerakli darajalar:", (vpn_bit + b - 1) // b)
   <div class="table-wrap"><table><thead><tr><th>Ошибка</th><th>Последствие</th><th>Правильный ответ</th></tr></thead><tbody>
     <tr><td><code>k = sahifa.bit_length()</code></td><td>Для 4096 получается 13 — ошибка на один бит</td><td><code>sahifa.bit_length() - 1</code> либо <code>math.log2</code></td></tr>
     <tr><td><code>offset = va &amp; sahifa</code></td><td>Выделяется только один бит</td><td><code>va &amp; (sahifa - 1)</code> — маска (mask)</td></tr>
-    <tr><td><code>kadr &lt;&lt; k + off</code></td><td>В Python приоритет <code>+</code> выше, чем у <code>&lt;&lt;</code>: <code>kadr &lt;&lt; (k + off)</code></td><td><code>(kadr &lt;&lt; k) | off</code></td></tr>
+    <tr><td><code>кадр &lt;&lt; k + off</code></td><td>В Python приоритет <code>+</code> выше, чем у <code>&lt;&lt;</code>: <code>kadr &lt;&lt; (k + off)</code></td><td><code>(kadr &lt;&lt; k) | off</code></td></tr>
     <tr><td>Считать TLB miss за page fault</td><td>EAT и статистика неверны</td><td>Miss — page walk; fault — только при valid = 0</td></tr>
     <tr><td>Не аннулировать запись TLB при замещении кадра</td><td>Старая трансляция «указывает» на другую страницу — данные портятся</td><td>При вытеснении кадра удаляйте и его запись в TLB (TLB shootdown)</td></tr>
     <tr><td>В EAT при miss учитывать только одно дополнительное обращение</td><td>При многоуровневой таблице время занижается</td><td>При k уровнях miss = ε + (k + 1)·m</td></tr>
@@ -1208,7 +1208,7 @@ for _ in range(n):
     va = int(s, 16)
     # davom ettiring
     </script>
-    <script type="application/json" class="testlar">[{"in":"4096 2 2\n6\nR 0x1A3F\nW 0x1A40\nR 0x2000\nR 0x3004\nR 0x1000\nR 0x2FFF","out":"R 0x1A3F -> FAULT 0x0A3F\nW 0x1A40 -> HIT 0x0A40\nR 0x2000 -> FAULT 0x1000\nR 0x3004 -> FAULT 0x0004\nR 0x1000 -> FAULT 0x1000\nR 0x2FFF -> FAULT 0x0FFF\nTLB hit: 1/6 (16.7%)\nPage fault: 5\nDiskka yozish: 1","nom":"kadrlar yetishmaydi"},{"in":"4096 2 4\n7\nR 0x0010\nR 0x1010\nR 0x2010\nR 0x0014\nW 0x1018\nR 0x2FF0\nR 0x0018","out":"R 0x0010 -> FAULT 0x0010\nR 0x1010 -> FAULT 0x1010\nR 0x2010 -> FAULT 0x2010\nR 0x0014 -> MISS 0x0014\nW 0x1018 -> MISS 0x1018\nR 0x2FF0 -> MISS 0x2FF0\nR 0x0018 -> MISS 0x0018\nTLB hit: 0/7 (0.0%)\nPage fault: 3\nDiskka yozish: 0","nom":"TLB kichik, kadr yetarli"},{"in":"1024 4 3\n8\nW 0x0400\nR 0x0404\nW 0x0800\nR 0x0C00\nR 0x1000\nR 0x0405\nW 0x1004\nR 0x0806","out":"W 0x0400 -> FAULT 0x0000\nR 0x0404 -> HIT 0x0004\nW 0x0800 -> FAULT 0x0400\nR 0x0C00 -> FAULT 0x0800\nR 0x1000 -> FAULT 0x0000\nR 0x0405 -> FAULT 0x0405\nW 0x1004 -> HIT 0x0004\nR 0x0806 -> FAULT 0x0806\nTLB hit: 2/8 (25.0%)\nPage fault: 6\nDiskka yozish: 2","nom":"dirty sahifalar chiqariladi"}]</script>
+    <script type="application/json" class="testlar">[{"in":"4096 2 2\n6\nR 0x1A3F\nW 0x1A40\nR 0x2000\nR 0x3004\nR 0x1000\nR 0x2FFF","out":"R 0x1A3F -> FAULT 0x0A3F\nW 0x1A40 -> HIT 0x0A40\nR 0x2000 -> FAULT 0x1000\nR 0x3004 -> FAULT 0x0004\nR 0x1000 -> FAULT 0x1000\nR 0x2FFF -> FAULT 0x0FFF\nTLB hit: 1/6 (16.7%)\nPage fault: 5\nDiskka yozish: 1","nom":"кадров не хватает"},{"in":"4096 2 4\n7\nR 0x0010\nR 0x1010\nR 0x2010\nR 0x0014\nW 0x1018\nR 0x2FF0\nR 0x0018","out":"R 0x0010 -> FAULT 0x0010\nR 0x1010 -> FAULT 0x1010\nR 0x2010 -> FAULT 0x2010\nR 0x0014 -> MISS 0x0014\nW 0x1018 -> MISS 0x1018\nR 0x2FF0 -> MISS 0x2FF0\nR 0x0018 -> MISS 0x0018\nTLB hit: 0/7 (0.0%)\nPage fault: 3\nDiskka yozish: 0","nom":"TLB мал, кадров достаточно"},{"in":"1024 4 3\n8\nW 0x0400\nR 0x0404\nW 0x0800\nR 0x0C00\nR 0x1000\nR 0x0405\nW 0x1004\nR 0x0806","out":"W 0x0400 -> FAULT 0x0000\nR 0x0404 -> HIT 0x0004\nW 0x0800 -> FAULT 0x0400\nR 0x0C00 -> FAULT 0x0800\nR 0x1000 -> FAULT 0x0000\nR 0x0405 -> FAULT 0x0405\nW 0x1004 -> HIT 0x0004\nR 0x0806 -> FAULT 0x0806\nTLB hit: 2/8 (25.0%)\nPage fault: 6\nDiskka yozish: 2","nom":"вытесняются dirty-страницы"}]</script>
     <script type="text/plain" class="yechim">
 from collections import OrderedDict, deque
 
@@ -1268,11 +1268,11 @@ print("Diskka yozish:", yozish)
 <section class="sec" data-toc="Закрепление" data-sub="Упражнения">
   <h2>Закрепление</h2>
   <div class="w-quiz" data-title="5 вопросов"><script type="application/json">
-  [{"q":"Sahifa 4 KB, VA = 0x5ABC, PTE[5] = kadr 2. Fizik manzil?","o":["0x2ABC","0x5ABC","0x2000","0x0ABC"],"a":0,"e":"VPN 5 → кадр 2, оффсет 0xABC не меняется."},
-   {"q":"h = 0.9, ε = 10 ns, m = 100 ns, bir darajali jadval. EAT?","o":["120 ns","110 ns","200 ns","101 ns"],"a":0,"e":"0.9·110 + 0.1·210 = 99 + 21 = 120 ns."},
-   {"q":"TLB miss bo‘ldi, PTE da valid = 1. Nima sodir bo‘ladi?","o":["Поиск кадров и обновление TLB с помощью Page walk","Ошибка Page","Jarayon to‘xtatiladi","Загрузка страницы с диска"],"a":0,"e":"Страница не была сохранена в памяти только перевод не был кэшем."},
-   {"q":"Почему используются многоуровневые таблицы страниц?","o":["Сохранить память без создания таблицы для неиспользованных адресов","Ускорение мисс TLB","Уменьшить количество битов","Удалить ошибки страницы"],"a":0,"e":"В редком адресном поле будут только нужные таблицы."},
-   {"q":"Какой механизм используется для того, чтобы не очищать TLB при обмене контекстом?","o":["Записи с идентификатором процесса ASID / PCID","Dirty bit","Huge pages","Swap"],"a":0,"e":"Каждая запись определяется, к какому адресному полю относится."}]
+  [{"q":"Страница 4 КБ, VA = 0x5ABC, PTE[5] = кадр 2. Физический адрес?","o":["0x2ABC","0x5ABC","0x2000","0x0ABC"],"a":0,"e":"VPN 5 → кадр 2, offset 0xABC не меняется."},
+   {"q":"h = 0,9, ε = 10 нс, m = 100 нс, одноуровневая таблица. EAT?","o":["120 ns","110 ns","200 ns","101 ns"],"a":0,"e":"0.9·110 + 0.1·210 = 99 + 21 = 120 ns."},
+   {"q":"Произошёл TLB miss, в PTE valid = 1. Что будет?","o":["Кадр находят через page walk и обновляют TLB","Прерывание page fault","Останавливают процесс","Страница загружается с диска"],"a":0,"e":"Страница в памяти — в кэше не было только преобразования."},
+   {"q":"Зачем используют многоуровневые таблицы страниц?","o":["Экономить память, не создавая таблицы для неиспользуемого адресного пространства","Ускорить TLB miss","Уменьшить число бит offset","Избавиться от page fault"],"a":0,"e":"В разреженном адресном пространстве существуют только нужные таблицы."},
+   {"q":"Какой механизм позволяет не очищать TLB при переключении контекста?","o":["ASID / PCID — записи, помеченные идентификатором процесса","Dirty bit","Huge pages","Swap"],"a":0,"e":"Для каждой записи отмечено, к какому адресному пространству она относится."}]
   </script></div>
 </section>
 
@@ -1299,18 +1299,18 @@ print("Diskka yozish:", yozish)
     <li>Выводы: какой параметр сильнее всего повлиял на производительность и почему.</li>
   </ol>
   <div class="w-variant" data-title="Индивидуальное задание"><script type="application/json">
-  ["Преобразуйте величину TLB в 4, 16, 64 и покажите на графике отношение коэффициента удара к EAT.",
-   "Сравните коэффициент попаданий TLB в матрице столбца за столбцем для размеров страниц 1 КБ, 4 КБ, 16 КБ.",
-   "Сравните политику замены LRU, FIFO и случайного TLB на одних и тех же трассах.",
-   "Ikki darajali sahifa jadvali simulyatori: faqat ishlatilgan ichki jadvallar yaratilsin; jadvallar uchun sarflangan xotirani hisoblang.",
-   "Измерьте разницу в коэффициенте попадания, когда два процесса работают последовательно.",
-   "Переключение страниц: сравните алгоритмы FIFO, LRU и Clock (вторая возможность) по количеству ошибок страницы.",
-   "Аномалия Белади: Найдите и докажите трассу, на которой увеличивается число дефектов при увеличении кадров в FIFO.",
-   "Влияние грязных битов: измерение количества записей на диске при доле записи 0%, 30%, 70%.",
-   "Huge pages modeli: 4 KB va 2 MB sahifalar aralash bo‘lgan TLB ni modellashtiring; katta massivda foydani baholang.",
-   "Inverted page table: kadrlar bo‘yicha jadval va xesh-qidiruvni modellashtiring; oddiy jadval bilan xotira sarfini solishtiring.",
-   "Рабочий набор: рассчитайте и нарисуйте по трассе размер рабочего набора процесса для окна Δ.",
-   "Опыт на Linux: измерьте два способа вращения с getconf PAGESIZE, /proc/self/maps и perf stat -e dTLB-load-misses (в VM)."]
+  ["Меняя размер TLB (4, 16, 64), покажите на графике зависимость hit ratio и EAT.",
+   "Сравните TLB hit ratio при обходе матрицы по столбцам для страниц 1 КБ, 4 КБ, 16 КБ.",
+   "Сравните политики замещения TLB — LRU, FIFO и случайную (random) — на одних и тех же трассах.",
+   "Симулятор двухуровневой таблицы страниц: создаются только используемые внутренние таблицы; посчитайте память, потраченную на таблицы.",
+   "TLB с ASID и без: измерьте разницу hit ratio при поочерёдной работе двух процессов.",
+   "Замещение страниц: сравните алгоритмы FIFO, LRU и Clock (второй шанс) по числу page fault.",
+   "Аномалия Белади: найдите и докажите трассу, при которой в FIFO с увеличением числа кадров растёт и число fault.",
+   "Влияние dirty bit: измерьте число записей на диск при доле записи 0 %, 30 %, 70 %.",
+   "Модель huge pages: смоделируйте TLB со смешанными страницами 4 КБ и 2 МБ; оцените выгоду на большом массиве.",
+   "Inverted page table: смоделируйте таблицу по кадрам с хеш-поиском; сравните расход памяти с обычной таблицей.",
+   "Working set: по трассе вычислите размер рабочего набора процесса для окна Δ и постройте график.",
+   "Эксперимент в Linux: измерьте два способа обхода с помощью getconf PAGESIZE, /proc/self/maps и perf stat -e dTLB-load-misses (в ВМ)."]
   </script></div>
   <div class="table-wrap"><div class="cap">Критерии оценивания (индивидуальное задание)</div>
   <table><thead><tr><th>Критерий</th><th>Баллы</th></tr></thead><tbody>
@@ -1531,7 +1531,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Ключевые понятия','Нажмите на карточку, чтобы увидеть определение');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>нажмите — определение</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' открыто';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Развернуть все'), b=el('button','btn sm','Свернуть все'), s=el('button','btn sm','↻ Перемешать'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1654,7 +1654,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Опыты</span><span class="w-title">'+esc(w.dataset.title||'Попробуйте и объясните')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Выполните каждый опыт в программе: сначала <b>предскажите</b> результат, затем <b>понаблюдайте</b>, потом откройте <b>пояснение</b> и запишите свой вывод. Все отметки сохраняются в этом браузере.';
+  desc.innerHTML=w.dataset.desc||'Выполните каждый опыт в программе: сначала <b>предскажите</b> результат, затем <b>понаблюдайте</b>, после этого откройте <b>объяснение</b> и запишите свой вывод. Все отметки сохраняются в этом браузере.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Развернуть все</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

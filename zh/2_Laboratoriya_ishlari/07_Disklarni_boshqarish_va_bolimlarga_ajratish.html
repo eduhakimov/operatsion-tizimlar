@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/07_Disklarni_boshqarish_va_bolimlarga_ajratish.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/07_Disklarni_boshqarish_va_bolimlarga_ajratish.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/07_Disklarni_boshqarish_va_bolimlarga_ajratish.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/07_Disklarni_boshqarish_va_bolimlarga_ajratish.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/07_Disklarni_boshqarish_va_bolimlarga_ajratish.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A07", "kind": "laboratoriya", "num": 7, "prog": "ot", "title": "磁盘管理与分区", "lead": "如果接上新磁盘却在“此电脑”窗口里看不到，或者想从C盘划出空间单独建一个D盘——就需要<b>磁盘管理</b>。今天你将使用Windows的两个工具——图形界面的<b>Disk Management</b>（diskmgmt.msc）和命令行的<b>diskpart</b>：初始化磁盘（MBR或GPT）、创建卷、格式化、分配盘符、压缩、扩展和删除。全部在模拟器中进行，不会危及你的真实磁盘。", "duration": "2 个学时（80 分钟）", "goals": ["区分物理磁盘、分区（partition）、卷（volume）和未分配空间等概念", "比较 MBR 和 GPT 分区方案及其限制", "在 Disk Management 中初始化磁盘，创建简单卷、格式化并分配盘符", "运用压缩（Shrink）和扩展（Extend）卷的规则", "用 diskpart 命令完成同样的操作，并谨慎对待危险命令", "正确换算磁盘容量单位（GB 和 GiB）", "编写模拟磁盘分布图的 Python 程序"], "plan": ["磁盘管理与分区"], "file": "07_Disklarni_boshqarish_va_bolimlarga_ajratish.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A07", "kind": "laboratoriya", "num": 7, "prog": "ot", "title": "磁盘管理与分区", "lead": "如果接上新磁盘却在“此电脑”窗口里看不到，或者想从C盘划出空间单独建一个D盘——就需要<b>磁盘管理</b>。今天你将使用Windows的两个工具——图形界面的<b>Disk Management</b>（diskmgmt.msc）和命令行的<b>diskpart</b>：初始化磁盘（MBR或GPT）、创建卷、格式化、分配盘符、压缩、扩展和删除。全部在模拟器中进行，不会危及你的真实磁盘。", "duration": "2课时（80分钟）", "goals": ["区分物理磁盘、分区（partition）、卷（volume）和未分配空间等概念", "比较 MBR 和 GPT 分区方案及其限制", "在 Disk Management 中初始化磁盘，创建简单卷、格式化并分配盘符", "运用压缩（Shrink）和扩展（Extend）卷的规则", "用 diskpart 命令完成同样的操作，并谨慎对待危险命令", "正确换算磁盘容量单位（GB 和 GiB）", "编写模拟磁盘分布图的 Python 程序"], "plan": ["磁盘管理与分区"], "file": "07_Disklarni_boshqarish_va_bolimlarga_ajratish.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -669,14 +669,14 @@ code{color:var(--accent)}
   <h2>关键术语</h2>
   <div class="w-flip" data-title="8 个术语"><script type="application/json">
   [
-   {"t":"Fizik disk","d":"实际设备：硬盘驱动器，SSD，虚拟磁盘或虚拟机中的闪存. Windows 将它们编号为磁盘0，磁盘1..."},
-   {"t":"Bo‘lim (partition)","d":"磁盘的逻辑分区. 分区表 （MBR或GPT） 会存储每个分区的头和大小."},
-   {"t":"Tom (volume)","d":"一个随时可用的存储空间，以文件系统格式化，通常标记为字母 （E）."},
-   {"t":"MBR","d":"主启动记录 旧的分区模式 （1983）：最多4个主分区，在512字节的部门中可以存储2TB的磁盘."},
-   {"t":"GPT","d":"GUID 分区表  UEFI 标准的一部分：在 Windows 中，最多 128 个分区，非常大的磁盘，桌面备份和控制集合 （CRC32）."},
-   {"t":"没有分配的空间","d":"磁盘空间未归属任何一个分区. 在磁盘管理中以黑色标题显示"},
-   {"t":"Formatlash","d":"在分区中创建文件系统 （NTFS， exFAT， FAT32）. 删除它上的旧数据."},
-   {"t":"diskpart","d":"这是一个Windows的磁盘管理器. 它可以使用管理员权限."}
+   {"t":"物理磁盘","d":"实际设备：HDD、SSD、U 盘或 VM 中的虚拟磁盘。Windows 将它们编号为 Disk 0、Disk 1……"},
+   {"t":"分区（partition）","d":"磁盘上逻辑划分出的部分。分区表（MBR 或 GPT）保存每个分区的起点和大小。"},
+   {"t":"卷（volume）","d":"用文件系统格式化、通常分配了盘符（E:）、可供使用的存储区域。"},
+   {"t":"MBR","d":"Master Boot Record——旧的分区方案（1983 年）：最多 4 个主分区，512 字节扇区下磁盘最大 2 TiB。"},
+   {"t":"GPT","d":"GUID Partition Table——UEFI 标准的一部分：Windows 中最多 128 个分区，支持超大磁盘，带分区表备份和校验和（CRC32）。"},
+   {"t":"未分配空间（unallocated）","d":"不属于任何分区的磁盘空间。在 Disk Management 中以黑色标题栏显示。"},
+   {"t":"格式化","d":"在分区上创建文件系统（NTFS、exFAT、FAT32）。其中的旧数据会被清除。"},
+   {"t":"diskpart","d":"Windows 的磁盘管理命令行程序。需要管理员权限运行。"}
   ]
   </script></div>
 </section>
@@ -880,7 +880,7 @@ DiskPart successfully assigned the drive letter or mount point.</pre></div>
     var W=document.getElementById('a07-disk'); if(!W) return;
     var $=function(s){return W.querySelector(s);};
     var D=[
-      {n:0,size:243712,style:'GPT',init:true,model:'在NVMe SAMSUNG MZVL2256中',parts:[
+      {n:0,size:243712,style:'GPT',init:true,model:'NVMe SAMSUNG MZVL2256',parts:[
         {off:0,size:100,type:'System',fs:'FAT32',letter:'',label:'',used:30,sys:true},
         {off:100,size:16,type:'Reserved',fs:'',letter:'',label:'',used:0,sys:true,msr:true},
         {off:116,size:242846,type:'Primary',fs:'NTFS',letter:'C',label:'Windows',used:143360,sys:true,boot:true},
@@ -898,7 +898,7 @@ DiskPart successfully assigned the drive letter or mount point.</pre></div>
     function usedLetters(){ return vols().map(function(v){return v.p.letter;}).filter(Boolean).concat(['A','B','D']); }
     function freeLetters(){ var u=usedLetters(), r=[]; for(var c=69;c<=90;c++){ var L=String.fromCharCode(c); if(u.indexOf(L)<0) r.push(L); } return r; }
     function gapAfter(d,p){ var g=gaps(d).filter(function(x){return x.off===p.off+p.size;}); return g[0]||null; }
-    function typeName(p){ return p.type==='System'?'EFI 系统分区':(p.type==='Recovery'?'Recovery Partition':(p.boot?'启动，页面文件，崩垃圾桶，基本数据分区':'基本数据分区')); }
+    function typeName(p){ return p.type==='System'?'EFI System Partition':(p.type==='Recovery'?'Recovery Partition':(p.boot?'Boot, Page File, Crash Dump, Basic Data Partition':'Basic Data Partition')); }
     function render(){
       var vt=''; vols().forEach(function(v){ var p=v.p; vt+='<tr><td>'+(p.letter?(p.label?p.label+' ':'')+'('+p.letter+':)':'(Disk '+v.d.n+' partition '+(v.d.parts.indexOf(p)+1)+')')+'</td><td>Simple</td><td>Basic</td><td>'+(p.fs||'RAW')+'</td><td>Healthy ('+typeName(p)+')</td><td>'+gb(p.size)+'</td></tr>'; });
       $('.d-vt').innerHTML=vt;
@@ -924,27 +924,27 @@ DiskPart successfully assigned the drive letter or mount point.</pre></div>
     function opts(a,v){ return a.map(function(x){return '<option'+(x===v?' selected':'')+'>'+x+'</option>';}).join(''); }
     function mkPart(d,off,size){ var p={off:off,size:size,type:'Primary',fs:'',letter:'',label:'',used:0}; d.parts.push(p); sortP(d); return p; }
     function fmtOk(p,fs){ if(fs==='FAT32'&&p.size>32768) return false; return true; }
-    $('.d-init').addEventListener('click',function(){ var d=sel.d; dlg('<b>启动磁盘</b><p style="margin:4px 0">磁盘： '+d.n+' 选择分区方式：</p><label><input type="radio" name="a07st" value="MBR"> 主引导记录 （MBR）</label><label><input type="radio" name="a07st" value="GPT" checked> GPT （GUID分区表）</label>',function(q){ var v=$('.d-dlg').querySelector('input[name=a07st]:checked').value; d.init=true; d.style=v; src='gui'; sel={d:d,g:true,off:0}; msg('Disk '+d.n+' '+v+' 现在，我们已经开始了.'); }); });
+    $('.d-init').addEventListener('click',function(){ var d=sel.d; dlg('<b>Initialize Disk</b><p style="margin:4px 0">Disk '+d.n+' ——选择分区样式：</p><label><input type="radio" name="a07st" value="MBR"> MBR (Master Boot Record)</label><label><input type="radio" name="a07st" value="GPT" checked> GPT (GUID Partition Table)</label>',function(q){ var v=$('.d-dlg').querySelector('input[name=a07st]:checked').value; d.init=true; d.style=v; src='gui'; sel={d:d,g:true,off:0}; msg('Disk '+d.n+' '+v+' 样式已完成初始化。'); }); });
     $('.d-new').addEventListener('click',function(){ var d=sel.d, g=gaps(d).filter(function(x){return x.off===sel.off;})[0], fl=freeLetters();
-      if(d.style==='MBR'&&d.parts.length>=4){ msg(':ik-ogoh: MBR diskda 4 tadan ortiq asosiy bo‘lim bo‘lmaydi. GPT dan foydalaning.'); return; }
-      dlg('<b>新简单卷向导</b><label>简单的卷大小在MB （最大） '+g.size+')</label><input type="number" class="n-s" min="8" max="'+g.size+'" value="'+g.size+'"><label>Assign the following drive letter</label><select class="n-l">'+opts(fl,fl[0])+'</select><label>文件系统</label><select class="n-f"><option>NTFS</option><option>exFAT</option><option>FAT32</option></select><label>分配单位大小</label><select><option value="Default">默认的</option></select><label>卷标签</label><input type="text" class="n-v" value="New Volume"><label><input type="checkbox" checked> 执行一个快速格式</label>',
-        function(q){ var s=parseInt(q('.n-s').value,10), fs=q('.n-f').value; if(!(s>=8&&s<=g.size)) return 'Hajm 8 dan '+g.size+' 必须大于或小于 1 MB.'; if(fs==='FAT32'&&s>32768) return 'Windows 图形工具只能在 32 GB （32768 MB） 的顶部提供 FAT32. 请选择 NTFS 或 exFAT.';
-          var p=mkPart(d,g.off,s); p.fs=fs; p.letter=q('.n-l').value; p.label=q('.n-v').value.trim(); src='gui'; sel={d:d,p:p}; msg('Tom yaratildi: '+(p.label||'')+' ('+p.letter+':) '+gb(s)+' '+fs); }); });
+      if(d.style==='MBR'&&d.parts.length>=4){ msg(':ik-ogoh: MBR 磁盘最多只能有 4 个主分区。请使用 GPT。'); return; }
+      dlg('<b>New Simple Volume Wizard</b><label>Simple volume size in MB (max '+g.size+')</label><input type="number" class="n-s" min="8" max="'+g.size+'" value="'+g.size+'"><label>Assign the following drive letter</label><select class="n-l">'+opts(fl,fl[0])+'</select><label>File system</label><select class="n-f"><option>NTFS</option><option>exFAT</option><option>FAT32</option></select><label>Allocation unit size</label><select><option>Default</option></select><label>Volume label</label><input type="text" class="n-v" value="New Volume"><label><input type="checkbox" checked> Perform a quick format</label>',
+        function(q){ var s=parseInt(q('.n-s').value,10), fs=q('.n-f').value; if(!(s>=8&&s<=g.size)) return '大小必须在 8 到 '+g.size+' MB 之间。'; if(fs==='FAT32'&&s>32768) return 'Windows 图形工具只为不超过 32 GB（32768 MB）的卷提供 FAT32。请选择 NTFS 或 exFAT。';
+          var p=mkPart(d,g.off,s); p.fs=fs; p.letter=q('.n-l').value; p.label=q('.n-v').value.trim(); src='gui'; sel={d:d,p:p}; msg('卷已创建： '+(p.label||'')+' ('+p.letter+':) '+gb(s)+' '+fs); }); });
     $('.d-shr').addEventListener('click',function(){ var p=sel.p, mx=p.boot?Math.floor((p.size-p.used)*0.45):p.size-p.used-8;
-      dlg('<b>Shrink '+(p.letter||'')+':</b><p style="margin:4px 0;font-size:.85rem">Total size before shrink: '+p.size+' MB<br>可用的缩小空间的大小： '+mx+' MB</p><label>Enter the amount of space to shrink in MB</label><input type="number" class="s-a" min="1" max="'+mx+'" value="'+Math.min(5120,mx)+'">',
-        function(q){ var a=parseInt(q('.s-a').value,10); if(!(a>=1&&a<=mx)) return 'Qiymat 1 dan '+mx+' 让它变小到 MB'; p.size-=a; src='gui'; flags.shrunk=true; msg(p.letter+': '+a+' MB ga kichraytirildi; o‘ng tomonda ajratilmagan joy paydo bo‘ldi.'); }); });
+      dlg('<b>Shrink '+(p.letter||'')+':</b><p style="margin:4px 0;font-size:.85rem">Total size before shrink: '+p.size+' MB<br>Size of available shrink space: '+mx+' MB</p><label>Enter the amount of space to shrink in MB</label><input type="number" class="s-a" min="1" max="'+mx+'" value="'+Math.min(5120,mx)+'">',
+        function(q){ var a=parseInt(q('.s-a').value,10); if(!(a>=1&&a<=mx)) return '数值应在 1 到 '+mx+' MB 之间。'; p.size-=a; src='gui'; flags.shrunk=true; msg(p.letter+': '+a+' MB——卷已压缩；右侧出现了未分配空间。'); }); });
     $('.d-ext').addEventListener('click',function(){ var p=sel.p, g=gapAfter(sel.d,p);
-      dlg('<b>扩展卷向导</b><p style="margin:4px 0;font-size:.85rem">最大可用空间： '+g.size+' MB (faqat bevosita o‘ng tomondagi joy)</p><label>Select the amount of space in MB</label><input type="number" class="e-a" min="1" max="'+g.size+'" value="'+g.size+'">',
-        function(q){ var a=parseInt(q('.e-a').value,10); if(!(a>=1&&a<=g.size)) return 'Qiymat 1 dan '+g.size+' 让它变小到 MB'; p.size+=a; src='gui'; msg(p.letter+': '+a+' 已扩展到 MB'); }); });
+      dlg('<b>Extend Volume Wizard</b><p style="margin:4px 0;font-size:.85rem">Maximum available space: '+g.size+' MB（仅限紧邻右侧的空间）</p><label>Select the amount of space in MB</label><input type="number" class="e-a" min="1" max="'+g.size+'" value="'+g.size+'">',
+        function(q){ var a=parseInt(q('.e-a').value,10); if(!(a>=1&&a<=g.size)) return '数值应在 1 到 '+g.size+' MB 之间。'; p.size+=a; src='gui'; msg(p.letter+': '+a+' MB——卷已扩展。'); }); });
     $('.d-let').addEventListener('click',function(){ var p=sel.p, fl=freeLetters();
-      dlg('<b>更改驱动器字母和路径 '+(p.letter||'')+':</b><label>Assign the following drive letter</label><select class="l-l">'+opts(fl,fl[0])+'</select><p style="font-size:.82rem;color:var(--warn)">警告：可能会导致字母相关的程序失效.</p>',
-        function(q){ var old=p.letter; p.letter=q('.l-l').value; src='gui'; msg('Harf o‘zgardi: '+(old||'—')+': → '+p.letter+':'); }); });
+      dlg('<b>Change Drive Letter and Paths for '+(p.letter||'')+':</b><label>Assign the following drive letter</label><select class="l-l">'+opts(fl,fl[0])+'</select><p style="font-size:.82rem;color:var(--warn)">警告：依赖该盘符的程序可能无法运行。</p>',
+        function(q){ var old=p.letter; p.letter=q('.l-l').value; src='gui'; msg('盘符已更改： '+(old||'—')+': → '+p.letter+':'); }); });
     $('.d-fmt').addEventListener('click',function(){ var p=sel.p;
-      dlg('<b>Format '+(p.letter||'')+':</b><label>Volume label</label><input type="text" class="f-v" value="'+(p.label||'')+'"><label>File system</label><select class="f-f">'+opts(['NTFS','exFAT','FAT32'],p.fs||'NTFS')+'</select><p style="font-size:.82rem;color:var(--bad)">格式化会删除该顶端的所有数据.</p>',
-        function(q){ var fs=q('.f-f').value; if(!fmtOk(p,fs)) return '在 Windows 图形工具中，不支持超过 32 GB 的 FAT32 地板.'; p.fs=fs; p.label=q('.f-v').value.trim(); p.used=0; src='gui'; msg('Tom formatlandi: '+fs+'.'); }); });
+      dlg('<b>Format '+(p.letter||'')+':</b><label>Volume label</label><input type="text" class="f-v" value="'+(p.label||'')+'"><label>File system</label><select class="f-f">'+opts(['NTFS','exFAT','FAT32'],p.fs||'NTFS')+'</select><p style="font-size:.82rem;color:var(--bad)">格式化将删除此卷上的所有数据。</p>',
+        function(q){ var fs=q('.f-f').value; if(!fmtOk(p,fs)) return '对于大于 32 GB 的卷，Windows 图形工具不提供 FAT32。'; p.fs=fs; p.label=q('.f-v').value.trim(); p.used=0; src='gui'; msg('卷已格式化： '+fs+'.'); }); });
     $('.d-del').addEventListener('click',function(){ var p=sel.p, d=sel.d;
-      dlg('<b>删除简单的卷</b><p style="margin:4px 0">删除此卷将会删除它上的所有数据. 在删除之前，您想要保留的任何数据进行备份. 您是否希望继续？</p>',
-        function(){ d.parts.splice(d.parts.indexOf(p),1); src='gui'; sel={d:d,g:true,off:p.off}; msg('已删除内容没有空位.'); }); });
+      dlg('<b>Delete simple volume</b><p style="margin:4px 0">Deleting this volume will erase all data on it. Back up any data you want to keep before deleting. Do you want to continue?</p>',
+        function(){ d.parts.splice(d.parts.indexOf(p),1); src='gui'; sel={d:d,g:true,off:p.off}; msg('卷已删除——该空间变为未分配。'); }); });
     /* ---------- diskpart ---------- */
     var O=$('.dp-out'), I=$('.dp-in');
     function out(s){ O.appendChild(document.createTextNode(s+'\n')); var sc=$('.dp-scr'); sc.scrollTop=sc.scrollHeight; }
@@ -959,64 +959,64 @@ DiskPart successfully assigned the drive letter or mount point.</pre></div>
       if(t==='exit'){ dpOpen=false; return 'Leaving DiskPart...'; }
       if(t==='rescan') return 'Please wait while DiskPart scans your configuration...\n\nDiskPart has finished scanning your configuration.';
       if(t==='list disk'){ var r='  Disk ###  Status         Size     Free     Dyn  Gpt\n  --------  -------------  -------  -------  ---  ---'; D.forEach(function(d){ var fr=d.init?gaps(d).reduce(function(x,g){return x+g.size;},0):d.size; r+='\n'+(dsk===d?'* ':'  ')+padR('Disk '+d.n,10)+padR('Online',15)+padL(gbs(d.size),7)+'  '+padL(fr?gbs(fr):'0 B',7)+'       '+(d.style==='GPT'?'*':''); }); return r; }
-      if(a[0]==='select'&&a[1]==='disk'){ var dd=D[+a[2]]; if(!dd||isNaN(+a[2])){ return 'The disk you specified is not valid.\n\nThere is no disk selected.'; } dsk=dd; dpart=null; return 'Disk '+dd.n+' is now the selected 现在是选择的磁盘'; }
+      if(a[0]==='select'&&a[1]==='disk'){ var dd=D[+a[2]]; if(!dd||isNaN(+a[2])){ return 'The disk you specified is not valid.\n\nThere is no disk selected.'; } dsk=dd; dpart=null; return 'Disk '+dd.n+' is now the selected disk.'; }
       if(t==='detail disk'){ if(!dsk) return 'There is no disk selected.\n\nPlease select a disk and try again.'; var r2=dsk.model+'\nType   : '+(dsk.n?'SATA':'NVMe')+'\nStatus : Online\nBoot Disk : '+(dsk.n===0?'Yes':'No')+'\n\n  Volume ###  Ltr  Label        Fs     Type        Size     Status     Info\n  ----------  ---  -----------  -----  ----------  -------  ---------  --------'; var vl=vols(); vl.forEach(function(v,i){ if(v.d===dsk) r2+='\n  '+volLine(v,i); }); if(!dsk.parts.length) r2='There are no volumes.\n'+dsk.model; return r2; }
-      if(t==='list partition'){ if(!dsk) return 'There is no disk selected to list partitions.\n\nPlease select a disk and try again.'; if(!dsk.parts.length) return '这个磁盘上没有分区可以显示.'; sortP(dsk); var r3='  Partition ###  Type              Size     Offset\n  -------------  ----------------  -------  -------'; dsk.parts.forEach(function(p,i){ r3+='\n'+(dpart===p?'* ':'  ')+padR('Partition '+(i+1),15)+padR(p.type,18)+padL(gbs(p.size),7)+'  '+padL(p.off<1024?(p.off||1)+' MB':gbs(p.off),7); }); return r3; }
-      if(a[0]==='select'&&a[1]==='partition'){ if(!dsk) return 'There is no disk selected to set the partition.\nPlease select a disk and try again.'; sortP(dsk); var pp=dsk.parts[(+a[2])-1]; if(!pp) return 'The partition you specified is not valid.\nPlease select a valid partition.\n\nThere is no partition selected.'; dpart=pp; dvol=pp.msr?null:{d:dsk,p:pp}; return 'Partition '+a[2]+' is now the selected partition. 现在是选择的分区'; }
+      if(t==='list partition'){ if(!dsk) return 'There is no disk selected to list partitions.\n\nPlease select a disk and try again.'; if(!dsk.parts.length) return 'There are no partitions on this disk to show.'; sortP(dsk); var r3='  Partition ###  Type              Size     Offset\n  -------------  ----------------  -------  -------'; dsk.parts.forEach(function(p,i){ r3+='\n'+(dpart===p?'* ':'  ')+padR('Partition '+(i+1),15)+padR(p.type,18)+padL(gbs(p.size),7)+'  '+padL(p.off<1024?(p.off||1)+' MB':gbs(p.off),7); }); return r3; }
+      if(a[0]==='select'&&a[1]==='partition'){ if(!dsk) return 'There is no disk selected to set the partition.\nPlease select a disk and try again.'; sortP(dsk); var pp=dsk.parts[(+a[2])-1]; if(!pp) return 'The partition you specified is not valid.\nPlease select a valid partition.\n\nThere is no partition selected.'; dpart=pp; dvol=pp.msr?null:{d:dsk,p:pp}; return 'Partition '+a[2]+' is now the selected partition.'; }
       if(t==='list volume'){ flags.lv=true; var r4='  Volume ###  Ltr  Label        Fs     Type        Size     Status     Info\n  ----------  ---  -----------  -----  ----------  -------  ---------  --------'; vols().forEach(function(v,i){ r4+='\n'+(dvol&&dvol.p===v.p?'* ':'  ')+volLine(v,i); }); return r4; }
-      if(a[0]==='select'&&a[1]==='volume'){ var vl2=vols(), v=null, k=a[2]||''; if(/^\d+$/.test(k)) v=vl2[+k]; else if(/^[a-z]:?$/.test(k)) v=byLetter(k.charAt(0).toUpperCase()); if(!v) return '您选择的卷不有效或不存在.'; dvol=v; dsk=v.d; dpart=v.p; var vi=0; vl2.forEach(function(x,j){ if(x.p===v.p) vi=j; }); return 'Volume '+vi+' is 已选择的卷.'; }
-      if(t==='clean'||t==='clean all'){ if(!dsk) return 'There is no disk selected.\n\nPlease select a disk and try again.'; if(dsk.n===0) return VDS('Clean is not allowed on the disk containing the current boot,\nsystem, pagefile, crashdump or hibernation volume.')+'\n\n(Simulyator: aynan shu himoya tizim diskini saqlab qoldi! Har doim avval list disk / detail disk bilan tekshiring.)'; dsk.parts=[]; dsk.init=false; dsk.style=null; dpart=null; dvol=null; return 'DiskPart成功清除了磁盘.'; }
-      if(a[0]==='convert'){ if(!dsk) return 'There is no disk selected.\n\nPlease select a disk and try again.'; var st=(a[1]||'').toUpperCase(); if(st!=='GPT'&&st!=='MBR') return 'The arguments specified for this command are not valid.\nFor more information on the command type: HELP CONVERT'; if(dsk.parts.length) return VDS('The specified disk is not convertible. CDROMs and DVDs\nare examples of disks that are not convertible.'); if(dsk.style===st&&dsk.init) return VDS('指定磁盘已经使用请求的分区样式.'); dsk.style=st; dsk.init=true; return 'DiskPart成功地将所选的磁盘转换为 '+st+' format.'; }
+      if(a[0]==='select'&&a[1]==='volume'){ var vl2=vols(), v=null, k=a[2]||''; if(/^\d+$/.test(k)) v=vl2[+k]; else if(/^[a-z]:?$/.test(k)) v=byLetter(k.charAt(0).toUpperCase()); if(!v) return 'The volume you selected is not valid or does not exist.'; dvol=v; dsk=v.d; dpart=v.p; var vi=0; vl2.forEach(function(x,j){ if(x.p===v.p) vi=j; }); return 'Volume '+vi+' is the selected volume.'; }
+      if(t==='clean'||t==='clean all'){ if(!dsk) return 'There is no disk selected.\n\nPlease select a disk and try again.'; if(dsk.n===0) return VDS('Clean is not allowed on the disk containing the current boot,\nsystem, pagefile, crashdump or hibernation volume.')+'\n\n（模拟器：正是这一保护保住了系统盘！务必先用 list disk / detail disk 检查。）'; dsk.parts=[]; dsk.init=false; dsk.style=null; dpart=null; dvol=null; return 'DiskPart succeeded in cleaning the disk.'; }
+      if(a[0]==='convert'){ if(!dsk) return 'There is no disk selected.\n\nPlease select a disk and try again.'; var st=(a[1]||'').toUpperCase(); if(st!=='GPT'&&st!=='MBR') return 'The arguments specified for this command are not valid.\nFor more information on the command type: HELP CONVERT'; if(dsk.parts.length) return VDS('The specified disk is not convertible. CDROMs and DVDs\nare examples of disks that are not convertible.'); if(dsk.style===st&&dsk.init) return VDS('The specified disk is already using the requested partition style.'); dsk.style=st; dsk.init=true; return 'DiskPart successfully converted the selected disk to '+st+' format.'; }
       if(a[0]==='create'&&a[1]==='partition'&&a[2]==='primary'){ if(!dsk) return 'There is no disk selected.\n\nPlease select a disk and try again.'; var sz=null; a.slice(3).forEach(function(x){ var m=x.match(/^size=(\d+)$/); if(m) sz=+m[1]; });
         if(!dsk.init){ dsk.init=true; dsk.style='MBR'; }
-        if(dsk.style==='MBR'&&dsk.parts.length>=4) return VDS('这次操作没有足够的可用空间.')+'\n(Simulyator: MBR diskda 4 tadan ortiq asosiy bo‘lim bo‘lmaydi.)';
+        if(dsk.style==='MBR'&&dsk.parts.length>=4) return VDS('There is not enough usable space for this operation.')+'\n（模拟器：MBR 磁盘最多只能有 4 个主分区。）';
         var gs=gaps(dsk), g=sz===null?gs.sort(function(x,y){return y.size-x.size;})[0]:gs.filter(function(x){return x.size>=sz;})[0];
-        if(!g||(sz!==null&&sz<1)) return VDS('这次操作没有足够的可用空间.');
-        var np=mkPart(dsk,g.off,sz===null?g.size:sz); dpart=np; dvol={d:dsk,p:np}; return 'DiskPart成功创建指定的分区'; }
-      if(a[0]==='format'){ var v3=curVol(); if(!v3) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v3.p.sys) return VDS('该卷不能格式化，因为它是一个系统或引导卷.'); var fs=null, lab=null; var m1=line.match(/fs=(\w+)/i); if(m1) fs=m1[1].toUpperCase(); var m2=line.match(/label="([^"]*)"|label=(\S+)/i); if(m2) lab=m2[1]!==undefined?m2[1]:m2[2];
+        if(!g||(sz!==null&&sz<1)) return VDS('There is not enough usable space for this operation.');
+        var np=mkPart(dsk,g.off,sz===null?g.size:sz); dpart=np; dvol={d:dsk,p:np}; return 'DiskPart succeeded in creating the specified partition.'; }
+      if(a[0]==='format'){ var v3=curVol(); if(!v3) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v3.p.sys) return VDS('The volume cannot be formatted because it is a system or boot volume.'); var fs=null, lab=null; var m1=line.match(/fs=(\w+)/i); if(m1) fs=m1[1].toUpperCase(); var m2=line.match(/label="([^"]*)"|label=(\S+)/i); if(m2) lab=m2[1]!==undefined?m2[1]:m2[2];
         if(fs==='EXFAT') fs='exFAT'; if(!fs) fs='NTFS'; if(['NTFS','exFAT','FAT32'].indexOf(fs)<0) return 'The arguments specified for this command are not valid.\nFor more information on the command type: HELP FORMAT';
-        if(fs==='FAT32'&&v3.p.size>32768) return VDS('卷尺寸太大了'); v3.p.fs=fs; v3.p.label=lab||''; v3.p.used=0; return '  100 percent completed\n\nDiskPart successfully formatted the volume.'; }
-      if(a[0]==='assign'){ var v4=curVol(); if(!v4) return 'There is no volume selected.\nPlease select a volume and try again.'; var m3=t.match(/letter=([a-z])/); var L=m3?m3[1].toUpperCase():freeLetters()[0]; if(usedLetters().indexOf(L)>=0&&v4.p.letter!==L) return VDS('指定的驱动器字母不是可以分配的.'); v4.p.letter=L; return 'DiskPart成功地分配了驱动器字母或安装点.'; }
-      if(a[0]==='remove'){ var v5=curVol(); if(!v5) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v5.p.boot) return VDS('不能修改该卷，因为它是一个系统或引导卷.'); v5.p.letter=''; return 'DiskPart成功地删除了驱动字母或安装点.'; }
-      if(a[0]==='delete'&&(a[1]==='partition'||a[1]==='volume')){ var p6=a[1]==='partition'?dpart:(dvol&&dvol.p); if(!p6) return a[1]==='partition'?'There is no partition selected.\nPlease select a partition and try again.':'There is no volume selected.\nPlease select a volume and try again.'; if(p6.sys) return VDS('在没有强制保护参数设置的情况下无法删除受保护的分区.'); var d6=dsk||dvol.d; d6.parts.splice(d6.parts.indexOf(p6),1); dpart=null; dvol=null; flags.dpDel=true; return a[1]==='partition'?'DiskPart成功删除了所选的分区.':'DiskPart成功删除了该卷.'; }
-      if(a[0]==='extend'){ var v7=curVol(); if(!v7) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v7.p.fs!=='NTFS') return VDS('该卷不能扩展，因为文件系统不支持它.'); var g7=gapAfter(v7.d,v7.p), m7=t.match(/size=(\d+)/), s7=m7?+m7[1]:(g7?g7.size:0); if(!g7||s7<1||s7>g7.size) return VDS('这次操作没有足够的可用空间.'); v7.p.size+=s7; return 'DiskPart成功地扩展了该卷.'; }
-      if(a[0]==='shrink'){ var v8=curVol(); if(!v8) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v8.p.fs!=='NTFS') return VDS('该卷不能缩小，因为文件系统不支持它.'); var mx8=v8.p.boot?Math.floor((v8.p.size-v8.p.used)*0.45):v8.p.size-v8.p.used-8, m8=t.match(/desired=(\d+)/), s8=m8?Math.min(+m8[1],mx8):mx8; if(s8<1) return VDS('The specified shrink size is too big and will cause the volume to be\nsmaller than the minimum volume size.'); v8.p.size-=s8; flags.shrunk=true; return 'DiskPart成功地缩小了卷：  '+s8+' MB'; }
+        if(fs==='FAT32'&&v3.p.size>32768) return VDS('The volume size is too big.'); v3.p.fs=fs; v3.p.label=lab||''; v3.p.used=0; return '  100 percent completed\n\nDiskPart successfully formatted the volume.'; }
+      if(a[0]==='assign'){ var v4=curVol(); if(!v4) return 'There is no volume selected.\nPlease select a volume and try again.'; var m3=t.match(/letter=([a-z])/); var L=m3?m3[1].toUpperCase():freeLetters()[0]; if(usedLetters().indexOf(L)>=0&&v4.p.letter!==L) return VDS('The specified drive letter is not free to be assigned.'); v4.p.letter=L; return 'DiskPart successfully assigned the drive letter or mount point.'; }
+      if(a[0]==='remove'){ var v5=curVol(); if(!v5) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v5.p.boot) return VDS('The volume cannot be modified because it is a system or boot volume.'); v5.p.letter=''; return 'DiskPart successfully removed the drive letter or mount point.'; }
+      if(a[0]==='delete'&&(a[1]==='partition'||a[1]==='volume')){ var p6=a[1]==='partition'?dpart:(dvol&&dvol.p); if(!p6) return a[1]==='partition'?'There is no partition selected.\nPlease select a partition and try again.':'There is no volume selected.\nPlease select a volume and try again.'; if(p6.sys) return VDS('Cannot delete a protected partition without the force protected parameter set.'); var d6=dsk||dvol.d; d6.parts.splice(d6.parts.indexOf(p6),1); dpart=null; dvol=null; flags.dpDel=true; return a[1]==='partition'?'DiskPart successfully deleted the selected partition.':'DiskPart successfully deleted the volume.'; }
+      if(a[0]==='extend'){ var v7=curVol(); if(!v7) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v7.p.fs!=='NTFS') return VDS('The volume cannot be extended because the file system does not support it.'); var g7=gapAfter(v7.d,v7.p), m7=t.match(/size=(\d+)/), s7=m7?+m7[1]:(g7?g7.size:0); if(!g7||s7<1||s7>g7.size) return VDS('There is not enough usable space for this operation.'); v7.p.size+=s7; return 'DiskPart successfully extended the volume.'; }
+      if(a[0]==='shrink'){ var v8=curVol(); if(!v8) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v8.p.fs!=='NTFS') return VDS('The volume cannot be shrunk because the file system does not support it.'); var mx8=v8.p.boot?Math.floor((v8.p.size-v8.p.used)*0.45):v8.p.size-v8.p.used-8, m8=t.match(/desired=(\d+)/), s8=m8?Math.min(+m8[1],mx8):mx8; if(s8<1) return VDS('The specified shrink size is too big and will cause the volume to be\nsmaller than the minimum volume size.'); v8.p.size-=s8; flags.shrunk=true; return 'DiskPart successfully shrunk the volume by:  '+s8+' MB'; }
       if(a[0]==='select') return 'The arguments specified for this command are not valid.\nFor more information on the command type: HELP SELECT';
-      return HELPDP.split('\n').slice(0,6).join('\n')+'\n...\n(Bunday buyruq yo‘q — to‘liq ro‘yxat: help)';
+      return HELPDP.split('\n').slice(0,6).join('\n')+'\n...\n（没有这个命令——完整列表请用：help）';
     }
     function volLine(v,i){ var p=v.p, info=p.boot?'Boot':(p.type==='System'?'System':(p.type==='Recovery'?'Hidden':'')); return padR('Volume '+i,10)+'  '+padR(p.letter||'',3)+'  '+padR((p.label||'').slice(0,11),11)+'  '+padR(p.fs||'RAW',5)+'  '+padR('Partition',10)+'  '+padL(gbs(p.size),7)+'  '+padR('Healthy',9)+'  '+info; }
     I.addEventListener('keydown',function(e){ if(e.key!=='Enter') return; var v=I.value; I.value='';
-      if(!dpOpen){ out('C:\\Windows\\system32>'+v); if(v.trim().toLowerCase()==='diskpart'){ dpOpen=true; $('.dp-pr').textContent='DISKPART> '; out('\nMicrosoft DiskPart version 10.0.22621.1\n'); } else if(v.trim()) out('(Bu yerda faqat diskpart’ni qayta ochish mumkin: diskpart deb yozing)\n'); return; }
+      if(!dpOpen){ out('C:\\Windows\\system32>'+v); if(v.trim().toLowerCase()==='diskpart'){ dpOpen=true; $('.dp-pr').textContent='DISKPART> '; out('\nMicrosoft DiskPart version 10.0.22621.1\n'); } else if(v.trim()) out('（这里只能重新打开 diskpart：请输入 diskpart）\n'); return; }
       out('DISKPART> '+v); var r=dp(v); src='dp'; if(r) out('\n'+r); out('');
-      if(!dpOpen){ $('.dp-pr').textContent='C:\\Windows\\system32>'; out('(diskpart’ni qayta ochish uchun «diskpart» deb yozing)\n'); }
+      if(!dpOpen){ $('.dp-pr').textContent='C:\\Windows\\system32>'; out('（要重新打开 diskpart，请输入“diskpart”）\n'); }
       render(); check(); });
     $('.dp-scr').addEventListener('click',function(){ if(!window.getSelection().toString()&&dpOpen) I.focus({preventScroll:true}); });
     /* ---------- missions ---------- */
     function P1(){ return D[1]; }
     function pl(L){ var v=byLetter(L); return v&&v.d===D[1]?v.p:null; }
     var MS=[
-      ['<b>磁盘管理：</b> 驱动器1 <b>GPT</b> 让我们把它当作一个"子".',function(){ return P1().init&&P1().style==='GPT'; }],
-      ['在磁盘1上 <b>20480 MB 的文件</b> 创建 NTFS 的顶部： <b>时间：</b>标题是"项目".',function(){ var p=pl('E'); return p&&p.size===20480&&p.fs==='NTFS'&&/^loyihalar$/i.test(p.label); }],
-      ['从剩余位置 <b>15360 MB 的</b> 县市 <b>exFAT</b> 创建一个字母 <b>时间：</b>现在，它被命名为"媒体".',function(){ var p=pl('F'); return p&&p.size===15360&&p.fs==='exFAT'&&/^media$/i.test(p.label); }],
-      ['E： 顶部 <b>5120 MB 的</b> 缩小 （Shrink） 的时间',function(){ var p=pl('E'); return p&&p.size===15360; }],
-      ['E： 再加上屋顶 <b>5120 MB 的</b> 为什么这会起作用呢？',function(){ var p=pl('E'); return p&&p.size===20480; }],
-      ['媒体顶部字母 <b>时间：</b> 标题： <b>时间：</b> 把它换成一个字母',function(){ var p=pl('M'); return p&&/^media$/i.test(p.label)&&!pl('F'); }],
-      ['<b>磁盘：</b> 列出所有屋顶.',function(){ return flags.lv; }],
-      ['在磁盘上 <b>时间：</b> 选择一个屋顶，然后把它关掉.',function(){ return flags.dpDel&&!pl('M')&&!!pl('E'); }],
-      ['在磁盘1上使用 diskpart <b>10240 MB 的</b> 县市 <b>FAT32</b> 创建一个：名字是ZAHIRA <b>Z： 没有</b>.',function(){ var p=pl('Z'); return p&&p.size===10240&&p.fs==='FAT32'&&/^zaxira$/i.test(p.label); }]
+      ['<b>Disk Management:</b>将 Disk 1 初始化为 <b>GPT</b>。',function(){ return P1().init&&P1().style==='GPT'; }],
+      ['在 Disk 1 上创建 <b>20480 MB</b> 的 NTFS 卷：盘符 <b>E:</b>，卷标“Loyihalar”。',function(){ var p=pl('E'); return p&&p.size===20480&&p.fs==='NTFS'&&/^loyihalar$/i.test(p.label); }],
+      ['用剩余空间创建 <b>15360 MB</b> 的 <b>exFAT</b> 卷：盘符 <b>F:</b>，卷标“Media”。',function(){ var p=pl('F'); return p&&p.size===15360&&p.fs==='exFAT'&&/^media$/i.test(p.label); }],
+      ['将 E: 卷压缩 <b>5120 MB</b>（Shrink）。',function(){ var p=pl('E'); return p&&p.size===15360; }],
+      ['再把 E: 卷扩展 <b>5120 MB</b>（Extend）。为什么这次能成功？',function(){ var p=pl('E'); return p&&p.size===20480; }],
+      ['把 Media 卷的盘符从 <b>F:</b> 改为 <b>M:</b>。',function(){ var p=pl('M'); return p&&/^media$/i.test(p.label)&&!pl('F'); }],
+      ['<b>diskpart：</b>列出所有卷。',function(){ return flags.lv; }],
+      ['在 diskpart 中选中 <b>M:</b> 卷并删除它。',function(){ return flags.dpDel&&!pl('M')&&!!pl('E'); }],
+      ['用 diskpart 在 Disk 1 上创建 <b>10240 MB</b> 的 <b>FAT32</b> 卷：卷标“ZAXIRA”，盘符 <b>Z:</b>。',function(){ var p=pl('Z'); return p&&p.size===10240&&p.fs==='FAT32'&&/^zaxira$/i.test(p.label); }]
     ];
     function drawM(){ $('.d-ms').innerHTML=MS.map(function(m,i){ return '<li class="'+(i<done?'ok':(i===done?'cur':''))+'">'+m[0]+'</li>'; }).join(''); $('.d-prog').textContent=done+' / '+MS.length; }
-    function check(){ var ch=false; while(done<MS.length&&MS[done][1]()){ done++; ch=true; } if(ch){ drawM(); if(window.KG&&KG.setScore) KG.setScore('a07-disk',done,MS.length,'Disk Management 与 diskpart'); if(window.KG&&KG.toast) KG.toast(done===MS.length?':ik-kubok: Barcha disk topshiriqlari bajarildi!':':ik-ok: '+done+'-topshiriq bajarildi'); } }
+    function check(){ var ch=false; while(done<MS.length&&MS[done][1]()){ done++; ch=true; } if(ch){ drawM(); if(window.KG&&KG.setScore) KG.setScore('a07-disk',done,MS.length,'Disk Management 与 diskpart'); if(window.KG&&KG.toast) KG.toast(done===MS.length?':ik-kubok: 所有磁盘任务已完成！':':ik-ok: '+done+'号任务已完成'); } }
     out('Microsoft DiskPart version 10.0.22621.1\n\nCopyright (C) Microsoft Corporation.\nOn computer: LAB-PC-07\n');
     render(); drawM();
   })();
   </script>
 
   <div class="w-trials" data-title="先预测，再在模拟器中验证"><script type="application/json">
-  [{"t":"清除系统磁盘","task":"<p>在磁盘上： <code>select disk 0</code>， 然后 <code>clean</code></p>","predict":{"q":"Nima bo‘ladi?","o":["清除0磁盘，关闭Windows","虚拟磁盘服务错误：无法清理当前加载磁盘","diskpart 问你确定吗","计算机会重启"],"a":1},"result":"<code>Virtual Disk Service error: Clean is not allowed on the disk containing the current boot, system, pagefile, crashdump or hibernation volume.</code>","why":"Windows 不允许在当前的磁盘进行自动清除. 但是，如果其他磁盘是 clean <b>没有任何问题</b> 如果选择了错误的磁盘，数据将会立即丢失."},
-   {"t":"扩展和中间的部分","task":"<p>想象一下：磁盘1有E：20GB，接着是F：15GB，接着是25GB的空白空间.</p>","predict":{"q":"问：我们可以用25GB扩展吗？","o":["是的，随便使用","不存在 位置不在E： 的右边","如果只有FAT32","仅使用磁盘板"],"a":1},"result":"没有：将Extend Volume变为灰色","why":"在一个基本的磁盘上，顶部只能扩展到右边的未分配空间.你必须先删除或移动F："},
-   {"t":"FAT32 和大顶","task":"<p>diskpart’da 40 GB lik bo‘limni tanlab: <code>format fs=fat32 quick</code></p>","predict":{"q":"Natija?","o":["Muvaffaqiyatli formatlanadi","虚拟磁盘服务错误：卷大小太大.","自动转换为 exFAT","Disk tozalanadi"],"a":1},"result":"<code>Virtual Disk Service error: The volume size is too big.</code>","why":"在Windows的安装格式工具中，不能在32GB以上的磁盘上创建FAT32. 对于较大的硬盘驱动器，选择exFAT."},
-   {"t":"转换一个非空磁盘","task":"<p>磁盘1包含了分区. 在磁盘板上： <code>select disk 1</code>, <code>convert mbr</code></p>","predict":{"q":"Nima bo‘ladi?","o":["将磁盘转移到MBR，存储数据","错误：无法转换磁盘 （需要空一块）","自动清除磁盘","仅删除最后一个分区"],"a":1},"result":"<code>Virtual Disk Service error: The specified disk is not convertible…</code>","why":"磁盘管理和diskpart只能改变空的磁盘格式. 在Windows中，您可以在不损失数据的情况下将系统磁盘从MBR转换为GPT <code>mbr2gpt</code> 现在，我们有"}]
+  [{"t":"清除系统盘","task":"<p>在 diskpart 中：<code>select disk 0</code>，然后 <code>clean</code></p>","predict":{"q":"会发生什么？","o":["Disk 0 被清空，Windows 被删除","Virtual Disk Service 报错：当前启动盘不会被清除","diskpart 询问“Are you sure?”","计算机会重启"],"a":1},"result":"<code>Virtual Disk Service error: Clean is not allowed on the disk containing the current boot, system, pagefile, crashdump or hibernation volume.</code>","why":"Windows 不允许清除自己正在运行的磁盘。但对其他磁盘，clean <b>什么都不会问</b>——选错磁盘，数据瞬间丢失。"},
+   {"t":"Extend 与中间的分区","task":"<p>设想：Disk 1 上依次是 E:（20 GB）、F:（15 GB），之后是 25 GB 未分配空间。</p>","predict":{"q":"能否利用这 25 GB 扩展 E:？","o":["能，任何空闲空间都可以","不能——该空间并不紧邻 E: 右侧","只有是 FAT32 时才行","只能通过 diskpart"],"a":1},"result":"不能：“Extend Volume”会呈灰色","why":"在基本（basic）磁盘上，卷只能向与其相邻（右侧）的未分配空间扩展。需先删除或移动 F:。"},
+   {"t":"FAT32 与大容量卷","task":"<p>在 diskpart 中选中 40 GB 的分区后：<code>format fs=fat32 quick</code></p>","predict":{"q":"结果是什么？","o":["成功格式化","Virtual Disk Service error: The volume size is too big.","自动改用 exFAT","磁盘被清空"],"a":1},"result":"<code>Virtual Disk Service error: The volume size is too big.</code>","why":"Windows 内置的格式化工具不会在大于 32 GB 的卷上创建 FAT32。大容量 U 盘应选 exFAT。"},
+   {"t":"对非空磁盘执行 convert","task":"<p>Disk 1 上有分区。在 diskpart 中：<code>select disk 1</code>、<code>convert mbr</code></p>","predict":{"q":"会发生什么？","o":["磁盘转为 MBR，数据保留","错误：磁盘不会转换（必须先清空）","磁盘自动清空","只删除最后一个分区"],"a":1},"result":"<code>Virtual Disk Service error: The specified disk is not convertible…</code>","why":"Disk Management 和 diskpart 只能更改空磁盘的分区样式。要在不丢失数据的情况下把系统盘从 MBR 转为 GPT，Windows 提供专门的 <code>mbr2gpt</code> 工具。"}]
   </script></div>
 </section>
 
@@ -1025,18 +1025,18 @@ DiskPart successfully assigned the drive letter or mount point.</pre></div>
   <p class="lead-p">按由易到难排列的 6 项任务，外加 Boss level。</p>
 
   <div class="w-order" data-title="1. diskpart 会话的步骤顺序" data-desc="排列出把新U盘做成单个 NTFS 分区的操作顺序。"><script type="application/json">
-  ["diskpart （在管理员的 Cmd 中）","list disk","select disk 2","detail 磁盘 （检查是否是正确的磁盘）","clean","创建分区","format fs=ntfs label=\"FLESHKA\" quick","assign letter=G","exit"]
+  ["diskpart（在管理员 Cmd 中）","list disk","select disk 2","detail disk（确认是否为正确的磁盘）","clean","create partition primary","format fs=ntfs label=\"FLESHKA\" quick","assign letter=G","exit"]
   </script></div>
 
   <div class="w-match" data-title="2. 任务与工具"><script type="application/json">
-  [["首次启动新磁盘","启动磁盘 （MBR/ GPT）"],["从 C： 中取出空间","Shrink Volume"],["将屋顶扩大到相邻的空白","Extend Volume"],["改变闪存文件的字母","改变驱动器字母和路径"],["删除空磁盘上的所有分区","diskpart: clean"],["将系统磁盘转换为 GPT 且不会丢失数据","mbr2gpt"]]
+  [["首次启用新磁盘","Initialize Disk（MBR/GPT）"],["从 C: 中划出空间","Shrink Volume"],["利用相邻空闲空间扩大卷","Extend Volume"],["给 U 盘换一个盘符","Change Drive Letter and Paths"],["删除空磁盘上的所有分区","diskpart: clean"],["在不丢失数据的情况下把系统盘转为 GPT","mbr2gpt"]]
   </script></div>
 
   <div class="w-quiz" data-title="3. 情境题"><script type="application/json">
-  [{"q":"新的6TB磁盘.你会选择哪个风格？","o":["GPT","MBR","Farqi yo‘q","FAT32"],"a":0,"e":"MBR (512 baytli sektorlarda) faqat 2 TiB gacha manzillay oladi; qolgan qismi ishlatilmay qoladi."},
-   {"q":"128GB的硬盘可以在Windows，macOS和电视上播放，10GB的视频. 哪个文件系统？","o":["exFAT","FAT32","NTFS","ext4"],"a":0,"e":"FAT32 4 GB dan katta faylni saqlay olmaydi; NTFS ga macOS va ko‘p televizorlar faqat o‘qish uchun kiradi yoki umuman kirmaydi."},
-   {"q":"现在，MBR磁盘有四个主区块，我们需要一个第五个.","o":["扩展一个分区，在其中创建逻辑分区或转到 GPT","创建第五个主分区","将磁盘转换为FAT32","Harflarni o‘zgartirish"],"a":0,"e":"MBR限制为4个基本或3个基本+1个扩展."},
-   {"q":"在磁盘上 <code>select disk 1</code> 接下来我们应该做什么？","o":["检查是否选择了正确的list disk / detail","darhol clean","format","exit"],"a":0,"e":"错误选择的磁盘是最常见的数据丢失原因."}]
+  [{"q":"一块新的 6 TB 磁盘。选哪种分区样式？","o":["GPT","MBR","没有区别","FAT32"],"a":0,"e":"MBR（512 字节扇区）最多只能寻址 2 TiB；其余部分无法使用。"},
+   {"q":"128 GB 的 U 盘要能在 Windows、macOS 和电视上读取，里面有一个 10 GB 的视频。用哪种文件系统？","o":["exFAT","FAT32","NTFS","ext4"],"a":0,"e":"FAT32 无法保存大于 4 GB 的文件；macOS 和许多电视对 NTFS 只能读取，甚至完全无法访问。"},
+   {"q":"MBR 磁盘上已有 4 个主分区，还需要第五个。怎么办？","o":["把其中一个分区改为扩展分区（extended）并在内部建逻辑分区，或改用 GPT","创建第五个主分区","把磁盘改成 FAT32","更改盘符"],"a":0,"e":"MBR 限制：4 个主分区，或 3 个主分区 + 1 个扩展分区。"},
+   {"q":"在 diskpart 中执行 <code>select disk 1</code> 之后，首先应做什么？","o":["用 list disk / detail disk 确认选中的是正确的磁盘","立即执行 clean","格式","exit"],"a":0,"e":"选错磁盘是数据丢失最常见的原因。"}]
   </script></div>
 
   <div class="w-py" id="py-1" data-title="4. diskpart 的容量值" data-desc="一行给出若干以 GB 为单位的容量（整数或小数），用空格分隔。对每个值输出 diskpart 的“size=N”行，N = GB × 1024（取整数部分）。" data-stdin="20 15 0.5">
@@ -1120,7 +1120,7 @@ while True:
     if satr[0] == "end":
         break
     </script>
-    <script type="application/json" class="testlar">[{"in":"61440\ncreate 20480 E\ncreate 15360 F\nshrink E 5120\nextend E 5120\ndelete F\ncreate 10240 Z\nend","out":"[E 20480] [Z 10240] [- 30720]","nom":"simulyatordagi ssenariy"},{"in":"1000\ncreate 600 C\ncreate 600 D\ncreate 300 D\ncreate 300 E\nextend C 100\ndelete X\nshrink C 600\nend","out":"create D: joy yetarli emas\ncreate E: joy yetarli emas\nextend C: o‘ngida yetarli bo‘sh joy yo‘q\ndelete X: bunday bo‘lim yo‘q\nshrink C: imkonsiz\n[C 600] [D 300] [- 100]","nom":"xatolar"},{"in":"1000\ncreate 300 A\ncreate 300 B\ncreate 300 C\ndelete B\nextend A 200\ncreate 250 D\nextend C 100\nend","out":"create D: joy yetarli emas\n[A 500] [- 100] [C 400]","nom":"o‘rtadagi bo‘sh joy"},{"in":"500\ncreate 100 A\ncreate 100 A\nend","out":"create A: harf band\n[A 100] [- 400]","nom":"band harf"}]</script>
+    <script type="application/json" class="testlar">[{"in":"61440\ncreate 20480 E\ncreate 15360 F\nshrink E 5120\nextend E 5120\ndelete F\ncreate 10240 Z\nend","out":"[E 20480] [Z 10240] [- 30720]","nom":"模拟器中的场景"},{"in":"1000\ncreate 600 C\ncreate 600 D\ncreate 300 D\ncreate 300 E\nextend C 100\ndelete X\nshrink C 600\nend","out":"create D: joy yetarli emas\ncreate E: joy yetarli emas\nextend C: o‘ngida yetarli bo‘sh joy yo‘q\ndelete X: bunday bo‘lim yo‘q\nshrink C: imkonsiz\n[C 600] [D 300] [- 100]","nom":"错误"},{"in":"1000\ncreate 300 A\ncreate 300 B\ncreate 300 C\ndelete B\nextend A 200\ncreate 250 D\nextend C 100\nend","out":"create D: joy yetarli emas\n[A 500] [- 100] [C 400]","nom":"中间的空闲空间"},{"in":"500\ncreate 100 A\ncreate 100 A\nend","out":"create A: harf band\n[A 100] [- 400]","nom":"盘符被占用"}]</script>
     <script type="text/plain" class="yechim">
 olcham = int(input())
 bolim = []   # [harf, boshi, hajm]
@@ -1193,11 +1193,11 @@ print(" ".join(q for _, q in sorted(qism)))
 <section class="sec" data-toc="巩固" data-sub="练习">
   <h2>巩固</h2>
   <div class="w-quiz" data-title="5 个问题"><script type="application/json">
-  [{"q":"快速打开磁盘管理的命令？","o":["diskmgmt.msc","diskpart.msc","devmgmt.msc","taskmgr"],"a":0,"e":"devmgmt.msc — Qurilmalar dispetcheri, diskpart — buyruqli vosita."},
-   {"q":"一个 MBR 磁盘可以有多少主分区？","o":["4 ta","128 ta","2 ta","Cheksiz"],"a":0,"e":"或是3个基本 + 1个扩展 （逻辑部分）."},
-   {"q":"diskpart’da <code>create partition primary size=10240</code> qanday bo‘lim yaratadi?","o":["10 GB (10240 MB)","10240 GB","10 MB","10 TB"],"a":0,"e":"size MB da beriladi: 10240 / 1024 = 10 GB."},
-   {"q":"哪个命令可以在未被请求的情况下删除所选磁盘上的所有分区？","o":["clean","delete volume","remove","format"],"a":0,"e":"因此，请务必先检查您的磁盘选择."},
-   {"q":"在哪里可以使用Extend？","o":["在此顶部的右侧","任何磁盘位置","Boshqa diskda","C: diskda"],"a":0,"e":"只有在基本磁盘上使用未分配的空间."}]
+  [{"q":"快速打开 Disk Management 的命令是？","o":["diskmgmt.msc","diskpart.msc","devmgmt.msc","taskmgr"],"a":0,"e":"devmgmt.msc 是设备管理器，diskpart 是命令行工具。"},
+   {"q":"MBR 磁盘最多可以有几个主分区？","o":["4 ta","128 ta","2 ta","无限"],"a":0,"e":"或 3 个主分区 + 1 个扩展分区（内含逻辑分区）。"},
+   {"q":"diskpart 中的 <code>create partition primary size=10240</code> 会创建什么样的分区？","o":["10 GB (10240 MB)","10240 GB","10 MB","10 TB"],"a":0,"e":"size 以 MB 为单位：10240 / 1024 = 10 GB。"},
+   {"q":"哪个命令会不经询问删除所选磁盘上的所有分区？","o":["clean","delete volume","remove","格式"],"a":0,"e":"所以执行前务必核对所选磁盘。"},
+   {"q":"扩展卷（Extend）时，空闲空间必须在哪里？","o":["紧邻该卷的右侧","磁盘上的任意位置","在另一块磁盘上","在 C: 盘上"],"a":0,"e":"在基本（basic）磁盘上，只能利用相邻的未分配空间。"}]
   </script></div>
 </section>
 
@@ -1219,7 +1219,7 @@ print(" ".join(q for _, q in sorted(qism)))
   <h2>自主学习</h2>
   <p>课程大纲中的自主学习题目：<b>“磁盘管理”</b>（6 学时）。先在纸上完成你方案中的规划（磁盘分区图），再在模拟器或虚拟机的第二块磁盘上实施。在报告中写出图形界面做法以及 diskpart 命令序列（以脚本形式）。</p>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["60 GB 磁盘， GPT： 系统备份 30 GB NTFS （S：），媒体 20 GB exFAT （M：），其余没有分配","100 GB 磁盘，MBR： 3 个基本 （20，20 20 GB NTFS） 和 1 个扩展区块，其中有 2 个逻辑分区","32 GB 硬盘：FAT32，名称FLESHKA，字母G：然后重新格式化为exFAT并记录差异","40 GB 磁盘：创建 25 GB 的 NTFS （D：） ，然后将其缩小为 10 GB，在空白中打开 10 GB 的 exFAT （E）","80 GB disk: 4 ta teng NTFS bo‘lim (diskpart size= hisobini ko‘rsating)","50 GB disk: Loyihalar (P:) 20 GB → Extend bilan 35 GB ga kattalashtiring; Extend ishlashi uchun tartibni tushuntiring","2TB以上的磁盘计划：计算为什么需要GPT，并创建3个分区计划","系统磁盘分析：将您的计算机上的 0 个磁盘 （EFI，MSR，C：，Recovery） 分区打印成一个表格并写出任务","64 GB 磁盘： 40 GB NTFS （O：） 用于游戏和 20 GB NTFS （H：） 用于文档 ，然后更换字母","120 GB 磁盘： 在 MBR 和 GPT 中使用相同的 5 个分区设计 ， 并显示其差异","30 GB disk: clean, convert gpt, bitta bo‘lim — diskpart skriptini diskpart /s fayl.txt ko‘rinishida tayyorlang","在 Linux （VM） 中 ，使用 lsblk 查找第二个磁盘并用 GParted 或 fdisk 编写 2 个分区的计划"]
+  ["60 GB 磁盘，GPT：系统备用区 30 GB NTFS（S:），Media 20 GB exFAT（M:），其余不分配","100 GB 磁盘，MBR：3 个主分区（20、20、20 GB NTFS）和 1 个内含 2 个逻辑分区的扩展分区","32 GB U 盘：FAT32，卷标 FLESHKA，盘符 G:——然后重新格式化为 exFAT 并写出区别","40 GB 磁盘：创建 25 GB NTFS（D:），再压缩 10 GB，在腾出的空间上建 10 GB exFAT（E:）","80 GB 磁盘：4 个等大的 NTFS 分区（写出 diskpart 中 size= 的计算）","50 GB 磁盘：Loyihalar（P:）20 GB → 用 Extend 扩到 35 GB；说明要让 Extend 生效应按什么顺序操作","大于 2 TB 磁盘的方案：用计算说明为何需要 GPT，并制定 3 个分区的规划","系统盘分析：把自己计算机 Disk 0 的分区（EFI、MSR、C:、Recovery）列表并写出其用途","64 GB 磁盘：游戏用 40 GB NTFS（O:），文档用 20 GB NTFS（H:），之后互换盘符","120 GB 磁盘：为 MBR 和 GPT 制定同样的 5 分区方案并指出区别","30 GB 磁盘：clean、convert gpt、单个分区——编写以 diskpart /s fayl.txt 方式运行的 diskpart 脚本","在 Linux（VM）中用 lsblk 找到第二块磁盘，写出用 GParted 或 fdisk 分成 2 个分区的方案"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1416,7 +1416,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1430,7 +1430,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1439,7 +1439,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1562,7 +1562,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

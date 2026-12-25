@@ -669,14 +669,14 @@ code{color:var(--accent)}
   <h2>Key terms</h2>
   <div class="w-flip" data-title="8 terms"><script type="application/json">
   [
-   {"t":"UEFI","d":"Firmware of modern computers (replacing the old BIOS). Supports GPT disks, Secure Boot and fast boot. Windows 11 requires UEFI."},
-   {"t":"Boot Menu","d":"A menu that opens when the computer is turned on with a special button (F8, F11, F12, Esc depending on the manufacturer): one-time selection of which device to download from."},
-   {"t":"Secure Boot va TPM 2.0","d":"Secure Boot runs only signed bootloaders. TPM is a cryptoprocessor (often inside the CPU: Intel PTT, AMD fTPM) that securely stores keys and metrics."},
-   {"t":"ISO obraz","d":"O‘rnatish diskining bitta fayldagi nusxasi (masalan, Win11_24H2_English_x64.iso). Undan yuklovchi fleshka yaratiladi yoki virtual mashinaga ulanadi."},
-   {"t":"Nashr (edition)","d":"There's a variety of options for each version: Home, Pro, Education, Enterprise. Pro includes BitLocker, Hyper-V, and domain name connectivity."},
-   {"t":"Partition of disk","d":"The logical part of a physical disk. In UEFI/GPT, Windows automatically creates an EFI system partition (~100 MB), an MSR (16 MB) and a main partition."},
-   {"t":"OOBE (Out of the Box Experience)","d":"The first setup wizard after installation: region, keyboard, network, computer name, account, privacy settings."},
-   {"t":"Drayver","d":"The software needed to run the device. Device Manager does not contain any devices drivers that are prompted after installation."}
+   {"t":"UEFI","d":"The firmware of modern computers (it replaced the old BIOS). Supports GPT disks, Secure Boot and fast startup. Windows 11 requires UEFI."},
+   {"t":"Boot Menu","d":"A menu opened with a special key when the computer is switched on (F8, F11, F12, Esc — depending on the manufacturer): a one-time choice of which device to boot from."},
+   {"t":"Secure Boot and TPM 2.0","d":"Secure Boot runs only signed bootloaders. TPM is a cryptoprocessor that securely stores keys and measurements (often inside the CPU: Intel PTT, AMD fTPM)."},
+   {"t":"ISO image","d":"A single-file copy of an installation disc (for example, Win11_24H2_English_x64.iso). It is used to create a bootable USB stick or is attached to a virtual machine."},
+   {"t":"Edition","d":"Variants of one version that differ in features: Home, Pro, Education, Enterprise. Pro has BitLocker, Hyper-V and joining a domain."},
+   {"t":"Disk partition","d":"A logical part of a physical disk. With UEFI/GPT, Windows automatically creates an EFI system partition (~100 MB), an MSR (16 MB) and the primary partition."},
+   {"t":"OOBE (Out-of-Box Experience)","d":"The first setup wizard after installation: region, keyboard, network, computer name, account, privacy settings."},
+   {"t":"Driver","d":"Software a device needs in order to work. After installation, devices with an exclamation mark in Device Manager are those without a driver."}
   ]
   </script></div>
 </section>
@@ -718,10 +718,10 @@ code{color:var(--accent)}
   </figure>
   <div class="callout info"><span class="ct">The new installation window in 24H2</span><p>In the Windows 11 24H2 installation environment the screen design has been updated (language and keyboard on separate pages, an “Install Windows 11” choice, warnings such as “I agree everything will be deleted…”). The substance of the steps has not changed, however, and the “Previous version of Setup” link in the window lets you switch to the classic view. The simulator shows the classic view — it is found on more computers and shows every decision clearly.</p></div>
   <div class="w-tf" data-title="Warm-up: 4 ideas"><script type="application/json">
-  [{"s":"Windows 11 ni rasmiy talablarga ko‘ra TPM 2.0 siz o‘rnatish tavsiya etiladi.","a":false,"e":"TPM 2.0 — rasmiy minimal talab. Talablarni chetlab o‘tish yangilanishlar va qo‘llab-quvvatlashda muammo tug‘dirishi mumkin."},
-   {"s":"To load in UEFI mode from the boot loader, you need to select an item that starts with UEFI: on the Boot Menu.","a":true,"e":"«UEFI:» siz band — eski (Legacy/CSM) rejim; unda disk MBR bilan bo‘linadi."},
-   {"s":"The Upgrade installation type works even when downloaded from the flash drive.","a":false,"e":"Upgrade faqat ishlab turgan Windows ichidan setup.exe ishga tushirilganda mavjud."},
-   {"s":"The computer name cannot be longer than 15 characters.","a":true,"e":"The NetBIOS limit is 15 characters, with no spaces or special characters."}]
+  [{"s":"It is officially recommended to install Windows 11 without TPM 2.0.","a":false,"e":"TPM 2.0 is an official minimum requirement. Bypassing the requirements can cause problems with updates and support."},
+   {"s":"To boot from a USB stick in UEFI mode, you need to choose the item beginning with “UEFI:” in the Boot Menu.","a":true,"e":"An item without “UEFI:” is the old (Legacy/CSM) mode, in which the disk is partitioned as MBR."},
+   {"s":"The “Upgrade” installation type also works when booting from a USB stick.","a":false,"e":"Upgrade is available only when setup.exe is run from within a running Windows."},
+   {"s":"A computer name cannot be longer than 15 characters.","a":true,"e":"The NetBIOS limit: 15 characters, no spaces or special characters."}]
   </script></div>
 </section>
 
@@ -810,15 +810,15 @@ code{color:var(--accent)}
   (function(){
     var W=document.getElementById('a03-ins'); if(!W) return;
     var scr=W.querySelector('.a03-scr'), fb=W.querySelector('.a03-fb'), prog=W.querySelector('.a03-prog'), mc=W.querySelector('.a03-mc');
-    var STG=['UEFI','Yuklash','Setup','Litsenziya','Disk','Nusxalash','OOBE','Sozlash'];
+    var STG=['UEFI','Download','Setup','Licence','Disk','Copy','OOBE','Setup'];
     var SMAP={post:0,bios:0,menu:1,press:1,nob:0,lang:2,inst:2,key:3,ed:3,lic:3,typ:4,disk:4,copy:5,press2:5,ready:6,reg:6,kbd:6,net:6,name:6,acc:6,local:6,priv:6,hi:6,desk:7};
     var D, T=null, cur;
     function reset(){ D={m:[],lost:false,key:false,ed:'',name:'',user:'',priv:0,tasks:{},parts:null,sel:-1}; fbk('Turn on the computer: choose one of the buttons on the screen.','inf'); go('post'); }
     function fbk(t,c){ fb.className='a03-fb '+(c||'inf'); fb.innerHTML=t; }
-    function err(t){ D.m.push(t); mc.textContent='Xatolar: '+D.m.length; fbk(':ik-xato: '+t,'bad'); }
+    function err(t){ D.m.push(t); mc.textContent='Errors: '+D.m.length; fbk(':ik-xato: '+t,'bad'); }
     function good(t){ fbk(':ik-ok: '+t,'ok'); }
     function stop(){ if(T){clearInterval(T);clearTimeout(T);T=null;} }
-    function go(k){ stop(); cur=k; mc.textContent='Xatolar: '+D.m.length; var s=SMAP[k]; prog.innerHTML=STG.map(function(n,i){return '<span class="'+(i<s?'dn':(i===s?'on':''))+'">'+n+'</span>';}).join(''); S[k](); }
+    function go(k){ stop(); cur=k; mc.textContent='Errors: '+D.m.length; var s=SMAP[k]; prog.innerHTML=STG.map(function(n,i){return '<span class="'+(i<s?'dn':(i===s?'on':''))+'">'+n+'</span>';}).join(''); S[k](); }
     function $(q){ return scr.querySelector(q); }
     function on(q,f){ var e=$(q); if(e) e.addEventListener('click',f); }
     function dlg(title,body,btns){ return '<div class="a03-setup"><div class="a03-dlg"><div class="t"><span>'+title+'</span><span>✕</span></div><div class="c">'+body+'</div><div class="f">'+(btns||'')+'</div></div></div>'; }
@@ -827,12 +827,12 @@ code{color:var(--accent)}
     function lstBind(cb){ scr.querySelectorAll('.lst div').forEach(function(d){d.addEventListener('click',function(){scr.querySelectorAll('.lst div').forEach(function(x){x.className='';});d.className='s';cb(+d.getAttribute('data-i'));});}); }
     var S={
       post:function(){
-        scr.innerHTML='<div class="a03-bios"><b>ASUS</b> PRIME B660M-A D4 &nbsp; UEFI BIOS 2212<br>CPU: 12th Gen Intel(R) Core(TM) i5-12400 @ 2.50GHz<br>Memory: 16384 MB (DDR4 3200)<br>Storage: Samsung SSD 980 500GB (NVMe), ST1000DM010 (SATA)<br>USB: SanDisk Ultra 3.2 (14.9 GB)<br><br>Press <b>DEL</b> or <b>F2</b> to enter UEFI BIOS setup.<br>Press <b>F8</b> for BBS POPUP (Boot Menu).<br><br><button class="a03-b k8">F8 — Boot Menu</button> <button class="a03-b kd">DEL — UEFI BIOS</button> <button class="a03-b kn">Hech narsa bosmaslik</button></div>';
-        on('.k8',function(){good('The Boot Menu opens. Now select which device to boot from.');go('menu');});
-        on('.kd',function(){good('The UEFI BIOS settings are open. You can change the boot sequence in the Boot section.');go('bios');});
-        on('.kn',function(){err('The computer booted normally from the disk, but there is no OT on the disks. To boot from a flash drive you need Boot Menu (F8) or Boot priority in BIOS.');go('nob');});
+        scr.innerHTML='<div class="a03-bios"><b>ASUS</b> PRIME B660M-A D4 &nbsp; UEFI BIOS 2212<br>CPU: 12th Gen Intel(R) Core(TM) i5-12400 @ 2.50GHz<br>Memory: 16384 MB (DDR4 3200)<br>Storage: Samsung SSD 980 500GB (NVMe), ST1000DM010 (SATA)<br>USB: SanDisk Ultra 3.2 (14.9 GB)<br><br>Press <b>DEL</b> or <b>F2</b> to enter UEFI BIOS setup.<br>Press <b>F8</b> for BBS POPUP (Boot Menu).<br><br><button class="a03-b k8">F8 — Boot Menu</button> <button class="a03-b kd">DEL — UEFI BIOS</button> <button class="a03-b kn">Press nothing</button></div>';
+        on('.k8',function(){good('The Boot Menu has opened. Now choose which device to boot from.');go('menu');});
+        on('.kd',function(){good('The UEFI BIOS settings have opened. The boot order can be changed in the Boot section.');go('bios');});
+        on('.kn',function(){err('The computer booted from disk in the usual order, but there is no OS on the disks. To boot from a USB stick you need the Boot Menu (F8) or Boot priority in the BIOS.');go('nob');});
       },
-      nob:function(){ scr.innerHTML='<div class="a03-bios"><br><br>Reboot and Select proper Boot device<br>or Insert Boot Media in selected Boot device and press a key_<br><br><button class="a03-b r">Restarting</button></div>'; on('.r',function(){go('post');}); },
+      nob:function(){ scr.innerHTML='<div class="a03-bios"><br><br>Reboot and Select proper Boot device<br>or Insert Boot Media in selected Boot device and press a key_<br><br><button class="a03-b r">Restart</button></div>'; on('.r',function(){go('post');}); },
       bios:function(){
         scr.innerHTML='<div class="a03-uefi"><b style="font-size:16px">UEFI BIOS Utility – Advanced Mode</b> &nbsp; Main · Ai Tweaker · Advanced · Monitor · <u>Boot</u> · Tool · Exit<table><tr><td>Secure Boot</td><td>Enabled (Windows UEFI mode)</td></tr><tr><td>CSM (Compatibility Support Module)</td><td>Disabled</td></tr><tr><td>Intel Platform Trust Technology (TPM 2.0)</td><td>Enabled</td></tr><tr><td>Boot Option #1</td><td><select class="b1"><option value="0">P2: ST1000DM010-2EP102 (953869MB)</option><option value="1">UEFI: SanDisk Ultra 3.2, Partition 1 (15259MB)</option><option value="2">SanDisk Ultra 3.2 (15259MB)</option><option value="3">P1: Samsung SSD 980 500GB</option></select></td></tr></table><button class="a03-b sv">F10 — Save &amp; Exit</button></div>';
         on('.sv',function(){var v=+$('.b1').value; boot(v);});
@@ -842,89 +842,89 @@ code{color:var(--accent)}
         scr.querySelectorAll('.o').forEach(function(o){o.addEventListener('click',function(){var v=+o.getAttribute('data-v'); if(v===9){go('bios');return;} boot(v);});});
       },
       press:function(){
-        var n=5; scr.innerHTML='<div class="a03-bios"><br><br>Press any key to boot from CD or DVD.<span class="d">.</span><br><br><span style="color:#888">(<span class="n">5</span> (c) the</span><br><br><button class="a03-b k">Select a Keyboard</button></div>';
-        on('.k',function(){good('Loading from the flash drive... Windows Setup started.');go('lang');});
-        T=setInterval(function(){n--; var e=$('.n'); if(e) e.textContent=n; var d=$('.d'); if(d) d.textContent+='.'; if(n<=0){stop();err('Time out: The keyboard failed to press when Press any key..., and the computer did not boot from the flash drive.');go('nob');}},1000);
+        var n=5; scr.innerHTML='<div class="a03-bios"><br><br>Press any key to boot from CD or DVD.<span class="d">.</span><br><br><span style="color:#888">(<span class="n">5</span> s)</span><br><br><button class="a03-b k">Press any key</button></div>';
+        on('.k',function(){good('Booting from the USB stick… Windows Setup has started.');go('lang');});
+        T=setInterval(function(){n--; var e=$('.n'); if(e) e.textContent=n; var d=$('.d'); if(d) d.textContent+='.'; if(n<=0){stop();err('Time is up: no key was pressed during “Press any key…”, so the computer did not boot from the USB stick.');go('nob');}},1000);
       },
       lang:function(){
-        scr.innerHTML=dlg('Windows Setup','<h3>Windows 11 is</h3><label>Language to install: <select><option>English (United States)</option><option value="Русский (Россия)">Russian (Russia)</option></select></label><label>Time and currency format: <select class="tf"><option>English (United States)</option><option selected value="Uzbek (Latin, Uzbekistan)">Uzbek (Latin, from Uzbekistan)</option><option value="Русский (Россия)">Russian (Russia)</option></select></label><label>Keyboard or input method: <select><option>US</option><option>Russian</option><option>Uzbek Cyrillic</option></select></label><p style="font-size:12px;color:#555">Enter your language and other preferences and click Next to continue.</p>','<button class="a03-b nx">Next</button>');
-        on('.nx',function(){good('Til sozlamalari tanlandi. Vaqt va valyuta formati O‘zbekiston uchun — sana 28.11.2026 ko‘rinishida bo‘ladi.');go('inst');});
+        scr.innerHTML=dlg('Windows Setup','<h3>Windows 11</h3><label>Language to install: <select><option>English (United States)</option><option>Русский (Россия)</option></select></label><label>Time and currency format: <select class="tf"><option>English (United States)</option><option selected>Uzbek (Latin, Uzbekistan)</option><option>Русский (Россия)</option></select></label><label>Keyboard or input method: <select><option>US</option><option>Russian</option><option>Uzbek Cyrillic</option></select></label><p style="font-size:12px;color:#555">Enter your language and other preferences and click «Next» to continue.</p>','<button class="a03-b nx">Next</button>');
+        on('.nx',function(){good('The language settings have been chosen. The time and currency format is for Uzbekistan — the date appears as 28.11.2026.');go('inst');});
       },
       inst:function(){
-        scr.innerHTML=dlg('Windows Setup','<div style="text-align:center;padding-top:30px"><div style="font-size:34px;color:#1F3A8A">Windows 11 is</div><br><button class="a03-b in" style="font-size:16px;padding:8px 30px">Install now</button><br><br><br><span class="a03-lnk rp">Repair your computer</span></div>','');
-        on('.in',function(){good('Setup is starting...');go('key');});
-        on('.rp',function(){err('Repair your computer Restore environment (Startup Repair, Command Prompt, System Restore). Install now is required for a new installation.');});
+        scr.innerHTML=dlg('Windows Setup','<div style="text-align:center;padding-top:30px"><div style="font-size:34px;color:#1F3A8A">Windows 11</div><br><button class="a03-b in" style="font-size:16px;padding:8px 30px">Install now</button><br><br><br><span class="a03-lnk rp">Repair your computer</span></div>','');
+        on('.in',function(){good('Setup is starting…');go('key');});
+        on('.rp',function(){err('“Repair your computer” is the recovery environment (Startup Repair, Command Prompt, System Restore). For a new installation you need “Install now”.');});
       },
       key:function(){
-        scr.innerHTML=dlg('Windows Setup','<h3>Activate the Windows</h3><p style="font-size:12.5px">If this is the first time you\'re installing Windows on this PC (or you\'re installing a different edition), you need to enter a valid Windows product key. Your product key should be in the confirmation email you received after buying a digital copy of Windows or on a label inside the box that Windows came in.</p><label>The product key looks like this: XXXXX-XXXXX-XXXX-XXXX-XXX<input type="text" class="pk" spellcheck="false" placeholder=""></label><br><span class="a03-lnk nk">I don \' t have a product key</span>','<button class="a03-b nx">Next</button>');
-        on('.nk',function(){D.key=false;good('On most computers, a digital license or OEM key is written to the UEFI and then automatically activated.');go('ed');});
-        on('.nx',function(){var v=$('.pk').value.trim().toUpperCase(); if(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){4}$/.test(v)){D.key=true;good('Kalit formati to‘g‘ri. (Simulyator kalitni tekshirmaydi; haqiqiy kalit ko‘pincha nashrni ham belgilaydi.)');go('ed');} else fbk('The key is made up of 25 characters: XXXXX-XXXXX-XXXX-XXXXX-xxxxx. Without the key, I don\'t have a product key','inf');});
+        scr.innerHTML=dlg('Windows Setup','<h3>Activate Windows</h3><p style="font-size:12.5px">If this is the first time you’re installing Windows on this PC (or you’re installing a different edition), you need to enter a valid Windows product key. Your product key should be in the confirmation email you received after buying a digital copy of Windows or on a label inside the box that Windows came in.</p><label>The product key looks like this: XXXXX-XXXXX-XXXXX-XXXXX-XXXXX<input type="text" class="pk" spellcheck="false" placeholder=""></label><br><span class="a03-lnk nk">I don’t have a product key</span>','<button class="a03-b nx">Next</button>');
+        on('.nk',function(){D.key=false;good('We continue without a key. Many computers have a digital licence or an OEM key written into UEFI — it activates automatically later.');go('ed');});
+        on('.nx',function(){var v=$('.pk').value.trim().toUpperCase(); if(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){4}$/.test(v)){D.key=true;good('The key format is correct. (The simulator does not verify the key; a real key often also determines the edition.)');go('ed');} else fbk('A key consists of 25 characters: XXXXX-XXXXX-XXXXX-XXXXX-XXXXX. If you have no key, choose “I don’t have a product key”.','inf');});
       },
       ed:function(){
-        var E=['Windows 11 Home','Windows 11 Home N','Windows 11 Home Single Language (included)','Windows 11 Education','Windows 11 Education N','Windows 11 Pro','Windows 11 Pro N','Windows 11 Pro and Education','Windows 11 Pro for workstations'];
-        scr.innerHTML=dlg('Windows Setup','<h3>Select the operating system you want to install</h3><table class="a03-pt"><tr><th>Operating system</th><th>The architecture</th><th>Date modified</th></tr>'+E.map(function(e,i){return '<tr data-i="'+i+'"><td>'+e+'</td><td>x64</td><td>01.10.2024</td></tr>';}).join('')+'</table>','<button class="a03-b nx">Next</button>');
+        var E=['Windows 11 Home','Windows 11 Home N','Windows 11 Home Single Language','Windows 11 Education','Windows 11 Education N','Windows 11 Pro','Windows 11 Pro N','Windows 11 Pro Education','Windows 11 Pro for Workstations'];
+        scr.innerHTML=dlg('Windows Setup','<h3>Select the operating system you want to install</h3><table class="a03-pt"><tr><th>Operating system</th><th>Architecture</th><th>Date modified</th></tr>'+E.map(function(e,i){return '<tr data-i="'+i+'"><td>'+e+'</td><td>x64</td><td>01.10.2024</td></tr>';}).join('')+'</table>','<button class="a03-b nx">Next</button>');
         var s=-1; scr.querySelectorAll('.a03-pt tr[data-i]').forEach(function(r){r.addEventListener('click',function(){scr.querySelectorAll('.a03-pt tr').forEach(function(x){x.className='';});r.className='s';s=+r.getAttribute('data-i');});});
-        on('.nx',function(){ if(s<0){fbk('Nashrni tanlang.','inf');return;} if(s!==5){err('On the taskbar of Windows 11 <b>The Pro</b> The N editions have no media components, and Home has no BitLocker, Hyper-V, or domain joining.');return;} D.ed=E[s]; good('Windows 11 Pro is selected.'); go('lic'); });
+        on('.nx',function(){ if(s<0){fbk('Select the edition.','inf');return;} if(s!==5){err('The task card requires Windows 11 <b>Pro</b>. The “N” editions lack media components, and Home has no BitLocker, Hyper-V or domain joining.');return;} D.ed=E[s]; good('Windows 11 Pro selected.'); go('lic'); });
       },
       lic:function(){
-        scr.innerHTML=dlg('Windows Setup','<h3>Applicable notices and license terms</h3><div style="height:120px;overflow:auto;border:1px solid #ccc;padding:6px;font-size:11.5px;color:#444">This is a list of software licenses .<br>The operating system is<br><br>If you live in (or if your principal place of business is in) the united states, please read the binding arbitration clause.<br><br>(Simulator: read the license terms on an actual installation they define how you can use the software.)</div><label style="margin-top:10px"><input type="checkbox" class="cb"> I accept the Microsoft Software License Terms. If an organization is licensing it, I am authorized to bind the organization.</label>','<button class="a03-b nx" disabled>Next</button>');
+        scr.innerHTML=dlg('Windows Setup','<h3>Applicable notices and license terms</h3><div style="height:120px;overflow:auto;border:1px solid #ccc;padding:6px;font-size:11.5px;color:#444">MICROSOFT SOFTWARE LICENSE TERMS<br>WINDOWS OPERATING SYSTEM<br><br>IF YOU LIVE IN (OR IF YOUR PRINCIPAL PLACE OF BUSINESS IS IN) THE UNITED STATES, PLEASE READ THE BINDING ARBITRATION CLAUSE…<br><br>(Simulator: in a real installation, read the licence terms — they set out how the software may be used.)</div><label style="margin-top:10px"><input type="checkbox" class="cb"> I accept the Microsoft Software License Terms. If an organization is licensing it, I am authorized to bind the organization.</label>','<button class="a03-b nx" disabled>Next</button>');
         var cb=$('.cb'), nx=$('.nx'); cb.addEventListener('change',function(){nx.disabled=!cb.checked;});
         on('.nx',function(){go('typ');});
       },
       typ:function(){
-        scr.innerHTML=dlg('Windows Setup','<h3>Which type of installation do you want?</h3><div class="up" style="cursor:pointer;padding:8px;border:1px solid transparent"><b style="color:#1F3A8A">Upgrade: Install Windows and keep files, settings, and applications</b><br><span style="font-size:12px">The files, settings, and applications are moved to Windows with this option. This option is only available when a supported version of Windows is already running on the computer.</span></div><div class="cu" style="cursor:pointer;padding:8px;border:1px solid transparent;margin-top:8px"><b style="color:#1F3A8A">Custom: Install only Windows (advanced)</b><br><span style="font-size:12px">The files, settings, and applications aren\'t moved to Windows with this option. If you want to make changes to partitions and drives, start the computer using the installation disc.</span></div>','');
-        on('.up',function(){err('«The upgrade option isn’t available if you start your computer using Windows installation media.» Upgrade faqat ishlab turgan Windows ichidan setup.exe orqali mumkin. Bo‘sh diskka — faqat Custom.');});
-        on('.cu',function(){good('Install Custom. Now the most responsible step is to select disk.');go('disk');});
+        scr.innerHTML=dlg('Windows Setup','<h3>Which type of installation do you want?</h3><div class="up" style="cursor:pointer;padding:8px;border:1px solid transparent"><b style="color:#1F3A8A">Upgrade: Install Windows and keep files, settings, and applications</b><br><span style="font-size:12px">The files, settings, and applications are moved to Windows with this option. This option is only available when a supported version of Windows is already running on the computer.</span></div><div class="cu" style="cursor:pointer;padding:8px;border:1px solid transparent;margin-top:8px"><b style="color:#1F3A8A">Custom: Install Windows only (advanced)</b><br><span style="font-size:12px">The files, settings, and applications aren’t moved to Windows with this option. If you want to make changes to partitions and drives, start the computer using the installation disc.</span></div>','');
+        on('.up',function(){err('“The upgrade option isn’t available if you start your computer using Windows installation media.” Upgrade is only possible from within a running Windows, via setup.exe. For an empty disk, only Custom.');});
+        on('.cu',function(){good('Custom installation. Now the most critical step: choosing the disk.');go('disk');});
       },
       disk:function(){
-        if(!D.parts) D.parts=[{n:'Drive 0 Unallocated Space',t:'476.9 GB',f:'476.9 GB',y:'',k:'un'},{n:'Drive 1 Partition 1: What is it ?',t:'931.5 GB',f:'412.3 GB',y:'Primary',k:'data'}];
+        if(!D.parts) D.parts=[{n:'Drive 0 Unallocated Space',t:'476.9 GB',f:'476.9 GB',y:'',k:'un'},{n:'Drive 1 Partition 1: DATA',t:'931.5 GB',f:'412.3 GB',y:'Primary',k:'data'}];
         var P=D.parts;
-        scr.innerHTML=dlg('Windows Setup','<h3>Where do you want to install Windows?</h3><table class="a03-pt"><tr><th>Name of file</th><th>Total size</th><th>Free space</th><th>Type is</th></tr>'+P.map(function(p,i){return '<tr data-i="'+i+'" class="'+(i===D.sel?'s':'')+'"><td>'+p.n+'</td><td>'+p.t+'</td><td>'+p.f+'</td><td>'+p.y+'</td></tr>';}).join('')+'</table><div class="a03-tools"><span data-a="rf">Refreshed</span><span data-a="del">Delete from ...</span><span data-a="fmt">Formatting</span><span data-a="new">New from</span><span data-a="ld">Load driver</span><span data-a="ext">extend</span></div><div class="ex" style="margin-top:8px"></div>','<button class="a03-b nx">Next</button>');
+        scr.innerHTML=dlg('Windows Setup','<h3>Where do you want to install Windows?</h3><table class="a03-pt"><tr><th>Name</th><th>Total size</th><th>Free space</th><th>Type</th></tr>'+P.map(function(p,i){return '<tr data-i="'+i+'" class="'+(i===D.sel?'s':'')+'"><td>'+p.n+'</td><td>'+p.t+'</td><td>'+p.f+'</td><td>'+p.y+'</td></tr>';}).join('')+'</table><div class="a03-tools"><span data-a="rf">Refresh</span><span data-a="del">Delete</span><span data-a="fmt">Format</span><span data-a="new">New</span><span data-a="ld">Load driver</span><span data-a="ext">Extend</span></div><div class="ex" style="margin-top:8px"></div>','<button class="a03-b nx">Next</button>');
         scr.querySelectorAll('.a03-pt tr[data-i]').forEach(function(r){r.addEventListener('click',function(){D.sel=+r.getAttribute('data-i');S.disk();});});
         var ex=$('.ex');
-        function confirmBox(msg,yes){ ex.innerHTML='<div style="border:1px solid #F59E0B;background:#FFFBEB;padding:8px;font-size:12.5px">'+msg+'<br><button class="a03-b y" style="margin-top:6px">OK</button> <button class="a03-b n">Cancel</button></div>'; ex.querySelector('.y').addEventListener('click',yes); ex.querySelector('.n').addEventListener('click',function(){ex.innerHTML='';fbk('Cancelled due diligence.','inf');}); }
+        function confirmBox(msg,yes){ ex.innerHTML='<div style="border:1px solid #F59E0B;background:#FFFBEB;padding:8px;font-size:12.5px">'+msg+'<br><button class="a03-b y" style="margin-top:6px">OK</button> <button class="a03-b n">Cancel</button></div>'; ex.querySelector('.y').addEventListener('click',yes); ex.querySelector('.n').addEventListener('click',function(){ex.innerHTML='';fbk('Cancelled — rightly cautious.','inf');}); }
         scr.querySelectorAll('.a03-tools span').forEach(function(t){t.addEventListener('click',function(){
           var a=t.getAttribute('data-a'), p=P[D.sel];
-          if(a==='rf'){fbk('Ro‘yxat yangilandi.','inf');return;}
-          if(a==='ld'){fbk('Load driver To load a drive from the flash drive if it doesn\'t appear in the disk list (such as on some RAID/Intel VMD controllers). We have disks visible.','inf');return;}
-          if(a==='ext'){fbk('Extend Enlarges the section by taking up adjacent space.','inf');return;}
-          if(!p){fbk('First select a disk or partition from the table.','inf');return;}
-          if(a==='new'){ if(p.k!=='un'){fbk('New is for Unallocated space only.','inf');return;}
+          if(a==='rf'){fbk('The list has been refreshed.','inf');return;}
+          if(a==='ld'){fbk('Load driver is for loading a driver from a USB stick if a disk does not appear in the list (for example, on some RAID/Intel VMD controllers). Our disks are visible.','inf');return;}
+          if(a==='ext'){fbk('Extend enlarges a partition using the adjacent free space. It is not needed now.','inf');return;}
+          if(!p){fbk('First select a disk or partition in the table.','inf');return;}
+          if(a==='new'){ if(p.k!=='un'){fbk('New is only for unallocated space.','inf');return;}
             ex.innerHTML='Size: <input type="text" class="sz" value="488347" style="width:90px;display:inline-block"> MB <button class="a03-b ap">Apply</button>';
             ex.querySelector('.ap').addEventListener('click',function(){ confirmBox('To ensure that all Windows features work correctly, Windows might create additional partitions for system files.',function(){
-              D.parts=[{n:'Drive 0 partition 1: system',t:'100.0 MB',f:'72.0 MB',y:'System',k:'sys'},{n:'Drive 0 Partition 2: MSR (Reserved) This is the partition',t:'16.0 MB',f:'16.0 MB',y:'MSR (Reserved)',k:'msr'},{n:'Drive 0 Partition 3',t:'476.8 GB',f:'476.8 GB',y:'Primary',k:'prim'}].concat(P.filter(function(x){return x.k==='data'||x.k==='un1';}));
-              D.sel=2; good('Created partitions: EFI System (100 MB), MSR (16 MB) and the main partition. Primary (Partition 3), which is installed for Windows'); S.disk(); }); });
+              D.parts=[{n:'Drive 0 Partition 1: System',t:'100.0 MB',f:'72.0 MB',y:'System',k:'sys'},{n:'Drive 0 Partition 2: MSR (Reserved)',t:'16.0 MB',f:'16.0 MB',y:'MSR (Reserved)',k:'msr'},{n:'Drive 0 Partition 3',t:'476.8 GB',f:'476.8 GB',y:'Primary',k:'prim'}].concat(P.filter(function(x){return x.k==='data'||x.k==='un1';}));
+              D.sel=2; good('Partitions created: EFI System (100 MB), MSR (16 MB) and the primary partition. Windows is installed on Primary (Partition 3).'); S.disk(); }); });
             return; }
           if(a==='del'||a==='fmt'){
             if(p.k==='data'){ confirmBox(a==='del'?'The partition might contain recovery files, system files, or important software from your PC manufacturer. If you delete this partition, any data stored on it will be lost.':'If you format this partition, any data stored on it will be lost.',function(){
-                D.lost=true; err('Students in the DATA department have had their projects deleted!');
+                D.lost=true; err('The students\' projects on the DATA partition have been deleted! The data disk should not have been touched at all.');
                 if(a==='del') P[D.sel]={n:'Drive 1 Unallocated Space',t:'931.5 GB',f:'931.5 GB',y:'',k:'un1'}; else P[D.sel].f='931.4 GB';
                 S.disk(); }); return; }
-            if(p.k==='un'||p.k==='un1'){fbk('You cannot delete or format unallocated space.','inf');return;}
-            if(a==='fmt'){fbk('Partition formatted (was empty no damage).','inf');return;}
-            D.parts=[{n:'Drive 0 Unallocated Space',t:'476.9 GB',f:'476.9 GB',y:'',k:'un'}].concat(P.filter(function(x){return x.k==='data'||x.k==='un1';})); D.sel=0; fbk('Partitions in NVMe deleted The disk is no longer partitioned.','inf'); S.disk(); return; }
+            if(p.k==='un'||p.k==='un1'){fbk('Unallocated space cannot be deleted or formatted.','inf');return;}
+            if(a==='fmt'){fbk('The partition has been formatted (it was empty, so no harm done).','inf');return;}
+            D.parts=[{n:'Drive 0 Unallocated Space',t:'476.9 GB',f:'476.9 GB',y:'',k:'un'}].concat(P.filter(function(x){return x.k==='data'||x.k==='un1';})); D.sel=0; fbk('The partitions on the NVMe have been deleted — the disk is unallocated again.','inf'); S.disk(); return; }
         });});
         on('.nx',function(){
           var p=P[D.sel];
-          if(!p){fbk('Select the location to install Windows.','inf');return;}
-          if(p.k==='un'||p.k==='prim'){ good(p.k==='un'?'Unallocated location selected Setup will create the required partitions.':'Primary section selected.'); go('copy'); return; }
-          if(p.k==='data'){err('DATA (HDD) A data disk that contains student projects and is slow. Windows NVMe needs to be installed on an SSD.');return;}
-          if(p.k==='un1'){err('This is the HDD (Drive 1) Slow Disk. Installed on Windows NVMe (Drive 0) by assignment.');return;}
-          err('Windows can\'t be installed on this drive. System (EFI) and MSR Service sections. Select the Primary section.');
+          if(!p){fbk('Choose where to install Windows.','inf');return;}
+          if(p.k==='un'||p.k==='prim'){ good(p.k==='un'?'Unallocated space selected — Setup will create the required partitions itself.':'Primary partition selected.'); go('copy'); return; }
+          if(p.k==='data'){err('DATA (HDD) is the data disk: it holds the students\' projects and it is slow. Windows should be installed on the NVMe SSD.');return;}
+          if(p.k==='un1'){err('This is the HDD (Drive 1), a slow disk. According to the task, Windows is installed on the NVMe (Drive 0).');return;}
+          err('“Windows can’t be installed on this drive.” System (EFI) and MSR are service partitions. Select the Primary partition.');
         });
       },
       copy:function(){
         var L=['Copying Windows files','Getting files ready for installation','Installing features','Installing updates','Finishing up'], p=0;
-        scr.innerHTML=dlg('Windows Setup','<h3>How to install Windows</h3><p style="font-size:12.5px">The status</p><div class="ls"></div><div class="a03-bar"><i></i></div><p class="rb" style="font-size:12.5px"></p>','');
+        scr.innerHTML=dlg('Windows Setup','<h3>Installing Windows</h3><p style="font-size:12.5px">Status</p><div class="ls"></div><div class="a03-bar"><i></i></div><p class="rb" style="font-size:12.5px"></p>','');
         function draw(){ var k=Math.min(4,Math.floor(p/20)); $('.ls').innerHTML=L.map(function(x,i){return '<div style="padding:2px 0;'+(i===k&&p<100?'font-weight:700':'')+'">'+(i<k||p>=100?'✓ ':(i===k?'▸ ':'&nbsp;&nbsp; '))+x+(i===1&&k===1?' ('+Math.round((p-20)*5)+'%)':'')+'</div>';}).join(''); $('.a03-bar i').style.width=p+'%'; }
-        draw(); fbk('Fayllar NVMe diskka nusxalanmoqda. Haqiqiy kompyuterda bu 10–30 daqiqa oladi; kompyuterni o‘chirmang!','inf');
+        draw(); fbk('Files are being copied to the NVMe disk. On a real computer this takes 10–30 minutes; do not switch the computer off!','inf');
         T=setInterval(function(){ p+=2; draw(); if(p>=100){ stop(); $('.rb').innerHTML='Windows needs to restart to continue.<br><button class="a03-b rs" style="margin-top:6px">Restart now</button>'; on('.rs',function(){go('press2');}); } },110);
       },
       press2:function(){
-        var n=5; scr.innerHTML='<div class="a03-bios"><br><br>Press any key to boot from CD or DVD.<span class="d">.</span><br><br><span style="color:#888">(<span class="n">5</span> (c) the</span><br><br><button class="a03-b k">Select a Keyboard</button> <button class="a03-b w">Wait (do not click anything)</button></div>';
-        fbk('Attention! The computer restarts, the flash drive is still connected...','inf');
-        on('.k',function(){err('The installation would restart! Press any key... Don\'t press anything during the first reboot Now you need to boot from NVMe.');});
-        function cont(){stop();good('Correct: Nothing clicked, Windows is being loaded from the NVMe disk.');go('ready');}
+        var n=5; scr.innerHTML='<div class="a03-bios"><br><br>Press any key to boot from CD or DVD.<span class="d">.</span><br><br><span style="color:#888">(<span class="n">5</span> s)</span><br><br><button class="a03-b k">Press any key</button> <button class="a03-b w">Wait (press nothing)</button></div>';
+        fbk('Attention! The computer has restarted and the USB stick is still connected…','inf');
+        on('.k',function(){err('The installation would have started all over again! After the first restart, press nothing at “Press any key…” — the system should now boot from the NVMe.');});
+        function cont(){stop();good('Correct: nothing was pressed, and Windows is booting from the NVMe disk.');go('ready');}
         on('.w',cont);
         T=setInterval(function(){n--; var e=$('.n'); if(e) e.textContent=n; if(n<=0) cont();},1000);
       },
@@ -933,79 +933,79 @@ code{color:var(--accent)}
         var R=['Turkmenistan','United States','Uzbekistan','Russia','Kazakhstan','Kyrgyzstan','Tajikistan'], s=2;
         scr.innerHTML=oobe(':ik-globus:','Is this the right country or region?',lst(R,s),'<button class="pb y">Yes</button>');
         lstBind(function(i){s=i;});
-        on('.y',function(){ if(R[s]!=='Uzbekistan'){err('Mintaqa noto‘g‘ri: '+R[s]+'. Mintaqa sana formati, vaqt mintaqasi va do‘kon sozlamalariga ta’sir qiladi. Uzbekistan tanlang.');return;} good('Mintaqa: Uzbekistan.'); go('kbd'); });
+        on('.y',function(){ if(R[s]!=='Uzbekistan'){err('Wrong region: '+R[s]+'. The region affects the date format, time zone and store settings. Choose Uzbekistan.');return;} good('Region: Uzbekistan.'); go('kbd'); });
       },
       kbd:function(){
         var K=['US','Russian','Uzbek Cyrillic','Turkish Q'], s=0, step=0;
-        function r1(){ scr.innerHTML=oobe(':ik-klaviatura:','Is this the right keyboard layout or input method?','<p style="font-size:12.5px;color:#555">If you also use another keyboard layout, you can add that next.</p>'+lst(K,s),'<button class="pb y">Yes</button>'); lstBind(function(i){s=i;}); on('.y',function(){ if(s!==0) fbk('Asosiy klaviatura '+K[s]+' In the lab, we usually have a US major and an additional Russian.','inf'); r2(); }); }
-        function r2(){ scr.innerHTML=oobe(':ik-klaviatura:','Want to add a second keyboard layout?','<p style="font-size:12.5px;color:#555">Additional language: Cyrillic if required Russian or Uzbek Cyrillic.</p>','<button class="sb sk">Skip to</button><button class="pb ad">Add layout</button>'); on('.sk',function(){go('net');}); on('.ad',function(){good('Russian (ЙЦУКЕН) is added. swap: Win + Space');go('net');}); }
+        function r1(){ scr.innerHTML=oobe(':ik-klaviatura:','Is this the right keyboard layout or input method?','<p style="font-size:12.5px;color:#555">If you also use another keyboard layout, you can add that next.</p>'+lst(K,s),'<button class="pb y">Yes</button>'); lstBind(function(i){s=i;}); on('.y',function(){ if(s!==0) fbk('Primary keyboard '+K[s]+' done. In a lab the main layout is usually US, with Russian as the additional one.','inf'); r2(); }); }
+        function r2(){ scr.innerHTML=oobe(':ik-klaviatura:','Want to add a second keyboard layout?','<p style="font-size:12.5px;color:#555">Additional language: if you need Cyrillic script — Russian or Uzbek Cyrillic.</p>','<button class="sb sk">Skip</button><button class="pb ad">Add layout</button>'); on('.sk',function(){go('net');}); on('.ad',function(){good('Russian (ЙЦУКЕН) added. To switch: Win + Space.');go('net');}); }
         r1();
       },
       net:function(){
-        scr.innerHTML=oobe(':ik-wifi:','Let \' s connect you to a network','<div class="lst"><div class="s">:ik-tarmoq: Ethernet — Connected</div><div>:ik-wifi: ADU-Students (secured)</div><div>:ik-wifi: ADU-Guest</div></div><p style="font-size:12px;color:#555">Kabel ulangan — internet bor. Yangilanishlar va faollashtirish uchun kerak.</p>','<button class="pb y">Next</button>');
+        scr.innerHTML=oobe(':ik-wifi:','Let’s connect you to a network','<div class="lst"><div class="s">:ik-tarmoq: Ethernet — Connected</div><div>:ik-wifi: ADU-Students (secured)</div><div>:ik-wifi: ADU-Guest</div></div><p style="font-size:12px;color:#555">The cable is connected — there is internet. It is needed for updates and activation.</p>','<button class="pb y">Next</button>');
         on('.y',function(){go('name');});
       },
       name:function(){
-        scr.innerHTML=oobe(':ik-kompyuter:','Let \' s name your device','<p style="font-size:12.5px;color:#555">Your device name cannot contain spaces or certain characters, and can\'t be longer than 15 characters.</p><input type="text" class="nm" spellcheck="false" placeholder="masalan, OT-LAB-07"><div class="er" style="color:#B91C1C;font-size:12px"></div>','<button class="pb y">Next</button>');
+        scr.innerHTML=oobe(':ik-kompyuter:','Let’s name your device','<p style="font-size:12.5px;color:#555">Your device name can’t contain spaces or certain characters, and can’t be longer than 15 characters.</p><input type="text" class="nm" spellcheck="false" placeholder="masalan, OT-LAB-07"><div class="er" style="color:#B91C1C;font-size:12px"></div>','<button class="pb y">Next</button>');
         on('.y',function(){
           var v=$('.nm').value.trim(), e='';
-          if(!v) e='Nom bo‘sh.'; else if(v.length>15) e='15 belgidan uzun ('+v.length+').'; else if(/[^A-Za-z0-9-]/.test(v)) e='Only Latin letters, numbers and - are allowed.'; else if(/^[0-9]+$/.test(v)) e='A name shouldn\'t just be numbers.';
-          if(e){$('.er').textContent=e;err('The computer name is not accepted: '+e);return;}
-          if(!/^OT-LAB-/i.test(v)){fbk('The name is correct, but the assignment asks for it to start with OT-LAB- (e.g., OT-LAB-07). The same naming system makes it easy to manage hundreds of computers.','inf');return;}
-          D.name=v.toUpperCase(); good('Kompyuter nomi: '+D.name+' (o‘zgarish qayta yuklashdan keyin kuchga kiradi).'); go('acc');
+          if(!v) e='The name is empty.'; else if(v.length>15) e='Longer than 15 characters ('+v.length+').'; else if(/[^A-Za-z0-9-]/.test(v)) e='Only Latin letters, digits and “-” are allowed.'; else if(/^[0-9]+$/.test(v)) e='The name must not consist of digits only.';
+          if(e){$('.er').textContent=e;err('Computer name not accepted: '+e);return;}
+          if(!/^OT-LAB-/i.test(v)){fbk('The name is valid, but the task asks for it to start with “OT-LAB-” (for example, OT-LAB-07). A single naming scheme makes hundreds of computers easier to manage.','inf');return;}
+          D.name=v.toUpperCase(); good('Computer name: '+D.name+' (the change takes effect after a restart).'); go('acc');
         });
       },
       acc:function(){
-        scr.innerHTML=oobe(':ik-odam:','How would you like to set up this device?','<div class="lst"><div data-i="0">:ik-uy: Set up for personal use</div><div data-i="1">:ik-bino: Set up for work or school</div></div><p style="font-size:12px;color:#555">Ish yoki o‘qish uchun tanlansa, tashkilot hisobi (Microsoft Entra ID / domen) so‘raladi.</p>','<button class="pb y">Next</button>');
+        scr.innerHTML=oobe(':ik-odam:','How would you like to set up this device?','<div class="lst"><div data-i="0">:ik-uy: Set up for personal use</div><div data-i="1">:ik-bino: Set up for work or school</div></div><p style="font-size:12px;color:#555">If you choose work or study, an organisation account (Microsoft Entra ID / domain) is requested.</p>','<button class="pb y">Next</button>');
         var s=-1; lstBind(function(i){s=i;});
-        on('.y',function(){ if(s<0){fbk('Variantni tanlang.','inf');return;}
-          scr.innerHTML=oobe(':ik-odam:','Let \' s add your Microsoft account','<input type="text" class="em" placeholder="Email, phone, or Skype" spellcheck="false"><p><span class="a03-lnk so">Sign-in options</span></p><div class="opt"></div><p style="font-size:11.5px;color:#555">Note: The way to create a local account varies depending on the version and edition of Windows. In the Lab, administrators typically use either a local or domain account.</p>','<button class="pb y">Next</button>');
+        on('.y',function(){ if(s<0){fbk('Select an option.','inf');return;}
+          scr.innerHTML=oobe(':ik-odam:','Let’s add your Microsoft account','<input type="text" class="em" placeholder="Email, phone, or Skype" spellcheck="false"><p><span class="a03-lnk so">Sign-in options</span></p><div class="opt"></div><p style="font-size:11.5px;color:#555">Note: how to create a local account differs depending on the Windows version and edition. In a lab, administrators usually use a local or domain account.</p>','<button class="pb y">Next</button>');
           on('.so',function(){ $('.opt').innerHTML='<div class="lst"><div class="dj">:ik-kalit: Domain join instead (offline / local account)</div><div>:ik-kalit: Sign in with a security key</div></div>'; on('.dj',function(){go('local');}); });
-          on('.y',function(){ fbk('This simulator does not allow you to create a personal Microsoft account. Sign-in options → Select the local account path.','inf'); });
+          on('.y',function(){ fbk('No personal Microsoft account is entered in this simulator. Choose “Sign-in options” → the local account route.','inf'); });
         });
       },
       local:function(){
-        scr.innerHTML=oobe(':ik-qulf:','Who\'s going to use this device?','<input type="text" class="un" placeholder="User name" spellcheck="false"><input type="password" class="p1" placeholder="Password" autocomplete="new-password"><input type="password" class="p2" placeholder="Confirm password" autocomplete="new-password"><div class="er" style="color:#B91C1C;font-size:12px"></div><p style="font-size:11.5px;color:#555">This is a learning simulator: don\'t write your real password. The next screen will ask Windows 3 security questions as well.</p>','<button class="pb y">Next</button>');
+        scr.innerHTML=oobe(':ik-qulf:','Who’s going to use this device?','<input type="text" class="un" placeholder="User name" spellcheck="false"><input type="password" class="p1" placeholder="Password" autocomplete="new-password"><input type="password" class="p2" placeholder="Confirm password" autocomplete="new-password"><div class="er" style="color:#B91C1C;font-size:12px"></div><p style="font-size:11.5px;color:#555">This is a training simulator: do not type your real password. On the next screen Windows also asks 3 security questions.</p>','<button class="pb y">Next</button>');
         on('.y',function(){
           var u=$('.un').value.trim(), a=$('.p1').value, b=$('.p2').value, e='';
-          if(!u) e='Enter the username.'; else if(/[\\\/"\[\]:|<>+=;,?*@]/.test(u)) e='Don\'t use special characters in the name.'; else if(u.toLowerCase()==='administrator'||u.toLowerCase()==='admin') e='«'+u+'Reserved or unsafe, please choose another name.'; else if(a.length<8) e='Password must be at least 8 characters (laboratory policy).'; else if(a!==b) e='The passwords are not matching.';
+          if(!u) e='Type a user name.'; else if(/[\\\/"\[\]:|<>+=;,?*@]/.test(u)) e='The name must not contain special characters.'; else if(u.toLowerCase()==='administrator'||u.toLowerCase()==='admin') e='«'+u+'” is a reserved or unsafe name, choose another one.'; else if(a.length<8) e='The password must be at least 8 characters (lab policy).'; else if(a!==b) e='The passwords do not match.';
           if(e){$('.er').textContent=e;fbk(':ik-xato: '+e,'bad');return;}
-          D.user=u; good('Mahalliy hisob «'+u+'created (with administrator privileges). Keep the password in a safe place.'); go('priv');
+          D.user=u; good('Local account «'+u+'” has been created (with administrator rights). Keep the password in a safe place.'); go('priv');
         });
       },
       priv:function(){
-        var P=[['Location','Location No need for a lab computer',0],['Find my device','Doesn \' t need a desktop',0],['Optional diagnostic data','Required only',0],['Improve inking and typing','Sending the message',0],['Tailored experiences','Diagnostic-based advertising and recommendations',0],['Advertising ID','Reklama identifikatori',0]], st=[1,1,1,1,1,1];
+        var P=[['Location','Location — not needed for a lab computer',0],['Find my device','Not needed for a desktop computer',0],['Optional diagnostic data','“Required” alone is enough',0],['Improve inking & typing','Sending typing data',0],['Tailored experiences','Ads and recommendations based on diagnostics',0],['Advertising ID','Advertising ID',0]], st=[1,1,1,1,1,1];
         function draw(){ scr.innerHTML=oobe(':ik-qalqon:','Choose privacy settings for your device','<div style="max-height:220px;overflow:auto">'+P.map(function(p,i){return '<div class="a03-tg"><span><b>'+p[0]+'</b><br><span style="color:#6B7280">'+p[1]+'</span></span><button data-i="'+i+'" class="'+(st[i]?'on':'')+'">'+(st[i]?'On':'Off')+'</button></div>';}).join('')+'</div>','<button class="pb y">Accept</button>');
           scr.querySelectorAll('.a03-tg button').forEach(function(b){b.addEventListener('click',function(){var i=+b.getAttribute('data-i');st[i]=st[i]?0:1;draw();});});
-          on('.y',function(){ var off=st.filter(function(x){return !x;}).length; D.priv=off; if(off<4) fbk(':ik-ogoh: Maxfiylik: faqat '+off+' / 6 sozlama o‘chirildi. Laboratoriya kompyuterida keraksiz ma’lumot yig‘ishni kamaytirish tavsiya etiladi (bu xato hisoblanmaydi, lekin hisobotda izohlang).','inf'); else good('Maxfiylik: '+off+' / 6 keraksiz sozlama o‘chirildi.'); go('hi'); }); }
+          on('.y',function(){ var off=st.filter(function(x){return !x;}).length; D.priv=off; if(off<4) fbk(':ik-ogoh: Privacy: only '+off+' / 6 settings turned off. On a lab computer it is advisable to reduce unnecessary data collection (this does not count as an error, but explain it in your report).','inf'); else good('Privacy: '+off+' / 6 unnecessary settings turned off.'); go('hi'); }); }
         draw();
       },
-      hi:function(){ scr.innerHTML='<div class="a03-setup" style="color:#fff;flex-direction:column;text-align:center"><div style="font-size:26px">Hi. How are you?</div><div style="margin-top:8px">This might take several minutes.</div><div style="font-size:12px;opacity:.8;margin-top:6px">Don\'t turn off your PC.</div></div>'; T=setTimeout(function(){go('desk');},1800); },
+      hi:function(){ scr.innerHTML='<div class="a03-setup" style="color:#fff;flex-direction:column;text-align:center"><div style="font-size:26px">Hi.</div><div style="margin-top:8px">This might take several minutes.</div><div style="font-size:12px;opacity:.8;margin-top:6px">Don’t turn off your PC.</div></div>'; T=setTimeout(function(){go('desk');},1800); },
       desk:function(){
-        var TK=[['upd',':ik-takror:','Windows Update → Check for updates is not available'],['drv',':ik-asbob:','Device Manager: Checking the drivers'],['act',':ik-kalit:','Check the status of activation'],['tz',':ik-soat:','Check the time zone'],['rp',':ik-saqlash:','Create a restore point']];
-        scr.innerHTML='<div class="a03-desk"><div class="pn"><b style="font-size:16px">:ik-tabrik: Windows 11 Pro o‘rnatildi! Endi dastlabki sozlash</b><div class="tks"></div><div class="fin" style="margin-top:10px"></div></div></div>';
+        var TK=[['upd',':ik-takror:','Windows Update → Check for updates'],['drv',':ik-asbob:','Device Manager: check drivers'],['act',':ik-kalit:','Check the activation status'],['tz',':ik-soat:','Check the time zone'],['rp',':ik-saqlash:','Create a restore point']];
+        scr.innerHTML='<div class="a03-desk"><div class="pn"><b style="font-size:16px">:ik-tabrik: Windows 11 Pro is installed! Now the initial setup</b><div class="tks"></div><div class="fin" style="margin-top:10px"></div></div></div>';
         var box=$('.tks');
-        TK.forEach(function(t){ var d=document.createElement('div'); d.className='tk'; d.innerHTML='<span>'+t[1]+'</span><span class="nm">'+t[2]+'</span><button class="a03-b">Bajarish</button><div class="rs"></div>'; box.appendChild(d);
+        TK.forEach(function(t){ var d=document.createElement('div'); d.className='tk'; d.innerHTML='<span>'+t[1]+'</span><span class="nm">'+t[2]+'</span><button class="a03-b">Execute</button><div class="rs"></div>'; box.appendChild(d);
           var rs=d.querySelector('.rs'), b=d.querySelector('button');
           b.addEventListener('click',function(){
-            if(t[0]==='upd'){ rs.textContent='Checking... → 2026-11 Cumulative Update for Windows 11 Version 24H2 (KB...) Downloading 100% → Installing → Restart is required. Updates are installed, but you may not be able to install them.'; fin(t[0]); }
-            if(t[0]==='drv'){ rs.innerHTML='Other devices: <b>The Network Controller</b> (!), <b>This is the PCI Simple Communications Controller</b> (!) There is no driver. <button class="a03-b dv">Install drivers from motherboard manufacturer site</button>'; rs.querySelector('.dv').addEventListener('click',function(){rs.textContent='Wi-Fi (Intel Wi-Fi 6 AX201) and Intel Management Engine drivers are installed. Device Manager does not have any prompt left.';fin(t[0]);}); }
-            if(t[0]==='act'){ rs.textContent=D.key?'Activation state: Active Windows is activated with a product key.':'Activation state: Not active — Kompyuterda raqamli litsenziya bo‘lsa, internetga ulangach avtomatik faollashadi; aks holda Settings → System → Activation → Change product key. (Litsenziyasiz «faollashtiruvchi» dasturlar — xavfli va noqonuniy.)'; fin(t[0]); }
-            if(t[0]==='tz'){ rs.innerHTML='Time zone: <select class="z"><option>(UTC+00:00) Coordinated Universal Time</option><option>(UTC+03:00) Moscow, St. Petersburg</option><option>(UTC+05:00) Ashgabat, Tashkent</option><option>(UTC+06:00) Astana</option></select> <button class="a03-b zs">Saqlash</button>'; rs.querySelector('.zs').addEventListener('click',function(){var v=rs.querySelector('.z').value; if(v.indexOf('Tashkent')<0){err('The time zone is incorrect: '+v+'. Andijon uchun (UTC+05:00) Tashkent.');return;} rs.textContent='Vaqt mintaqasi: (UTC+05:00) Ashgabat, Tashkent; vaqt avtomatik sinxronlanadi.'; fin(t[0]);}); }
-            if(t[0]==='rp'){ rs.textContent='System Properties → System Protection → C: (On) → Create → «Toza o‘rnatish 28.11.2026» — The restore point was created successfully.'; fin(t[0]); }
+            if(t[0]==='upd'){ rs.textContent='Checking… → 2026-11 Cumulative Update for Windows 11 Version 24H2 (KB…) — Downloading 100% → Installing → Restart required. The updates have been installed.'; fin(t[0]); }
+            if(t[0]==='drv'){ rs.innerHTML='Other devices: <b>Network Controller</b> (!), <b>PCI Simple Communications Controller</b> (!) — no driver. <button class="a03-b dv">Install the driver from the motherboard manufacturer\'s site</button>'; rs.querySelector('.dv').addEventListener('click',function(){rs.textContent='The Wi-Fi (Intel Wi-Fi 6 AX201) and Intel Management Engine drivers have been installed. No exclamation marks remain in Device Manager.';fin(t[0]);}); }
+            if(t[0]==='act'){ rs.textContent=D.key?'Activation state: Active — Windows is activated with a product key.':'Activation state: Not active — if the computer has a digital licence, it activates automatically once connected to the internet; otherwise Settings → System → Activation → Change product key. (“Activator” programs used without a licence are dangerous and illegal.)'; fin(t[0]); }
+            if(t[0]==='tz'){ rs.innerHTML='Time zone: <select class="z"><option>(UTC+00:00) Coordinated Universal Time</option><option>(UTC+03:00) Moscow, St. Petersburg</option><option>(UTC+05:00) Ashgabat, Tashkent</option><option>(UTC+06:00) Astana</option></select> <button class="a03-b zs">Save</button>'; rs.querySelector('.zs').addEventListener('click',function(){var v=rs.querySelector('.z').value; if(v.indexOf('Tashkent')<0){err('Wrong time zone: '+v+'. For Andijan it is (UTC+05:00) Tashkent.');return;} rs.textContent='Time zone: (UTC+05:00) Ashgabat, Tashkent; the time synchronises automatically.'; fin(t[0]);}); }
+            if(t[0]==='rp'){ rs.textContent='System Properties → System Protection → C: (On) → Create → “Clean installation 28.11.2026” — The restore point was created successfully.'; fin(t[0]); }
           });
         });
         function fin(k){ D.tasks[k]=1; if(Object.keys(D.tasks).length===5) report(); }
         function report(){ var m=D.m.length, g=D.lost?2:(m===0?5:(m<=2?4:3));
-          $('.fin').innerHTML='<div style="border-top:2px solid #2563EB;padding-top:8px"><b>:ik-royxat: Yakuniy hisobot</b><br>Nashr: '+D.ed+' · Kompyuter: '+D.name+' · Hisob: '+D.user+' · Maxfiylik: '+D.priv+'/6 o‘chirildi<br>DATA diski: '+(D.lost?'<b style="color:#B91C1C">ma’lumotlar YO‘QOTILDI</b>':'<b style="color:#047857">saqlanib qoldi</b>')+'<br>Xatolar: '+m+(m?'<ol style="margin:4px 0 0 18px;font-size:12px">'+D.m.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ol>':'')+'<br><b>Simulyator bahosi: '+g+'</b>'+(g===5?' — :ik-kubok: mukammal o‘rnatish!':'')+'</div>';
-          good('All the steps are complete, so take a screenshot of this report and add it to your lab report.'); }
+          $('.fin').innerHTML='<div style="border-top:2px solid #2563EB;padding-top:8px"><b>:ik-royxat: Final report</b><br>Edition: '+D.ed+' · Computer: '+D.name+' · Account: '+D.user+' · Privacy: '+D.priv+'/6 turned off<br>DATA disk: '+(D.lost?'<b style="color:#B91C1C">data LOST</b>':'<b style="color:#047857">was kept</b>')+'<br>Errors: '+m+(m?'<ol style="margin:4px 0 0 18px;font-size:12px">'+D.m.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ol>':'')+'<br><b>Simulator score: '+g+'</b>'+(g===5?' — :ik-kubok: a perfect installation!':'')+'</div>';
+          good('All stages are complete. Take a screenshot of the report and add it to your lab report.'); }
       }
     };
     function boot(v){
-      if(v===1){good('UEFI mode is selected for flashcards (Secure Boot enabled Microsoft signed installer will run).');go('press');return;}
-      if(v===2){err('This is the Legacy (CSM) item on your drive. CSM has been disabled, and Windows 11 requires UEFI + GPT. Select an item that starts with UEFI:.');return;}
-      if(v===0){err('P2 is a data HDD that has no OT.');go('nob');return;}
-      if(v===3){err('The NVMe disk is still empty It cannot be loaded.');go('nob');return;}
+      if(v===1){good('Booting from the USB stick in UEFI mode was chosen (Secure Boot is on — the Microsoft-signed bootloader starts).');go('press');return;}
+      if(v===2){err('This is the Legacy (CSM) item of the USB stick. CSM is off, and Windows 11 requires UEFI + GPT. Choose the item beginning with “UEFI:”.');return;}
+      if(v===0){err('P2 is the data HDD, there is no OS on it.');go('nob');return;}
+      if(v===3){err('The NVMe disk is still empty — you cannot boot from it.');go('nob');return;}
     }
     W.querySelector('.a03-rs').addEventListener('click',reset);
     reset();
@@ -1014,9 +1014,9 @@ code{color:var(--accent)}
   <div class="callout tip"><span class="ct">How to judge your result in the simulator</span><p>The goal is <b>0 mistakes</b> and “the DATA disk is preserved”. If you make a mistake, read the feedback line below: it explains what would happen in real life. Try again with “Start over” — so that you don’t make these mistakes in an exam or at work.</p></div>
 
   <div class="w-trials" data-title="After the simulator: make a prediction"><script type="application/json">
-  [{"t":"The second Press any key","task":"<p>After copying, the computer reboots and again Press any key to boot from CD or DVD... appears.</p>","predict":{"q":"What happens when you press the keyboard?","o":["Continue to install","Restart the installation wizard","Kompyuter o‘chadi","Windows faollashadi"],"a":1},"result":"Setup will start again from the first screen","why":"The flash drive is still the first boot device. if you don't click anything, after 5 seconds your computer will boot from a new Windows Boot Manager in NVMe. so many people drop the flash drive here."},
-   {"t":"Directly select Unallocated","task":"<p>In the Disk window, select Drive 0 Unallocated Space and click Next instead of New.</p>","predict":{"q":"Nima bo‘ladi?","o":["Xato chiqadi","Setup automatically creates and installs the required partitions (EFI, MSR, Primary)","The disk will be MBR","Use only 100 MB"],"a":1},"result":"Continue to install","why":"If the entire disk is for Windows, the easiest and safest way to do this is by selecting unallocated space Next. New if you only want to partition your disk into a few partitions."},
-   {"t":"Legacy rejimi","task":"<p>In the Boot Menu, select UEFI: for your flash drive.</p>","predict":{"q":"Why is this a mistake?","o":["CSM is open and requires Windows 11 UEFI + GPT","Fleshka buziladi","Legacy tezroq","Farqi yo‘q"],"a":0},"result":"The simulator considers this an error","why":"If installed in Legacy mode, the disk will be partitioned with MBR, Secure Boot won't work, and Windows 11 requirements won't be met."}]
+  [{"t":"The second “Press any key”","task":"<p>After copying, the computer restarted and “Press any key to boot from CD or DVD…” appeared again.</p>","predict":{"q":"What happens if you press a key?","o":["The installation continues","The setup wizard starts over","The computer shuts down","Windows gets activated"],"a":1},"result":"Setup starts again from the first screen","why":"The USB stick is still the first boot device. If you press nothing, after 5 seconds the computer boots from the new Windows Boot Manager on the NVMe. That is why many people pull the stick out at this point."},
+   {"t":"Selecting Unallocated directly","task":"<p>In the disk window, select “Drive 0 Unallocated Space” and click Next without clicking New.</p>","predict":{"q":"What happens?","o":["An error occurs","Setup creates the required partitions (EFI, MSR, Primary) itself and installs","The disk becomes MBR","Only 100 MB is used"],"a":1},"result":"The installation continues","why":"If the whole disk is for Windows, the easiest and safest way is to select the unallocated space and click Next. New is needed only if you want to split the disk into several partitions."},
+   {"t":"Legacy mode","task":"<p>In the Boot Menu, choose the USB stick item without “UEFI:”.</p>","predict":{"q":"Why is this a mistake?","o":["CSM is off and Windows 11 requires UEFI + GPT","The USB stick gets damaged","Legacy is faster","It makes no difference"],"a":0},"result":"The simulator counts it as an error","why":"If installed in Legacy mode, the disk is partitioned as MBR, Secure Boot does not work and the Windows 11 requirements are not met."}]
   </script></div>
 
   <h3>On a real computer: the installation procedure</h3>
@@ -1057,11 +1057,11 @@ code{color:var(--accent)}
   <p class="lead-p">7 tasks: the installation order, screens and decisions, then installation-related calculations in Python. Write <code>input()</code> without a prompt and click <b>Check</b>.</p>
 
   <div class="w-order" data-title="1. Installation order" data-desc="Put the steps in the correct order."><script type="application/json">
-  ["Back up important data","Check for compliance with Windows 11 requirements","Create a media creation tool to create the installation folder","Select UEFI: fleshka from the Boot Menu","Language, Install now, edition and license","Custom install and select disk/partition","Copy and reload files (do not click anything)","OOBE: region, name, account, and privacy","Windows Update, drivers, activation and restore point"]
+  ["Back up important data","Check compatibility with the Windows 11 requirements","Create an installation USB stick with Media Creation Tool","Choose “UEFI: USB stick” in the Boot Menu","Language, Install now, edition and licence","Custom installation and disk/partition selection","Copying files and restarting (press nothing)","OOBE: region, name, account, privacy","Windows Update, drivers, activation, restore point"]
   </script></div>
 
   <div class="w-match" data-title="2. Screen and the right decision"><script type="application/json">
-  [["Which type of installation do you want?","Custom: Install only Windows (advanced)"],["Activate Windows (key is missing)","I don’t have a product key"],["Where do you want to install Windows?","Unallocated Space or Primary in NVMe"],["Boot Menu","UEFI: SanDisk ... (flash) This is the"],["Let ' s name your device","OT-LAB-07"],["After reloading Press any key...","Do not click anything"]]
+  [["Which type of installation do you want?","Custom: Install Windows only (advanced)"],["Activate Windows (no key)","I don’t have a product key"],["Where do you want to install Windows?","Unallocated Space or Primary on the empty NVMe"],["Boot Menu","UEFI: SanDisk … (USB stick)"],["Let’s name your device","OT-LAB-07"],["“Press any key…” after the restart","Press nothing"]]
   </script></div>
 
   <div class="w-py" id="py-1" data-title="3. Windows 11 compatibility check" data-desc="7 lines are entered: number of cores, frequency (GHz), RAM (GB), disk (GB), TPM version (for example 2.0, 1.2, 0), UEFI (ha/yo‘q), Secure Boot (ha/yo‘q). If everything meets the requirements, print “Mos”. Otherwise print “Mos emas:” followed, on the next lines, by the shortcomings in this order: “Protsessor (kamida 2 yadro, 1 GHz)”, “RAM (kamida 4 GB)”, “Disk (kamida 64 GB)”, “TPM 2.0”, “UEFI”, “Secure Boot”." data-stdin="2\n3.1\n4\n500\n1.2\nha\nyo‘q">
@@ -1074,7 +1074,7 @@ tpm = float(input())
 uefi = input().strip()
 sb = input().strip()
   </script>
-  <script type="application/json" class="testlar">[{"in":"4\n2.5\n8\n256\n2.0\nha\nha","out":"Mos","nom":"zamonaviy kompyuter"},{"in":"2\n1.0\n4\n64\n2.0\nha\nha","out":"Mos","nom":"aynan minimal"},{"in":"2\n3.1\n4\n500\n1.2\nha\nyo‘q","out":"Mos emas:\nTPM 2.0\nSecure Boot","nom":"eski TPM"},{"in":"1\n0.8\n2\n32\n0\nyo‘q\nyo‘q","out":"Mos emas:\nProtsessor (kamida 2 yadro, 1 GHz)\nRAM (kamida 4 GB)\nDisk (kamida 64 GB)\nTPM 2.0\nUEFI\nSecure Boot","nom":"juda eski kompyuter"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4\n2.5\n8\n256\n2.0\nha\nha","out":"Mos","nom":"modern computer"},{"in":"2\n1.0\n4\n64\n2.0\nha\nha","out":"Mos","nom":"exactly the minimum"},{"in":"2\n3.1\n4\n500\n1.2\nha\nyo‘q","out":"Mos emas:\nTPM 2.0\nSecure Boot","nom":"old TPM"},{"in":"1\n0.8\n2\n32\n0\nyo‘q\nyo‘q","out":"Mos emas:\nProtsessor (kamida 2 yadro, 1 GHz)\nRAM (kamida 4 GB)\nDisk (kamida 64 GB)\nTPM 2.0\nUEFI\nSecure Boot","nom":"very old computer"}]</script>
   <script type="text/plain" class="yechim">
 yadro = int(input())
 ghz = float(input())
@@ -1109,7 +1109,7 @@ else:
 nom = input().strip()
 RUXSAT = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-"
   </script>
-  <script type="application/json" class="testlar">[{"in":"OT-LAB-07","out":"To‘g‘ri"},{"in":"","out":"Bo‘sh nom"},{"in":"KOMPYUTER-XONASI-12","out":"15 belgidan uzun"},{"in":"OT LAB 07","out":"Ruxsat etilmagan belgi","nom":"bo‘sh joy"},{"in":"Talaba_PC","out":"Ruxsat etilmagan belgi","nom":"pastki chiziq"},{"in":"2026","out":"Faqat raqamlardan iborat"},{"in":"OT-LAB-1234567","out":"To‘g‘ri","nom":"aynan 14 belgi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"OT-LAB-07","out":"To‘g‘ri"},{"in":"","out":"Bo‘sh nom"},{"in":"KOMPYUTER-XONASI-12","out":"15 belgidan uzun"},{"in":"OT LAB 07","out":"Ruxsat etilmagan belgi","nom":"space"},{"in":"Talaba_PC","out":"Ruxsat etilmagan belgi","nom":"underscore"},{"in":"2026","out":"Faqat raqamlardan iborat"},{"in":"OT-LAB-1234567","out":"To‘g‘ri","nom":"exactly 14 characters"}]</script>
   <script type="text/plain" class="yechim">
 nom = input().strip()
 RUXSAT = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-"
@@ -1142,7 +1142,7 @@ print(f"C: uchun: {x - (100 + 16) / 1024:.1f} GB")
 hajm = float(input())
 tezlik = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"5.4\n50","out":"14 daqiqa 24 soniya"},{"in":"6.1\n100","out":"8 daqiqa 8 soniya"},{"in":"5.4\n8","out":"90 daqiqa 0 soniya","nom":"sekin internet"}]</script>
+  <script type="application/json" class="testlar">[{"in":"5.4\n50","out":"14 daqiqa 24 soniya"},{"in":"6.1\n100","out":"8 daqiqa 8 soniya"},{"in":"5.4\n8","out":"90 daqiqa 0 soniya","nom":"slow internet"}]</script>
   <script type="text/plain" class="yechim">
 hajm = float(input())
 tezlik = int(input())
@@ -1151,10 +1151,10 @@ print(f"{s // 60} daqiqa {s % 60} soniya")
   </script></div>
 
   <div class="w-quiz" data-title="7. After installation"><script type="application/json">
-  [{"q":"What does the yellow prompt Network Controller in Device Manager mean?","o":["No device driver installed","Qurilma buzilgan","Slow internet speed","Windows faollashmagan"],"a":0,"e":"Install the driver from the manufacturer's website or through Windows Update."},
-   {"q":"Why do we need a restore point?","o":["To restore system files and settings","To upload files to the cloud","To activate the Windows","To format the disk"],"a":0,"e":"Back up if a new driver or application fails."},
-   {"q":"What is the correct time zone for Andijan?","o":["(UTC+05:00) Ashgabat, Tashkent","(UTC+03:00) Moscow","(UTC+06:00) Astana","(UTC+00:00) UTC"],"a":0,"e":"O‘zbekiston — UTC+5."},
-   {"q":"Is this the right thing to do about unlicensed \"activator\" software?","o":["Dangerous (harmful code) and violates license terms","Official Microsoft tool","Tezlikni oshiradi","Majburiy qadam"],"a":0,"e":"Official means: digital license, key, organization license (KMS/MAK)."}]
+  [{"q":"What does a “Network Controller” with a yellow exclamation mark in Device Manager mean?","o":["The device driver is not installed","The device is faulty","Slow internet speed","Windows faollashmagan"],"a":0,"e":"Install the driver from the manufacturer's site or through Windows Update."},
+   {"q":"What is a restore point for?","o":["To return system files and settings to an earlier state","To upload files to the cloud","To activate Windows","To format the disk"],"a":0,"e":"It lets you go back if a new driver or program causes problems."},
+   {"q":"The correct time zone for Andijan?","o":["(UTC+05:00) Ashgabat, Tashkent","(UTC+03:00) Moscow","(UTC+06:00) Astana","(UTC+00:00) UTC"],"a":0,"e":"Uzbekistan is UTC+5."},
+   {"q":"The right view on unlicensed “activator” programs?","o":["Dangerous (malicious code) and they violate the licence terms","An official Microsoft tool","Increases the speed","A mandatory step"],"a":0,"e":"The official ways: a digital licence, a key, an organisation licence (KMS/MAK)."}]
   </script></div>
 </section>
 
@@ -1184,7 +1184,7 @@ for _ in range(n):
     nom, yadro, ghz, ram, disk, tpm, uefi, sb = input().split()
     # davom ettiring
     </script>
-    <script type="application/json" class="testlar">[{"in":"4\nOT-LAB-01 6 2.5 16 512 2.0 ha ha\nOT-LAB-02 4 3.2 8 256 1.2 ha yo‘q\nOT-LAB-03 2 2.0 2 120 0 yo‘q yo‘q\nOT-LAB-04 2 1.1 4 64 2.0 ha ha","out":"OT-LAB-01: Mos\nOT-LAB-02: Mos emas (TPM, SecureBoot)\nOT-LAB-03: Mos emas (RAM, TPM, UEFI, SecureBoot)\nOT-LAB-04: Mos\nJami mos: 2 / 4"},{"in":"2\nPC-A 1 3.0 8 500 2.0 ha ha\nPC-B 4 0.9 4 32 2.0 ha ha","out":"PC-A: Mos emas (CPU)\nPC-B: Mos emas (CPU, Disk)\nJami mos: 0 / 2","nom":"protsessor kamchiligi"},{"in":"1\nX 8 3.6 32 1000 2.0 ha ha","out":"X: Mos\nJami mos: 1 / 1"}]</script>
+    <script type="application/json" class="testlar">[{"in":"4\nOT-LAB-01 6 2.5 16 512 2.0 ha ha\nOT-LAB-02 4 3.2 8 256 1.2 ha yo‘q\nOT-LAB-03 2 2.0 2 120 0 yo‘q yo‘q\nOT-LAB-04 2 1.1 4 64 2.0 ha ha","out":"OT-LAB-01: Mos\nOT-LAB-02: Mos emas (TPM, SecureBoot)\nOT-LAB-03: Mos emas (RAM, TPM, UEFI, SecureBoot)\nOT-LAB-04: Mos\nJami mos: 2 / 4"},{"in":"2\nPC-A 1 3.0 8 500 2.0 ha ha\nPC-B 4 0.9 4 32 2.0 ha ha","out":"PC-A: Mos emas (CPU)\nPC-B: Mos emas (CPU, Disk)\nJami mos: 0 / 2","nom":"processor shortfall"},{"in":"1\nX 8 3.6 32 1000 2.0 ha ha","out":"X: Mos\nJami mos: 1 / 1"}]</script>
     <script type="text/plain" class="yechim">
 n = int(input())
 mos = 0
@@ -1216,11 +1216,11 @@ print(f"Jami mos: {mos} / {n}")
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="w-quiz" data-title="5 questions"><script type="application/json">
-  [{"q":"There's a blank NVMe and an information HDD. Where does Windows install?","o":["Unallocated Space in NVMe (or a Primary generated from it)","The DATA partition on the HDD","The System section (100 MB)","MSR bo‘limi"],"a":0,"e":"Fast disk For the system, data is not stored on a hard drive."},
-   {"q":"What are the service blocks that Setup automatically creates in UEFI/GPT?","o":["EFI System (~ 100 MB) and MSR (16 MB)","Swap and / boot","D: va E:","Faqat Recovery"],"a":0,"e":"Depending on the version, a Recovery partition can also be created."},
-   {"q":"What is the minimum RAM for Windows 11?","o":["4 GB","2 GB","8 GB","16 GB"],"a":0,"e":"In practice, 8 GB is more convenient, but the official minimum is 4 GB."},
-   {"q":"What settings are important for the Windows 11 VM in VirtualBox?","o":["EFI, TPM 2.0, Secure Boot, ≥ 4 GB RAM, ≥ 64 GB disk","1 GB of RAM only","Legacy BIOS and MBR","32 bitli tizim"],"a":0,"e":"VirtualBox 7 will automatically run them for the Windows 11 template."},
-   {"q":"What's the first thing you do after installation?","o":["Windows Update and drivers","O‘yinlar o‘rnatish","Antivirusni o‘chirish","Diskni formatlash"],"a":0,"e":"Security updates and device performance first."}]
+  [{"q":"There is an empty NVMe and an HDD with data. Where is Windows installed?","o":["To Unallocated Space on the NVMe (or a Primary partition created from it)","The DATA partition on the HDD","The System (100 MB) partition","MSR partition"],"a":0,"e":"The fast disk is for the system; the data disk is not touched."},
+   {"q":"Which service partitions does Setup create automatically on a UEFI/GPT system?","o":["EFI System (~100 MB) and MSR (16 MB)","Swap and /boot","D: and E:","Only Recovery"],"a":0,"e":"Depending on the version, a Recovery partition may also be created."},
+   {"q":"Minimum RAM for Windows 11?","o":["4 GB","2 GB","8 GB","16 GB"],"a":0,"e":"In practice 8 GB is more comfortable, but the official minimum is 4 GB."},
+   {"q":"Which settings matter for a Windows 11 VM in VirtualBox?","o":["EFI, TPM 2.0, Secure Boot, ≥ 4 GB RAM, ≥ 64 GB disk","Only 1 GB of RAM","Legacy BIOS and MBR","32-bit system"],"a":0,"e":"VirtualBox 7 enables them automatically for the Windows 11 template."},
+   {"q":"What is done first after installation?","o":["Windows Update and drivers","Install games","Turn off the antivirus","Formatting a disk"],"a":0,"e":"Security updates and working devices come first."}]
   </script></div>
 </section>
 
@@ -1243,7 +1243,7 @@ print(f"Jami mos: {mos} / {n}")
   <h2>Independent work</h2>
   <p>Independent work topic from the course syllabus: <b>“Installing and upgrading an operating system”</b> (6 hours). Following your variant, install or upgrade an OS in a virtual machine (VirtualBox, VMware or Hyper-V) and document the process step by step: requirements, settings, screenshots, the problems you ran into and how you solved them.</p>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["Windows 11 Pro ni VirtualBox’ga o‘rnatish (EFI, TPM 2.0, Secure Boot)","How to install Windows 11 on a Hyper-V virtual machine (Generation 2)","Windows 10 dan Windows 11 ga yangilash (VM’da, setup.exe → Upgrade)","Install semi-annual/yearly updates and track the build number in Windows 11","Installing Windows Server 2022 in the Server Core mode (without a graphical user interface)","Install Windows Server 2022 with Desktop Experience and rename the computer","Ubuntu Desktop 24.04 LTS ni VM’ga o‘rnatish (keyingi laboratoriyaga tayyorgarlik)","Installing Linux Mint on a VM and performing the first update (Update Manager)","Creating a Windows 11 installation folder (GPT/UEFI) with Rufus and explaining the settings","Restore Windows 11 (Reset this PC: Keep my files / Remove everything) from the VM","Uninstall updates and history of Windows Update In the VM","Dual boot plan: Windows + Ubuntu partition schematic and vulnerabilities (theoretical + VM)"]
+  ["Install Windows 11 Pro in VirtualBox (EFI, TPM 2.0, Secure Boot)","Install Windows 11 in a Hyper-V virtual machine (Generation 2)","Upgrade from Windows 10 to Windows 11 (in a VM, setup.exe → Upgrade)","Install a half-yearly/yearly update in Windows 11 and track the build number","Install Windows Server 2022 in Server Core mode (without a GUI)","Install Windows Server 2022 with Desktop Experience and change the computer name","Install Ubuntu Desktop 24.04 LTS in a VM (preparation for the next lab work)","Install Linux Mint in a VM and do the first update (Update Manager)","Create a Windows 11 installation USB stick with Rufus (GPT/UEFI) and explain its settings","Recover Windows 11 (Reset this PC: Keep my files / Remove everything) — in a VM","Windows Update history and rolling back an update (uninstall updates) — in a VM","A dual-boot plan: Windows + Ubuntu — partition layout and risks (theory + VM)"]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1464,7 +1464,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1476,7 +1476,7 @@ $$('.w-kbd').forEach(function(w){
   var data=readJSON(w); if(!data||data.length<2) return; var id=shell(w,'Trenajyor','Memorize the keyboard shortcuts');
   var box=el('div'); w.appendChild(box); var right=0, total=0, streak=0, best=0, pool=[];
   var stats=el('div','kt-stats'); w.appendChild(stats);
-  var tbl=el('details','acc','<summary>All keyboard shortcuts</summary><div class="acc-body"><div class="table-wrap" style="margin:6px 0"><table><thead><tr><th>Action</th><th>Key</th></tr></thead><tbody>'+data.map(function(d){return '<tr><td>'+d.d+'</td><td>'+d.k.split(' / ').map(function(k){return k.split('+').map(function(x){return '<kbd>'+esc(x)+'</kbd>';}).join('+');}).join(' yoki ')+'</td></tr>';}).join('')+'</tbody></table></div></div>');
+  var tbl=el('details','acc','<summary>All keyboard shortcuts</summary><div class="acc-body"><div class="table-wrap" style="margin:6px 0"><table><thead><tr><th>Action</th><th>Key</th></tr></thead><tbody>'+data.map(function(d){return '<tr><td>'+d.d+'</td><td>'+d.k.split(' / ').map(function(k){return k.split('+').map(function(x){return '<kbd>'+esc(x)+'</kbd>';}).join('+');}).join(' or ')+'</td></tr>';}).join('')+'</tbody></table></div></div>');
   w.appendChild(tbl);
   function next(){ if(!pool.length) pool=shuffle(data.map(function(d,i){return i;})); var i=pool.pop(); var d=data[i];
     var others=shuffle(data.filter(function(x,j){return j!==i && x.k!==d.k;})).slice(0,3).map(function(x){return x.k;}); var opts=shuffle([d.k].concat(others));
@@ -1587,7 +1587,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

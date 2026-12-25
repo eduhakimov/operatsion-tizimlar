@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "M03", "kind": "maruza", "num": 3, "prog": "ot", "title": "进程和线程：情况，环境交换", "lead": "你的笔记本上开着Chrome里的15个标签页、Telegram、Spotify和VS Code。而处理器假设只有8个核心。为什么300多项“工作”看起来像在同时进行？答案是<b>进程</b>、<b>线程</b>以及每秒发生数千次的<b>上下文切换</b>。本课中你将在状态机模拟器里亲自操控进程的“生命历程”，并计算上下文切换的代价。", "duration": "2 个学时（80 分钟）", "goals": ["区分程序、进程和线程的概念，并解释进程在内存中的结构（代码、数据、堆、栈）", "列举进程控制块（PCB）的内容", "运用进程的五种基本状态及其之间的转换（admit、dispatch、timeout、wait、wakeup、exit）", "通过 ps 和 /proc 读取 Linux 中的状态码 R、S、D、T、Z", "阐述上下文切换的步骤及其直接和间接开销", "用 Python 为状态机、上下文切换效率和 Round Robin 队列建模"], "plan": ["进程和线程的概念", "进程的基本状态", "上下文切换及其意义"], "file": "03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "M03", "kind": "maruza", "num": 3, "prog": "ot", "title": "进程与线程：状态、上下文切换", "lead": "你的笔记本上开着Chrome里的15个标签页、Telegram、Spotify和VS Code。而处理器假设只有8个核心。为什么300多项“工作”看起来像在同时进行？答案是<b>进程</b>、<b>线程</b>以及每秒发生数千次的<b>上下文切换</b>。本课中你将在状态机模拟器里亲自操控进程的“生命历程”，并计算上下文切换的代价。", "duration": "2课时（80分钟）", "goals": ["区分程序、进程和线程的概念，并解释进程在内存中的结构（代码、数据、堆、栈）", "列举进程控制块（PCB）的内容", "运用进程的五种基本状态及其之间的转换（admit、dispatch、timeout、wait、wakeup、exit）", "通过 ps 和 /proc 读取 Linux 中的状态码 R、S、D、T、Z", "阐述上下文切换的步骤及其直接和间接开销", "用 Python 为状态机、上下文切换效率和 Round Robin 队列建模"], "plan": ["进程和线程的概念", "进程的基本状态", "上下文切换及其意义"], "file": "03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -670,16 +670,16 @@ code{color:var(--accent)}
   <p class="lead-p">先自己回想，再点击卡片核对。</p>
   <div class="w-flip" data-title="10个核心术语"><script type="application/json">
   [
-   {"t":"Jarayon (process)","d":"运行程序的副本：代码，数据，堆，库存，开放文件和处理器状态."},
-   {"t":"Oqim (thread)","d":"一个过程中的独立执行路径.一个进程的流共享代码，数据和文件，但每个流都有自己的存储器和注册表."},
-   {"t":"进程标识符 （PID）","d":"每个进程都被赋予一个独特的 OT 号码. 在 Linux 中，第一个过程 （systemd） 是 PID 1."},
-   {"t":"进程控制块 （PCB）","d":"进程控制单元：在计算机内核中的过程护照 PID，状态，注册表，存储地图，开放文件，优先级."},
-   {"t":"进程状态","d":"一个过程的当前状态：新鲜，准备好了，正在进行中，在等待，完成."},
-   {"t":"准备队列","d":"这里是等待处理器的进程列表，它们已经完全准备好了."},
-   {"t":"Kontekst (context)","d":"所有你需要的信息，以便在以后从原来的位置开始：注册表，应用程序计算器 （PC），stech标识符，内存地图."},
-   {"t":"语境交换","d":"将处理器从一个进程 （流） 转移到另一个过程 （流）：将当前的上下文存储在PCB上并加载新的."},
-   {"t":"Dispetcher (dispatcher)","d":"核心部分，它实际上是程序员选择的进程：切换环境并将其返回用户模式."},
-   {"t":"尸进程","d":"一个已经完成的进程，但是它的代码还没有被读取.在Linux上，它是Z."}
+   {"t":"处理框","d":"正在执行的程序实例：代码、数据、栈、堆、打开的文件和处理器状态。操作系统把资源分配给进程。"},
+   {"t":"线程（thread）","d":"进程内部的独立执行路径。同一进程的线程共享代码、数据和文件，但各自拥有自己的栈和寄存器。"},
+   {"t":"PID（进程标识符）","d":"操作系统分配给每个进程的唯一编号。在 Linux 中，第一个进程（systemd）的 PID 为 1。"},
+   {"t":"PCB（进程控制块）","d":"进程控制块：进程在操作系统内核中的“护照”——PID、状态、寄存器、内存映射、打开的文件、优先级。"},
+   {"t":"进程状态（state）","d":"进程在当前时刻所处的情况：新建、就绪、运行、等待、终止。"},
+   {"t":"就绪队列（ready queue）","d":"完全准备好运行、正在等待处理器的进程列表。"},
+   {"t":"上下文（context）","d":"日后让进程从中断处继续执行所需的全部信息：寄存器、程序计数器（PC）、栈指针、内存映射。"},
+   {"t":"上下文切换（context switch）","d":"把处理器从一个进程（线程）转给另一个：将当前上下文保存到 PCB，再装入新的上下文。"},
+   {"t":"分派程序（dispatcher）","d":"内核中实际把处理器交给调度程序所选进程的部分：它切换上下文并返回用户模式。"},
+   {"t":"僵尸进程（zombie）","d":"已经结束、但父进程尚未读取其退出码的进程。在 Linux 中其状态为 Z。"}
   ]
   </script></div>
 </section>
@@ -792,7 +792,7 @@ code{color:var(--accent)}
     var ffState='S (sleeping)', ffStat='Sl', hist=[], hi=0;
     function ps(){return "    PID STAT CMD\n      1 Ss   /sbin/init\n    612 Ss   /usr/sbin/sshd -D\n   1630 Ss   -bash\n   2417 "+(ffStat+'   ').slice(0,4)+" /usr/lib/firefox/firefox\n   2503 Sl   /usr/lib/firefox/firefox -contentproc -childID 1\n   2560 Sl   /usr/lib/firefox/firefox -contentproc -childID 2\n   3011 R+   python3 hisob.py\n   3044 D    cp katta_fayl.iso /media/fleshka/\n   3102 Z    [skript.sh] &lt;defunct&gt;\n   3150 R+   ps -e -o pid,stat,cmd\n";}
     var O={
-      help:"Buyruqlar:\n  ps -e -o pid,stat,cmd     jarayonlar va ularning holati (STAT)\n  ps -o nlwp,cmd -p 2417    firefox nechta oqimdan iborat\n  ps -T -p 2417 | head      firefox oqimlari (SPID)\n  cat /proc/2417/status     PCB’ning bir qismi: holat, oqimlar, almashinuvlar\n  pstree -p 1630            jarayonlar daraxti\n  vmstat 1 3                cs ustuni — soniyasiga kontekst almashinuvlari\n  nproc                     yadrolar soni\n  kill -STOP 2417 / kill -CONT 2417   jarayonni to‘xtatish / davom ettirish\n  clear\n",
+      help:"命令：\n  ps -e -o pid,stat,cmd     进程及其状态（STAT）\n  ps -o nlwp,cmd -p 2417    firefox 由几个线程组成\n  ps -T -p 2417 | head      firefox 的线程（SPID）\n  cat /proc/2417/status     PCB 的一部分：状态、线程、切换次数\n  pstree -p 1630            进程树\n  vmstat 1 3                cs 列——每秒上下文切换次数\n  nproc                     核心数\n  kill -STOP 2417 / kill -CONT 2417   暂停 / 继续进程\n  clear\n",
       nlwp:"NLWP CMD\n  87 /usr/lib/firefox/firefox\n",
       threads:"    PID    SPID TTY          TIME CMD\n   2417    2417 ?        00:02:11 firefox\n   2417    2421 ?        00:00:00 gmain\n   2417    2422 ?        00:00:03 gdbus\n   2417    2431 ?        00:00:14 IPC I/O Parent\n   2417    2433 ?        00:00:02 Timer\n   2417    2440 ?        00:00:09 Socket Thread\n   2417    2452 ?        00:00:31 Renderer\n   2417    2455 ?        00:00:04 AudioIPC\n   2417    2460 ?        00:00:01 DOM Worker\n",
       pstree:"bash(1630)─┬─firefox(2417)─┬─firefox(2503)\n           │               └─firefox(2560)\n           ├─python3(3011)\n           ├─cp(3044)\n           └─skript.sh(3102)\n",
@@ -808,26 +808,26 @@ code{color:var(--accent)}
       if(/^ps -e -o pid,stat,cmd/.test(s)||s==='ps -e'||s==='ps ax'||s==='ps aux') return ps();
       if(/^ps -o nlwp/.test(s)) return O.nlwp;
       if(/^ps -T -p 2417/.test(s)||/^ps -Lf? -p 2417/.test(s)) return O.threads;
-      if(s==='cat /proc/2417/status 查看更多') return status();
-      if(/^cat \/proc\/\d+\/status$/.test(s)) return "cat: "+s.slice(4)+": No such file or directory\n(Simulyatorda faqat 2417 bor)\n";
+      if(s==='cat /proc/2417/status') return status();
+      if(/^cat \/proc\/\d+\/status$/.test(s)) return "cat: "+s.slice(4)+": No such file or directory\n（模拟器中只有 2417）\n";
       if(/^pstree/.test(s)) return O.pstree;
       if(/^vmstat/.test(s)) return O.vmstat;
       if(s==='nproc') return O.nproc;
       if(s==='kill -STOP 2417'){ffState='T (stopped)';ffStat='Tl';return "[firefox to‘xtatildi: holat T. ps yoki cat /proc/2417/status bilan tekshiring]\n";}
       if(s==='kill -CONT 2417'){ffState='S (sleeping)';ffStat='Sl';return "[firefox davom ettirildi: holat yana S]\n";}
-      return s.split(' ')[0]+": command not found (simulyator: help)\n";
+      return s.split(' ')[0]+": command not found（模拟器：help）\n";
     }
     function esc(t){return t.replace(/&(?!lt;|gt;)/g,'&amp;').replace(/</g,'&lt;');}
     function exec(c){var r=run(c); if(r===null) return; scr.innerHTML+='<span style="color:#8AE234">talaba@ot-lab</span>:<span style="color:#729FCF">~</span>$ '+esc(c)+'\n'+r; scr.scrollTop=scr.scrollHeight; if(c.trim()){hist.push(c);hi=hist.length;}}
     inp.addEventListener('keydown',function(e){ if(e.key==='Enter'){exec(inp.value);inp.value='';} else if(e.key==='ArrowUp'&&hi>0){hi--;inp.value=hist[hi];e.preventDefault();} });
-    [['ps','这就是为什么我不喜欢它.'],['oqimlar soni','ps-o nlwp，cmd -p 2417 没有'],['oqimlar','ps -T -p 2417 | head'],['/proc status','cat /proc/2417/status 查看更多'],['pstree','pstree -p 1630'],['vmstat','vmstat 1 3'],['STOP','kill -STOP 2417'],['CONT','kill -CONT 2417'],['help','help']].forEach(function(b){var x=document.createElement('button');x.type='button';x.textContent=b[0];x.addEventListener('click',function(){exec(b[1]);});bt.appendChild(x);});
+    [['ps','ps -e -o pid,stat,cmd'],['线程数','ps -o nlwp,cmd -p 2417'],['oqimlar','ps -T -p 2417 | head'],['/proc status','cat /proc/2417/status'],['pstree','pstree -p 1630'],['vmstat','vmstat 1 3'],['STOP','kill -STOP 2417'],['CONT','kill -CONT 2417'],['help','help']].forEach(function(b){var x=document.createElement('button');x.type='button';x.textContent=b[0];x.addEventListener('click',function(){exec(b[1]);});bt.appendChild(x);});
   })();
   </script>
 
   <div class="w-trials" data-title="用终端做预测"><script type="application/json">
-  [{"t":"如何使用Firefox？","task":"<p>在终端 <b>流量数</b> 按一下\"开始\"按</p>","predict":{"q":"一个浏览过程可以有多少流？","o":["1 ta","几十个","完全等于8个核","0 ta"],"a":1},"result":"NLWP = 87","why":"NLWP是轻量级进程的数目，即流量. 流量的数量与核的数量无关：大多数过程都处于静止状态."},
-   {"t":"为什么cp处于D状态？","task":"<p><b>这里</b> 按一下，然后查看PID 3044行.</p>","predict":{"q":"这意味着什么？","o":["无法连接等待  正在等待磁盘/设备回复","已删除的进程","正在调试进程","这一过程具有最高的优先级"],"a":0},"result":"3044 D cp katta_fayl.iso /media/fleshka/","why":"Fleshkaga katta fayl yozilmoqda; jarayon qurilma javobini kutadi va bu vaqtda signal bilan ham uzib bo‘lmaydi."},
-   {"t":"Kontekst almashinuvlari","task":"<p><b>/proc status</b> tugmasini bosing, oxirgi ikki qatorga qarang.</p>","predict":{"q":"哪些交换应该更多？","o":["voluntary （自愿） 进程已转移到等待","nonvoluntary （强制） 时间器停止","两者总是相等的","Ikkalasi 0"],"a":0},"result":"voluntary 15234, nonvoluntary 842","why":"浏览器等待网络和用户的时间很长，这会让处理器空.计算软件则更容易被强制替换."}]
+  [{"t":"Firefox 有几个线程？","task":"<p>请在终端中点击<b>线程数</b>按钮。</p>","predict":{"q":"一个浏览器进程可能有多少个线程？","o":["1 ta","几十个","正好 8 个——等于核心数","0 ta"],"a":1},"result":"NLWP = 87","why":"NLWP 即 number of lightweight processes，也就是线程数。线程数与核心数无关：大多数线程很长时间处于等待状态。"},
+   {"t":"cp 为什么处于 D 状态？","task":"<p><b>点击 </b>ps 按钮，查看 PID 3044 那一行。</p>","predict":{"q":"D 状态表示什么？","o":["不可中断睡眠——正在等待磁盘/设备响应","进程已被删除（deleted）","进程正在被调试（debug）","进程处于最高优先级"],"a":0},"result":"3044 D cp katta_fayl.iso /media/fleshka/","why":"正在向 U 盘写入大文件；进程在等待设备响应，此时连信号也无法打断它。"},
+   {"t":"上下文切换","task":"<p><b>点击 </b>/proc status 按钮，查看最后两行。</p>","predict":{"q":"哪一类切换应该更多？","o":["voluntary（自愿）——进程自己转入等待","nonvoluntary（非自愿）——被定时器中断","两者总是相等","两者都是 0"],"a":0},"result":"voluntary 15234, nonvoluntary 842","why":"浏览器很多时间在等待网络和用户，会主动让出处理器。而计算型程序的强制切换会更多。"}]
   </script></div>
 </section>
 
@@ -921,23 +921,23 @@ code{color:var(--accent)}
     var SN=['新建','就绪','Bajarilmoqda','等待','终止'];
     var EV=[['admit','admit',0,1],['dispatch','dispatch',1,2],['timeout','timeout',2,1],['wait','wait (I/O)',2,3],['wakeup','wakeup（I/O完成）',3,1],['exit','exit',2,4]];
     var P,sel,run,last,cs,ready,log,did;
-    function reset(){P=[{id:101,n:'telegram'},{id:102,n:'spotify'},{id:103,n:'python3 hisob.py'},{id:104,n:'chrome'}].map(function(x){x.s=0;return x;});sel=0;run=-1;last=-1;cs=0;ready=[];log=[];did={wait:0,term:0};draw();msg('选择一个进程，然后点击事件.','');}
+    function reset(){P=[{id:101,n:'telegram'},{id:102,n:'spotify'},{id:103,n:'python3 hisob.py'},{id:104,n:'chrome'}].map(function(x){x.s=0;return x;});sel=0;run=-1;last=-1;cs=0;ready=[];log=[];did={wait:0,term:0};draw();msg('先选中一个进程，再点击事件。开始时请对所有进程执行 admit。','');}
     var tb=w.querySelector('.m03-tb'), m=w.querySelector('.m03-msg');
     function msg(t,c){m.className='m03-msg'+(c?' '+c:'');m.innerHTML=t;}
     function draw(){
       tb.innerHTML='';
       P.forEach(function(p,i){var tr=document.createElement('tr');tr.className='p'+(i===sel?' sel':'');tr.innerHTML='<td>'+p.id+'</td><td>'+p.n+'</td><td><span class="st s'+p.s+'">'+SN[p.s]+'</span></td>';tr.addEventListener('click',function(){sel=i;draw();});tb.appendChild(tr);});
-      w.querySelector('.m03-run').textContent=run<0?'bo‘sh':(P[run].id+' '+P[run].n);
-      w.querySelector('.m03-q').textContent='Tayyor navbati: ['+ready.map(function(i){return P[i].id;}).join(', ')+']   Kutishda: ['+P.filter(function(p){return p.s===3;}).map(function(p){return p.id;}).join(', ')+']';
-      w.querySelector('.m03-cs').textContent='Kontekst almashinuvlari: '+cs;
+      w.querySelector('.m03-run').textContent=run<0?'空':(P[run].id+' '+P[run].n);
+      w.querySelector('.m03-q').textContent='就绪队列：['+ready.map(function(i){return P[i].id;}).join(', ')+']   等待中：['+P.filter(function(p){return p.s===3;}).map(function(p){return p.id;}).join(', ')+']';
+      w.querySelector('.m03-cs').textContent='上下文切换次数： '+cs;
       w.querySelector('.m03-log').textContent=log.slice(-8).join('\n');
-      var M=[['将所有 4 个进程设置为 Standby',P.every(function(p){return p.s>0;})],['至少进行3次上下文交换',cs>=3],['将进程置于待机状态，然后重新启动',did.wait>0],['至少将 2 个进程带到已结束状态',P.filter(function(p){return p.s===4;}).length>=2]];
+      var M=[['把全部 4 个进程转为就绪状态',P.every(function(p){return p.s>0;})],['至少完成 3 次上下文切换',cs>=3],['把一个进程转为等待状态，再让它回到就绪',did.wait>0],['至少让 2 个进程进入终止状态',P.filter(function(p){return p.s===4;}).length>=2]];
       w.querySelector('.m03-mis').innerHTML=M.map(function(x){return '<div class="'+(x[1]?'ok':'')+'">'+(x[1]?'✓ ':'– ')+x[0]+'</div>';}).join('');
     }
     function apply(i,k,quiet){
       var p=P[i], e=EV[k];
-      if(p.s!==e[2]){ if(!quiet) msg(':ik-xato: <b>'+e[0]+'</b> faqat «'+SN[e[2]]+'» holatidan mumkin, '+p.id+' esa hozir «'+SN[p.s]+'».'+(k===1&&p.s===3?' 等待进程不能直接进入处理器 必须先通过wakeup做好准备.':'')+(p.s===4?' 一旦完成，它就无法重启.':''),'bad'); return false; }
-      if(k===1&&run>=0){ if(!quiet) msg(':ik-taqiq: Protsessor band: '+P[run].id+' 每个核每次只能执行一个进程. 首先，你需要通过timeout，等待或退出来释放它.','bad'); return false; }
+      if(p.s!==e[2]){ if(!quiet) msg(':ik-xato: <b>'+e[0]+'</b> 只能从“'+SN[e[2]]+'”状态执行， '+p.id+' 现在是“'+SN[p.s]+'».'+(k===1&&p.s===3?' 等待中的进程不能直接上处理器——必须先通过 wakeup 变为就绪。':'')+(p.s===4?' 已终止的进程不会复活。':''),'bad'); return false; }
+      if(k===1&&run>=0){ if(!quiet) msg(':ik-taqiq: 处理器正忙： '+P[run].id+' 正在运行。单个核心同一时刻只能执行一个进程。请先用 timeout、wait 或 exit 让它让出处理器。','bad'); return false; }
       p.s=e[3];
       if(k===0) ready.push(i);
       if(k===1){ ready.splice(ready.indexOf(i),1); if(last>=0&&last!==i){cs++;} run=i; last=i; }
@@ -946,7 +946,7 @@ code{color:var(--accent)}
       if(k===4){ ready.push(i); if(did.w) did.wait=1; }
       if(k===5){ run=-1; }
       log.push(p.id+': '+e[0]+' → '+SN[p.s]);
-      if(!quiet) msg(':ik-ok: '+p.id+' ('+p.n+'): '+SN[e[2]]+' → <b>'+SN[e[3]]+'</b>.'+(k===1&&cs>0?' 换了一个上下文：之前的进程记录被存储在PCB上，新的过程记录被加载.':''),'ok');
+      if(!quiet) msg(':ik-ok: '+p.id+' ('+p.n+'): '+SN[e[2]]+' → <b>'+SN[e[3]]+'</b>.'+(k===1&&cs>0?' 上下文已切换：前一个进程的寄存器保存到了 PCB，新进程的寄存器已装入。':''),'ok');
       draw(); return true;
     }
     var evb=w.querySelector('.m03-ev');
@@ -959,7 +959,7 @@ code{color:var(--accent)}
       if(wt>=0&&Math.random()<0.5){apply(wt,4,false);return;}
       if(ready.length){apply(ready[0],1,false);return;}
       if(wt>=0){apply(wt,4,false);return;}
-      msg(':ik-tabrik: Barcha jarayonlar tugadi. Qaytadan boshlash uchun «Qaytadan» ni bosing.','ok');
+      msg(':ik-tabrik: 所有进程都已终止。如需重新开始，请点击“重新开始”。','ok');
     });
     w.querySelector('.m03-rs').addEventListener('click',reset);
     reset();
@@ -979,7 +979,7 @@ code{color:var(--accent)}
   <div class="callout warn"><span class="ct">僵尸进程与孤儿进程</span><p>进程结束时，它的 PCB 不会立即删除：父进程必须调用<code>wait()</code>取走子进程的退出码。在此之前，子进程处于<b>僵尸</b>状态（Z）。如果父进程先于子进程结束，子进程就成了<b>孤儿</b>（orphan），由<code>systemd</code>（PID 1）“收养”。在实验课15中，你将用<code>fork()</code>和<code>wait()</code>亲手观察这一现象。</p></div>
 
   <div class="w-match" data-title="将情景与状态转换配对"><script type="application/json">
-  [["Python dasturi input() ga yetdi","待： 正在运行 → 等待"],["用户点击Enter","wakeup： 在等待 → 准备"],["定时器停机：量子结束","timeout： 正在运行 → 准备好"],["主办方选择了 Spotify","dispatch： 准备好了 → 正在运行"],["在任务管理器中","exit： 正在运行 → 结束"],["点击图标打开该应用程序","admit： 新 → 准备好"]]
+  [["Python 程序执行到了 input()","wait：运行 → 等待"],["用户按下了 Enter","wakeup：等待 → 就绪"],["定时器中断：时间片用完","timeout：运行 → 就绪"],["调度程序选中了 Spotify","dispatch：就绪 → 运行"],["在 Task Manager 中点击“End task”","exit：运行 → 终止"],["你点击图标打开了程序","admit：新建 → 就绪"]]
   </script></div>
 </section>
 
@@ -1043,9 +1043,9 @@ code{color:var(--accent)}
       tl.innerHTML=''; var t=0,k=0;
       while(t<100){ var a=Math.min(q,100-t); var i=document.createElement('i'); i.style.width=a+'%'; i.style.background=col[k%col.length]; i.title='P'+(k%n+1)+': '+a+' ms'; tl.appendChild(i); t+=a; if(t>=100) break; var b=Math.min(c,100-t); var j=document.createElement('i'); j.style.width=b+'%'; j.style.background='#EF4444'; j.title='almashinuv '+b+' ms'; tl.appendChild(j); t+=b; k++; }
       var v=w.querySelector('.m03-verd');
-      if(ef<0.8) v.innerHTML=':ik-xato: Kvant juda kichik: protsessor vaqtining '+((1-ef)*100).toFixed(0)+'系统在流量中使用了很少的功用.';
-      else if(rt>200) v.innerHTML=':ik-kutish: Samaradorlik yaxshi, lekin javob kutish '+rt.toFixed(0)+' ms 用户会感觉到一个延迟 （大约100~200ms以上的延迟）.';
-      else v.innerHTML=':ik-ok: Muvozanat: samaradorlik '+(ef*100).toFixed(0)+'%, javob '+rt.toFixed(0)+' 实际上，实体机器人也会在类似的条件下选择量子.';
+      if(ef<0.8) v.innerHTML=':ik-xato: 时间片太小：处理器时间的 '+((1-ef)*100).toFixed(0)+'% 耗费在切换上。系统“堵车”了——有效工作很少。';
+      else if(rt>200) v.innerHTML=':ik-kutish: 效率不错，但响应等待时间为 '+rt.toFixed(0)+' ms——用户会感觉到“卡顿”（超过约 100–200 ms 的延迟就能察觉）。';
+      else v.innerHTML=':ik-ok: 已达到平衡：效率 '+(ef*100).toFixed(0)+'%，响应 '+rt.toFixed(0)+' ms。实际的操作系统也是通过这样的折中来选择时间片的。';
     }
     [Q,C,N].forEach(function(x){x.addEventListener('input',upd);}); upd();
   })();
@@ -1061,10 +1061,10 @@ code{color:var(--accent)}
   </tbody></table></div>
 
   <div class="w-tf" data-title="快速检测：主题 3.3"><script type="application/json">
-  [{"s":"在上下文交换过程中，处理器可以做一些有用的工作.","a":false,"e":"换句话说，纯粹的开销是为下一个有用的工作做准备."},
-   {"s":"流程间的交换通常比流程之间更便宜.","a":true,"e":"地址字段不会改变 页面将保留表格，TLB和缓存."},
-   {"s":"量子越小，系统的效率就越高.","a":false,"e":"小量子意味着大量的交换和浪费，而大量子则意味着缓慢的反应."},
-   {"s":"计时器的切断会导致非自愿的交换.","a":true,"e":"由于量子耗尽，这个过程被阻止了."}]
+  [{"s":"在上下文切换期间，处理器在做有用的工作。","a":false,"e":"切换纯属开销（overhead）：它只是在为下一段有用工作做准备。"},
+   {"s":"同一进程内线程间的切换通常比进程间切换代价更低。","a":true,"e":"地址空间不变——页表、TLB 和缓存都得以保留。"},
+   {"s":"时间片设得越小，系统效率就越高。","a":false,"e":"时间片小——切换多、浪费大；时间片大——响应慢。需要折中。"},
+   {"s":"定时器中断会引起强制（nonvoluntary）切换。","a":true,"e":"即使进程自己不愿意，时间片用完也会被暂停。"}]
   </script></div>
 </section>
 
@@ -1095,11 +1095,11 @@ code{color:var(--accent)}
     <div><span class="e">:ik-globus:</span><b>浏览器</b>每个标签页都是一个独立进程：一个网站崩溃，其他照常运行。</div>
   </div>
   <div class="w-tf" data-title="对还是错？"><script type="application/json">
-  [{"s":"在一个单核处理器中，两个进程可以同时运行.","a":false,"e":"一个核是指一次的流量."},
-   {"s":"PCB 存储在核心内存中.","a":true,"e":"用户程序不能修改PCB，这对安全非常重要."},
-   {"s":"在Linux中，R状态表示进程正在处理器内.","a":false,"e":"R  正在执行或已准备 （排队）."},
-   {"s":"一个过程的流程使用一个通用插槽.","a":false,"e":"Har bir oqimning o‘z steki bor; kod, ma’lumot va fayllar umumiy."},
-   {"s":"如果在上下文的交换中，你转移到另一个进程，那么你的记忆地图也会被改变.","a":true,"e":"每个进程都有自己的页表."}]
+  [{"s":"在单核处理器上，可以同时有两个进程处于运行状态。","a":false,"e":"一个核心——同一时刻只有一个线程在运行。"},
+   {"s":"PCB 保存在内核内存中。","a":true,"e":"用户程序无法修改 PCB——这对保护很重要。"},
+   {"s":"Linux 中的 R 状态表示进程此刻正在处理器上。","a":false,"e":"R 表示正在运行或已就绪（在队列中）。"},
+   {"s":"同一进程的线程使用一个公共栈。","a":false,"e":"每个线程都有自己的栈；代码、数据和文件是共享的。"},
+   {"s":"如果上下文切换到另一个进程，内存映射也随之更换。","a":true,"e":"每个进程都有自己的页表。"}]
   </script></div>
 </section>
 
@@ -1137,7 +1137,7 @@ n = int(input())
 holat = "Yangi"
 # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"4\nadmit\ndispatch\nwait\ndispatch","out":"admit: Tayyor\ndispatch: Bajarilmoqda\nwait: Kutish\nXato: Kutish holatida dispatch mumkin emas","nom":"kutishdan to‘g‘ri protsessorga — xato"},{"in":"5\nadmit\ndispatch\ntimeout\ndispatch\nexit","out":"admit: Tayyor\ndispatch: Bajarilmoqda\ntimeout: Tayyor\ndispatch: Bajarilmoqda\nexit: Tugagan","nom":"to‘liq hayot"},{"in":"2\ndispatch\nadmit","out":"Xato: Yangi holatida dispatch mumkin emas","nom":"admitsiz"},{"in":"7\nadmit\ndispatch\nwait\nwakeup\ndispatch\nexit\nadmit","out":"admit: Tayyor\ndispatch: Bajarilmoqda\nwait: Kutish\nwakeup: Tayyor\ndispatch: Bajarilmoqda\nexit: Tugagan\nXato: Tugagan holatida admit mumkin emas","nom":"tugagandan keyin"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4\nadmit\ndispatch\nwait\ndispatch","out":"admit: Tayyor\ndispatch: Bajarilmoqda\nwait: Kutish\nXato: Kutish holatida dispatch mumkin emas","nom":"从等待直接进入处理器 — 错误"},{"in":"5\nadmit\ndispatch\ntimeout\ndispatch\nexit","out":"admit: Tayyor\ndispatch: Bajarilmoqda\ntimeout: Tayyor\ndispatch: Bajarilmoqda\nexit: Tugagan","nom":"完整生命周期"},{"in":"2\ndispatch\nadmit","out":"Xato: Yangi holatida dispatch mumkin emas","nom":"admitsiz"},{"in":"7\nadmit\ndispatch\nwait\nwakeup\ndispatch\nexit\nadmit","out":"admit: Tayyor\ndispatch: Bajarilmoqda\nwait: Kutish\nwakeup: Tayyor\ndispatch: Bajarilmoqda\nexit: Tugagan\nXato: Tugagan holatida admit mumkin emas","nom":"终止之后"}]</script>
   <script type="text/plain" class="yechim">
 OTISH = {
     ("Yangi", "admit"): "Tayyor",
@@ -1183,7 +1183,7 @@ qoldi = [int(input()) for _ in range(n)]
 navbat = deque(range(n))
 # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"4\n1\n3\n10\n4\n6","out":"P1: 25\nP2: 9\nP3: 22\nAlmashinuvlar: 5\nJami: 25","nom":"3 jarayon"},{"in":"5\n0\n2\n3\n3","out":"P1: 3\nP2: 6\nAlmashinuvlar: 1\nJami: 6","nom":"almashinuv bepul"},{"in":"2\n1\n1\n5","out":"P1: 5\nAlmashinuvlar: 0\nJami: 5","nom":"yolg‘iz jarayon"},{"in":"3\n2\n4\n2\n7\n4\n1","out":"P1: 2\nP2: 26\nP3: 23\nP4: 15\nAlmashinuvlar: 6\nJami: 26","nom":"4 jarayon"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4\n1\n3\n10\n4\n6","out":"P1: 25\nP2: 9\nP3: 22\nAlmashinuvlar: 5\nJami: 25","nom":"3 个进程"},{"in":"5\n0\n2\n3\n3","out":"P1: 3\nP2: 6\nAlmashinuvlar: 1\nJami: 6","nom":"切换零开销"},{"in":"2\n1\n1\n5","out":"P1: 5\nAlmashinuvlar: 0\nJami: 5","nom":"单个进程"},{"in":"3\n2\n4\n2\n7\n4\n1","out":"P1: 2\nP2: 26\nP3: 23\nP4: 15\nAlmashinuvlar: 6\nJami: 26","nom":"4 个进程"}]</script>
   <script type="text/plain" class="yechim">
 from collections import deque
 q = int(input())
@@ -1235,16 +1235,16 @@ if son["Z"] > 0:
 <section class="sec" data-toc="总测验" data-sub="考核">
   <h2>总测验</h2>
   <div class="w-quiz" data-title="讲座 3 结业测试"><script type="application/json">
-  [{"q":"Jarayon nima?","o":["运行中的程序：代码，数据，资源和处理器状态","磁盘上的 . exe","一个处理器核心","Foydalanuvchi paroli"],"a":0,"e":"程序是被动的，过程是主动的."},
-   {"q":"一个过程的流是什么？","o":["检查数据库中的","Kodni","Global ma’lumotlarni","Ochiq fayllarni"],"a":0,"e":"每个流程都有自己的分支和注册表."},
-   {"q":"什么是不会存储在PCB上？","o":["用户的桌面图","PID 和状态","注册表和程序计算器","打开文件列表"],"a":0,"e":"PCB是指流程控制所需的数据."},
-   {"q":"运行过程请求读取磁盘.它会进入哪个状态？","o":["等待","就绪","终止","新建"],"a":0,"e":"待：正在执行 → 等待"},
-   {"q":"预期的I/O结束了.这个过程会发生在哪里？","o":["就绪","Bajarilmoqda","终止","新建"],"a":0,"e":"wakeup: Kutish → Tayyor; protsessorni hali dispetcher berishi kerak."},
-   {"q":"运行中 → 通常是什么导致待机？","o":["计时器关闭 （量子结束）","Fayl o‘qilishi","Jarayonning tugashi","Jarayonning yaratilishi"],"a":0,"e":"timeout 预防性停机."},
-   {"q":"在Linux上 <code>ps</code> 第十九条 <code>Z</code> 这意味着什么？","o":["尸：已经完成，但没有得到程序的退出代码","Uxlayotgan","To‘xtatilgan","最快的进程"],"a":0,"e":"Ota-jarayon wait() chaqirishi kerak."},
-   {"q":"在上下文的交换中，你首先做的是什么？","o":["将当前进程的上下文保存到PCB","载入新的进程注册表","Diskni formatlash","请求用户的权限"],"a":0,"e":"保存 → 选择 → 上传"},
-   {"q":"为什么流动间的交换更便宜？","o":["地址字段 （页表，TLB） 不会改变","流中没有注册表","在磁盘上运行流","流可以在没有量子的情况下工作"],"a":0,"e":"一个过程中的流动在一个记忆地图上."},
-   {"q":"q = 4 ms, c = 1 ms bo‘lsa, samaradorlik q/(q+c) qancha?","o":["80%","75%","96%","25%"],"a":0,"e":"4 / 5 = 0.8."}]
+  [{"q":"什么是进程？","o":["处于执行状态的程序：代码、数据、资源和处理器状态","磁盘上的 .exe 文件","处理器的一个核心","用户密码"],"a":0,"e":"程序是静态的，进程是活动的。"},
+   {"q":"同一进程的线程不共享什么？","o":["栈和寄存器","代码","全局数据","打开的文件"],"a":0,"e":"每个线程都有自己的栈和寄存器。"},
+   {"q":"PCB 中不保存什么？","o":["用户的桌面壁纸","PID 和状态","寄存器和程序计数器","打开文件列表"],"a":0,"e":"PCB 是管理进程所需的信息。"},
+   {"q":"一个正在运行的进程请求读磁盘。它会转入哪个状态？","o":["等待","就绪","终止","新建"],"a":0,"e":"wait：运行 → 等待。"},
+   {"q":"所等待的 I/O 已完成。进程会转到哪里？","o":["就绪","运行","终止","新建"],"a":0,"e":"wakeup：等待 → 就绪；处理器还需由分派程序分配。"},
+   {"q":"通常是什么原因导致“运行 → 就绪”的转换？","o":["定时器中断（时间片用完）","读取文件","进程结束","进程创建"],"a":0,"e":"timeout 是强制（抢占式）暂停。"},
+   {"q":"在 Linux 的 <code>ps</code> 输出中，<code>Z</code> 表示什么？","o":["僵尸进程：已结束，但父进程尚未获取退出码","睡眠","已暂停","速度最快的进程"],"a":0,"e":"父进程必须调用 wait()。"},
+   {"q":"上下文切换时首先要做什么？","o":["把当前进程的上下文保存到 PCB","装入新进程的寄存器","格式化磁盘","向用户请求许可"],"a":0,"e":"保存 → 选择 → 装入。"},
+   {"q":"为什么线程之间的切换代价更低？","o":["地址空间（页表、TLB）不需要更换","线程没有寄存器","线程在磁盘上运行","线程运行时没有时间片"],"a":0,"e":"同一进程内的线程处于同一个内存映射中。"},
+   {"q":"若 q = 4 ms、c = 1 ms，效率 q/(q+c) 是多少？","o":["80%","75%","96%","25%"],"a":0,"e":"4 / 5 = 0.8."}]
   </script></div>
 </section>
 
@@ -1273,7 +1273,7 @@ if son["Z"] > 0:
     <li>用五状态模型解释你的观察结果，并写一页报告（附截图）。</li>
   </ol>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["在Google Chrome上： 5 个页面打开时的进程和流数","Mozilla Firefox： 进程树和流名称","电报桌面：空置和发送文件的状态","VS Code： 编辑器，扩展和终端进程","Python skripti: cheksiz hisoblash sikli (R holati) va input() kutishi (S holati)","Spotify 或其他音乐播放器： 音频流和上下文交换","微软Word：自动保存流","在 Zoom 或 Google Meet 视频通话中使用 CPU 和流","将大文件复制到 USB 存储器： D 状态和 I/O 等待","游戏 （或其发行器）： 流量和CPU负载","在 Windows 浏览器中： 打开文件和搜索","Linux’da sleep 100 va yes > /dev/null buyruqlari: S va R holatlarini solishtirish"]
+  ["Google Chrome：打开 5 个标签页时的进程数和线程数","Mozilla Firefox：进程树与线程名称","Telegram Desktop：空闲时与发送文件时的状态","VS Code：编辑器、扩展和终端的进程","Python 脚本：无限计算循环（R 状态）与 input() 等待（S 状态）","Spotify 或其他音乐播放器：音频线程与上下文切换","Microsoft Word：自动保存时的线程","Zoom 或 Google Meet：视频通话时的 CPU 与线程","向 U 盘复制大文件：D 状态与 I/O 等待","电脑游戏（或其启动器）：线程数与 CPU 占用","Windows Explorer：打开文件夹时与搜索时","Linux 中的 sleep 100 和 yes > /dev/null 命令：比较 S 状态与 R 状态"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1471,7 +1471,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1485,7 +1485,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1494,7 +1494,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1617,7 +1617,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

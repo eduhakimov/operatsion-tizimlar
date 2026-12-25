@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/15_fork_exec_wait_pipe_funksiyalarini_amalda.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A15", "kind": "laboratoriya", "num": 15, "prog": "ot", "title": "fork()、exec()、wait()、pipe() 函数的实际应用", "lead": "当你在终端输入<code>ls | wc -l</code>并按下Enter时，bash瞬间跳起一支由四个系统调用组成的“舞蹈”：用<b>pipe()</b>打开管道，两次调用<b>fork()</b>生成子进程，在每个子进程中用<b>exec()</b>加载ls和wc，然后用<b>wait()</b>等待两者结束。本实验课中你将通过C和Python的真实代码与终端输出学习这四个函数，在fork树和管道（pipe）模拟器中试验，再亲自用Python编写进程树、wait顺序、退出状态和有界缓冲区的模型。", "duration": "2 个学时（80 分钟）", "goals": ["解释fork()的返回值（父进程：子进程PID，子进程：0，出错：−1）以及进程树是如何生长的", "事先推算出给定代码会创建多少个进程、输出多少行", "说明exec()系列函数会替换进程映像，以及fork + exec + wait模式（shell的工作方式）", "通过wait()/waitpid()读取子进程的退出状态（WIFEXITED、WEXITSTATUS、信号），并区分僵尸进程和孤儿进程", "解释如何用pipe()和dup2()在进程间传递数据，以及管道作为有界缓冲区（生产者–消费者）的原理", "在Linux中编译并运行C和Python（os.fork、os.pipe）程序，并分析结果"], "plan": ["fork()、exec()、wait()、pipe() 函数的实际应用"], "file": "15_fork_exec_wait_pipe_funksiyalarini_amalda.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A15", "kind": "laboratoriya", "num": 15, "prog": "ot", "title": "fork()、exec()、wait()、pipe() 函数的实际应用", "lead": "当你在终端输入<code>ls | wc -l</code>并按下Enter时，bash瞬间跳起一支由四个系统调用组成的“舞蹈”：用<b>pipe()</b>打开管道，两次调用<b>fork()</b>生成子进程，在每个子进程中用<b>exec()</b>加载ls和wc，然后用<b>wait()</b>等待两者结束。本实验课中你将通过C和Python的真实代码与终端输出学习这四个函数，在fork树和管道（pipe）模拟器中试验，再亲自用Python编写进程树、wait顺序、退出状态和有界缓冲区的模型。", "duration": "2课时（80分钟）", "goals": ["解释fork()的返回值（父进程：子进程PID，子进程：0，出错：−1）以及进程树是如何生长的", "事先推算出给定代码会创建多少个进程、输出多少行", "说明exec()系列函数会替换进程映像，以及fork + exec + wait模式（shell的工作方式）", "通过wait()/waitpid()读取子进程的退出状态（WIFEXITED、WEXITSTATUS、信号），并区分僵尸进程和孤儿进程", "解释如何用pipe()和dup2()在进程间传递数据，以及管道作为有界缓冲区（生产者–消费者）的原理", "在Linux中编译并运行C和Python（os.fork、os.pipe）程序，并分析结果"], "plan": ["fork()、exec()、wait()、pipe() 函数的实际应用"], "file": "15_fork_exec_wait_pipe_funksiyalarini_amalda.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -695,16 +695,16 @@ code{color:var(--accent)}
   <h2>关键术语</h2>
   <div class="w-flip" data-title="10 个术语"><script type="application/json">
   [
-   {"t":"fork()","d":"几乎完全复制了当前的进程 （孩子）.它返回给父亲的是孩子的 PID，给孩子是 0 ，如果错误的话则返回-1 ."},
-   {"t":"PID 和 PPID","d":"Jarayon identifikatori va ota jarayon identifikatori: <code>getpid()</code>, <code>getppid()</code>."},
-   {"t":"exec() oilasi","d":"execl, execlp, execv, execvp, execve… Jarayon tasvirini yangi dastur bilan almashtiradi; PID o‘zgarmaydi. Muvaffaqiyatli bo‘lsa — qaytmaydi."},
-   {"t":"wait() / waitpid()","d":"Ota bola jarayon tugashini kutadi va uning chiqish holatini oladi; bola yozuvini tizimdan «tozalaydi»."},
-   {"t":"退出状态","d":"waitpid返回的整数：WIFEXITED/WEXITSTATUS 简单结束和代码，以 WIFSIGNALED/WTERMSIG 信号结束."},
-   {"t":"Zombi (defunct)","d":"Tugagan, lekin otasi hali wait qilmagan jarayon. Resurslari bo‘shatilgan, faqat jarayonlar jadvalidagi yozuvi qolgan (ps’da STAT = Z)."},
-   {"t":"孤儿过程 （orphan）","d":"它的前代已经完成了. init （PID 1） 或subreaper将其保存，然后 wait."},
-   {"t":"pipe()","d":"一边核缓冲： <code>fd[0]</code> 学习能力 <code>fd[1]</code> 写字端. 在Linux上，默存容量为64KB."},
-   {"t":"Fayl deskriptori va dup2()","d":"Ochiq faylning butun son raqami: 0 — stdin, 1 — stdout, 2 — stderr. <code>dup2(a, b)</code> b ni a ning nusxasiga aylantiradi (qayta yo‘naltirish)."},
-   {"t":"欧盟经济合作基金和西格皮普","d":"Barcha yozish uchlari yopilsa, o‘quvchi read() da 0 (EOF) oladi. Barcha o‘qish uchlari yopilgan quvurga yozish — SIGPIPE/EPIPE."}
+   {"t":"fork()","d":"创建当前进程几乎完整的副本（子进程）。向父进程返回子进程 PID，向子进程返回 0，出错返回 −1。"},
+   {"t":"PID 与 PPID","d":"进程标识符与父进程标识符：<code>getpid()</code>、<code>getppid()</code>。"},
+   {"t":"exec() 函数族","d":"execl、execlp、execv、execvp、execve……用新程序替换进程映像；PID 不变。成功则不返回。"},
+   {"t":"wait() / waitpid()","d":"父进程等待子进程结束并获取其退出状态；同时从系统中“清除”子进程记录。"},
+   {"t":"退出状态（status）","d":"waitpid 返回的整数：WIFEXITED/WEXITSTATUS 表示正常结束及退出码，WIFSIGNALED/WTERMSIG 表示被信号终止。"},
+   {"t":"僵尸进程（defunct）","d":"已结束但父进程尚未调用 wait 的进程。资源已释放，只剩进程表中的记录（ps 中 STAT = Z）。"},
+   {"t":"孤儿进程（orphan）","d":"父进程先于它结束的进程。由 init（PID 1）或“subreaper”收养，并在之后执行 wait。"},
+   {"t":"pipe()","d":"单向的内核缓冲区：<code>fd[0]</code> 是读端，<code>fd[1]</code> 是写端。Linux 中默认容量为 64 KiB。"},
+   {"t":"文件描述符与 dup2()","d":"已打开文件的整数编号：0 是 stdin，1 是 stdout，2 是 stderr。<code>dup2(a, b)</code> 使 b 成为 a 的副本（重定向）。"},
+   {"t":"EOF 与 SIGPIPE","d":"当所有写端都关闭时，读进程的 read() 返回 0（EOF）。向所有读端都已关闭的管道写入，会得到 SIGPIPE/EPIPE。"}
   ]
   </script></div>
 </section>
@@ -725,7 +725,7 @@ code{color:var(--accent)}
         <line x1="335" y1="150" x2="395" y2="150" stroke="#FB923C" stroke-width="2" marker-end="url(#a15ar)"/><text x="365" y="142" text-anchor="middle" fill="currentColor">exec()</text>
         <rect x="400" y="130" width="120" height="40" rx="10" fill="#F472B6" fill-opacity=".2" stroke="#F472B6"/><text x="460" y="155" text-anchor="middle" fill="currentColor">ls（新的程序映像）</text>
         <line x1="520" y1="150" x2="580" y2="150" stroke="#FB923C" stroke-width="2" marker-end="url(#a15ar)"/><text x="550" y="142" text-anchor="middle" fill="currentColor">exit(0)</text>
-        <rect x="585" y="130" width="85" height="40" rx="10" fill="#94A3B8" fill-opacity=".25" stroke="#94A3B8"/><text x="627" y="155" text-anchor="middle" fill="currentColor">zombi</text>
+        <rect x="585" y="130" width="85" height="40" rx="10" fill="#94A3B8" fill-opacity=".25" stroke="#94A3B8"/><text x="627" y="155" text-anchor="middle" fill="currentColor">僵尸进程</text>
         <line x1="627" y1="130" x2="610" y2="64" stroke="#4ADE80" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a15ar)"/>
         <text x="340" y="205" text-anchor="middle" fill="currentColor" font-size="12">子进程结束后，在父进程用 wait() 取走其状态之前，它一直是“僵尸”；执行 wait 之后，该记录才被清除。</text>
       </g>
@@ -743,10 +743,10 @@ code{color:var(--accent)}
   </tbody></table></div>
   <p>子进程从父进程继承什么？内存副本（现代内核采用 <b>copy-on-write</b>——只有当某一方写入时才复制内存页）、打开的文件描述符（pipe 正是因此才能工作！）、当前目录和环境变量。不同之处：PID、PPID、fork() 的返回值、待处理信号和资源计数器。</p>
   <div class="w-tf" data-title="热身：4个要点"><script type="application/json">
-  [{"s":"fork() bolada 0 qaytaradi, chunki bolaning PID’i 0 ga teng.","a":false,"e":"Bolaning PID’i oddiy musbat son (getpid() bilan ko‘rish mumkin). 0 — faqat «sen bolasan» degan belgi."},
-   {"s":"exec() muvaffaqiyatli bo‘lsa, undan keyingi qatorlar bajarilmaydi.","a":true,"e":"Jarayon tasviri butunlay almashadi; keyingi kod faqat exec xato bilan qaytganda ishlaydi."},
-   {"s":"如果孩子改变了这个变量，父亲的值也会改变.","a":false,"e":"Har birida xotira nusxasi; o‘zgarish faqat o‘ziga ta’sir qiladi. Ma’lumot almashish uchun pipe kabi IPC kerak."},
-   {"s":"Ota wait() qilmasa, tugagan bola zombi bo‘lib qoladi.","a":true,"e":"记录会保存到父亲完成或等待."}]
+  [{"s":"fork() 在子进程中返回 0，是因为子进程的 PID 等于 0。","a":false,"e":"子进程的 PID 是一个普通的正数（可用 getpid() 查看）。0 只是表示“你是子进程”的标志。"},
+   {"s":"如果 exec() 成功，它后面的代码行不会执行。","a":true,"e":"进程映像被完全替换；只有 exec 出错返回时，后面的代码才会运行。"},
+   {"s":"子进程修改变量后，父进程中的值也会改变。","a":false,"e":"各自拥有内存副本；修改只影响自己。交换数据需要 pipe 等 IPC 手段。"},
+   {"s":"如果父进程不调用 wait()，已结束的子进程会一直是僵尸进程。","a":true,"e":"该记录会一直保留到父进程结束或调用 wait 为止。"}]
   </script></div>
 </section>
 
@@ -814,7 +814,7 @@ Ota: bola 5211 tugadi, kod 7</pre></div>
     <div class="a15f-g">
       <div>
         <label>模板： <select class="a15f-s"></select></label>
-        <label class="a15f-nl" style="margin-left:8px">时间 = <input type="number" class="a15f-n" min="1" max="5" value="3" style="width:60px"></label>
+        <label class="a15f-nl" style="margin-left:8px">N = <input type="number" class="a15f-n" min="1" max="5" value="3" style="width:60px"></label>
         <pre class="code a15f-code"></pre>
         <div class="row" style="gap:6px;display:flex;flex-wrap:wrap;align-items:center"><label>你的预测： <input type="number" class="a15f-p" min="1" max="64" style="width:70px"> 个进程</label><button class="btn sm primary a15f-go" type="button">:ik-ijro: 绘制进程树</button></div>
         <div class="a15f-res">先预测，再点击。</div>
@@ -826,11 +826,11 @@ Ota: bola 5211 tugadi, kod 7</pre></div>
   (function(){
     var w=document.getElementById('a15-fk'); if(!w) return;
     var A=[
-      {t:'1. Bitta fork',c:'fork();\nprintf("Salom\\n");',o:function(){return ['fork','print Salom'];}},
-      {t:'2. Ikki fork',c:'fork();\nfork();\nprintf("Salom\\n");',o:function(){return ['fork','fork','print Salom'];}},
-      {t:'3. 在循环中 N 个分叉',c:'for (int i = 0; i < N; i++)\n    fork();\nprintf("Salom\\n");',n:1,o:function(n){var r=[];for(var i=0;i<n;i++)r.push('fork');r.push('print Salom');return r;}},
-      {t:'4. 在循环中使用fork和printf',c:'for (int i = 0; i < N; i++) {\n    fork();\n    printf("%d\\n", i);\n}',n:1,o:function(n){var r=[];for(var i=0;i<n;i++){r.push('fork');r.push('print '+i);}return r;}},
-      {t:'5. 只有孩子可以叉',c:'if (fork() == 0)\n    fork();\nprintf("Salom\\n");',o:function(){return ['fork','ifc 1','fork','print Salom'];}},
+      {t:'1. 一次 fork',c:'fork();\nprintf("Salom\\n");',o:function(){return ['fork','print Salom'];}},
+      {t:'2. 两次 fork',c:'fork();\nfork();\nprintf("Salom\\n");',o:function(){return ['fork','fork','print Salom'];}},
+      {t:'3. 循环中调用 N 次 fork',c:'for (int i = 0; i < N; i++)\n    fork();\nprintf("Salom\\n");',n:1,o:function(n){var r=[];for(var i=0;i<n;i++)r.push('fork');r.push('print Salom');return r;}},
+      {t:'4. 循环内的 fork 和 printf',c:'for (int i = 0; i < N; i++) {\n    fork();\n    printf("%d\\n", i);\n}',n:1,o:function(n){var r=[];for(var i=0;i<n;i++){r.push('fork');r.push('print '+i);}return r;}},
+      {t:'5. 只有子进程执行 fork',c:'if (fork() == 0)\n    fork();\nprintf("Salom\\n");',o:function(){return ['fork','ifc 1','fork','print Salom'];}},
       {t:'6. fork() && fork()',c:'fork() && fork();\nprintf("Salom\\n");',o:function(){return ['fork','ifp 1','fork','print Salom'];}},
       {t:'7. fork() || fork()',c:'fork() || fork();\nprintf("Salom\\n");',o:function(){return ['fork','ifc 1','fork','print Salom'];}},
       {t:'8. fork() && fork() || fork()',c:'fork() && fork() || fork();\nprintf("Salom\\n");',o:function(){return ['fork','ifp 1','fork','ifc 1','fork','print Salom'];}}
@@ -842,7 +842,7 @@ Ota: bola 5211 tugadi, kod 7</pre></div>
       while(q.length){ var p=q.shift(); all.push(p); var pc=p.pc;
         while(pc<ops.length){ var o=ops[pc].split(' ');
           if(o[0]==='fork'){ var b={pid:next++,ppid:p.pid,pc:pc+1,r:0,d:p.d+1}; p.r=b.pid; q.push(b); out.push('['+p.pid+'] fork() -> '+b.pid+'   ['+b.pid+'] fork() -> 0'); }
-          else if(o[0]==='print'){ out.push('['+p.pid+'] chiqardi: '+o.slice(1).join(' ')); }
+          else if(o[0]==='print'){ out.push('['+p.pid+'] 输出： '+o.slice(1).join(' ')); }
           else if(o[0]==='ifp'){ if(p.r===0) pc+=+o[1]; }
           else if(o[0]==='ifc'){ if(p.r!==0) pc+=+o[1]; }
           pc++; } }
@@ -857,17 +857,17 @@ Ota: bola 5211 tugadi, kod 7</pre></div>
     }
     s.addEventListener('change',function(){cur();}); nIn.addEventListener('input',function(){cur();});
     w.querySelector('.a15f-go').addEventListener('click',function(){
-      var c=cur(), res=sim(c.a.o(c.n)), k=res.all.length, pr=res.out.filter(function(x){return x.indexOf('chiqardi')>0;}).length, g=+w.querySelector('.a15f-p').value;
+      var c=cur(), res=sim(c.a.o(c.n)), k=res.all.length, pr=res.out.filter(function(x){return x.indexOf('] 输出')>0;}).length, g=+w.querySelector('.a15f-p').value;
       draw(res); w.querySelector('.a15f-out').textContent=res.out.join('\n');
-      w.querySelector('.a15f-res').innerHTML=(g?(g===k?':ik-ok: To‘g‘ri bashorat! ':':ik-xato: Bashoratingiz '+g+', aslida '):'')+'<b>'+k+'</b> 一个过程 （按序）， <b>'+pr+'</b> 这里是出行列.'+(c.a.n&&+s.value===2?' Formula: 2<sup>N</sup>.':'')+(c.a.n&&+s.value===3?' Formula: 2<sup>N+1</sup> − 2 qator.':'');
+      w.querySelector('.a15f-res').innerHTML=(g?(g===k?':ik-ok: 预测正确！ ':':ik-xato: 你的预测 '+g+'，实际上 '):'')+'<b>'+k+'</b> 个进程（含根进程），<b>'+pr+'</b> 行输出。'+(c.a.n&&+s.value===2?' Formula: 2<sup>N</sup>.':'')+(c.a.n&&+s.value===3?' 公式：2<sup>N+1</sup> − 2 行。':'');
     });
     cur();
   })();
   </script>
   <div class="w-trials" data-title="先预测，再到 Linux 上验证"><script type="application/json">
-  [{"t":"打印和缓冲器 经典陷","task":"<p><code>fork1.c</code> ni natijani faylga yo‘naltirib ishga tushiring: <code>./fork1 &gt; natija.txt; cat natija.txt</code></p>","predict":{"q":"这里是第一个问题.","o":["1 marta","2 marta","0 marta","每次都不同"],"a":1},"result":"<b>2 marta</b>","why":"Terminalga chiqishda stdout qatorma-qator buferlanadi va «\\n» da darhol chiqadi. Faylga yo‘naltirilganda esa to‘liq buferlanadi: «Boshlandi…» fork paytida hali buferda edi va bola buferning nusxasini oldi — ikkalasi ham uni chiqardi.","more":"Yechim: fork’dan oldin <code>fflush(stdout)</code> (Python’da <code>flush=True</code>) — shuning uchun fork1.py da shunday yozilgan."},
-   {"t":"O‘zgaruvchi nusxasi","task":"<pre class=\"code\">int x = 10;\nif (fork() == 0) { x = 99; exit(0); }\nwait(NULL);\nprintf(\"%d\\n\", x);</pre>","predict":{"q":"他们的父亲会做什么？","o":["99","10","0","Aniqlab bo‘lmaydi"],"a":1},"result":"<code>10</code>","why":"孩子已经复制写入了，但父亲的x没有改变.","more":"退出代码 （0255）， pipe，或共存来返回结果给父."},
-   {"t":"Siklda fork","task":"<pre class=\"code\">for (int i = 0; i &lt; 3; i++) {\n    fork();\n    printf(\"%d\\n\", i);\n}</pre>","predict":{"q":"总共有多少行？","o":["3","8","14","6"],"a":2},"result":"<b>14</b> qator","why":"i=0 da 2 jarayon chiqaradi, i=1 da 4 ta, i=2 da 8 ta: 2 + 4 + 8 = 14. Jarayonlar soni oxirida 8 ta.","more":"Vizualizatorda 4-andozani N=3 bilan tekshiring."}]
+  [{"t":"printf 与缓冲区——经典陷阱","task":"运行 <p><code>fork1.c</code> 并把输出重定向到文件：<code>./fork1 &gt; natija.txt; cat natija.txt</code></p>","predict":{"q":"“Boshlandi”这一行会输出几次？","o":["1 次","2 次","0 倍","每次都不同"],"a":1},"result":"<b>2 次</b>","why":"输出到终端时，stdout 按行缓冲，遇到“\\n”立即输出。重定向到文件时则是全缓冲：fork 时“Boshlandi…”还在缓冲区中，子进程得到了缓冲区的副本——于是两者都把它输出了。","more":"解决办法：在 fork 之前执行 <code>fflush(stdout)</code>（Python 中用 <code>flush=True</code>）——所以 fork1.py 才这样写。"},
+   {"t":"变量的副本","task":"<pre class=\"code\">int x = 10;\nif (fork() == 0) { x = 99; exit(0); }\nwait(NULL);\nprintf(\"%d\\n\", x);</pre>","predict":{"q":"父进程输出什么？","o":["99","10","0","无法确定"],"a":1},"result":"<code>10</code>","why":"子进程修改的是自己的内存副本（写时复制）。父进程的 x 不变。","more":"要把结果返回给父进程，可用退出码（0–255）、pipe 或共享内存。"},
+   {"t":"循环中的 fork","task":"<pre class=\"code\">for (int i = 0; i &lt; 3; i++) {\n    fork();\n    printf(\"%d\\n\", i);\n}</pre>","predict":{"q":"总共会输出多少行？","o":["3","8","14","6"],"a":2},"result":"<b>14</b> 行","why":"i=0 时有 2 个进程输出，i=1 时 4 个，i=2 时 8 个：2 + 4 + 8 = 14。最后共有 8 个进程。","more":"在可视化工具中用 N=3 验证模板 4。"}]
   </script></div>
 
   <h3>示例任务 2：exec() 和 wait()——shell 是如何工作的</h3>
@@ -1002,31 +1002,31 @@ wait4(-1, NULL, 0, NULL)                = 4502</pre></div>
     var tube=w.querySelector('.a15p-tube'), log=w.querySelector('.a15p-log'), we=w.querySelector('.a15p-we'), re=w.querySelector('.a15p-re');
     function L(s){ log.textContent+='\n'+s; log.scrollTop=log.scrollHeight; }
     function draw(ws,rs){ var h=''; for(var i=0;i<cap;i++) h+='<i class="'+(i<used?'f':'')+'"></i>'; tube.innerHTML=h; we.className='a15p-end a15p-we '+(wOpen?(ws||''):'off'); re.className='a15p-end a15p-re '+(rOpen?(rs||''):'off'); }
-    function reset(){ cap=+w.querySelector('.a15p-cap').value; used=0; wOpen=true; rOpen=true; t=0; written=0; readN=0; eof=false; log.textContent='Tayyor. pipe(fd) -> [3, 4]; sig‘im '+cap+' birlik.'; draw(); }
+    function reset(){ cap=+w.querySelector('.a15p-cap').value; used=0; wOpen=true; rOpen=true; t=0; written=0; readN=0; eof=false; log.textContent='就绪。pipe(fd) -> [3, 4]；容量 '+cap+' 个单位。'; draw(); }
     function step(){
       t++; var ws='', rs='', wr=+w.querySelector('.a15p-w').value, rr=+w.querySelector('.a15p-r').value, leak=w.querySelector('.a15p-leak').checked;
       if(wOpen && wr>0){
-        if(!rOpen){ L('t='+t+': write() -> EPIPE: o‘qish uchi yopiq, yozuvchiga SIGPIPE yuborildi (ls tugadi)'); wOpen=false; ws='blk'; }
-        else { var k=Math.min(wr,cap-used); used+=k; written+=k; if(k<wr){ ws='blk'; L('t='+t+': yozuvchi '+k+' 写了和BLOCKED 管道满 （等待读者）'); } else ws='run'; }
+        if(!rOpen){ L('t='+t+'：write() -> EPIPE：读端已关闭，向写进程发送了 SIGPIPE（ls 结束）'); wOpen=false; ws='blk'; }
+        else { var k=Math.min(wr,cap-used); used+=k; written+=k; if(k<wr){ ws='blk'; L('t='+t+'：写者 '+k+' 写入后被阻塞——管道已满（等待读进程）'); } else ws='run'; }
       }
       if(rOpen && rr>0){
         if(used>0){ var r=Math.min(rr,used); used-=r; readN+=r; rs='run'; }
-        else if(!wOpen && !leak){ if(!eof){ L('t='+t+': read() -> 0 (EOF): barcha yozish uchlari yopiq. wc natijani chiqarib tugadi. Jami o‘qildi: '+readN); eof=true; rOpen=false; } }
-        else { rs='blk'; if(!wOpen && leak){ if(!eof){ eof=true; L('t='+t+': read() BLOKLANDI — quvur bo‘sh, lekin otada fd[1] hali ochiq, shuning uchun EOF kelmaydi. wc ABADIY kutadi (osilib qoladi)!'); } } else if(t%3===0) L('t='+t+': o‘quvchi BLOKLANDI — quvur bo‘sh (yozuvchini kutadi)'); }
+        else if(!wOpen && !leak){ if(!eof){ L('t='+t+'：read() -> 0（EOF）：所有写端均已关闭。wc 输出结果后结束。共读取： '+readN); eof=true; rOpen=false; } }
+        else { rs='blk'; if(!wOpen && leak){ if(!eof){ eof=true; L('t='+t+'：read() 被阻塞——管道为空，但父进程的 fd[1] 仍打开，所以不会出现 EOF。wc 将永远等待（挂起）！'); } } else if(t%3===0) L('t='+t+'：读进程被阻塞——管道为空（等待写进程）'); }
       }
       draw(ws,rs);
     }
     w.querySelector('.a15p-go').addEventListener('click',function(){ run=!run; if(run){ timer=setInterval(step,500); } else { clearInterval(timer); } });
-    w.querySelector('.a15p-cw').addEventListener('click',function(){ if(!wOpen) return; wOpen=false; L('t='+t+': close(fd[1]) — yozuvchi yozishni tugatdi. Jami yozildi: '+written); draw(); });
-    w.querySelector('.a15p-cr').addEventListener('click',function(){ if(!rOpen) return; rOpen=false; L('t='+t+': close(fd[0]) — o‘quvchi chiqib ketdi (masalan, head -1 kerakli qatorni oldi)'); draw(); });
+    w.querySelector('.a15p-cw').addEventListener('click',function(){ if(!wOpen) return; wOpen=false; L('t='+t+'：close(fd[1])——写入者已写完。共写入： '+written); draw(); });
+    w.querySelector('.a15p-cr').addEventListener('click',function(){ if(!rOpen) return; rOpen=false; L('t='+t+'：close(fd[0])——读进程退出了（例如 head -1 已拿到所需的行）'); draw(); });
     w.querySelector('.a15p-rs').addEventListener('click',function(){ run=false; clearInterval(timer); reset(); });
     ['.a15p-cap','.a15p-w','.a15p-r'].forEach(function(c,i){ var el=w.querySelector(c); el.addEventListener('input',function(){ w.querySelector(['.a15p-cv','.a15p-wv','.a15p-rv'][i]).textContent=el.value; if(i===0){ run=false; clearInterval(timer); reset(); } }); });
     reset();
   })();
   </script>
   <div class="w-trials" data-title="关于管道的预测题"><script type="application/json">
-  [{"t":"父亲没有关闭写入端","task":"<p><code>konveyer.c</code> da otaning <code>close(fd[1])</code> qatorini o‘chirib, qayta kompilyatsiya qiling va ishga tushiring.</p>","predict":{"q":"Nima bo‘ladi?","o":["Natija avvalgidek: 9","应用挂了  wc 不能结束","停止错误的出现","wc 0 chiqaradi"],"a":1},"result":"<b>Osilib qoladi</b>","why":"wc EOF仅用于 <i>所有的</i> 父亲仍然持有fd[1] ，这意味着 wc会等待其他的数据，而父亲则 wait wc：相互等待.","more":"使用 Ctrl+C 停止.规则：每个进程都会立即关闭它不需要的输入端."},
-   {"t":"学生提前离开","task":"<p><code>yes | head -3</code> buyrug‘ini bajaring. <code>yes</code> cheksiz «y» yozadi.</p>","predict":{"q":"什么时候会停止？","o":["永远不要使用Ctrl+C","接下来我们将把head3删除，然后 yes会在下一个记录中获得SIGPIPE并结束","64 KiB yozgach","Darhol"],"a":1},"result":"在 head 出来后，我们可以使用 SIGPIPE","why":"O‘qish uchi yopilgach quvurga yozish SIGPIPE yuboradi; uning sukut harakati — jarayonni tugatish.","more":"<code>echo ${PIPESTATUS[@]}</code> — 141 0 (141 = 128 + 13, SIGPIPE)."}]
+  [{"t":"父进程没有关闭写端","task":"删除 <p><code>konveyer.c</code> 中父进程的 <code>close(fd[1])</code> 行，重新编译并运行。</p>","predict":{"q":"会发生什么？","o":["结果与之前相同：9","程序挂起——wc 不结束","报错后停止","wc 输出 0"],"a":1},"result":"<b>挂起</b>","why":"只有当管道的<i>所有</i>写端都关闭时，wc 才能收到 EOF。父进程仍持有 fd[1]——于是 wc 等待更多数据，而父进程又在 wait wc：互相等待。","more":"用 Ctrl+C 停止。规则：每个进程应立即关闭自己不需要的管道端。"},
+   {"t":"读进程提前退出","task":"执行命令 <p><code>yes | head -3</code>。<code>yes</code> 会无限输出“y”。</p>","predict":{"q":"yes 何时停止？","o":["永远不会——需要 Ctrl+C","head 取走 3 行退出后，yes 下次写入时收到 SIGPIPE 而结束","写入 64 KiB 之后","立即"],"a":1},"result":"head 退出后，因 SIGPIPE 停止","why":"读端关闭后向管道写入会发送 SIGPIPE；其默认动作是终止进程。","more":"<code>echo ${PIPESTATUS[@]}</code> — 141 0 (141 = 128 + 13, SIGPIPE)."}]
   </script></div>
 </section>
 
@@ -1040,7 +1040,7 @@ R, keyingi = map(int, input().split())
 ota = {R: 1}            # PID -> PPID
 k = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"100 101\n4\nfork 100\nfork 101\nfork 100\nfork 205","out":"fork() [100]: otaga 101, bolaga 0\nfork() [101]: otaga 102, bolaga 0\nfork() [100]: otaga 103, bolaga 0\nXATO: 205 yo‘q\nDaraxt:\n100 1\n101 100\n102 101\n103 100"},{"in":"3120 4021\n2\nfork 3120\nfork 4021","out":"fork() [3120]: otaga 4021, bolaga 0\nfork() [4021]: otaga 4022, bolaga 0\nDaraxt:\n3120 1\n4021 3120\n4022 4021","nom":"bash -> fork1 -> bola"}]</script>
+  <script type="application/json" class="testlar">[{"in":"100 101\n4\nfork 100\nfork 101\nfork 100\nfork 205","out":"fork() [100]: otaga 101, bolaga 0\nfork() [101]: otaga 102, bolaga 0\nfork() [100]: otaga 103, bolaga 0\nXATO: 205 yo‘q\nDaraxt:\n100 1\n101 100\n102 101\n103 100"},{"in":"3120 4021\n2\nfork 3120\nfork 4021","out":"fork() [3120]: otaga 4021, bolaga 0\nfork() [4021]: otaga 4022, bolaga 0\nDaraxt:\n3120 1\n4021 3120\n4022 4021","nom":"bash -> fork1 -> 子进程"}]</script>
   <script type="text/plain" class="yechim">
 R, keyingi = map(int, input().split())
 ota = {R: 1}
@@ -1066,7 +1066,7 @@ ops = [input().split() for _ in range(k)]
 navbat = deque([{"pid": 100, "pc": 0, "r": 0}])
 yangi = 101
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\nfork\nfork\nprint Salom","out":"Jarayonlar: 4\nChiqishlar: 4\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 101","nom":"fork(); fork();"},{"in":"6\nfork\nifp 1\nfork\nifc 1\nfork\nprint X","out":"Jarayonlar: 5\nChiqishlar: 5\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 101\n104 <- 102","nom":"fork() && fork() || fork()"},{"in":"6\nfork\nifc 2\nprint bola\nexit\nfork\nprint ota","out":"Jarayonlar: 3\nChiqishlar: 3\nDaraxt:\n101 <- 100\n102 <- 100","nom":"bola chiqib ketadi"},{"in":"6\nfork\nprint 0\nfork\nprint 1\nfork\nprint 2","out":"Jarayonlar: 8\nChiqishlar: 14\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 100\n104 <- 101\n105 <- 101\n106 <- 102\n107 <- 104","nom":"sikl ichida print"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\nfork\nfork\nprint Salom","out":"Jarayonlar: 4\nChiqishlar: 4\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 101","nom":"fork(); fork();"},{"in":"6\nfork\nifp 1\nfork\nifc 1\nfork\nprint X","out":"Jarayonlar: 5\nChiqishlar: 5\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 101\n104 <- 102","nom":"fork() && fork() || fork()"},{"in":"6\nfork\nifc 2\nprint bola\nexit\nfork\nprint ota","out":"Jarayonlar: 3\nChiqishlar: 3\nDaraxt:\n101 <- 100\n102 <- 100","nom":"子进程退出"},{"in":"6\nfork\nprint 0\nfork\nprint 1\nfork\nprint 2","out":"Jarayonlar: 8\nChiqishlar: 14\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 100\n104 <- 101\n105 <- 101\n106 <- 102\n107 <- 104","nom":"循环中的 print"}]</script>
   <script type="text/plain" class="yechim">
 from collections import deque
 k = int(input())
@@ -1107,7 +1107,7 @@ n = int(input())
 bolalar = [tuple(map(int, input().split())) for _ in range(n)]
 w = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n4022 300 0\n4023 100 1\n4024 300 2\n2","out":"wait() -> PID 4023, kod 1 (t=100)\nwait() -> PID 4022, kod 0 (t=300)\nZombi: 4024"},{"in":"2\n501 50 0\n502 20 3\n4","out":"wait() -> PID 502, kod 3 (t=20)\nwait() -> PID 501, kod 0 (t=50)\nwait() -> -1 (ECHILD)\nwait() -> -1 (ECHILD)\nZombi: yo‘q","nom":"ortiqcha wait"},{"in":"3\n10 5 0\n11 1 0\n12 3 0\n0","out":"Zombi: 11 12 10","nom":"ota umuman kutmaydi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n4022 300 0\n4023 100 1\n4024 300 2\n2","out":"wait() -> PID 4023, kod 1 (t=100)\nwait() -> PID 4022, kod 0 (t=300)\nZombi: 4024"},{"in":"2\n501 50 0\n502 20 3\n4","out":"wait() -> PID 502, kod 3 (t=20)\nwait() -> PID 501, kod 0 (t=50)\nwait() -> -1 (ECHILD)\nwait() -> -1 (ECHILD)\nZombi: yo‘q","nom":"多余的 wait"},{"in":"3\n10 5 0\n11 1 0\n12 3 0\n0","out":"Zombi: 11 12 10","nom":"父进程完全不等待"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 bolalar = [tuple(map(int, input().split())) for _ in range(n)]
@@ -1151,7 +1151,7 @@ holat = {S: "ishlayapti"}
 tugash = {}          # PID -> tugash tartib raqami (zombilar uchun)
 k = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"200\n6\nfork 200 300\nfork 300 301\nexit 301\nwait 300\nfork 300 302\nexit 300","out":"wait 300 -> 301\n200 1 ishlayapti\n300 200 zombi\n301 300 tozalandi\n302 1 ishlayapti"},{"in":"10\n7\nfork 10 11\nfork 10 12\nwait 10\nexit 12\nexit 11\nwait 10\nwait 10","out":"wait 10 -> kutadi\nwait 10 -> 12\nwait 10 -> 11\n10 1 ishlayapti\n11 10 tozalandi\n12 10 tozalandi","nom":"tugash tartibida tozalash"},{"in":"10\n6\nfork 10 20\nfork 20 21\nexit 21\nexit 20\nwait 10\nwait 20","out":"wait 10 -> 20\nwait 20 -> -1\n10 1 ishlayapti\n20 10 tozalandi\n21 1 tozalandi","nom":"zombi bola yetim bo‘lib init tomonidan tozalandi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"200\n6\nfork 200 300\nfork 300 301\nexit 301\nwait 300\nfork 300 302\nexit 300","out":"wait 300 -> 301\n200 1 ishlayapti\n300 200 zombi\n301 300 tozalandi\n302 1 ishlayapti"},{"in":"10\n7\nfork 10 11\nfork 10 12\nwait 10\nexit 12\nexit 11\nwait 10\nwait 10","out":"wait 10 -> kutadi\nwait 10 -> 12\nwait 10 -> 11\n10 1 ishlayapti\n11 10 tozalandi\n12 10 tozalandi","nom":"按结束顺序回收"},{"in":"10\n6\nfork 10 20\nfork 20 21\nexit 21\nexit 20\nwait 10\nwait 20","out":"wait 10 -> 20\nwait 20 -> -1\n10 1 ishlayapti\n20 10 tozalandi\n21 1 tozalandi","nom":"僵尸子进程成为孤儿后由 init 回收"}]</script>
   <script type="text/plain" class="yechim">
 S = int(input())
 ppid = {S: 1}
@@ -1198,7 +1198,7 @@ k = int(input())
 bor = 0
 w_ochiq = r_ochiq = True
   </script>
-  <script type="application/json" class="testlar">[{"in":"10\n7\nwrite 6\nwrite 6\nread 3\nread 20\nread 1\nclose_w\nread 1","out":"write: 6 bayt\nwrite: 4 bayt, qolgani BLOK (to‘la)\nread: 3 bayt\nread: 7 bayt\nread: BLOK (bo‘sh)\nclose: yozish uchi yopildi\nread: 0 (EOF)\nBuferda: 0 bayt"},{"in":"4\n6\nwrite 4\nwrite 1\nclose_r\nwrite 2\nclose_w\nwrite 1","out":"write: 4 bayt\nwrite: BLOK (to‘la)\nclose: o‘qish uchi yopildi\nwrite: EPIPE (SIGPIPE)\nclose: yozish uchi yopildi\nwrite: EPIPE (SIGPIPE)\nBuferda: 4 bayt","nom":"SIGPIPE"},{"in":"65536\n3\nwrite 70000\nread 4096\nwrite 5000","out":"write: 65536 bayt, qolgani BLOK (to‘la)\nread: 4096 bayt\nwrite: 4096 bayt, qolgani BLOK (to‘la)\nBuferda: 65536 bayt","nom":"Linux sukut sig‘imi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"10\n7\nwrite 6\nwrite 6\nread 3\nread 20\nread 1\nclose_w\nread 1","out":"write: 6 bayt\nwrite: 4 bayt, qolgani BLOK (to‘la)\nread: 3 bayt\nread: 7 bayt\nread: BLOK (bo‘sh)\nclose: yozish uchi yopildi\nread: 0 (EOF)\nBuferda: 0 bayt"},{"in":"4\n6\nwrite 4\nwrite 1\nclose_r\nwrite 2\nclose_w\nwrite 1","out":"write: 4 bayt\nwrite: BLOK (to‘la)\nclose: o‘qish uchi yopildi\nwrite: EPIPE (SIGPIPE)\nclose: yozish uchi yopildi\nwrite: EPIPE (SIGPIPE)\nBuferda: 4 bayt","nom":"SIGPIPE"},{"in":"65536\n3\nwrite 70000\nread 4096\nwrite 5000","out":"write: 65536 bayt, qolgani BLOK (to‘la)\nread: 4096 bayt\nwrite: 4096 bayt, qolgani BLOK (to‘la)\nBuferda: 65536 bayt","nom":"Linux 默认容量"}]</script>
   <script type="text/plain" class="yechim">
 C = int(input())
 k = int(input())
@@ -1246,7 +1246,7 @@ C, r = map(int, input().split())
 bolaklar = input().split()
 bor, t, i = 0, 0, 0
   </script>
-  <script type="application/json" class="testlar">[{"in":"6 1\n5 5","out":"1: Y+5 O-1 [4]\n2: Y blok O-1 [3]\n3: Y blok O-1 [2]\n4: Y blok O-1 [1]\n5: Y+5 O-1 [5]\n6: Y yopilgan O-1 [4]\n7: Y yopilgan O-1 [3]\n8: Y yopilgan O-1 [2]\n9: Y yopilgan O-1 [1]\n10: Y yopilgan O-1 [0]\nYozuvchi blok: 3, O‘quvchi blok: 0","nom":"sekin o‘quvchi"},{"in":"8 4\n2 - - 3 -","out":"1: Y+2 O-2 [0]\n2: Y band O blok [0]\n3: Y band O blok [0]\n4: Y+3 O-3 [0]\n5: Y band O blok [0]\nYozuvchi blok: 0, O‘quvchi blok: 3","nom":"sekin yozuvchi"},{"in":"8 3\n4 4 4 2","out":"1: Y+4 O-3 [1]\n2: Y+4 O-3 [2]\n3: Y+4 O-3 [3]\n4: Y+2 O-3 [2]\n5: Y yopilgan O-2 [0]\nYozuvchi blok: 0, O‘quvchi blok: 0","nom":"muvozanat"}]</script>
+  <script type="application/json" class="testlar">[{"in":"6 1\n5 5","out":"1: Y+5 O-1 [4]\n2: Y blok O-1 [3]\n3: Y blok O-1 [2]\n4: Y blok O-1 [1]\n5: Y+5 O-1 [5]\n6: Y yopilgan O-1 [4]\n7: Y yopilgan O-1 [3]\n8: Y yopilgan O-1 [2]\n9: Y yopilgan O-1 [1]\n10: Y yopilgan O-1 [0]\nYozuvchi blok: 3, O‘quvchi blok: 0","nom":"慢读者"},{"in":"8 4\n2 - - 3 -","out":"1: Y+2 O-2 [0]\n2: Y band O blok [0]\n3: Y band O blok [0]\n4: Y+3 O-3 [0]\n5: Y band O blok [0]\nYozuvchi blok: 0, O‘quvchi blok: 3","nom":"慢写者"},{"in":"8 3\n4 4 4 2","out":"1: Y+4 O-3 [1]\n2: Y+4 O-3 [2]\n3: Y+4 O-3 [3]\n4: Y+2 O-3 [2]\n5: Y yopilgan O-2 [0]\nYozuvchi blok: 0, O‘quvchi blok: 0","nom":"均衡"}]</script>
   <script type="text/plain" class="yechim">
 C, r = map(int, input().split())
 bolaklar = input().split()
@@ -1306,7 +1306,7 @@ for a, b in quvurlar:
     print(f"pipe() -> [{a}, {b}]")
 # fork, dup2, close, exec ...
     </script>
-    <script type="application/json" class="testlar">[{"in":"ls | wc -l","out":"pipe() -> [3, 4]\nfork() -> 101 (ls)\n  [101] dup2(4, 1)\n  [101] close(3, 4)\n  [101] exec(ls)\nfork() -> 102 (wc -l)\n  [102] dup2(3, 0)\n  [102] close(3, 4)\n  [102] exec(wc -l)\nclose(3, 4)\nwait() x2","nom":"ls | wc -l"},{"in":"ls -l | grep txt | wc -l","out":"pipe() -> [3, 4]\npipe() -> [5, 6]\nfork() -> 101 (ls -l)\n  [101] dup2(4, 1)\n  [101] close(3, 4, 5, 6)\n  [101] exec(ls -l)\nfork() -> 102 (grep txt)\n  [102] dup2(3, 0)\n  [102] dup2(6, 1)\n  [102] close(3, 4, 5, 6)\n  [102] exec(grep txt)\nfork() -> 103 (wc -l)\n  [103] dup2(5, 0)\n  [103] close(3, 4, 5, 6)\n  [103] exec(wc -l)\nclose(3, 4, 5, 6)\nwait() x3","nom":"uch buyruq"},{"in":"date","out":"fork() -> 101 (date)\n  [101] exec(date)\nwait() x1","nom":"quvursiz"}]</script>
+    <script type="application/json" class="testlar">[{"in":"ls | wc -l","out":"pipe() -> [3, 4]\nfork() -> 101 (ls)\n  [101] dup2(4, 1)\n  [101] close(3, 4)\n  [101] exec(ls)\nfork() -> 102 (wc -l)\n  [102] dup2(3, 0)\n  [102] close(3, 4)\n  [102] exec(wc -l)\nclose(3, 4)\nwait() x2","nom":"ls | wc -l"},{"in":"ls -l | grep txt | wc -l","out":"pipe() -> [3, 4]\npipe() -> [5, 6]\nfork() -> 101 (ls -l)\n  [101] dup2(4, 1)\n  [101] close(3, 4, 5, 6)\n  [101] exec(ls -l)\nfork() -> 102 (grep txt)\n  [102] dup2(3, 0)\n  [102] dup2(6, 1)\n  [102] close(3, 4, 5, 6)\n  [102] exec(grep txt)\nfork() -> 103 (wc -l)\n  [103] dup2(5, 0)\n  [103] close(3, 4, 5, 6)\n  [103] exec(wc -l)\nclose(3, 4, 5, 6)\nwait() x3","nom":"三条命令"},{"in":"date","out":"fork() -> 101 (date)\n  [101] exec(date)\nwait() x1","nom":"quvursiz"}]</script>
     <script type="text/plain" class="yechim">
 buyruqlar = [b.strip() for b in input().split("|")]
 N = len(buyruqlar)
@@ -1335,11 +1335,11 @@ print(f"wait() x{N}")
 <section class="sec" data-toc="巩固" data-sub="练习">
   <h2>巩固</h2>
   <div class="w-quiz" data-title="5 个问题"><script type="application/json">
-  [{"q":"<code>fork(); fork(); fork();</code> dan keyin jami nechta jarayon bo‘ladi?","o":["8","3","6","4"],"a":0,"e":"Har bir fork jarayonlar sonini ikki baravar oshiradi: 2³ = 8."},
-   {"q":"fork() bola jarayonda nimani qaytaradi?","o":["0","Bola PID’ini","Ota PID’ini","−1"],"a":0,"e":"Bolada 0; otada bola PID’i; xatoda −1."},
-   {"q":"execlp(\"ls\", \"ls\", NULL) muvaffaqiyatli bajarildi. Undan keyingi printf nima qiladi?","o":["永远不会执行","在ls之后执行","在ls之前运行","Xato beradi"],"a":0,"e":"已用ls替换过程图像，没有旧代码."},
-   {"q":"在ps的stat列中，Z 是...","o":["尸：结束了，但父亲没有等待.","Uxlayotgan jarayon","Yuqori ustuvorlik","Yetim jarayon"],"a":0,"e":"&lt;defunct&gt; 这里可以看到."},
-   {"q":"Quvurdan o‘qiyotgan jarayon qachon EOF (read() = 0) oladi?","o":["当管道的所有写入端都关闭并释放缓冲区时","Bufer bo‘shaganda","当作者关闭一次，其他的都打开了","Hech qachon"],"a":0,"e":"如果剩下一个打开的字符， 会等待."}]
+  [{"q":"执行 <code>fork(); fork(); fork();</code> 后共有多少个进程？","o":["8","3","6","4"],"a":0,"e":"每次 fork 使进程数翻倍：2³ = 8。"},
+   {"q":"fork() 在子进程中返回什么？","o":["0","子进程的 PID","父进程的 PID","−1"],"a":0,"e":"子进程中为 0；父进程中为子进程 PID；出错为 −1。"},
+   {"q":"execlp(\"ls\", \"ls\", NULL) 执行成功。它后面的 printf 会怎样？","o":["永远不会执行","在 ls 之后执行","在 ls 之前执行","报错"],"a":0,"e":"进程映像已换成 ls——旧代码不复存在。"},
+   {"q":"ps 的 STAT 列中的 Z 表示……","o":["僵尸：已结束，但父进程未调用 wait","睡眠进程","高优先级","孤儿进程"],"a":0,"e":"显示时带有 &lt;defunct&gt; 标记。"},
+   {"q":"从管道读取的进程何时收到 EOF（read() = 0）？","o":["当管道的所有写端关闭且缓冲区读空时","当缓冲区读空时","写进程执行一次 close 时，即使其他写端仍打开","从不"],"a":0,"e":"只要还有一个写端打开，读进程就会一直等待。"}]
   </script></div>
 </section>
 
@@ -1363,18 +1363,18 @@ print(f"wait() x{N}")
   <h2>自主学习</h2>
   <p>课程大纲中的自主学习主题：<b>“进程间通信（IPC）”</b> 和 <b>“系统调用（System calls）”</b>（各 6 学时）。用 C（或在 Linux 上用 Python 的 <code>os</code> 模块）编写你题目变体中的程序，在 VM 中运行，用 <code>ps</code>/<code>pstree</code>/<code>strace</code> 分析结果，并绘制进程树示意图。</p>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["Ota 3 ta bola yaratsin; har bir bola o‘z raqamini va PID’ini chiqarib, raqami bilan chiqsin; ota barcha chiqish kodlarini yig‘ib chiqarsin.",
-   "让孩子计算一到N的数字，然后通过管子给父亲发送结果.",
-   "Ikki bola: biri faylni o‘qib quvurga yozsin, ikkinchisi qatorlarni sanab chiqarsin (cat | wc -l ning qo‘lda versiyasi).",
-   "«ls | sort | head -5» konveyerini fork, pipe, dup2, exec bilan yig‘ing.",
-   "创建一个尸进程，用 ps 表示它，然后在 SIGCHLD 处理器中使用 waitpid 清除.",
-   "Yetim jarayon yarating: ota tugagach bolaning PPID’i o‘zgarishini getppid() bilan kuzating.",
-   "父亲应该为孩子打开两个双向沟通的道：问问题，得到答案 （乒乓球5次）.",
-   "Kichik shell: foydalanuvchi kiritgan buyruqni fork + execvp + waitpid bilan bajarib, chiqish kodini chiqarsin; «exit» bilan tugasin.",
-   "waitpid(..., WNOHANG) bilan 3 ta har xil vaqt uxlaydigan bolani so‘rov (polling) usulida kuzating.",
-   "Bola SIGSEGV bilan qulasin (NULL ko‘rsatkich); ota WIFSIGNALED/WTERMSIG bilan buni aniqlasin.",
-   "测量管道容量：如果孩子没有读取，父亲会在几个字节后被锁定 （使用fcntl O_NONBLOCK或计时器）.",
-   "Python’da (Linux) os.fork, os.pipe va os.waitpid bilan parallel 4 ta bola — har biri ro‘yxatning choragini yig‘ib, otaga yuborsin."]
+  ["父进程创建 3 个子进程；每个子进程输出自己的编号和 PID，并以编号为退出码退出；父进程收集并输出所有退出码。",
+   "子进程计算 1 到 N 的和，并通过 pipe 把结果发给父进程。",
+   "两个子进程：一个读文件写入管道，另一个统计行数并输出（手写版的 cat | wc -l）。",
+   "用 fork、pipe、dup2、exec 搭建“ls | sort | head -5”管道。",
+   "创建一个僵尸进程，用 ps 显示，然后在 SIGCHLD 处理函数中用 waitpid 清理。",
+   "创建孤儿进程：用 getppid() 观察父进程结束后子进程 PPID 的变化。",
+   "父进程与子进程之间开两个管道实现双向通信：发送问题并接收回答（ping-pong 5 次）。",
+   "简易 shell：用 fork + execvp + waitpid 执行用户输入的命令并输出退出码；输入“exit”结束。",
+   "用 waitpid(..., WNOHANG) 以轮询方式监视 3 个休眠时间不同的子进程。",
+   "让子进程因 SIGSEGV（NULL 指针）崩溃；父进程用 WIFSIGNALED/WTERMSIG 识别。",
+   "测量管道容量：若子进程不读，父进程写入多少字节后阻塞（用 fcntl O_NONBLOCK 或定时器）。",
+   "在 Python（Linux）中用 os.fork、os.pipe、os.waitpid 并行启动 4 个子进程——各自对列表的四分之一求和并发给父进程。"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1572,7 +1572,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1586,7 +1586,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1595,7 +1595,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1718,7 +1718,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

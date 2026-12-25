@@ -670,16 +670,16 @@ code{color:var(--accent)}
   <p class="lead-p">First recall the meaning of the term yourself, then click the card to check.</p>
   <div class="w-flip" data-title="10 key terms"><script type="application/json">
   [
-   {"t":"Virtualizatsiya (virtualization)","d":"Dividing a physical resource (processor, memory, disk, network) into multiple logical, isolated copies programmatically or representing multiple resources as a single logical resource."},
-   {"t":"Hypervisor (VMM)","d":"The software layer that creates, runs and allocates hardware resources to virtual machines."},
-   {"t":"Host and guest","d":"The host is the physical computer (or its OT) running the virtual machines. The guest OT is the operating system that runs inside the virtual machine."},
-   {"t":"Type 1 hypervisor (bare-metal)","d":"It runs directly on the hardware, without a separate OT underneath: VMware ESXi, Microsoft Hyper-V, Xen, KVM."},
-   {"t":"Type 2 hypervisor (hosted)","d":"It runs as an application within a common OT (Windows, macOS, Linux): VirtualBox, VMware Workstation, Parallels Desktop and many others."},
-   {"t":"Virtual machine (VM)","d":"The software computer created by the hypervisor has a virtual CPU, virtual memory, virtual disk and network card with full guest OT running inside."},
-   {"t":"Snapshot (photo of the state)","d":"A copy of the VM's current state (disk, memory, settings) that can be reverted to in case of an error."},
-   {"t":"Konteyner (container)","d":"IT-level virtualization: the application and its libraries run in separate environments, but <b>from the host kernel</b> common use."},
-   {"t":"Namespaces and cgroups","d":"The mechanisms of the Linux kernel. Namespaces process what <b>view of</b> restricts (PID, network, file system...), cgroups how many resources <b>use of</b> It's the CPU, memory and I/O."},
-   {"t":"Obraz (image)","d":"A container- or VM-ready, immutable template: file system layers and startup settings. Many containers are created at once."}
+   {"t":"Virtualization","d":"Using software to divide a physical resource (processor, memory, disk, network) into several isolated logical copies, or to present several resources as one logical resource."},
+   {"t":"Hypervisor (VMM)","d":"The software layer that creates and runs virtual machines and shares hardware resources among them. Also called a Virtual Machine Monitor."},
+   {"t":"Host and guest","d":"The host is the physical computer (or its OS) on which the virtual machines run. The guest OS is the operating system running inside a virtual machine."},
+   {"t":"Type 1 hypervisor (bare-metal)","d":"Runs directly on the hardware with no separate OS underneath: VMware ESXi, Microsoft Hyper-V, Xen, KVM."},
+   {"t":"Type 2 hypervisor (hosted)","d":"Runs as an application inside an ordinary OS (Windows, macOS, Linux): VirtualBox, VMware Workstation, Parallels Desktop."},
+   {"t":"Virtual machine (VM)","d":"A “software computer” created by the hypervisor: it has a virtual CPU, virtual memory, a virtual disk and a network card, and a full guest OS runs inside it."},
+   {"t":"Snapshot","d":"A copy of a VM’s state (disk, memory, settings) at a given moment. If something goes wrong, you can return to it in one click."},
+   {"t":"Container","d":"OS-level virtualisation: an application and its libraries run in a separate environment but share the <b>host’s kernel</b>."},
+   {"t":"Namespaces and cgroups","d":"Linux kernel mechanisms. Namespaces limit what a process can <b>see</b> (PIDs, network, file system…), cgroups limit how much of a resource it can <b>use</b> (CPU, memory, I/O)."},
+   {"t":"Image","d":"A ready, unchangeable template for a container or VM: file system layers and startup settings. Many containers are created from one image."}
   ]
   </script></div>
 </section>
@@ -708,7 +708,7 @@ code{color:var(--accent)}
     <tr><td>1974</td><td>The Popek and Goldberg paper</td><td>Formal conditions for when an architecture can be virtualized</td></tr>
     <tr><td>1979</td><td><code>chroot</code> in Unix</td><td>The “grandfather” of containers: changing the file system root for a process</td></tr>
     <tr><td>1998–1999</td><td>VMware, VMware Workstation</td><td>Virtualizing x86 by means of <b>binary translation</b>: the era of VMs on personal computers began</td></tr>
-    <tr><td>2003</td><td>Xen is</td><td>An open-source hypervisor, the idea of <b>paravirtualization</b>; the basis of the early clouds</td></tr>
+    <tr><td>2003</td><td>Xen</td><td>An open-source hypervisor, the idea of <b>paravirtualization</b>; the basis of the early clouds</td></tr>
     <tr><td>2005–2006</td><td>Intel VT-x, AMD-V</td><td>Hardware support for virtualization was added to processors</td></tr>
     <tr><td>2007</td><td>KVM was added to the Linux kernel</td><td>The Linux kernel itself became able to act as a hypervisor</td></tr>
     <tr><td>2008</td><td>cgroups in the kernel, LXC</td><td>The foundation for Linux containers was ready</td></tr>
@@ -752,7 +752,7 @@ code{color:var(--accent)}
     <h4 style="margin-top:0">:ik-sozlama: Where are the guest kernel's instructions executed?</h4>
     <div class="m13-bar">
       <button class="btn sm on" type="button" data-m="te">Pure trap-and-emulate (old x86)</button>
-      <button class="btn sm" type="button" data-m="bt">Binar tarjima</button>
+      <button class="btn sm" type="button" data-m="bt">Binary translation</button>
       <button class="btn sm" type="button" data-m="hw">VT-x + EPT</button>
     </div>
     <div class="table-wrap" style="margin:0"><table><thead><tr><th>#</th><th>Instruction</th><th>Type</th><th>What happened</th></tr></thead><tbody class="m13-tb"></tbody></table></div>
@@ -767,27 +767,27 @@ code{color:var(--accent)}
   (function(){
     var w=document.getElementById('m13-tr'); if(!w) return;
     var K=[
-      {c:'MOV EAX, 5',t:'oddiy',d:'write value to register'},
+      {c:'MOV EAX, 5',t:'oddiy',d:'writing a value to a register'},
       {c:'ADD EAX, EBX',t:'oddiy',d:'arifmetika'},
-      {c:'CLI',t:'imtiyozli',d:'uzilishlarni o‘chirish'},
-      {c:'POPF',t:'sezgir, imtiyozsiz',d:'Restoring flags (IF as well) from the stake'},
-      {c:'MOV CR3 and EAX',t:'imtiyozli',d:'overwrite the page table'},
-      {c:'IN AL, 0x60',t:'imtiyozli (I/O)',d:'read from keyboard port'},
-      {c:'INC ECX',t:'oddiy',d:'hisoblagichni oshirish'},
-      {c:'HLT',t:'imtiyozli',d:'protsessorni to‘xtatish'}
+      {c:'CLI',t:'imtiyozli',d:'disabling interrupts'},
+      {c:'POPF',t:'sensitive, unprivileged',d:'restoring the flags (including IF) from the stack'},
+      {c:'MOV CR3, EAX',t:'imtiyozli',d:'switching the page table'},
+      {c:'IN AL, 0x60',t:'imtiyozli (I/O)',d:'reading from the keyboard port'},
+      {c:'INC ECX',t:'oddiy',d:'incrementing a counter'},
+      {c:'HLT',t:'imtiyozli',d:'halting the processor'}
     ];
     var R={
-      te:function(k){ if(k.t==='oddiy') return ['t-ok','Directly on CPU',0,0];
-        if(k.c==='POPF') return ['t-bad','ERROR: failed to trap! ignored IF flag by default guest thinks OT disconnects are enabled, when they aren\'t',0,1];
-        return ['t-ex','TRAP → VMM simulated in virtual mode',1,0]; },
+      te:function(k){ if(k.t==='oddiy') return ['t-ok','Directly on the CPU',0,0];
+        if(k.c==='POPF') return ['t-bad','ERROR: no trap happened! The IF flag was silently ignored — the guest OS thinks interrupts are enabled, but they are not',0,1];
+        return ['t-ex','TRAP → the VMM emulated it on the virtual state',1,0]; },
       bt:function(k){ if(k.t==='oddiy') return ['t-ok','Directly on the CPU (no translation needed)',0,0];
-        return ['t-bt','Pre-translated: safe sequence / VMM function called',0,0]; },
-      hw:function(k){ if(k.t==='oddiy') return ['t-ok','Directly on CPU',0,0];
-        if(k.c==='CLI'||k.c==='POPF') return ['t-ok','Done correctly on the guest\'s own flag in non-root mode, without exit',0,0];
-        if(k.c.indexOf('CR3')>=0) return ['t-ok','EPT enabled: the guest controls their own CR3, without exit',0,0];
-        return ['t-ex','VM EXIT → reused the hypervisor (KVM) device / HTTPS → VM ENTRY',1,0]; }
+        return ['t-bt','Translated in advance: a safe sequence / a VMM function was called',0,0]; },
+      hw:function(k){ if(k.t==='oddiy') return ['t-ok','Directly on the CPU',0,0];
+        if(k.c==='CLI'||k.c==='POPF') return ['t-ok','In non-root mode it executed correctly on the guest’s own flags, without an exit',0,0];
+        if(k.c.indexOf('CR3')>=0) return ['t-ok','EPT is on: the guest manages its own CR3, without an exit',0,0];
+        return ['t-ex','VM EXIT → the hypervisor (KVM) handled the device/HLT → VM ENTRY',1,0]; }
     };
-    var NOM={te:'Sof trap-and-emulate',bt:'Binar tarjima',hw:'VT-x + EPT'};
+    var NOM={te:'Sof trap-and-emulate',bt:'Binary translation',hw:'VT-x + EPT'};
     var mode='te', i=0, ex=0, er=0, tb=w.querySelector('.m13-tb'), sm=w.querySelector('.m13-sum');
     function draw(){
       var h=''; for(var j=0;j<K.length;j++){ h+='<tr'+(j===i-1?' class="cur"':'')+'><td>'+(j+1)+'</td><td class="kod">'+K[j].c+'</td><td>'+K[j].t+'<br><small style="color:var(--muted)">'+K[j].d+'</small></td><td class="r'+j+'">'+(j<i?K[j]._h:'<span style="color:var(--muted)">…</span>')+'</td></tr>'; }
@@ -796,10 +796,10 @@ code{color:var(--accent)}
     function step(){
       if(i>=K.length) return;
       var r=R[mode](K[i]); K[i]._h='<span class="'+r[0]+'">'+r[1]+'</span>'; ex+=r[2]; er+=r[3]; i++; draw();
-      sm.textContent='Rejim: '+NOM[mode]+'\nBajarildi: '+i+'/'+K.length+'   Trap / exit to VM: '+ex+'   Noto‘g‘ri bajarilgan: '+er+
-        (i===K.length?(er?'\nXulosa: eski x86 Popek–Goldberg shartiga javob bermaydi — POPF trap bermaydi. Shuning uchun binar tarjima yoki apparat yordami kerak.':(mode==='hw'?'\nXulosa: apparat yordami bilan mehmon yadrosi deyarli «o‘z uyida»: faqat haqiqiy qurilma bilan ishlash va HLT gipervizorga chiqdi.':'\nXulosa: tarjima tufayli xato yo‘q, lekin VMM yadro kodini oldindan ko‘zdan kechirishi kerak — bu murakkab va vaqt oladi.')):'');
+      sm.textContent='Mode: '+NOM[mode]+'\nBajarildi: '+i+'/'+K.length+'   Transitions to the VMM (trap/VM exit): '+ex+'   Executed incorrectly: '+er+
+        (i===K.length?(er?'\nConclusion: old x86 does not meet the Popek–Goldberg condition — POPF does not trap. So binary translation or hardware support is needed.':(mode==='hw'?'\nConclusion: with hardware support the guest kernel is almost “at home”: only work with a real device and HLT exited to the hypervisor.':'\nConclusion: thanks to translation there are no errors, but the VMM has to examine kernel code in advance — that is complex and takes time.')):'');
     }
-    function reset(){ i=0; ex=0; er=0; draw(); sm.textContent='Rejim: '+NOM[mode]+'. «Qadam» tugmasini bosing.'; }
+    function reset(){ i=0; ex=0; er=0; draw(); sm.textContent='Mode: '+NOM[mode]+'. Press the “Step” button.'; }
     w.querySelectorAll('[data-m]').forEach(function(b){ b.addEventListener('click',function(){ w.querySelectorAll('[data-m]').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); mode=b.getAttribute('data-m'); reset(); }); });
     w.querySelector('.m13-q').addEventListener('click',step);
     w.querySelector('.m13-all').addEventListener('click',function(){ while(i<K.length) step(); });
@@ -841,14 +841,14 @@ print("Mehmonning virtual holati:", virtual)
   <h3>Types of virtualization</h3>
   <p>The word “virtualization” does not apply only to VMs. In a data center almost every resource is virtualized:</p>
   <div class="w-match" data-title="Type and its example"><script type="application/json">
-  [["Server virtualizatsiyasi","Dozens of VMs (VMware ESXi, Hyper-V, KVM) on a single physical server"],["Virtualization of the desktop (VDI)","An employee's Windows desktop runs on a server that connects via a browser or thin client"],["Tarmoq virtualizatsiyasi","Multiple VLANs, software switches and virtual network cards on a single physical switch"],["Virtualization of memory devices","Multiple disks as a single logical volume (LVM, SAN) or one disk as multiple virtual disks"],["Virtualization at the level of OT","Hundreds of isolated containers (Docker, LXC) on a single Linux kernel"],["Ilova virtualizatsiyasi","The application runs in its own isolated environment (e.g., Java virtual machine, sandbox packets) without being installed on the OT"]]
+  [["Server virtualization","Dozens of VMs on one physical server (VMware ESXi, Hyper-V, KVM)"],["Desktop virtualisation (VDI)","An employee’s Windows desktop runs on a server, and they connect through a browser or thin client"],["Network virtualization","Several VLANs on one physical switch, a software switch and virtual network cards"],["Storage virtualisation","Many disks as one logical volume (LVM, SAN), or one disk as many virtual disks"],["OS-level virtualisation","Hundreds of isolated containers on one Linux kernel (Docker, LXC)"],["Application virtualization","An application runs in its own isolated environment without being installed into the OS (for example, the Java virtual machine, sandboxed packages)"]]
   </script></div>
 
   <div class="w-tf" data-title="Quick check: Topic 13.1"><script type="application/json">
-  [{"s":"The idea of virtualization was first conceived by cloud providers in the 2000s.","a":false,"e":"The idea originated in the 1960s with IBM mainframes (CP-40, CP-67, VM/370) and was popularized by the cloud."},
-   {"s":"In trap-and-emulate, a privileged instruction transfers control to the VM.","a":true,"e":"Because the guest kernel is running at low privilege, it creates a privileged instruction trap that VMM emulates on top of its virtual state."},
-   {"s":"The classic x86 architecture fully satisfies the Popek-Goldberg conditions.","a":false,"e":"It had unprivileged but sensitive instructions (such as POPF) so it needed binary translation and later VT-x/AMD-V."},
-   {"s":"In paravirtualization, a guest calls the OT hypervisor through special hypercalls.","a":true,"e":"The guest kernel perceives that it is \"in the VM\" and requests privileged actions directly from the hypervisor."}]
+  [{"s":"The idea of virtualisation was first invented by cloud providers in the 2000s.","a":false,"e":"The idea appeared on IBM mainframes in the 1960s (CP-40, CP-67, VM/370). The cloud made it widespread."},
+   {"s":"In the trap-and-emulate method a privileged instruction passes control to the VMM.","a":true,"e":"Since the guest kernel runs with low privilege, a privileged instruction causes a trap, and the VMM emulates it on the virtual state."},
+   {"s":"The classic x86 architecture fully satisfied the Popek–Goldberg conditions.","a":false,"e":"It had unprivileged but sensitive instructions (for example POPF) — so binary translation, and later VT-x/AMD-V, were needed."},
+   {"s":"In paravirtualisation the guest OS calls the hypervisor with special calls (hypercalls).","a":true,"e":"The guest kernel knows it is “inside a VM” and asks the hypervisor directly for privileged operations."}]
   </script></div>
 </section>
 
@@ -887,8 +887,8 @@ print("Mehmonning virtual holati:", virtual)
       #m13-st .m13-b i{display:block;height:100%;background:var(--accent);transition:width .4s}
     </style>
     <div class="m13-tabs">
-      <button class="btn sm on" type="button" data-a="t1">1-tur gipervizor</button>
-      <button class="btn sm" type="button" data-a="t2">2-tur gipervizor</button>
+      <button class="btn sm on" type="button" data-a="t1">Type 1 hypervisor</button>
+      <button class="btn sm" type="button" data-a="t2">Type 2 hypervisor</button>
       <button class="btn sm" type="button" data-a="ct">Containers</button>
     </div>
     <div class="m13-stk"></div>
@@ -899,19 +899,19 @@ print("Mehmonning virtual holati:", virtual)
   (function(){
     var w=document.getElementById('m13-st'); if(!w) return;
     var D={
-      hw:['k-hw','Apparat','The physical server: the processor (with VT-x/AMD-V), RAM, disks, network card.'],
-      hv1:['k-hv','The hypervisor (ESXi / Hyper-V / KVM) is','Type 1 hypervisor is the first to be loaded on a machine, distributing vCPU, memory and devices into VMs and separating them from each other.'],
-      host:['k-os','Host OT (Windows / macOS and Linux)','Oddiy operatsion tizim. 2-tur gipervizor uning ichida ilova sifatida ishlaydi; konteynerlarda esa xost OT yadrosi barcha konteynerlar uchun umumiy.'],
-      hv2:['k-hv','This is a VirtualBox application','Type 2 hypervisor: a process (and core module) of the host OS that accesses devices through the host OS drivers so it\'s slightly slower.'],
-      eng:['k-eng','Container engine (Docker / containerd)','Creates a container from the images and configures kernel namespaces and cgroups mechanisms.'],
-      gos:['k-os','Mehmon OT','Each VM contains a complete operating system: its own kernel, drivers, services. This is the weight of the VM source (hundreds of MB several GB).'],
-      lib:['k-lib','Kutubxonalar','Ilovaga kerakli kutubxona va utilitalar (masalan, Python 3.12, libssl). Konteyner obrazida faqat shular bo‘ladi.'],
-      app:['k-app','Ilova','The application you are trying to run: a web server, a Telegram bot, a database.']
+      hw:['k-hw','Hardware','Physical server: processor (with VT-x/AMD-V), RAM, disks, network card. In the end all layers run on this hardware.'],
+      hv1:['k-hv','Hypervisor (ESXi / Hyper-V / KVM)','A type 1 hypervisor is loaded first on the hardware, allocates vCPUs, memory and devices to the VMs and isolates them from one another.'],
+      host:['k-os','Host OS (Windows / macOS / Linux)','An ordinary operating system. A type 2 hypervisor runs inside it as an application; with containers the host OS kernel is shared by all containers.'],
+      hv2:['k-hv','Hypervisor application (VirtualBox)','Type 2 hypervisor: a process (and kernel module) of the host OS. It reaches devices through host OS drivers, so it is somewhat slower.'],
+      eng:['k-eng','Container engine (Docker / containerd)','Creates containers from images and configures the kernel’s namespaces and cgroups. There is no separate kernel or guest OS!'],
+      gos:['k-os','Mehmon OT','A full operating system inside each VM: its own kernel, drivers and services. This is the source of a VM’s “weight” (hundreds of MB to several GB).'],
+      lib:['k-lib','Kutubxonalar','The libraries and utilities the application needs (for example Python 3.12, libssl). A container image holds only these.'],
+      app:['k-app','Ilova','The program you want to run: a web server, a Telegram bot, a database.']
     };
     var A={
-      t1:{rows:['hw','hv1',['VM 1','VM 2','VM 3']],vm:['gos','lib','app'],m:[['Startup','10–60 s',2],['Obraz hajmi','GB lar',1],['Izolyatsiya','juda kuchli',5],['Zichlik (1 serverda)','o‘nlab',2]]},
-      t2:{rows:['hw','host','hv2',['VM 1','VM 2']],vm:['gos','lib','app'],m:[['Startup','20–90 s',1],['Obraz hajmi','GB lar',1],['Izolyatsiya','kuchli',4],['Zichlik (1 kompyuterda)','bir nechta',1]]},
-      ct:{rows:['hw','host','eng',['Konteyner 1','Konteyner 2','Konteyner 3','Konteyner 4']],vm:['lib','app'],m:[['Startup','< 1 s',5],['Obraz hajmi','MB lar',5],['Izolyatsiya','average (nuclear overall)',3],['Zichlik (1 serverda)','yuzlab',5]]}
+      t1:{rows:['hw','hv1',['VM 1','VM 2','VM 3']],vm:['gos','lib','app'],m:[['Startup','10–60 s',2],['Image size','GB lar',1],['Izolyatsiya','very strong',5],['Density (per server)','dozens',2]]},
+      t2:{rows:['hw','host','hv2',['VM 1','VM 2']],vm:['gos','lib','app'],m:[['Startup','20–90 s',1],['Image size','GB lar',1],['Izolyatsiya','kuchli',4],['Density (per computer)','a few',1]]},
+      ct:{rows:['hw','host','eng',['Konteyner 1','Konteyner 2','Konteyner 3','Konteyner 4']],vm:['lib','app'],m:[['Startup','< 1 s',5],['Image size','MB lar',5],['Izolyatsiya','medium (shared kernel)',3],['Density (per server)','yuzlab',5]]}
     };
     var stk=w.querySelector('.m13-stk'), inf=w.querySelector('.m13-info'), met=w.querySelector('.m13-met');
     function L(k){ var d=D[k]; return '<div class="m13-l '+d[0]+'" data-k="'+k+'">'+d[1]+'</div>'; }
@@ -923,7 +923,7 @@ print("Mehmonning virtual holati:", virtual)
       });
       stk.innerHTML=h;
       met.innerHTML=s.m.map(function(x){ return '<div class="m13-m"><b>'+x[0]+'</b><span>'+x[1]+'</span><div class="m13-b"><i style="width:'+(x[2]*20)+'%"></i></div></div>'; }).join('');
-      inf.innerHTML=a==='ct'?'<b>Containers:</b> Each box contains no guest OS, only libraries and applications.':(a==='t1'?'<b>Type 1 is</b> The hypervisor sits directly on top of the hardware. Each VM has a full guest OT.':'<b>Type two:</b> The hypervisor is an application inside the host\'s OT, just like VirtualBox on a student laptop.');
+      inf.innerHTML=a==='ct'?'<b>Containers:</b> there is no guest OS inside each “box” — only libraries and the application. All of them use one host kernel.':(a==='t1'?'<b>Type 1:</b> the hypervisor sits directly on the hardware. Each VM has a full guest OS.':'<b>Type 2:</b> the hypervisor is an application inside the host OS. VirtualBox on a student’s laptop is exactly this.');
     }
     stk.addEventListener('click',function(e){ var t=e.target.closest('.m13-l'); if(!t) return;
       stk.querySelectorAll('.m13-l').forEach(function(x){ x.classList.toggle('sel',x.getAttribute('data-k')===t.getAttribute('data-k')); });
@@ -957,7 +957,7 @@ print("Mehmonning virtual holati:", virtual)
         <line x1="182" y1="75" x2="250" y2="75" stroke="#EA580C" stroke-width="2.5" marker-end="url(#m13ar)"/>
         <line x1="427" y1="75" x2="495" y2="75" stroke="#EA580C" stroke-width="2.5" marker-end="url(#m13ar)"/>
         <text x="216" y="140" font-size="12" style="fill:var(--text-2)">guest OS</text><text x="216" y="156" font-size="12" style="fill:var(--text-2)">page table</text>
-        <text x="461" y="140" font-size="12" style="fill:var(--text-2)">gipervizorning</text><text x="461" y="156" font-size="12" style="fill:var(--text-2)">EPT / NPT table</text>
+        <text x="461" y="140" font-size="12" style="fill:var(--text-2)">of the hypervisor</text><text x="461" y="156" font-size="12" style="fill:var(--text-2)">EPT / NPT table</text>
       </g>
     </svg>
     <figcaption><b>Figure 13.1.</b> A memory access inside a VM: GVA → GPA (guest table) → HPA (hypervisor table). The processor’s MMU performs both stages.</figcaption>
@@ -993,9 +993,9 @@ Waiting for VM "Ubuntu-24.04" to power on...
 VM "Ubuntu-24.04" has been successfully started.</pre></div>
 
   <div class="w-quiz" data-title="Identify the hypervisor type"><script type="application/json">
-  [{"q":"A student is running Kali Linux on a Windows 11 laptop with VirtualBox installed.","o":["Type 2 (hosted) hypervisor","Hypervisor of the 1st type (bare-metal)","Konteyner","A virtualized mainframe"],"a":0,"e":"VirtualBox is an application within the host OS (Windows)."},
-   {"q":"VMware ESXi is installed directly on the servers in a bank's data center.","o":["1-tur gipervizor","2-tur gipervizor","Ilova virtualizatsiyasi","Emulyator"],"a":0,"e":"The first thing that's loaded on the ESXi is bare metal."},
-   {"q":"What does the EPT/NPT technology accelerate?","o":["Translate the physical address of a guest to the host physical address (at the device level)","Disk yozuvlarini","Encrypting network packets","Download the container images"],"a":0,"e":"The second stage of translation is done by the MMU itself without the need for shadow tables and many VM exits."}]
+  [{"q":"A student installed VirtualBox on a Windows 11 laptop and runs Kali Linux in it. Which type is this?","o":["Type 2 (hosted) hypervisor","Type 1 (bare-metal) hypervisor","Container","A paravirtualised mainframe"],"a":0,"e":"VirtualBox is an application inside the host OS (Windows)."},
+   {"q":"In a bank’s data centre VMware ESXi is installed directly on the servers. Which type is this?","o":["Type 1 hypervisor","Type 2 hypervisor","Application virtualization","Emulator"],"a":0,"e":"ESXi is loaded first on the hardware — bare-metal."},
+   {"q":"What does EPT/NPT technology speed up?","o":["Translating guest physical addresses into host physical addresses (in hardware)","Disk writes","Encrypting network packets","Downloading container images"],"a":0,"e":"The MMU itself performs the second stage of translation — shadow tables and numerous VM exits are not needed."}]
   </script></div>
 </section>
 
@@ -1117,7 +1117,7 @@ bot    0.42%   41.3MiB / 256MiB    16.13%</pre></div>
       w.querySelector('.m13-ram').textContent=ram; w.querySelector('.m13-app').textContent=app;
       w.querySelector('.m13-vm').textContent=vm; w.querySelector('.m13-ct').textContent=ct;
       w.querySelector('.m13-svm').innerHTML=sq(vm,'#2563EB'); w.querySelector('.m13-sct').innerHTML=sq(ct,'#16A34A');
-      w.querySelector('.m13-x').innerHTML=vm>0?('Konteynerlar <b>'+(ct/vm).toFixed(1)+' times</b> The smaller the application, the more noticeable is the weight of the guest OS.Increase it to 2048 MB and see how the difference decreases.'):'There\'s not even enough memory for one VM!';
+      w.querySelector('.m13-x').innerHTML=vm>0?('Containers <b>'+(ct/vm).toFixed(1)+' times</b> as many fit. The smaller the application, the more noticeable the “weight” of the guest OS. Increase the application to 2048 MB and watch how the difference shrinks.'):'Memory is not enough even for a single VM!';
     }
     r1.addEventListener('input',upd); r2.addEventListener('input',upd); upd();
   })();
@@ -1132,7 +1132,7 @@ ram_gb = int(input())
 ilova_mb = int(input())
 # davom ettiring
     </script>
-    <script type="application/json" class="testlar">[{"in":"64\n512","out":"VM: 41 ta\nKonteyner: 117 ta\nFarq: 2.9 marta","nom":"64 GB, 512 MB"},{"in":"128\n256","out":"VM: 100 ta\nKonteyner: 451 ta\nFarq: 4.5 marta","nom":"128 GB, 256 MB"},{"in":"4\n2048","out":"VM: 0 ta\nKonteyner: 0 ta\nFarq: -","nom":"juda kichik server"},{"in":"16\n64","out":"VM: 13 ta\nKonteyner: 152 ta\nFarq: 11.7 marta","nom":"kichik ilovalar"}]</script>
+    <script type="application/json" class="testlar">[{"in":"64\n512","out":"VM: 41 ta\nKonteyner: 117 ta\nFarq: 2.9 marta","nom":"64 GB, 512 MB"},{"in":"128\n256","out":"VM: 100 ta\nKonteyner: 451 ta\nFarq: 4.5 marta","nom":"128 GB, 256 MB"},{"in":"4\n2048","out":"VM: 0 ta\nKonteyner: 0 ta\nFarq: -","nom":"very small server"},{"in":"16\n64","out":"VM: 13 ta\nKonteyner: 152 ta\nFarq: 11.7 marta","nom":"small applications"}]</script>
     <script type="text/plain" class="yechim">
 ram_gb = int(input())
 ilova_mb = int(input())
@@ -1168,10 +1168,10 @@ else:
   <div class="callout info"><span class="ct">Did you know?</span><p>The line between VMs and containers is fading. <b>MicroVMs</b> (for example, Firecracker, developed by AWS) are very light VMs that boot within a hundred milliseconds or so and are used to isolate serverless functions strongly from one another. <b>gVisor</b> and <b>Kata Containers</b>, meanwhile, let you use a container “just like Docker” while putting an extra layer of protection underneath it (a user-space kernel or a lightweight VM).</p></div>
 
   <div class="w-tf" data-title="Quick check: topic 13.3"><script type="application/json">
-  [{"s":"Each Docker container has a separate Linux kernel running inside it.","a":false,"e":"Containers share a common host core simple processes that they are isolated from."},
-   {"s":"cgroups limits the amount of memory and CPU that a container can use.","a":true,"e":"Masalan, --memory 256m va --cpus 0.5 aynan cgroups orqali amalga oshadi."},
-   {"s":"You can run a Windows VM on a Linux host, but you cannot run a Windows container directly in the Linux kernel.","a":true,"e":"VM o‘z yadrosini olib keladi; konteyner xost yadrosiga bog‘liq."},
-   {"s":"You can only create one container from a single character.","a":false,"e":"Image template: creates as many containers of the same type, each with its own layer of text."}]
+  [{"s":"A separate Linux kernel runs inside every Docker container.","a":false,"e":"Containers share the host kernel: they are isolated ordinary processes."},
+   {"s":"cgroups limit the amount of memory and CPU a container uses.","a":true,"e":"For example, --memory 256m and --cpus 0.5 are implemented precisely through cgroups."},
+   {"s":"You can run a Windows VM on a Linux host, but you cannot run a Windows container directly on the Linux kernel.","a":true,"e":"A VM brings its own kernel; a container depends on the host kernel."},
+   {"s":"Only one container can be created from one image.","a":false,"e":"An image is a template: any number of identical containers can be created from it, each getting its own writable layer."}]
   </script></div>
 </section>
 
@@ -1203,23 +1203,23 @@ else:
     <div><span class="e">:ik-talaba:</span><b>A student's laptop</b>Ubuntu in VirtualBox: take a snapshot before the lab — if you make a mistake, you can go back in one click.</div>
   </div>
   <div class="w-match" data-title="Technology and its role"><script type="application/json">
-  [["VT-x / AMD-V","Hardware support for virtualization to processor"],["EPT / NPT","Second-stage address translation in the apparatus"],["virtio","Paravirtual device drivers"],["namespaces","Restrict what the container can see"],["cgroups","Limit the amount of resources a container can use"],["Kubernetes","Orchestrates containers"]]
+  [["VT-x / AMD-V","Hardware support in the processor for virtualisation"],["EPT / NPT","Second-level address translation in hardware"],["virtio","Paravirtual device drivers"],["namespaces","Restricts what a container can see"],["cgroups","Restricts how many resources a container uses"],["Kubernetes","Orchestrates containers"]]
   </script></div>
 </section>
 
 <section class="sec" data-toc="Final test" data-sub="Assessment">
   <h2>Final test</h2>
   <div class="w-quiz" data-title="Final test for Lecture 13"><script type="application/json">
-  [{"q":"What's the other name for a hyperdrive?","o":["The virtual machine monitor (VMM) is","Konteyner dvigateli","File system driver","Yuklovchi (bootloader)"],"a":0,"e":"Hypervisor = Virtual Machine Monitor."},
-   {"q":"Which of the following is a Type 1 (bare-metal) hypervisor?","o":["VMware ESXi","Oracle VirtualBox","VMware Workstation","Parallels Desktop"],"a":0,"e":"The ESXi is installed directly on top of the device."},
-   {"q":"What is the property that does not qualify for Popek/Goldberg?","o":["Grafik interfeys","Ekvivalentlik","Resurs nazorati","Samaradorlik"],"a":0,"e":"There are three requirements: equivalency, resource control and efficiency."},
-   {"q":"Why couldn't the classic x86 be virtualized in a pure trap-and-emulate way?","o":["Some sensitive directives are unprivileged and do not trap","No privilege rings in x86","x86 was not 64-bit","x86 virtual memory is not supported"],"a":0,"e":"For example, POPF silently ignores the IF flag in low privilege."},
-   {"q":"What is the basic idea of paravirtualization?","o":["The guest is switched to OT and calls the hypervisor via hypercall","Adding a new mode to the processor","All instructions are emulated by software","Konteynerlar ishlatiladi"],"a":0,"e":"The guest knows it's in VM and interacts."},
-   {"q":"In what mode does the guest OT run on VT-x?","o":["VMX non-root","VMX root","Real rejim","SMM"],"a":0,"e":"Gipervizor — root, mehmon — non-root; ayrim hodisalarda VM exit."},
-   {"q":"Why is EPT/NPT needed?","o":["For hardware-level translation of a guest physical address to a host physical address","For encrypting disk","For container network","To load the hypervisor"],"a":0,"e":"The second stage of translation does not require any shadow tables."},
-   {"q":"What mechanism makes a process in the container think of itself as PID 1?","o":["PID namespace","cgroups","overlayfs","SELinux"],"a":0,"e":"The PID namespace assigns process numbers separately."},
-   {"q":"What is the main disadvantage of a container versus a VM?","o":["Isolation is weaker because all containers share the same host kernel","Slow to start","Takes up too much space","Linux’da ishlamaydi"],"a":0,"e":"A nuclear vulnerability can affect an entire container."},
-   {"q":"What is the relationship between an image and the container it's made of?","o":["Obraz — o‘zgarmas shablon; konteyner — uning ustiga yozuv qatlami qo‘shilgan ishlayotgan nusxasi","They are the same thing","You can only create one image from a container","Image current process, container file"],"a":0,"e":"Bitta obrazdan ko‘p konteyner; har biri o‘z yozuv qatlami bilan."}]
+  [{"q":"What is another name for a hypervisor?","o":["Virtual machine monitor (VMM)","Container engine","File system driver","Bootloader"],"a":0,"e":"Hypervisor = Virtual Machine Monitor."},
+   {"q":"Which of the following is a Type 1 (bare-metal) hypervisor?","o":["VMware ESXi","Oracle VirtualBox","VMware Workstation","Parallels Desktop"],"a":0,"e":"ESXi is installed directly on the hardware."},
+   {"q":"Which property is not among the Popek–Goldberg requirements?","o":["Graphical interface","Equivalence","Resource control","Efficiency"],"a":0,"e":"Three requirements: equivalence, resource control, efficiency."},
+   {"q":"Why could classic x86 not be virtualised using pure trap-and-emulate?","o":["Some sensitive instructions were unprivileged and did not trap","x86 has no privilege rings","x86 was not 64-bit","x86 does not support virtual memory"],"a":0,"e":"For example, POPF silently ignores the IF flag at low privilege."},
+   {"q":"What is the main idea of paravirtualisation?","o":["The guest OS is modified and calls the hypervisor through a hypercall","A new mode is added to the processor","All instructions are emulated in software","Containers are used"],"a":0,"e":"The guest knows it “is in a VM” and cooperates."},
+   {"q":"In which mode does the guest OS run with VT-x?","o":["VMX non-root","VMX root","Real mode","SMM"],"a":0,"e":"The hypervisor runs in root mode, the guest in non-root; certain events cause a VM exit."},
+   {"q":"What is EPT/NPT needed for?","o":["To translate guest physical addresses into host physical addresses in hardware","For disk encryption","For container networking","For booting the hypervisor"],"a":0,"e":"Second-level translation removes the need for shadow page tables."},
+   {"q":"Which mechanism makes a process in a container see itself as PID 1?","o":["PID namespace","cgroups","overlayfs","SELinux"],"a":0,"e":"The PID namespace numbers processes separately."},
+   {"q":"What is the main drawback of a container compared with a VM?","o":["Isolation is weaker because all containers share one host kernel","It starts slowly","It takes up too much disk space","It does not work on Linux"],"a":0,"e":"A kernel vulnerability can affect all containers."},
+   {"q":"What is the relationship between an image and a container created from it?","o":["An image is an immutable template; a container is its running instance with a writable layer added on top","They are the same thing","Only one image can be created from a container","An image is a running process, a container is a file"],"a":0,"e":"Many containers from one image, each with its own writable layer."}]
   </script></div>
 </section>
 
@@ -1248,18 +1248,18 @@ else:
     <li>Develop your variant’s topic and, at the end, give a reasoned answer to the question “VM or container?” for your own situation.</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["KVM va QEMU: Linux yadrosi qanday qilib 1-tur gipervizorga aylanadi; virt-manager bilan VM yaratish bosqichlari.",
-   "Microsoft Hyper-V and WSL2: the root partition in Windows, a lightweight VM architecture of WSL2.",
-   "VMware ESXi and vSphere: the principles of clustering, live migration and high availability.",
-   "Oracle VirtualBox: tarmoq rejimlari (NAT, Bridged, Host-only, Internal) — har biri qachon kerak; amaliy sinov.",
-   "Xen and paravirtualization: concepts of dom0/domU, the mechanism of hypercall.",
-   "Intel VT-x and AMD-V with VMCS/VMCB, VM exit causes, and EPT/NPT schemes.",
-   "Live migration: pre-copy algorithm steps, the flows pages problem and when to stop.",
-   "Linux namespaces: manually create PID and UTS namespaces (commands and results) with the unshare command .",
-   "cgroups v2: xotira va CPU cheklovlari, OOM killer; docker run --memory/--cpus misolida.",
-   "Docker image layers and overlays: analyzing the results of docker history, methods for reducing image size.",
-   "The basics of Kubernetes: pod, deployment, auto-scaling in the example of an online store.",
-   "MicroVM and sandbox containers: Firecracker, gVisor, Kata Containers bridge between VM and the container."]
+  ["KVM and QEMU: how the Linux kernel becomes a type 1 hypervisor; the steps of creating a VM with virt-manager.",
+   "Microsoft Hyper-V and WSL2: the root partition in Windows, the lightweight VM architecture of WSL2.",
+   "VMware ESXi and vSphere: the principles of clusters, vMotion (live migration) and high availability (HA).",
+   "Oracle VirtualBox: network modes (NAT, Bridged, Host-only, Internal) — when each is needed; a practical test.",
+   "Xen and paravirtualisation: the concepts of dom0/domU, the hypercall mechanism.",
+   "Intel VT-x and AMD-V: VMCS/VMCB, causes of VM exit, EPT/NPT — with diagrams.",
+   "Live migration: stages of the pre-copy algorithm, the “dirty pages” problem and downtime.",
+   "Linux namespaces: creating PID and UTS namespaces manually with the unshare command (commands and results).",
+   "cgroups v2: memory and CPU limits, the OOM killer; using docker run --memory/--cpus as an example.",
+   "Docker image layers and overlayfs: analysing docker history output, ways to reduce image size.",
+   "Kubernetes basics: pod, deployment, autoscaling — using an online shop as an example.",
+   "MicroVMs and sandboxed containers: Firecracker, gVisor, Kata Containers — a bridge between VMs and containers."]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1480,7 +1480,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1492,7 +1492,7 @@ $$('.w-kbd').forEach(function(w){
   var data=readJSON(w); if(!data||data.length<2) return; var id=shell(w,'Trenajyor','Memorize the keyboard shortcuts');
   var box=el('div'); w.appendChild(box); var right=0, total=0, streak=0, best=0, pool=[];
   var stats=el('div','kt-stats'); w.appendChild(stats);
-  var tbl=el('details','acc','<summary>All keyboard shortcuts</summary><div class="acc-body"><div class="table-wrap" style="margin:6px 0"><table><thead><tr><th>Action</th><th>Key</th></tr></thead><tbody>'+data.map(function(d){return '<tr><td>'+d.d+'</td><td>'+d.k.split(' / ').map(function(k){return k.split('+').map(function(x){return '<kbd>'+esc(x)+'</kbd>';}).join('+');}).join(' yoki ')+'</td></tr>';}).join('')+'</tbody></table></div></div>');
+  var tbl=el('details','acc','<summary>All keyboard shortcuts</summary><div class="acc-body"><div class="table-wrap" style="margin:6px 0"><table><thead><tr><th>Action</th><th>Key</th></tr></thead><tbody>'+data.map(function(d){return '<tr><td>'+d.d+'</td><td>'+d.k.split(' / ').map(function(k){return k.split('+').map(function(x){return '<kbd>'+esc(x)+'</kbd>';}).join('+');}).join(' or ')+'</td></tr>';}).join('')+'</tbody></table></div></div>');
   w.appendChild(tbl);
   function next(){ if(!pool.length) pool=shuffle(data.map(function(d,i){return i;})); var i=pool.pop(); var d=data[i];
     var others=shuffle(data.filter(function(x,j){return j!==i && x.k!==d.k;})).slice(0,3).map(function(x){return x.k;}); var opts=shuffle([d.k].concat(others));
@@ -1603,7 +1603,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

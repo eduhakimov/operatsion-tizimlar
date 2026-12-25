@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/10_Tarmoq_diagnostika_buyruqlari_bilan_ishlash.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/10_Tarmoq_diagnostika_buyruqlari_bilan_ishlash.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/10_Tarmoq_diagnostika_buyruqlari_bilan_ishlash.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/10_Tarmoq_diagnostika_buyruqlari_bilan_ishlash.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/10_Tarmoq_diagnostika_buyruqlari_bilan_ishlash.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A10", "kind": "laboratoriya", "num": 10, "prog": "ot", "title": "使用网络诊断命令（ping、traceroute、netstat）", "lead": "“网断了！”——这句话你每天都能听到：宿舍里Telegram加载不出来，游戏里ping飙到150 ms，kun.uz打不开，但YouTube却能用。有经验的系统管理员此时不会瞎猜——他用三个命令找出问题<b>究竟在哪里</b>：<b>ping</b>、<b>traceroute</b>和<b>netstat</b>。今天你也要在Windows（cmd）和Ubuntu（bash）终端里掌握这套“网络侦探”方法。", "duration": "2 个学时（80 分钟）", "goals": ["使用 ping 命令测量主机可达性、延迟（time）、TTL 和丢包情况，并正确解读结果", "区分“Request timed out”“Destination host unreachable”和“could not find host”这几条消息", "用 tracert/traceroute 追踪数据包路径，找出延迟急剧增加或没有响应的跳（hop）", "用 netstat 和 ss 查找开放端口、连接状态（LISTENING、ESTABLISHED、TIME_WAIT）以及占用它们的进程（PID）", "用 nslookup/dig 将 DNS 问题与其他故障区分开", "按“loopback → 本机 IP → 网关 → 外部 IP → 域名”的顺序进行系统诊断", "编写自动分析诊断结果的小型 Python 脚本"], "plan": ["使用网络诊断命令（ping、traceroute、netstat）"], "file": "10_Tarmoq_diagnostika_buyruqlari_bilan_ishlash.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A10", "kind": "laboratoriya", "num": 10, "prog": "ot", "title": "使用网络诊断命令（ping、traceroute、netstat）", "lead": "“网断了！”——这句话你每天都能听到：宿舍里Telegram加载不出来，游戏里ping飙到150 ms，kun.uz打不开，但YouTube却能用。有经验的系统管理员此时不会瞎猜——他用三个命令找出问题<b>究竟在哪里</b>：<b>ping</b>、<b>traceroute</b>和<b>netstat</b>。今天你也要在Windows（cmd）和Ubuntu（bash）终端里掌握这套“网络侦探”方法。", "duration": "2课时（80分钟）", "goals": ["使用 ping 命令测量主机可达性、延迟（time）、TTL 和丢包情况，并正确解读结果", "区分“Request timed out”“Destination host unreachable”和“could not find host”这几条消息", "用 tracert/traceroute 追踪数据包路径，找出延迟急剧增加或没有响应的跳（hop）", "用 netstat 和 ss 查找开放端口、连接状态（LISTENING、ESTABLISHED、TIME_WAIT）以及占用它们的进程（PID）", "用 nslookup/dig 将 DNS 问题与其他故障区分开", "按“loopback → 本机 IP → 网关 → 外部 IP → 域名”的顺序进行系统诊断", "编写自动分析诊断结果的小型 Python 脚本"], "plan": ["使用网络诊断命令（ping、traceroute、netstat）"], "file": "10_Tarmoq_diagnostika_buyruqlari_bilan_ishlash.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -670,14 +670,14 @@ code{color:var(--accent)}
   <p class="lead-p">点击卡片之前，请先自己回忆定义。</p>
   <div class="w-flip" data-title="8 个术语"><script type="application/json">
   [
-   {"t":"ICMP （互联网控制消息协议）","d":"网络层服务协议. <b>响应请求/响应回复</b> （平） 的 <b>时间超过</b> （traceroute） 和 <b>无法到达目的地</b> 这些信息都属于这个协议."},
-   {"t":"延迟（latency, RTT）","d":"Paketning borib-qaytish vaqti (round-trip time), millisekundlarda. ping chiqishidagi <code>time=24ms</code>. O‘yinlarda aynan shu «ping» deb ataladi."},
-   {"t":"TTL（Time To Live）","d":"Paket o‘tishi mumkin bo‘lgan routerlar soni chegarasi. Har bir router TTL ni 1 ga kamaytiradi; 0 bo‘lsa paket tashlanadi va jo‘natuvchiga «Time Exceeded» qaytadi."},
-   {"t":"丢失的数据包","d":"没有回复的请求比例，百分比. 0% 是标准值，15% 是不稳定的连接 （视频断开），100% 是无连接或 ICMP 被封锁."},
-   {"t":"Hop (sakrash)","d":"一个路由器 （网络按） 在数据包路径中. traceroute 给出一个行，每次 hop ."},
-   {"t":"Port","d":"在一个计算机上，065535区间的数字标明了网络服务： 22  SSH， 53  DNS， 80  HTTP， 443  HTTPS."},
-   {"t":"套件状态","d":"TCP 连接阶段： <b>列表/ 列表</b> 正在等待连接， <b>这里是ESTABLISHED</b> 积极的 <b>TIME_WAIT</b> 关闭后的等待 <b>CLOSE_WAIT</b> 已经关闭了，应用程序还没有关闭."},
-   {"t":"DNS (Domain Name System)","d":"Domen nomini (kun.uz) IP manzilga aylantiruvchi xizmat. DNS buzilsa, saytlar IP bilan ochiladi, lekin nom bilan ochilmaydi."}
+   {"t":"ICMP（Internet Control Message Protocol）","d":"网络层的辅助协议。<b>Echo Request/Echo Reply</b>（ping）、<b>Time Exceeded</b>（traceroute）和 <b>Destination Unreachable</b> 消息都属于该协议。"},
+   {"t":"延迟（latency, RTT）","d":"数据包往返所需时间（round-trip time），以毫秒计。即 ping 输出中的 <code>time=24ms</code>。游戏里说的“ping”就是它。"},
+   {"t":"TTL（Time To Live）","d":"数据包可经过的路由器数量上限。每个路由器将 TTL 减 1；减到 0 时数据包被丢弃，发送方收到“Time Exceeded”。"},
+   {"t":"丢包（packet loss）","d":"未收到应答的请求所占百分比。0% 正常，1–5% 连接不稳定（视频卡顿），100% 表示不通或 ICMP 被屏蔽。"},
+   {"t":"跳（hop）","d":"数据包路径上的一个路由器（网络节点）。traceroute 为每个 hop 输出一行。"},
+   {"t":"端口","d":"用于区分同一台计算机上网络服务的 0–65535 之间的号码：22——SSH，53——DNS，80——HTTP，443——HTTPS。"},
+   {"t":"套接字状态（socket state）","d":"TCP 连接所处的阶段：<b>LISTENING/LISTEN</b>——等待连接，<b>ESTABLISHED/ESTAB</b>——活动中，<b>TIME_WAIT</b>——关闭后的等待，<b>CLOSE_WAIT</b>——对方已关闭而本程序尚未关闭。"},
+   {"t":"域名系统（DNS，Domain Name System）","d":"把域名（kun.uz）转换为 IP 地址的服务。DNS 故障时，网站能用 IP 打开，但不能用名称打开。"}
   ]
   </script></div>
 </section>
@@ -727,16 +727,16 @@ code{color:var(--accent)}
     <tr><td>仅 IPv4 / IPv6</td><td><code>-4</code> / <code>-6</code></td><td><code>-4</code> / <code>-6</code></td></tr>
     <tr><td>路由跟踪</td><td><code>tracert</code>（ICMP），<code>-d</code>——不解析名称</td><td><code>traceroute</code>（默认 UDP），<code>-n</code>——不解析名称，<code>-I</code>——用 ICMP</td></tr>
     <tr><td>路径 + 统计</td><td><code>pathping</code></td><td><code>mtr</code></td></tr>
-    <tr><td>端口与连接</td><td><code>netstat -ano</code>、<code>netstat -b</code>（需管理员）</td><td><code>ss -tulpn</code>, <code>netstat -tulpn</code> （net-tools） 没有</td></tr>
+    <tr><td>端口与连接</td><td><code>netstat -ano</code>、<code>netstat -b</code>（需管理员）</td><td><code>ss -tulpn</code>, <code>netstat -tulpn</code> (net-tools)</td></tr>
     <tr><td>DNS 查询</td><td><code>nslookup kun.uz</code></td><td><code>nslookup kun.uz</code>, <code>dig kun.uz</code></td></tr>
     <tr><td>按 PID 查程序</td><td><code>tasklist /FI "PID eq 7412"</code></td><td><code>ps -p 7412</code>（ss -p 本身就会显示）</td></tr>
   </tbody></table></div>
   <div class="callout warn"><span class="ct">注意：ping 不通并不代表服务器关机了</span><p>许多机构出于安全考虑在<b>防火墙</b>（firewall）上屏蔽 ICMP。Windows Defender Firewall 在公用网络中默认也不回应 ping。所以即使出现“Request timed out”，网站在浏览器里仍可能打得开——下结论之前，请再用别的方法验证一下。</p></div>
   <div class="w-tf" data-title="热身：4个要点"><script type="application/json">
-  [{"s":"Linux’da <code>ping google.com</code> 4 ta paket yuborib, o‘zi to‘xtaydi.","a":false,"e":"Linux’da ping sukut bo‘yicha cheksiz ishlaydi; Ctrl+C bosish yoki <code>-c 4</code> berish kerak."},
-   {"s":"通过每个路由器时，TTL值会减少1.","a":true,"e":"这种特点是traceroute的基础."},
-   {"s":"<code>netstat -ano</code> 过程标识符 （PID） 的最后一个列 .","a":true,"e":"<code>-o</code> kaliti PID ustunini qo‘shadi; uni tasklist bilan dastur nomiga bog‘lash mumkin."},
-   {"s":"如果 ping 显示 100% 的损失，那么服务器可能已经关闭.","a":false,"e":"服务器可能已经阻止了 ICMP. 也可以通过 HTTP （浏览器，curl） 或其他端口进行检查."}]
+  [{"s":"在 Linux 中 <code>ping google.com</code> 发送 4 个包后自动停止。","a":false,"e":"在 Linux 中 ping 默认无限运行；需按 Ctrl+C 或加上 <code>-c 4</code>。"},
+   {"s":"每经过一个路由器，TTL 值减 1。","a":true,"e":"这一特性正是 traceroute 工作的基础。"},
+   {"s":"<code>netstat -ano</code> 的最后一列是进程标识符（PID）。","a":true,"e":"<code>-o</code> 开关增加 PID 列；可借助 tasklist 把它对应到程序名。"},
+   {"s":"如果 ping 显示 100% 丢包，服务器一定没在工作。","a":false,"e":"服务器可能屏蔽了 ICMP。还应通过 HTTP（浏览器、curl）或其他端口检查。"}]
   </script></div>
 </section>
 
@@ -860,19 +860,19 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
       else s+=IP[i]+'  '+fmt(MS[i])+'  '+fmt(MS[i])+'  '+fmt(MS[i]);
       tab.textContent+='\n'+s;
     }
-    function done(){ busy=false; ttl++; if(ttl>5){ msg.textContent='结束了追踪：服务器回复了. 5个TTL5行. traceroute就是这样工作的.'; auto=false; }
+    function done(){ busy=false; ttl++; if(ttl>5){ msg.textContent='追踪结束：服务器已应答。5 个 TTL——5 行。traceroute 正是这样工作的。'; auto=false; }
       else if(auto) setTimeout(step,500); }
     function step(){
       if(busy||ttl>5) return; busy=true; xx.style.display='none'; rp.style.display='none';
       nodes.forEach(function(n,k){ n.setAttribute('class','a10-nd'+(k===3&&mute.checked?' mute':'')); });
       var t=ttl, i=0; pk.querySelector('text').textContent=t; pk.querySelector('circle').setAttribute('fill','#2563EB');
-      msg.textContent='Paket TTL='+t+' bilan yuborildi…';
+      msg.textContent='Paket TTL='+t+' 的数据包已发出……';
       (function seg(){
         move(pk,X[i],X[i+1],Y-34,420,function(){
           i++; var left=t-i;
           if(i===5){
             nodes[5].setAttribute('class','a10-nd hit');
-            msg.textContent='Paket serverga yetdi (TTL='+(left+1)+' > 0). Server javob qaytaradi — iz yakunlandi.';
+            msg.textContent='Paket serverga yetdi (TTL='+(left+1)+' > 0）。服务器返回应答——追踪结束。';
             rp.querySelector('circle').setAttribute('fill','#16A34A'); rp.querySelector('text').textContent='OK';
             pk.style.display='none';
             move(rp,X[5],X[0],Y+34,900,function(){ rp.style.display='none'; row(t,5,false); done(); });
@@ -882,11 +882,11 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
             pk.querySelector('text').textContent='0'; pk.querySelector('circle').setAttribute('fill','#DC2626');
             place(xx,X[i],Y-34); xx.style.display=''; nodes[i].setAttribute('class','a10-nd hit'+(i===3&&mute.checked?' mute':''));
             if(i===3&&mute.checked){
-              msg.textContent='R3将TTL降至0，然后发送一个包，但没有回复. traceroute等待了3次并写出* * * .';
+              msg.textContent='R3 把 TTL 减到 0 并丢弃了数据包，但没有返回应答。traceroute 等待 3 次后显示“* * *”。';
               setTimeout(function(){ pk.style.display='none'; row(t,i,true); done(); },900);
               return;
             }
-            msg.textContent=NM[i]+' 降低TTL为1至0，丢弃数据包，并返回ICMP的"时间超出".';
+            msg.textContent=NM[i]+' 把 TTL 从 1 减到 0，丢弃数据包并返回 ICMP“Time Exceeded”。';
             rp.querySelector('circle').setAttribute('fill','#F59E0B'); rp.querySelector('text').textContent='TE';
             setTimeout(function(){ pk.style.display='none'; move(rp,X[i],X[0],Y+34,250*i+300,function(){ rp.style.display='none'; row(t,i,false); done(); }); },450);
             return;
@@ -1039,7 +1039,7 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
     var outs={cmd:W.querySelector('.a10-out[data-os=cmd]'), bash:W.querySelector('.a10-out[data-os=bash]')};
     var OS='cmd', mode='normal', busy=false, hist={cmd:[],bash:[]}, hpos=-1;
     var PR={cmd:'C:\\Users\\Talaba>', bash:'talaba@ubuntu:~$ '};
-    var MODES={normal:'Tarmoq: me’yorida', isp:'任务 1： 没有互联网', dns:'Missiya 2: «kun.uz ochilmayapti»'};
+    var MODES={normal:'网络：正常', isp:'任务 1：“上不了网”', dns:'Missiya 2: «kun.uz ochilmayapti»'};
     function rnd(a,b){ return a+Math.random()*(b-a); }
     function padL(s,n){ s=String(s); while(s.length<n) s=' '+s; return s; }
     function padR(s,n){ s=String(s); while(s.length<n) s+=' '; return s; }
@@ -1093,7 +1093,7 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
       var n=4, size=32, t=false, v6=false, tgt=null, i;
       for(i=0;i<a.length;i++){
         var x=a[i].toLowerCase();
-        if(x==='-n'){ n=parseInt(a[++i],10); if(!(n>0)){ return say('对于选项 -n 的坏值，有效范围从 1 到 4294967295.'); } }
+        if(x==='-n'){ n=parseInt(a[++i],10); if(!(n>0)){ return say('Bad value for option -n, valid range is from 1 to 4294967295.'); } }
         else if(x==='-l'){ size=parseInt(a[++i],10); if(!(size>=0&&size<=65500)) return say('Bad value for option -l, valid range is from 0 to 65500.'); }
         else if(x==='-t') t=true; else if(x==='-6') v6=true; else if(x==='-4'||x==='-a') {}
         else if(x==='-w'||x==='-i') i++;
@@ -1128,16 +1128,16 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
         else if(x.charAt(0)==='-') return say('ping: invalid option -- \''+x.slice(1,2)+'\'\n\nUsage\n  ping [options] <destination>');
         else tgt=x;
       }
-      if(!tgt) return say('ping： 使用错误： 需要目的地');
+      if(!tgt) return say('ping: usage error: Destination address required');
       if(v6) return say('ping: connect: Network is unreachable');
-      if(/^\d+$/.test(tgt)) return say('ping： 连接： 不有效的参数');
+      if(/^\d+$/.test(tgt)) return say('ping: connect: Invalid argument');
       var r=resolve(tgt);
       if(r.fail==='dns') return say('ping: '+tgt+': Temporary failure in name resolution');
       if(r.fail) return say('ping: '+tgt+': Name or service not known');
       var ip=r.ip, st=state(ip), h=hostInfo(ip), cnt=n||4, got=[], err=0;
       var who=RDNS[ip]?RDNS[ip]+' ('+ip+')':(r.name?ip+' ('+ip+')':ip);
       if(ip==='127.0.0.1') who=(r.name?'localhost ('+ip+')':ip);
-      var L=[['PING '+tgt+' ('+ip+') '+size+'('+(size+28)+'） 的数据.',150]];
+      var L=[['PING '+tgt+' ('+ip+') '+size+'('+(size+28)+') bytes of data.',150]];
       for(var k=0;k<cnt;k++){
         if(st==='ok'){ var v=msT(ip,size); got.push(v);
           L.push([(size+8)+' bytes from '+who+': icmp_seq='+(k+1)+' ttl='+(h.ttlL||h.ttl)+' time='+(v<1?v.toFixed(3):v<10?v.toFixed(2):v.toFixed(1))+' ms',k?700:300]); }
@@ -1145,7 +1145,7 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
         else L.push(['',1000,'skip']);
       }
       var p=(cnt-got.length)*100/cnt, ps=(p%1===0?String(p):p.toFixed(4))+'%';
-      var s=(n?'':'^C\n')+'\n--- '+tgt+' ping statistics ---\n'+cnt+' packets transmitted, '+got.length+' received, '+(err?'+'+err+' errors, ':'')+ps+' 丢失的包，时间 '+((cnt-1)*1000+Math.round(rnd(1,9)))+'ms';
+      var s=(n?'':'^C\n')+'\n--- '+tgt+' ping statistics ---\n'+cnt+' packets transmitted, '+got.length+' received, '+(err?'+'+err+' errors, ':'')+ps+' packet loss, time '+((cnt-1)*1000+Math.round(rnd(1,9)))+'ms';
       if(got.length){ var mn=Math.min.apply(null,got), mx=Math.max.apply(null,got), av=got.reduce(function(a2,b2){return a2+b2;},0)/got.length;
         var md=Math.sqrt(got.reduce(function(a2,b2){return a2+(b2-av)*(b2-av);},0)/got.length);
         s+='\nrtt min/avg/max/mdev = '+mn.toFixed(3)+'/'+av.toFixed(3)+'/'+mx.toFixed(3)+'/'+md.toFixed(3)+' ms'; }
@@ -1172,10 +1172,10 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
       var r=resolve(tgt);
       if(r.fail) return say('Unable to resolve target system name '+tgt+'.');
       var ip=r.ip, H2=hopsFor(ip), L=[];
-      L.push([(r.name&&!d?'\nTracing route to '+r.name+' ['+ip+']\nover a maximum of '+mx+' hops:\n':'\nTracing route to '+ip+' 在最多的 '+mx+' hops\n'),200]);
+      L.push([(r.name&&!d?'\nTracing route to '+r.name+' ['+ip+']\nover a maximum of '+mx+' hops:\n':'\nTracing route to '+ip+' over a maximum of '+mx+' hops\n'),200]);
       for(i=0;i<H2.hops.length&&i<mx;i++){
         var hp=H2.hops[i], s=padL(i+1,3);
-        if(!hp[0]){ s+=wt(null)+wt(null)+wt(null)+'  请求时间过去了.'; L.push([s,500]); continue; }
+        if(!hp[0]){ s+=wt(null)+wt(null)+wt(null)+'  Request timed out.'; L.push([s,500]); continue; }
         var b=hp[2]; s+=wt(b*rnd(.9,1.1))+wt(b*rnd(.9,1.1))+wt(b*rnd(.9,1.15))+'  '+((hp[1]&&!d&&hp[1]!=='_gateway')?hp[1]+' ['+hp[0]+']':hp[0]);
         L.push([s,i?350:250]);
       }
@@ -1189,7 +1189,7 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
       var r=resolve(tgt);
       if(r.fail==='dns') return say(tgt+': Temporary failure in name resolution\nCannot handle "host" cmdline arg `'+tgt+'\' on position 1 (argc 1)');
       if(r.fail) return say(tgt+': Name or service not known\nCannot handle "host" cmdline arg `'+tgt+'\' on position 1 (argc 1)');
-      var ip=r.ip, H2=hopsFor(ip), L=[['traceroute to '+tgt+' ('+ip+'), '+mx+' hops max， 60 字节的数据包',200]];
+      var ip=r.ip, H2=hopsFor(ip), L=[['traceroute to '+tgt+' ('+ip+'), '+mx+' hops max, 60 byte packets',200]];
       for(i=0;i<H2.hops.length&&i<mx;i++){
         var hp=H2.hops[i], s=padL(i+1,2)+'  ';
         if(!hp[0]){ L.push([s+'* * *',450]); continue; }
@@ -1216,7 +1216,7 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
     function netstatWin(a){
       var f=flagsOf(a).toLowerCase();
       if(/[^anobrsep]/.test(f)) return say('\nDisplays protocol statistics and current TCP/IP network connections.\n\nNETSTAT [-a] [-b] [-e] [-f] [-n] [-o] [-p proto] [-r] [-s] [-t] [interval]');
-      if(f.indexOf('b')>=0) return say('请求的操作需要升高.');
+      if(f.indexOf('b')>=0) return say('The requested operation requires elevation.');
       if(f.indexOf('r')>=0) return say('===========================================================================\nIPv4 Route Table\n===========================================================================\nActive Routes:\nNetwork Destination        Netmask          Gateway       Interface  Metric\n          0.0.0.0          0.0.0.0      192.168.1.1     192.168.1.34     35\n        127.0.0.0        255.0.0.0         On-link         127.0.0.1    331\n      192.168.1.0    255.255.255.0         On-link      192.168.1.34    291\n===========================================================================');
       var all=f.indexOf('a')>=0, num=f.indexOf('n')>=0, pid=f.indexOf('o')>=0;
       var L=[['\nActive Connections\n\n  Proto  Local Address          Foreign Address        State'+(pid?'           PID':''),150]];
@@ -1233,9 +1233,9 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
       var ids=Object.keys(PROC).map(Number), rows=[];
       if(flt!==null){
         var m=flt.match(/^\s*(PID|IMAGENAME)\s+eq\s+(\S+)\s*$/i);
-        if(!m) return say('错误：无法识别搜索过器');
+        if(!m) return say('ERROR: The search filter cannot be recognized.');
         ids=ids.filter(function(id){ return m[1].toUpperCase()==='PID'?String(id)===m[2]:PROC[id][0].toLowerCase()===m[2].toLowerCase(); });
-        if(!ids.length) return say('信息：没有任务正在运行，符合指定的标准.');
+        if(!ids.length) return say('INFO: No tasks are running which match the specified criteria.');
       }
       ids.forEach(function(id){ var p=PROC[id]; rows.push(padR(p[0],25)+' '+padL(id,8)+' '+padR(p[1],16)+' '+padL(p[2],11)+' '+padL(p[3],12)); });
       say(head+'\n'+rows.join('\n'));
@@ -1264,8 +1264,8 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
       if(!t&&!u){ t=true; u=true; }
       var out=[];
       if(p&&!root) out.push('(Not all processes could be identified, non-owned process info\n will not be shown, you would have to be root to see it all.)');
-      out.push('活动互联网连接 （'+(l&&!al?'only servers':(al?'服务器和已建立':'w/o servers'))+')');
-      out.push('原始回收-Q 发送-Q 当地地址 外语地址 国家      '+(p?' PID/ 程序名称':''));
+      out.push('Active Internet connections ('+(l&&!al?'only servers':(al?'servers and established':'w/o servers'))+')');
+      out.push('Proto Recv-Q Send-Q Local Address           Foreign Address         State      '+(p?' PID/Program name':''));
       LX.forEach(function(c){
         if(c[0]==='tcp'&&!t) return; if(c[0]==='udp'&&!u) return;
         var lis=(c[1]==='LISTEN'||c[1]==='UNCONN'); if(l&&!al&&!lis) return; if(!l&&!al&&lis) return;
@@ -1280,7 +1280,7 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
     /* ---------- DNS ---------- */
     function nslookup(a,lin){
       var tgt=a[0], srv=a[1];
-      if(!tgt) return say(lin?'> (interaktiv rejim bu taqlidda yo‘q — nslookup NOM yozing)':'Default Server:  router.local\nAddress:  192.168.1.1\n\n> (interaktiv rejim bu taqlidda yo‘q — nslookup NOM yozing)','nt');
+      if(!tgt) return say(lin?'> （本模拟没有交互模式——请输入 nslookup 名称）':'Default Server:  router.local\nAddress:  192.168.1.1\n\n> （本模拟没有交互模式——请输入 nslookup 名称）','nt');
       var bad=(mode!=='normal')&&!(srv&&mode==='dns');
       var k=tgt.toLowerCase(), ip=DNS[k];
       if(lin){
@@ -1319,12 +1319,12 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
       var H2=hopsFor(r.ip), L=[['\nTracing route to '+(r.name?r.name+' ['+r.ip+']':r.ip)+'\nover a maximum of 30 hops:\n  0  Talaba-PC.local [192.168.1.34]',200]], n=0;
       for(var i=0;i<H2.hops.length&&i<12;i++){ if(!H2.hops[i][0]){ if(!H2.done) break; continue; } n++; L.push([padL(i+1,3)+'  '+H2.hops[i][0],250]); }
       L.push(['\nComputing statistics for '+(n*25)+' seconds...',300]);
-      L.push(['(Taqlid: statistika qismi qisqartirildi — har bir hop uchun «Lost/Sent» foizi chiqadi.)',600,'nt']);
+      L.push(['（模拟：统计部分已缩略——会为每个 hop 输出“Lost/Sent”百分比。）',600,'nt']);
       queue(L);
     }
     function helpTxt(){
-      if(OS==='cmd') return say('Taqlid qilinadigan buyruqlar (cmd):\n  ping [-n N] [-t] [-l bayt] [-4|-6] nom|IP\n  tracert [-d] [-h N] nom|IP      pathping nom|IP\n  netstat [-a] [-n] [-o] [-b] [-r]   (masalan: netstat -ano)\n  tasklist [/FI "PID eq N"]\n  nslookup nom [server]           ipconfig [/all|/flushdns]\n  doskey /history   cls   help\nManzillar: 127.0.0.1, 192.168.1.34, 192.168.1.1, 192.168.1.77, 8.8.8.8, 1.1.1.1,\n  google.com, kun.uz, telegram.org, secure.example.com','nt');
-      say('Taqlid qilinadigan buyruqlar (bash):\n  ping [-c N] [-s bayt] [-4|-6] nom|IP   (-c siz: 4 ta, keyin ^C)\n  traceroute [-n] [-I] nom|IP       mtr\n  ss -tulpn   netstat -tulpn   (sudo bilan — barcha jarayonlar)\n  nslookup nom [server]   dig [@server] nom\n  ip a   ip r   cat /etc/resolv.conf\n  history   clear   help\nManzillar: 127.0.0.1, 192.168.1.34, 192.168.1.1, 192.168.1.77, 8.8.8.8, 1.1.1.1,\n  google.com, kun.uz, telegram.org, secure.example.com','nt');
+      if(OS==='cmd') return say('模拟支持的命令（cmd）：\n  ping [-n N] [-t] [-l 字节] [-4|-6] 名称|IP\n  tracert [-d] [-h N] 名称|IP      pathping 名称|IP\n  netstat [-a] [-n] [-o] [-b] [-r]   （例如：netstat -ano）\n  tasklist [/FI "PID eq N"]\n  nslookup 名称 [server]           ipconfig [/all|/flushdns]\n  doskey /history   cls   help\n地址：127.0.0.1, 192.168.1.34, 192.168.1.1, 192.168.1.77, 8.8.8.8, 1.1.1.1,\n  google.com, kun.uz, telegram.org, secure.example.com','nt');
+      say('模拟支持的命令（bash）：\n  ping [-c N] [-s 字节] [-4|-6] 名称|IP   （不带 -c：4 次，然后 ^C）\n  traceroute [-n] [-I] 名称|IP       mtr\n  ss -tulpn   netstat -tulpn   （加 sudo——显示所有进程）\n  nslookup 名称 [server]   dig [@server] 名称\n  ip a   ip r   cat /etc/resolv.conf\n  history   clear   help\n地址：127.0.0.1, 192.168.1.34, 192.168.1.1, 192.168.1.77, 8.8.8.8, 1.1.1.1,\n  google.com, kun.uz, telegram.org, secure.example.com','nt');
     }
     var used={};
     function run(line){
@@ -1376,7 +1376,7 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
       else if(e.key==='l'&&e.ctrlKey&&OS==='bash'){ outs.bash.innerHTML=''; e.preventDefault(); }
     });
     scr.addEventListener('click',function(){ if(window.getSelection&&String(window.getSelection())) return; try{ inp.focus({preventScroll:true}); }catch(e){} });
-    var CH={cmd:['ping 127.0.0.1','ping 192.168.1.1','ping 8.8.8.8','ping kun.uz','ping 192.168.1.77','tracert google.com','netstat -ano','分类表 /FI "PID eq 7412"','nslookup kun.uz','ipconfig /all','help'],
+    var CH={cmd:['ping 127.0.0.1','ping 192.168.1.1','ping 8.8.8.8','ping kun.uz','ping 192.168.1.77','tracert google.com','netstat -ano','tasklist /FI "PID eq 7412"','nslookup kun.uz','ipconfig /all','help'],
             bash:['ping -c 4 8.8.8.8','ping -c 3 kun.uz','traceroute -n google.com','ss -tulpn','sudo ss -tulpn','netstat -tulpn','dig kun.uz','nslookup kun.uz 8.8.8.8','ip r','help']};
     var chips=W.querySelector('.a10-chips');
     function drawChips(){ chips.innerHTML=''; CH[OS].forEach(function(c){ var b=document.createElement('button'); b.type='button'; b.textContent=c; b.addEventListener('click',function(){ if(busy) return; inp.value=c; try{ inp.focus({preventScroll:true}); }catch(e){} }); chips.appendChild(b); }); }
@@ -1388,35 +1388,35 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
     }
     [].forEach.call(W.querySelectorAll('.a10-tab'),function(b){ b.addEventListener('click',function(){ setOS(b.getAttribute('data-os')); }); });
     put('Microsoft Windows [Version 10.0.22631.4460]',null,'cmd'); put('(c) Microsoft Corporation. All rights reserved.',null,'cmd'); put('',null,'cmd');
-    put('交互终端. 使用命令列表： help',"nt",'cmd'); put('',null,'cmd');
+    put('模拟终端。命令列表：help',"nt",'cmd'); put('',null,'cmd');
     put('Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-48-generic x86_64)',null,'bash'); put('',null,'bash');
-    put('交互终端. 使用命令列表： help',"nt",'bash');
+    put('模拟终端。命令列表：help',"nt",'bash');
     drawChips();
     /* ---------- missiyalar ---------- */
     var solved={}, cards=[].slice.call(W.querySelectorAll('.a10-m'));
     var MM={1:'isp',2:'dns',3:'normal',4:'normal'};
-    function prog(){ var k=Object.keys(solved).length; W.querySelector('.a10-cnt').textContent='Missiyalar: '+k+'/4'; W.querySelector('.a10-bar i').style.width=(k*25)+'%';
-      if(k===4){ W.querySelector('.a10-cnt').innerHTML=':ik-kubok: Missiyalar: 4/4 — barcha muammolar hal qilindi!'; } }
+    function prog(){ var k=Object.keys(solved).length; W.querySelector('.a10-cnt').textContent='任务： '+k+'/4'; W.querySelector('.a10-bar i').style.width=(k*25)+'%';
+      if(k===4){ W.querySelector('.a10-cnt').innerHTML=':ik-kubok: 任务：4/4——所有问题已解决！'; } }
     function setMode(m){ mode=m; modeEl.textContent=MODES[m]||MODES.normal; }
     cards.forEach(function(cd){
       var id=cd.getAttribute('data-m'), ans=cd.querySelector('.a10-ans'), fb=cd.querySelector('.a10-fb'), ok=ans.getAttribute('data-ok');
       cd.querySelector('.a10-go').addEventListener('click',function(){
         if(busy) return;
         cards.forEach(function(c2){ c2.classList.remove('act'); }); cd.classList.add('act');
-        setMode(MM[id]); fb.className='a10-fb'; fb.textContent='任务启动. 在终端检查，然后回复.';
-        put('',null,OS); put('[Missiya '+id+' 已开始网络状态发生变化]','nt',OS);
+        setMode(MM[id]); fb.className='a10-fb'; fb.textContent='任务进行中。请在终端中检查，然后作答。';
+        put('',null,OS); put('[Missiya '+id+' 已开始——网络状态已改变]','nt',OS);
         try{ inp.focus({preventScroll:true}); }catch(e){}
       });
       function check(good,why){
-        if(!cd.classList.contains('act')&&!solved[id]){ fb.className='a10-fb n'; fb.textContent='首先点击"开始"，然后在终端中检查.'; return; }
-        if(good){ solved[id]=1; cd.classList.add('ok'); fb.className='a10-fb y'; fb.innerHTML=':ik-ok: To‘g‘ri! '+why; setMode('normal'); cd.classList.remove('act'); prog(); }
-        else { fb.className='a10-fb n'; fb.innerHTML=':ik-yoq: Hali emas. '+why; }
+        if(!cd.classList.contains('act')&&!solved[id]){ fb.className='a10-fb n'; fb.textContent='请先点击“开始”按钮并在终端中检查。'; return; }
+        if(good){ solved[id]=1; cd.classList.add('ok'); fb.className='a10-fb y'; fb.innerHTML=':ik-ok: 正确！ '+why; setMode('normal'); cd.classList.remove('act'); prog(); }
+        else { fb.className='a10-fb n'; fb.innerHTML=':ik-yoq: 还不对。 '+why; }
       }
       var WHY={
-        1:['127.0.0.1 va 192.168.1.1 javob beradi, 8.8.8.8 esa «Request timed out». Demak, Wi-Fi va router ishlaydi, uzilish routerdan keyin — provayder tomonda. tracert ham 1-hopdan keyin «* * *» ko‘rsatadi.','Pog‘onama-pog‘ona tekshiring: 127.0.0.1 → 192.168.1.1 → 8.8.8.8. Qaysi biri birinchi bo‘lib javob bermadi?'],
-        2:['8.8.8.8 va 185.74.4.10 (kun.uz IP si) ping’ga javob beradi, lekin nom «could not find host», nslookup esa «timed out». Router DNS’i ishlamayapti — nslookup kun.uz 8.8.8.8 esa ishlaydi.','您的IP地址是否使用ping？ 姓名如何使用ping？ 区别是什么？'],
-        3:['netstat -ano dagi 0.0.0.0:3000 LISTENING qatorining PID i 7412, tasklist /FI "PID eq 7412" esa node.exe ni ko‘rsatadi (Ubuntu’da ss -tulpn: users:(("node",pid=7412...)).','netstat -ano dan :3000 qatorining PID ini toping va uni tasklist /FI "PID eq ..." bilan tekshiring.'],
-        4:['延迟到第4节点为78毫秒，而在第5节点则是~62毫秒. 这样一来，包就进入了国际通道. 在第6节点的* * * 只是一个静音路由器，接下来的节点会响应.','在哪些线上，tracert的延迟从7毫秒到60毫秒？']};
+        1:['127.0.0.1 和 192.168.1.1 有应答，而 8.8.8.8 显示“Request timed out”。说明 Wi-Fi 和路由器正常，故障在路由器之后——运营商一侧。tracert 在第 1 跳之后也显示“* * *”。','逐级检查：127.0.0.1 → 192.168.1.1 → 8.8.8.8。哪一个最先没有应答？'],
+        2:['8.8.8.8 和 185.74.4.10（kun.uz 的 IP）能 ping 通，但用名称时显示“could not find host”，nslookup 显示“timed out”。路由器的 DNS 失效——而 nslookup kun.uz 8.8.8.8 正常。','用 IP 地址能 ping 通吗？用名称呢？这一差异说明什么？'],
+        3:['netstat -ano 中 0.0.0.0:3000 LISTENING 行的 PID 是 7412，而 tasklist /FI "PID eq 7412" 显示 node.exe（Ubuntu 中 ss -tulpn：users:(("node",pid=7412...)）。','在 netstat -ano 中找到 :3000 行的 PID，并用 tasklist /FI "PID eq ..." 核对。'],
+        4:['到第 4 跳延迟为 7–8 ms，第 5 跳约 62 ms——数据包进入了国际链路。第 6 跳的 * * * 只是不应答的路由器，后面的跳有应答。','在 tracert 结果的哪一行，延迟从约 7 ms 跃升到 60 ms 以上？']};
       if(ans.getAttribute('data-type')==='opt'){
         [].forEach.call(ans.querySelectorAll('button'),function(b,i){ b.addEventListener('click',function(){ check(String(i)===ok, String(i)===ok?WHY[id][0]:WHY[id][1]); }); });
       } else {
@@ -1432,18 +1432,18 @@ traceroute to google.com (142.250.184.206), 30 hops max, 60 byte packets
 
   <h3>测试：先预测，再验证</h3>
   <div class="w-trials" data-title="先说出结果"><script type="application/json">
-  [{"t":"地址不在本地网络中","task":"<p>Taqlidiy terminalning cmd yorlig‘ida bajaring: <code>ping 192.168.1.77</code> (bunday qurilma tarmoqda yo‘q).</p>","predict":{"q":"在统计学中，Lost是什么？","o":["Lost = 4 (100% loss)","Lost = 0 (0% loss)","Lost = 2 (50% loss)","Statistika chiqmaydi"],"a":1},"result":"<code>Reply from 192.168.1.34: Destination host unreachable.</code> × 4 va <code>Lost = 0 (0% loss)</code>","why":"计算机本身返回了答案 （ARP无法找到设备），而Windows认为任何的Reply都已被接受.","more":"bash’da <code>ping -c 4 192.168.1.77</code> ni sinang: Linux buni xato deb hisoblaydi (<code>+N errors, 100% packet loss</code>)."},
-   {"t":"在 Linux 上， -c 是您的 ping","task":"<p>bash yorlig‘ida: <code>ping 8.8.8.8</code></p>","predict":{"q":"在真正的Ubuntu中会发生什么？","o":["在 4 个包后停止","在 Ctrl+C 按键之前不会停止","发送一个数据包","Xato beradi"],"a":1},"result":"Cheksiz ishlaydi; taqlidda 4 ta javobdan keyin <code>^C</code> bosilgandek statistika chiqadi","why":"在Linux上，iputils ping可以在静音无限模式下运行.而在Windows中则是相反的：静音4个，为无限 <code>-t</code>.","more":"始终在脚本中 <code>-c</code> 否则脚本将会被删除."},
-   {"t":"ICMP 封锁的服务器","task":"<p>cmd: <code>ping secure.example.com</code>, keyin <code>tracert -h 8 secure.example.com</code></p>","predict":{"q":"这会带来什么结果？","o":["Hammasi Reply","Request timed out，在 tracert 的末尾 * * *","could not find host","Destination host unreachable"],"a":1},"result":"4 ta <code>Request timed out.</code>; tracert da oraliq routerlar javob beradi, keyin <code>* * *</code>","why":"名称已转换为IP （DNS工作），路径也存在，但服务器或其防火墙无法响应ICMP.","more":"这种服务器需要通过HTTPS （443端口） 进行验证： <code>curl -I https://…</code>."},
-   {"t":"TIME_WAIT egasi","task":"<p>cmd： 没有 <code>netstat -ano</code> 查看 TIME_WAIT 的状态行.</p>","predict":{"q":"它的 PID 列中写的是什么？","o":["9836 (chrome.exe)","0","4 (System)","Bo‘sh"],"a":1},"result":"<code>TIME_WAIT       0</code>","why":"连接已经关闭，没有任何进程可以阻止它. 核心会等待一段时间，所以PID为0.","more":"在Linux中，也无法在TIME-WAIT插座上显示进程."}]
+  [{"t":"局域网中不存在的地址","task":"<p>在模拟终端的 cmd 标签页中执行：<code>ping 192.168.1.77</code>（网络中没有该设备）。</p>","predict":{"q":"统计中的 Lost 等于多少？","o":["Lost = 4 (100% loss)","Lost = 0 (0% loss)","Lost = 2 (50% loss)","不显示统计信息"],"a":1},"result":"<code>Reply from 192.168.1.34: Destination host unreachable.</code> × 4，且 <code>Lost = 0 (0% loss)</code>","why":"应答是计算机自己返回的（通过 ARP 未找到设备），而 Windows 把任何“Reply”都计为已接收。","more":"在 bash 中试试 <code>ping -c 4 192.168.1.77</code>：Linux 将其视为错误（<code>+N errors, 100% packet loss</code>）。"},
+   {"t":"Linux 中不带 -c 的 ping","task":"<p>在 bash 标签页中：<code>ping 8.8.8.8</code></p>","predict":{"q":"在真实的 Ubuntu 上会怎样？","o":["发送 4 个包后停止","不按 Ctrl+C 就不会停止","只发送一个包","报错"],"a":1},"result":"无限运行；模拟中收到 4 个应答后会像按下 <code>^C</code> 一样显示统计","why":"Linux 中的 iputils ping 默认无限模式运行。Windows 正相反：默认 4 次，无限模式用 <code>-t</code>。","more":"在脚本中务必加 <code>-c</code>，否则脚本会“挂住”。"},
+   {"t":"屏蔽 ICMP 的服务器","task":"<p>cmd：<code>ping secure.example.com</code>，然后 <code>tracert -h 8 secure.example.com</code></p>","predict":{"q":"预期结果是什么？","o":["全部为 Reply","Request timed out，tracert 末尾为 * * *","could not find host","Destination host unreachable"],"a":1},"result":"4 次 <code>Request timed out.</code>；tracert 中间路由器有应答，之后为 <code>* * *</code>","why":"名称已解析为 IP（DNS 正常），路径也存在，但服务器或其防火墙不回应 ICMP。","more":"这类服务器应通过 HTTPS（443 端口）检查：用浏览器或 <code>curl -I https://…</code>。"},
+   {"t":"TIME_WAIT 的持有方","task":"<p>cmd：<code>netstat -ano</code>，查看处于 TIME_WAIT 状态的行。</p>","predict":{"q":"该行的 PID 列是什么？","o":["9836 (chrome.exe)","0","4 (System)","空"],"a":1},"result":"<code>TIME_WAIT       0</code>","why":"连接已经关闭，没有任何进程“占着”它——内核会等待一段时间，所以 PID 为 0。","more":"Linux 中 TIME-WAIT 套接字同样不显示进程。"}]
   </script></div>
 
   <div class="w-order" data-title="给诊断步骤排序" data-desc="请按自下而上的顺序排列“没网了”投诉的排查步骤。"><script type="application/json">
-  ["<code>ping 127.0.0.1</code> — TCP/IP steki","<code>ping 192.168.1.34</code> — o‘z IP manzil (adapter)","<code>ping 192.168.1.1</code> — shlyuz (lokal tarmoq)","<code>ping 8.8.8.8</code> — tashqi tarmoq (provayder)","<code>ping google.com</code> — DNS","<code>tracert google.com</code> — muammoli hopni aniqlash"]
+  ["<code>ping 127.0.0.1</code>——TCP/IP 协议栈","<code>ping 192.168.1.34</code>——本机 IP 地址（适配器）","<code>ping 192.168.1.1</code> — 网关（本地网络）","<code>ping 8.8.8.8</code>——外部网络（运营商）","<code>ping google.com</code> — DNS","<code>tracert google.com</code>——定位有问题的一跳"]
   </script></div>
 
   <div class="w-match" data-title="命令及其作用"><script type="application/json">
-  [["<code>ping -n 10 8.8.8.8</code>","发送 10 次Echo请求 （Windows）"],["<code>traceroute -n kun.uz</code>","在路上跳跃，没有名字 （Linux）"],["<code>netstat -ano</code>","所有连接和端口，与PID"],["<code>ss -tulpn</code>","监听的 TCP/UDP 端口和进程 （Linux）"],["<code>tasklist /FI \"PID eq 7412\"</code>","根据 PID 的应用程序名称"],["<code>nslookup kun.uz 8.8.8.8</code>","查询指定名称的DNS服务器"]]
+  [["<code>ping -n 10 8.8.8.8</code>","发送 10 个 Echo Request（Windows）"],["<code>traceroute -n kun.uz</code>","路径上的各跳，不解析名称（Linux）"],["<code>netstat -ano</code>","所有连接和端口，带 PID"],["<code>ss -tulpn</code>","监听中的 TCP/UDP 端口及进程（Linux）"],["<code>tasklist /FI \"PID eq 7412\"</code>","按 PID 查程序名"],["<code>nslookup kun.uz 8.8.8.8</code>","向指定的 DNS 服务器查询名称"]]
   </script></div>
 </section>
 
@@ -1459,7 +1459,7 @@ for _ in range(n):
     qator = input()
     # time= yoki time< bor-yo‘qligini tekshiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"4\nReply from 142.250.184.206: bytes=32 time=24ms TTL=117\nReply from 142.250.184.206: bytes=32 time=27ms TTL=117\nReply from 142.250.184.206: bytes=32 time=23ms TTL=117\nReply from 142.250.184.206: bytes=32 time=26ms TTL=117","out":"Yo‘qotish: 0%\nO‘rtacha: 25 ms","nom":"barcha javob keldi"},{"in":"4\nReply from 8.8.8.8: bytes=32 time=150ms TTL=115\nRequest timed out.\nReply from 8.8.8.8: bytes=32 time=160ms TTL=115\nReply from 8.8.8.8: bytes=32 time=170ms TTL=115","out":"Yo‘qotish: 25%\nO‘rtacha: 160 ms","nom":"bitta yo‘qotish"},{"in":"3\nRequest timed out.\nRequest timed out.\nRequest timed out.","out":"Yo‘qotish: 100%\nO‘rtacha: -","nom":"aloqa yo‘q"},{"in":"2\nReply from 127.0.0.1: bytes=32 time<1ms TTL=128\nReply from 127.0.0.1: bytes=32 time<1ms TTL=128","out":"Yo‘qotish: 0%\nO‘rtacha: 0 ms","nom":"loopback (time<1ms)"},{"in":"4\nReply from 192.168.1.34: Destination host unreachable.\nReply from 192.168.1.1: bytes=32 time=3ms TTL=64\nReply from 192.168.1.34: Destination host unreachable.\nReply from 192.168.1.1: bytes=32 time=5ms TTL=64","out":"Yo‘qotish: 50%\nO‘rtacha: 4 ms","nom":"unreachable — yo‘qotilgan"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4\nReply from 142.250.184.206: bytes=32 time=24ms TTL=117\nReply from 142.250.184.206: bytes=32 time=27ms TTL=117\nReply from 142.250.184.206: bytes=32 time=23ms TTL=117\nReply from 142.250.184.206: bytes=32 time=26ms TTL=117","out":"Yo‘qotish: 0%\nO‘rtacha: 25 ms","nom":"收到全部应答"},{"in":"4\nReply from 8.8.8.8: bytes=32 time=150ms TTL=115\nRequest timed out.\nReply from 8.8.8.8: bytes=32 time=160ms TTL=115\nReply from 8.8.8.8: bytes=32 time=170ms TTL=115","out":"Yo‘qotish: 25%\nO‘rtacha: 160 ms","nom":"丢失一个包"},{"in":"3\nRequest timed out.\nRequest timed out.\nRequest timed out.","out":"Yo‘qotish: 100%\nO‘rtacha: -","nom":"无连接"},{"in":"2\nReply from 127.0.0.1: bytes=32 time<1ms TTL=128\nReply from 127.0.0.1: bytes=32 time<1ms TTL=128","out":"Yo‘qotish: 0%\nO‘rtacha: 0 ms","nom":"loopback (time<1ms)"},{"in":"4\nReply from 192.168.1.34: Destination host unreachable.\nReply from 192.168.1.1: bytes=32 time=3ms TTL=64\nReply from 192.168.1.34: Destination host unreachable.\nReply from 192.168.1.1: bytes=32 time=5ms TTL=64","out":"Yo‘qotish: 50%\nO‘rtacha: 4 ms","nom":"unreachable — 计为丢包"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 vaqtlar = []
@@ -1484,7 +1484,7 @@ qator = input()
 qismlar = qator.split(", ")
 print(qismlar)
   </script>
-  <script type="application/json" class="testlar">[{"in":"4 packets transmitted, 4 received, 0% packet loss, time 3004ms","out":"Yuborildi: 4, Qabul: 4, Yo‘qotish: 0%\nBarqaror"},{"in":"10 packets transmitted, 9 received, 10% packet loss, time 9012ms","out":"Yuborildi: 10, Qabul: 9, Yo‘qotish: 10%\nBeqaror"},{"in":"3 packets transmitted, 1 received, 66.6667% packet loss, time 2003ms","out":"Yuborildi: 3, Qabul: 1, Yo‘qotish: 66.6667%\nJuda yomon","nom":"kasr foiz"},{"in":"4 packets transmitted, 0 received, +4 errors, 100% packet loss, time 3062ms","out":"Yuborildi: 4, Qabul: 0, Yo‘qotish: 100%\nAloqa yo‘q","nom":"+errors qismi bilan"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4 packets transmitted, 4 received, 0% packet loss, time 3004ms","out":"Yuborildi: 4, Qabul: 4, Yo‘qotish: 0%\nBarqaror"},{"in":"10 packets transmitted, 9 received, 10% packet loss, time 9012ms","out":"Yuborildi: 10, Qabul: 9, Yo‘qotish: 10%\nBeqaror"},{"in":"3 packets transmitted, 1 received, 66.6667% packet loss, time 2003ms","out":"Yuborildi: 3, Qabul: 1, Yo‘qotish: 66.6667%\nJuda yomon","nom":"小数百分比"},{"in":"4 packets transmitted, 0 received, +4 errors, 100% packet loss, time 3062ms","out":"Yuborildi: 4, Qabul: 0, Yo‘qotish: 100%\nAloqa yo‘q","nom":"带有 +errors 部分"}]</script>
   <script type="text/plain" class="yechim">
 qator = input()
 qismlar = qator.split(", ")
@@ -1512,7 +1512,7 @@ for _ in range(n):
     qism = input().split()
     hop = int(qism[0])
   </script>
-  <script type="application/json" class="testlar">[{"in":"7\n1 1 1 1\n2 3 2 4\n3 5 6 5\n4 7 8 7\n5 62 61 63\n6 * * *\n7 64 65 63","out":"Javobsiz hoplar: 1\nEng katta sakrash: 5-hop (+54.7 ms)","nom":"xalqaro kanal"},{"in":"5\n1 2 2 2\n2 * * *\n3 * * *\n4 40 42 41\n5 45 44 46","out":"Javobsiz hoplar: 2\nEng katta sakrash: 4-hop (+39.0 ms)","nom":"jim hoplar orqali"},{"in":"3\n1 1 * 1\n2 150 * 152\n3 151 150 149","out":"Javobsiz hoplar: 0\nEng katta sakrash: 2-hop (+150.0 ms)","nom":"qisman *"}]</script>
+  <script type="application/json" class="testlar">[{"in":"7\n1 1 1 1\n2 3 2 4\n3 5 6 5\n4 7 8 7\n5 62 61 63\n6 * * *\n7 64 65 63","out":"Javobsiz hoplar: 1\nEng katta sakrash: 5-hop (+54.7 ms)","nom":"国际链路"},{"in":"5\n1 2 2 2\n2 * * *\n3 * * *\n4 40 42 41\n5 45 44 46","out":"Javobsiz hoplar: 2\nEng katta sakrash: 4-hop (+39.0 ms)","nom":"经过无应答的跳点"},{"in":"3\n1 1 * 1\n2 150 * 152\n3 151 150 149","out":"Javobsiz hoplar: 0\nEng katta sakrash: 2-hop (+150.0 ms)","nom":"部分为 *"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 javobsiz = 0
@@ -1542,7 +1542,7 @@ qatorlar = [input().split() for _ in range(n)]
 port = input().strip()
 # maslahat: "0.0.0.0:3000".rsplit(":", 1) -> ['0.0.0.0', '3000']
   </script>
-  <script type="application/json" class="testlar">[{"in":"6\nTCP 0.0.0.0:135 0.0.0.0:0 LISTENING 1032\nTCP 0.0.0.0:3000 0.0.0.0:0 LISTENING 7412\nTCP 127.0.0.1:5432 0.0.0.0:0 LISTENING 2876\nTCP 192.168.1.34:52114 149.154.167.99:443 ESTABLISHED 6120\nTCP [::]:3000 [::]:0 LISTENING 7412\nUDP 0.0.0.0:5353 *:* 9836\n3000","out":"LISTENING: 4\nPort 3000: PID 7412","nom":"3000-port"},{"in":"6\nTCP 0.0.0.0:135 0.0.0.0:0 LISTENING 1032\nTCP 0.0.0.0:3000 0.0.0.0:0 LISTENING 7412\nTCP 127.0.0.1:5432 0.0.0.0:0 LISTENING 2876\nTCP 192.168.1.34:52114 149.154.167.99:443 ESTABLISHED 6120\nTCP [::]:3000 [::]:0 LISTENING 7412\nUDP 0.0.0.0:5353 *:* 9836\n5353","out":"LISTENING: 4\nPort 5353: PID 9836","nom":"UDP port"},{"in":"2\nTCP 0.0.0.0:135 0.0.0.0:0 LISTENING 1032\nTCP 127.0.0.1:5432 0.0.0.0:0 LISTENING 2876\n8080","out":"LISTENING: 2\nPort 8080: band emas"},{"in":"2\nTCP 192.168.1.34:52230 142.250.184.206:443 ESTABLISHED 9836\nTCP 192.168.1.34:52231 142.250.184.206:443 TIME_WAIT 0\n443","out":"LISTENING: 0\nPort 443: band emas","nom":"443 faqat Foreign’da"}]</script>
+  <script type="application/json" class="testlar">[{"in":"6\nTCP 0.0.0.0:135 0.0.0.0:0 LISTENING 1032\nTCP 0.0.0.0:3000 0.0.0.0:0 LISTENING 7412\nTCP 127.0.0.1:5432 0.0.0.0:0 LISTENING 2876\nTCP 192.168.1.34:52114 149.154.167.99:443 ESTABLISHED 6120\nTCP [::]:3000 [::]:0 LISTENING 7412\nUDP 0.0.0.0:5353 *:* 9836\n3000","out":"LISTENING: 4\nPort 3000: PID 7412","nom":"3000-port"},{"in":"6\nTCP 0.0.0.0:135 0.0.0.0:0 LISTENING 1032\nTCP 0.0.0.0:3000 0.0.0.0:0 LISTENING 7412\nTCP 127.0.0.1:5432 0.0.0.0:0 LISTENING 2876\nTCP 192.168.1.34:52114 149.154.167.99:443 ESTABLISHED 6120\nTCP [::]:3000 [::]:0 LISTENING 7412\nUDP 0.0.0.0:5353 *:* 9836\n5353","out":"LISTENING: 4\nPort 5353: PID 9836","nom":"UDP port"},{"in":"2\nTCP 0.0.0.0:135 0.0.0.0:0 LISTENING 1032\nTCP 127.0.0.1:5432 0.0.0.0:0 LISTENING 2876\n8080","out":"LISTENING: 2\nPort 8080: band emas"},{"in":"2\nTCP 192.168.1.34:52230 142.250.184.206:443 ESTABLISHED 9836\nTCP 192.168.1.34:52231 142.250.184.206:443 TIME_WAIT 0\n443","out":"LISTENING: 0\nPort 443: band emas","nom":"443 仅出现在 Foreign 中"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 qatorlar = [input().split() for _ in range(n)]
@@ -1568,7 +1568,7 @@ n = int(input())
 for _ in range(n):
     p = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"4\n22\n3000\n52114\n70000","out":"22 -> well-known\n3000 -> registered\n52114 -> dynamic\n70000 -> noto‘g‘ri"},{"in":"4\n1023\n1024\n49151\n49152","out":"1023 -> well-known\n1024 -> registered\n49151 -> registered\n49152 -> dynamic","nom":"chegaralar"},{"in":"3\n0\n-5\n65535","out":"0 -> well-known\n-5 -> noto‘g‘ri\n65535 -> dynamic","nom":"0, manfiy, 65535"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4\n22\n3000\n52114\n70000","out":"22 -> well-known\n3000 -> registered\n52114 -> dynamic\n70000 -> noto‘g‘ri"},{"in":"4\n1023\n1024\n49151\n49152","out":"1023 -> well-known\n1024 -> registered\n49151 -> registered\n49152 -> dynamic","nom":"边界值"},{"in":"3\n0\n-5\n65535","out":"0 -> well-known\n-5 -> noto‘g‘ri\n65535 -> dynamic","nom":"0、负数、65535"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 for _ in range(n):
@@ -1589,7 +1589,7 @@ for _ in range(n):
 natija = [input().strip() == "ha" for _ in range(4)]
 print(natija)
   </script>
-  <script type="application/json" class="testlar">[{"in":"ha\nha\nha\nyo‘q","out":"Muammo: DNS"},{"in":"ha\nha\nyo‘q\nyo‘q","out":"Muammo: provayder"},{"in":"ha\nyo‘q\nyo‘q\nyo‘q","out":"Muammo: lokal tarmoq"},{"in":"yo‘q\nyo‘q\nyo‘q\nyo‘q","out":"Muammo: kompyuterning o‘zi"},{"in":"ha\nha\nha\nha","out":"Tarmoq ishlayapti"},{"in":"ha\nyo‘q\nha\nha","out":"Muammo: lokal tarmoq","nom":"shlyuz ICMP’ni bloklagan bo‘lsa ham birinchi xato"}]</script>
+  <script type="application/json" class="testlar">[{"in":"ha\nha\nha\nyo‘q","out":"Muammo: DNS"},{"in":"ha\nha\nyo‘q\nyo‘q","out":"Muammo: provayder"},{"in":"ha\nyo‘q\nyo‘q\nyo‘q","out":"Muammo: lokal tarmoq"},{"in":"yo‘q\nyo‘q\nyo‘q\nyo‘q","out":"Muammo: kompyuterning o‘zi"},{"in":"ha\nha\nha\nha","out":"Tarmoq ishlayapti"},{"in":"ha\nyo‘q\nha\nha","out":"Muammo: lokal tarmoq","nom":"即使网关屏蔽了 ICMP，仍是第一个错误"}]</script>
   <script type="text/plain" class="yechim">
 natija = [input().strip() == "ha" for _ in range(4)]
 xabarlar = ["Muammo: kompyuterning o‘zi", "Muammo: lokal tarmoq", "Muammo: provayder", "Muammo: DNS"]
@@ -1648,7 +1648,7 @@ for _ in range(n):
     q = input().split()
 # keyin tasklist juftliklarini o‘qing
     </script>
-    <script type="application/json" class="testlar">[{"in":"7\nTCP 0.0.0.0:135 0.0.0.0:0 LISTENING 1032\nTCP 0.0.0.0:3000 0.0.0.0:0 LISTENING 7412\nTCP 127.0.0.1:5432 0.0.0.0:0 LISTENING 2876\nTCP 192.168.1.34:52114 149.154.167.99:443 ESTABLISHED 6120\nTCP [::]:135 [::]:0 LISTENING 1032\nTCP [::]:3000 [::]:0 LISTENING 7412\nUDP 0.0.0.0:5353 *:* 9836\n3\nsvchost.exe 1032\nnode.exe 7412\nTelegram.exe 6120","out":"135 svchost.exe\n3000 node.exe\n5432 noma’lum\nJami: 3 port","nom":"asosiy"},{"in":"4\nTCP 0.0.0.0:8080 0.0.0.0:0 LISTENING 300\nTCP 0.0.0.0:22 0.0.0.0:0 LISTENING 845\nTCP 0.0.0.0:445 0.0.0.0:0 LISTENING 4\nTCP 192.168.1.34:51000 10.0.0.5:22 TIME_WAIT 0\n3\nSystem 4\nsshd.exe 845\njava.exe 300","out":"22 sshd.exe\n445 System\n8080 java.exe\nJami: 3 port","nom":"tartiblash (son bo‘yicha!)"},{"in":"2\nTCP 192.168.1.34:52230 142.250.184.206:443 ESTABLISHED 9836\nUDP 0.0.0.0:5353 *:* 9836\n1\nchrome.exe 9836","out":"Jami: 0 port","nom":"tinglovchi yo‘q"}]</script>
+    <script type="application/json" class="testlar">[{"in":"7\nTCP 0.0.0.0:135 0.0.0.0:0 LISTENING 1032\nTCP 0.0.0.0:3000 0.0.0.0:0 LISTENING 7412\nTCP 127.0.0.1:5432 0.0.0.0:0 LISTENING 2876\nTCP 192.168.1.34:52114 149.154.167.99:443 ESTABLISHED 6120\nTCP [::]:135 [::]:0 LISTENING 1032\nTCP [::]:3000 [::]:0 LISTENING 7412\nUDP 0.0.0.0:5353 *:* 9836\n3\nsvchost.exe 1032\nnode.exe 7412\nTelegram.exe 6120","out":"135 svchost.exe\n3000 node.exe\n5432 noma’lum\nJami: 3 port","nom":"主记录"},{"in":"4\nTCP 0.0.0.0:8080 0.0.0.0:0 LISTENING 300\nTCP 0.0.0.0:22 0.0.0.0:0 LISTENING 845\nTCP 0.0.0.0:445 0.0.0.0:0 LISTENING 4\nTCP 192.168.1.34:51000 10.0.0.5:22 TIME_WAIT 0\n3\nSystem 4\nsshd.exe 845\njava.exe 300","out":"22 sshd.exe\n445 System\n8080 java.exe\nJami: 3 port","nom":"排序（按数值！）"},{"in":"2\nTCP 192.168.1.34:52230 142.250.184.206:443 ESTABLISHED 9836\nUDP 0.0.0.0:5353 *:* 9836\n1\nchrome.exe 9836","out":"Jami: 0 port","nom":"没有监听者"}]</script>
     <script type="text/plain" class="yechim">
 n = int(input())
 tinglash = {}
@@ -1672,11 +1672,11 @@ print("Jami:", len(tinglash), "port")
 <section class="sec" data-toc="巩固" data-sub="练习">
   <h2>巩固</h2>
   <div class="w-quiz" data-title="5 个问题"><script type="application/json">
-  [{"q":"ping 192.168.1.1 javob beradi, ping 8.8.8.8 — «Request timed out». Muammo qayerda?","o":["在路由器之后： 提供商或外部通道","在计算机的网卡上","DNS serverda","Wi-Fi parolida"],"a":0,"e":"局域网已经启动了 （门口响应），所以接下来就是断开."},
-   {"q":"那么，traceroute 如何识别每个跳跃？","o":["将 TTL 发送为 1，2，3... 并收集时间超越的回复","给每个路由器发送单独的ping","从 DNS 获取路由器列表","读取ARP表"],"a":0,"e":"路由器在 TTL 0 上丢弃了数据包，然后返回 ICMP Time Exceeded 并提供其位置."},
-   {"q":"netstat -ano da «TCP 0.0.0.0:3000 0.0.0.0:0 LISTENING 7412». 7412 nima?","o":["监听 3000 个端口的进程标识符 （PID）","Ulanishlar soni","Kechikish (ms)","对面的端口"],"a":0,"e":"-o kaliti PID ustunini qo‘shadi. tasklist /FI \"PID eq 7412\" uni dastur nomiga aylantiradi."},
-   {"q":"ping 8.8.8.8 ishlaydi, ping kun.uz — «could not find host». Birinchi navbatda nimani tekshirasiz?","o":["nslookup kun.uz va boshqa DNS server (nslookup kun.uz 8.8.8.8)","Wi-Fi kabelini","tracert 8.8.8.8 ni","网统计数据"],"a":0,"e":"有IP连接，名称不流传这是DNS问题."},
-   {"q":"在Linux中，哪个最新的命令可以显示所有听话TCP/UDP端口与进程？","o":["sudo ss -tulpn","ping -c 4","traceroute -n","ip r"],"a":0,"e":"ss (iproute2) — netstat’ning zamonaviy o‘rnini bosuvchisi; t TCP, u UDP, l tinglovchi, p jarayon, n raqamli."}]
+  [{"q":"ping 192.168.1.1 有应答，ping 8.8.8.8 显示“Request timed out”。问题在哪里？","o":["路由器之后：运营商或外部链路","计算机的网卡","在 DNS 服务器上","Wi-Fi parolida"],"a":0,"e":"局域网正常（网关有应答），所以故障在网关之后。"},
+   {"q":"traceroute 如何确定每一跳？","o":["依次以 TTL 为 1、2、3…发送，并收集“Time Exceeded”应答","向每个路由器单独发送 ping","向 DNS 查询路由器列表","读取 ARP 表"],"a":0,"e":"TTL 降为 0 处的路由器丢弃数据包，返回 ICMP Time Exceeded，从而告知自己的地址。"},
+   {"q":"netstat -ano 中有“TCP 0.0.0.0:3000 0.0.0.0:0 LISTENING 7412”。7412 是什么？","o":["监听 3000 端口的进程标识符（PID）","连接数量","延迟（ms）","对端端口"],"a":0,"e":"-o 开关增加 PID 列。tasklist /FI \"PID eq 7412\" 可把它对应为程序名。"},
+   {"q":"ping 8.8.8.8 正常，ping kun.uz 显示“could not find host”。首先检查什么？","o":["nslookup kun.uz 并换一个 DNS 服务器（nslookup kun.uz 8.8.8.8）","Wi-Fi 网线","tracert 8.8.8.8 ni","netstat -ano"],"a":0,"e":"用 IP 能通但名称无法解析——这是 DNS 问题。"},
+   {"q":"Linux 中哪个现代命令可显示所有监听的 TCP/UDP 端口及其进程？","o":["sudo ss -tulpn","ping -c 4","traceroute -n","ip r"],"a":0,"e":"ss（iproute2）是 netstat 的现代替代品；t 为 TCP，u 为 UDP，l 为监听，p 为进程，n 为数字格式。"}]
   </script></div>
 </section>
 
@@ -1699,18 +1699,18 @@ print("Jami:", len(tinglash), "port")
   <h2>自主学习</h2>
   <p>课程大纲中的自主学习主题：<b>“分布式操作系统（导论）”</b>（6 学时）。分布式系统是通过网络连接、在用户看来如同单一系统的一组计算机：云服务、Telegram 服务器、集群。它们的可靠性直接取决于节点间网络的质量——时延、丢包、端口是否开放。请在自主作业中简要阐述分布式操作系统的概念（透明性、可扩展性、节点通信），用今天的命令完成你题号中的“节点间通信”任务，并以表格和截图整理结果。</p>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["Uchta ommaviy DNS (8.8.8.8, 1.1.1.1, provayderingiz DNS’i) gacha 20 tadan ping yuboring; o‘rtacha kechikish va yo‘qotishni jadvalda solishtirib, taqsimlangan tizim uchun eng ishonchli tugunni tanlang.",
-   "google.com, kun.uz va github.com gacha tracert/traceroute bajaring; har biri uchun hoplar sonini, xalqaro kanalga chiqish hopini va umumiy kechikishni taqqoslang.",
-   "VirtualBox’da ikki Ubuntu VM ni «Internal Network» orqali ulang; ular orasida ping va ss -tulpn bilan aloqa va ochiq portlarni tekshirib, «klaster» tugunlari sxemasini chizing.",
-   "Python’da http.server (python -m http.server 8000) ni ishga tushiring; netstat -ano / ss -tulpn bilan 8000-portni toping, ikkinchi qurilmadan ulanib ESTABLISHED holatini kuzating.",
-   "Bir soat davomida har 5 daqiqada 8.8.8.8 ga 10 ta ping yuboring (qo‘lda yoki skript bilan); kechikish grafigini chizing va tarmoq yuklamasi eng yuqori vaqtni aniqlang.",
-   "pathping (Windows) yoki mtr (Linux) bilan kun.uz gacha yo‘lni tahlil qiling; har bir hopdagi yo‘qotish foizini jadvalga yozib, muammoli hopni asoslang.",
-   "Mobil internet (telefon hotspot) va Wi-Fi orqali bir xil manzillarga ping va tracert natijalarini solishtiring; farqlarni provayder tarmog‘i tuzilishi bilan izohlang.",
-   "Brauzerda 5 ta sayt oching va netstat -an / ss -tan bilan ESTABLISHED ulanishlar sonini, ishlatilgan masofaviy portlarni (443, 80) hisoblang; dinamik portlar oralig‘ini aniqlang.",
-   "Telegram Desktop’ni ishga tushirib, netstat -ano + tasklist (yoki ss -tp) bilan u ulanadigan IP manzillarni toping; nslookup bilan ularning teskari nomlarini tekshiring.",
-   "DNS keshini tozalab (ipconfig /flushdns), bitta saytga ikki marta nslookup bajaring; javob vaqtlarini dig bilan o‘lchab, keshlashning taqsimlangan tizimlardagi ahamiyatini yozing.",
-   "Taqsimlangan tizimlarda «tugun tirikmi?» tekshiruvi (heartbeat) qanday ishlashini o‘rganing; Python’da ro‘yxatdagi manzillarga ping yuborib, «tirik/o‘lik» hisobotini chiqaruvchi skript yozing (subprocess).",
-   "Windows Defender Firewall’da ICMP kiruvchi qoidasini o‘chirib-yoqib, boshqa kompyuterdan ping natijasini kuzating; xavfsizlik va diagnostika o‘rtasidagi murosani izohlang."]
+  ["向三个公共 DNS（8.8.8.8、1.1.1.1、运营商 DNS）各发 20 次 ping；用表格比较平均延迟和丢包率，为分布式系统选出最可靠的节点。",
+   "对 google.com、kun.uz 和 github.com 执行 tracert/traceroute；分别比较跳数、进入国际链路的那一跳和总延迟。",
+   "在 VirtualBox 中用“Internal Network”连接两台 Ubuntu VM；用 ping 和 ss -tulpn 检查连通性和开放端口，并画出“集群”节点示意图。",
+   "启动 Python 的 http.server（python -m http.server 8000）；用 netstat -ano / ss -tulpn 找到 8000 端口，从另一台设备连接并观察 ESTABLISHED 状态。",
+   "在一小时内每 5 分钟向 8.8.8.8 发送 10 次 ping（手动或用脚本）；绘制延迟曲线，找出网络负载最高的时间。",
+   "用 pathping（Windows）或 mtr（Linux）分析到 kun.uz 的路径；把每一跳的丢包率列表，并论证哪一跳有问题。",
+   "分别通过手机热点和 Wi-Fi 对相同地址执行 ping 和 tracert 并比较结果；用运营商网络结构解释差异。",
+   "在浏览器中打开 5 个网站，用 netstat -an / ss -tan 统计 ESTABLISHED 连接数和所用远程端口（443、80）；确定动态端口范围。",
+   "启动 Telegram Desktop，用 netstat -ano + tasklist（或 ss -tp）找出它连接的 IP 地址；用 nslookup 查询它们的反向名称。",
+   "清空 DNS 缓存（ipconfig /flushdns），对同一网站执行两次 nslookup；用 dig 测量响应时间，并写出缓存在分布式系统中的意义。",
+   "了解分布式系统中“节点是否存活”检测（heartbeat）的原理；用 Python（subprocess）编写脚本，对列表中的地址执行 ping 并输出“存活/失效”报告。",
+   "在 Windows Defender Firewall 中禁用再启用 ICMP 入站规则，观察另一台计算机的 ping 结果；说明安全与诊断之间的取舍。"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1908,7 +1908,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1922,7 +1922,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1931,7 +1931,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -2054,7 +2054,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

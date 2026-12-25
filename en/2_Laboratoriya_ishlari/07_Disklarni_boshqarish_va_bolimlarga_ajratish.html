@@ -669,14 +669,14 @@ code{color:var(--accent)}
   <h2>Key terms</h2>
   <div class="w-flip" data-title="8 terms"><script type="application/json">
   [
-   {"t":"Fizik disk","d":"The actual device: the hard drive, SSD, flash drive or virtual disk in a VM. Windows will number them as Disk 0, Disk 1..."},
-   {"t":"Bo‘lim (partition)","d":"A logically separated partition of a disk. The partition table (MBR or GPT) stores the header and volume for each partition."},
-   {"t":"Tom (volume)","d":"A ready-to-use storage space formatted with a file system and usually given the letter (E)."},
-   {"t":"MBR","d":"Master Boot Record old partitioning scheme (1983): up to 4 main partitions, and 2 TiB of disk in 512 byte sectors."},
-   {"t":"GPT","d":"GUID Partition Table Part of the UEFI standard: up to 128 partitions in Windows, very large disks, table backups and a control assembly (CRC32)."},
-   {"t":"Unallocated space","d":"Disk space that does not belong to any partition. Displayed as a black header in Disk Management"},
-   {"t":"Formatlash","d":"Creates a file system (NTFS, exFAT, FAT32) on the partition. It will delete old data from it."},
-   {"t":"diskpart","d":"A Windows command-line disk manager that runs with administrator privileges."}
+   {"t":"Physical disk","d":"A real device: an HDD, SSD, USB stick or a virtual disk in a VM. Windows numbers them Disk 0, Disk 1…"},
+   {"t":"Partition","d":"A logically separated part of a disk. The partition table (MBR or GPT) stores the start and size of each partition."},
+   {"t":"Volume","d":"A storage area formatted with a file system, usually given a letter (E:) and ready for use."},
+   {"t":"MBR","d":"Master Boot Record — the old partitioning scheme (1983): at most 4 primary partitions, disks up to 2 TiB with 512-byte sectors."},
+   {"t":"GPT","d":"GUID Partition Table — part of the UEFI standard: up to 128 partitions in Windows, very large disks, a backup copy of the table and a checksum (CRC32)."},
+   {"t":"Unallocated space","d":"Disk space that belongs to no partition. Disk Management shows it with a black header."},
+   {"t":"Formatting","d":"Creating a file system (NTFS, exFAT, FAT32) on a partition. The old data on it is erased."},
+   {"t":"diskpart","d":"The Windows command-line program for managing disks. It runs with administrator rights."}
   ]
   </script></div>
 </section>
@@ -880,7 +880,7 @@ DiskPart successfully assigned the drive letter or mount point.</pre></div>
     var W=document.getElementById('a07-disk'); if(!W) return;
     var $=function(s){return W.querySelector(s);};
     var D=[
-      {n:0,size:243712,style:'GPT',init:true,model:'It is also compatible with the Samsung MZVL2256',parts:[
+      {n:0,size:243712,style:'GPT',init:true,model:'NVMe SAMSUNG MZVL2256',parts:[
         {off:0,size:100,type:'System',fs:'FAT32',letter:'',label:'',used:30,sys:true},
         {off:100,size:16,type:'Reserved',fs:'',letter:'',label:'',used:0,sys:true,msr:true},
         {off:116,size:242846,type:'Primary',fs:'NTFS',letter:'C',label:'Windows',used:143360,sys:true,boot:true},
@@ -898,7 +898,7 @@ DiskPart successfully assigned the drive letter or mount point.</pre></div>
     function usedLetters(){ return vols().map(function(v){return v.p.letter;}).filter(Boolean).concat(['A','B','D']); }
     function freeLetters(){ var u=usedLetters(), r=[]; for(var c=69;c<=90;c++){ var L=String.fromCharCode(c); if(u.indexOf(L)<0) r.push(L); } return r; }
     function gapAfter(d,p){ var g=gaps(d).filter(function(x){return x.off===p.off+p.size;}); return g[0]||null; }
-    function typeName(p){ return p.type==='System'?'EFI system partition':(p.type==='Recovery'?'Recovery Partition':(p.boot?'Boot, page file, crash dump, basic data partition':'Basic data partition')); }
+    function typeName(p){ return p.type==='System'?'EFI System Partition':(p.type==='Recovery'?'Recovery Partition':(p.boot?'Boot, Page File, Crash Dump, Basic Data Partition':'Basic Data Partition')); }
     function render(){
       var vt=''; vols().forEach(function(v){ var p=v.p; vt+='<tr><td>'+(p.letter?(p.label?p.label+' ':'')+'('+p.letter+':)':'(Disk '+v.d.n+' partition '+(v.d.parts.indexOf(p)+1)+')')+'</td><td>Simple</td><td>Basic</td><td>'+(p.fs||'RAW')+'</td><td>Healthy ('+typeName(p)+')</td><td>'+gb(p.size)+'</td></tr>'; });
       $('.d-vt').innerHTML=vt;
@@ -924,27 +924,27 @@ DiskPart successfully assigned the drive letter or mount point.</pre></div>
     function opts(a,v){ return a.map(function(x){return '<option'+(x===v?' selected':'')+'>'+x+'</option>';}).join(''); }
     function mkPart(d,off,size){ var p={off:off,size:size,type:'Primary',fs:'',letter:'',label:'',used:0}; d.parts.push(p); sortP(d); return p; }
     function fmtOk(p,fs){ if(fs==='FAT32'&&p.size>32768) return false; return true; }
-    $('.d-init').addEventListener('click',function(){ var d=sel.d; dlg('<b>Initialize the Disk</b><p style="margin:4px 0">The Disk '+d.n+' Select the partitioning mode:</p><label><input type="radio" name="a07st" value="MBR"> MBR (Master Boot Record)</label><label><input type="radio" name="a07st" value="GPT" checked> GPT (guid partition table)</label>',function(q){ var v=$('.d-dlg').querySelector('input[name=a07st]:checked').value; d.init=true; d.style=v; src='gui'; sel={d:d,g:true,off:0}; msg('Disk '+d.n+' '+v+' It was initiated as a form of therapy.'); }); });
+    $('.d-init').addEventListener('click',function(){ var d=sel.d; dlg('<b>Initialize Disk</b><p style="margin:4px 0">Disk '+d.n+' — choose a partition style:</p><label><input type="radio" name="a07st" value="MBR"> MBR (Master Boot Record)</label><label><input type="radio" name="a07st" value="GPT" checked> GPT (GUID Partition Table)</label>',function(q){ var v=$('.d-dlg').querySelector('input[name=a07st]:checked').value; d.init=true; d.style=v; src='gui'; sel={d:d,g:true,off:0}; msg('Disk '+d.n+' '+v+' has been initialised.'); }); });
     $('.d-new').addEventListener('click',function(){ var d=sel.d, g=gaps(d).filter(function(x){return x.off===sel.off;})[0], fl=freeLetters();
-      if(d.style==='MBR'&&d.parts.length>=4){ msg(':ik-ogoh: MBR diskda 4 tadan ortiq asosiy bo‘lim bo‘lmaydi. GPT dan foydalaning.'); return; }
-      dlg('<b>This is the new Simple Volume Wizard .</b><label>Simple volume size in MB (max) '+g.size+')</label><input type="number" class="n-s" min="8" max="'+g.size+'" value="'+g.size+'"><label>Assign the following drive letter</label><select class="n-l">'+opts(fl,fl[0])+'</select><label>The file system</label><select class="n-f"><option>NTFS</option><option>exFAT</option><option>FAT32</option></select><label>Allocation unit size</label><select><option value="Default">Default is</option></select><label>Label of the volume</label><input type="text" class="n-v" value="New Volume"><label><input type="checkbox" checked> Perform a quick format</label>',
-        function(q){ var s=parseInt(q('.n-s').value,10), fs=q('.n-f').value; if(!(s>=8&&s<=g.size)) return 'Hajm 8 dan '+g.size+' It should be up to MB.'; if(fs==='FAT32'&&s>32768) return 'Windows Graphics Utility only offers FAT32 on drives up to 32 GB (32768 MB). Select NTFS or exFAT.';
-          var p=mkPart(d,g.off,s); p.fs=fs; p.letter=q('.n-l').value; p.label=q('.n-v').value.trim(); src='gui'; sel={d:d,p:p}; msg('Tom yaratildi: '+(p.label||'')+' ('+p.letter+':) '+gb(s)+' '+fs); }); });
+      if(d.style==='MBR'&&d.parts.length>=4){ msg(':ik-ogoh: An MBR disk cannot have more than 4 primary partitions. Use GPT.'); return; }
+      dlg('<b>New Simple Volume Wizard</b><label>Simple volume size in MB (max '+g.size+')</label><input type="number" class="n-s" min="8" max="'+g.size+'" value="'+g.size+'"><label>Assign the following drive letter</label><select class="n-l">'+opts(fl,fl[0])+'</select><label>File system</label><select class="n-f"><option>NTFS</option><option>exFAT</option><option>FAT32</option></select><label>Allocation unit size</label><select><option>Default</option></select><label>Volume label</label><input type="text" class="n-v" value="New Volume"><label><input type="checkbox" checked> Perform a quick format</label>',
+        function(q){ var s=parseInt(q('.n-s').value,10), fs=q('.n-f').value; if(!(s>=8&&s<=g.size)) return 'The size must be from 8 to '+g.size+' MB.'; if(fs==='FAT32'&&s>32768) return 'The Windows graphical tool offers FAT32 only for volumes up to 32 GB (32768 MB). Choose NTFS or exFAT.';
+          var p=mkPart(d,g.off,s); p.fs=fs; p.letter=q('.n-l').value; p.label=q('.n-v').value.trim(); src='gui'; sel={d:d,p:p}; msg('Volume created: '+(p.label||'')+' ('+p.letter+':) '+gb(s)+' '+fs); }); });
     $('.d-shr').addEventListener('click',function(){ var p=sel.p, mx=p.boot?Math.floor((p.size-p.used)*0.45):p.size-p.used-8;
-      dlg('<b>Shrink '+(p.letter||'')+':</b><p style="margin:4px 0;font-size:.85rem">Total size before shrink: '+p.size+' MB<br>Size of available shrink space '+mx+' MB</p><label>Enter the amount of space to shrink in MB</label><input type="number" class="s-a" min="1" max="'+mx+'" value="'+Math.min(5120,mx)+'">',
-        function(q){ var a=parseInt(q('.s-a').value,10); if(!(a>=1&&a<=mx)) return 'Qiymat 1 dan '+mx+' Up to MB.'; p.size-=a; src='gui'; flags.shrunk=true; msg(p.letter+': '+a+' MB ga kichraytirildi; o‘ng tomonda ajratilmagan joy paydo bo‘ldi.'); }); });
+      dlg('<b>Shrink '+(p.letter||'')+':</b><p style="margin:4px 0;font-size:.85rem">Total size before shrink: '+p.size+' MB<br>Size of available shrink space: '+mx+' MB</p><label>Enter the amount of space to shrink in MB</label><input type="number" class="s-a" min="1" max="'+mx+'" value="'+Math.min(5120,mx)+'">',
+        function(q){ var a=parseInt(q('.s-a').value,10); if(!(a>=1&&a<=mx)) return 'The value must be from 1 to '+mx+' MB.'; p.size-=a; src='gui'; flags.shrunk=true; msg(p.letter+': '+a+' MB removed by shrinking; unallocated space has appeared on the right.'); }); });
     $('.d-ext').addEventListener('click',function(){ var p=sel.p, g=gapAfter(sel.d,p);
-      dlg('<b>Extend Volume Wizard is not supported .</b><p style="margin:4px 0;font-size:.85rem">Maximum available space: '+g.size+' MB (faqat bevosita o‘ng tomondagi joy)</p><label>Select the amount of space in MB</label><input type="number" class="e-a" min="1" max="'+g.size+'" value="'+g.size+'">',
-        function(q){ var a=parseInt(q('.e-a').value,10); if(!(a>=1&&a<=g.size)) return 'Qiymat 1 dan '+g.size+' Up to MB.'; p.size+=a; src='gui'; msg(p.letter+': '+a+' Expanded to MB.'); }); });
+      dlg('<b>Extend Volume Wizard</b><p style="margin:4px 0;font-size:.85rem">Maximum available space: '+g.size+' MB (only the space immediately to the right)</p><label>Select the amount of space in MB</label><input type="number" class="e-a" min="1" max="'+g.size+'" value="'+g.size+'">',
+        function(q){ var a=parseInt(q('.e-a').value,10); if(!(a>=1&&a<=g.size)) return 'The value must be from 1 to '+g.size+' MB.'; p.size+=a; src='gui'; msg(p.letter+': '+a+' MB added by extending.'); }); });
     $('.d-let').addEventListener('click',function(){ var p=sel.p, fl=freeLetters();
-      dlg('<b>Change Drive Letter and Paths for '+(p.letter||'')+':</b><label>Assign the following drive letter</label><select class="l-l">'+opts(fl,fl[0])+'</select><p style="font-size:.82rem;color:var(--warn)">Warning: applications that depend on the letter may not run.</p>',
-        function(q){ var old=p.letter; p.letter=q('.l-l').value; src='gui'; msg('Harf o‘zgardi: '+(old||'—')+': → '+p.letter+':'); }); });
+      dlg('<b>Change Drive Letter and Paths for '+(p.letter||'')+':</b><label>Assign the following drive letter</label><select class="l-l">'+opts(fl,fl[0])+'</select><p style="font-size:.82rem;color:var(--warn)">Warning: programs that depend on the letter may stop working.</p>',
+        function(q){ var old=p.letter; p.letter=q('.l-l').value; src='gui'; msg('The letter has changed: '+(old||'—')+': → '+p.letter+':'); }); });
     $('.d-fmt').addEventListener('click',function(){ var p=sel.p;
-      dlg('<b>Format '+(p.letter||'')+':</b><label>Volume label</label><input type="text" class="f-v" value="'+(p.label||'')+'"><label>File system</label><select class="f-f">'+opts(['NTFS','exFAT','FAT32'],p.fs||'NTFS')+'</select><p style="font-size:.82rem;color:var(--bad)">Formatting will delete all data on this roof.</p>',
-        function(q){ var fs=q('.f-f').value; if(!fmtOk(p,fs)) return 'FAT32 is not supported on Windows graphics drives larger than 32 GB.'; p.fs=fs; p.label=q('.f-v').value.trim(); p.used=0; src='gui'; msg('Tom formatlandi: '+fs+'.'); }); });
+      dlg('<b>Format '+(p.letter||'')+':</b><label>Volume label</label><input type="text" class="f-v" value="'+(p.label||'')+'"><label>File system</label><select class="f-f">'+opts(['NTFS','exFAT','FAT32'],p.fs||'NTFS')+'</select><p style="font-size:.82rem;color:var(--bad)">Formatting will erase all data on this volume.</p>',
+        function(q){ var fs=q('.f-f').value; if(!fmtOk(p,fs)) return 'The Windows graphical tool does not offer FAT32 for volumes larger than 32 GB.'; p.fs=fs; p.label=q('.f-v').value.trim(); p.used=0; src='gui'; msg('Volume formatted: '+fs+'.'); }); });
     $('.d-del').addEventListener('click',function(){ var p=sel.p, d=sel.d;
-      dlg('<b>Delete simple volume from the list</b><p style="margin:4px 0">Deleting this volume will erase all data on it. Back up any data you want to keep before deleting. Do you want to continue?</p>',
-        function(){ d.parts.splice(d.parts.indexOf(p),1); src='gui'; sel={d:d,g:true,off:p.off}; msg('Tom deleted space is not available.'); }); });
+      dlg('<b>Delete simple volume</b><p style="margin:4px 0">Deleting this volume will erase all data on it. Back up any data you want to keep before deleting. Do you want to continue?</p>',
+        function(){ d.parts.splice(d.parts.indexOf(p),1); src='gui'; sel={d:d,g:true,off:p.off}; msg('The volume has been deleted — the space is now unallocated.'); }); });
     /* ---------- diskpart ---------- */
     var O=$('.dp-out'), I=$('.dp-in');
     function out(s){ O.appendChild(document.createTextNode(s+'\n')); var sc=$('.dp-scr'); sc.scrollTop=sc.scrollHeight; }
@@ -964,12 +964,12 @@ DiskPart successfully assigned the drive letter or mount point.</pre></div>
       if(t==='list partition'){ if(!dsk) return 'There is no disk selected to list partitions.\n\nPlease select a disk and try again.'; if(!dsk.parts.length) return 'There are no partitions on this disk to show.'; sortP(dsk); var r3='  Partition ###  Type              Size     Offset\n  -------------  ----------------  -------  -------'; dsk.parts.forEach(function(p,i){ r3+='\n'+(dpart===p?'* ':'  ')+padR('Partition '+(i+1),15)+padR(p.type,18)+padL(gbs(p.size),7)+'  '+padL(p.off<1024?(p.off||1)+' MB':gbs(p.off),7); }); return r3; }
       if(a[0]==='select'&&a[1]==='partition'){ if(!dsk) return 'There is no disk selected to set the partition.\nPlease select a disk and try again.'; sortP(dsk); var pp=dsk.parts[(+a[2])-1]; if(!pp) return 'The partition you specified is not valid.\nPlease select a valid partition.\n\nThere is no partition selected.'; dpart=pp; dvol=pp.msr?null:{d:dsk,p:pp}; return 'Partition '+a[2]+' is now the selected partition.'; }
       if(t==='list volume'){ flags.lv=true; var r4='  Volume ###  Ltr  Label        Fs     Type        Size     Status     Info\n  ----------  ---  -----------  -----  ----------  -------  ---------  --------'; vols().forEach(function(v,i){ r4+='\n'+(dvol&&dvol.p===v.p?'* ':'  ')+volLine(v,i); }); return r4; }
-      if(a[0]==='select'&&a[1]==='volume'){ var vl2=vols(), v=null, k=a[2]||''; if(/^\d+$/.test(k)) v=vl2[+k]; else if(/^[a-z]:?$/.test(k)) v=byLetter(k.charAt(0).toUpperCase()); if(!v) return 'The volume you selected is not valid or does not exist .'; dvol=v; dsk=v.d; dpart=v.p; var vi=0; vl2.forEach(function(x,j){ if(x.p===v.p) vi=j; }); return 'Volume '+vi+' is the selected volume.'; }
-      if(t==='clean'||t==='clean all'){ if(!dsk) return 'There is no disk selected.\n\nPlease select a disk and try again.'; if(dsk.n===0) return VDS('Clean is not allowed on the disk containing the current boot,\nsystem, pagefile, crashdump or hibernation volume.')+'\n\n(Simulyator: aynan shu himoya tizim diskini saqlab qoldi! Har doim avval list disk / detail disk bilan tekshiring.)'; dsk.parts=[]; dsk.init=false; dsk.style=null; dpart=null; dvol=null; return 'DiskPart succeeded in cleaning the disk'; }
+      if(a[0]==='select'&&a[1]==='volume'){ var vl2=vols(), v=null, k=a[2]||''; if(/^\d+$/.test(k)) v=vl2[+k]; else if(/^[a-z]:?$/.test(k)) v=byLetter(k.charAt(0).toUpperCase()); if(!v) return 'The volume you selected is not valid or does not exist.'; dvol=v; dsk=v.d; dpart=v.p; var vi=0; vl2.forEach(function(x,j){ if(x.p===v.p) vi=j; }); return 'Volume '+vi+' is the selected volume.'; }
+      if(t==='clean'||t==='clean all'){ if(!dsk) return 'There is no disk selected.\n\nPlease select a disk and try again.'; if(dsk.n===0) return VDS('Clean is not allowed on the disk containing the current boot,\nsystem, pagefile, crashdump or hibernation volume.')+'\n\n(Simulator: this very protection saved the system disk! Always check first with list disk / detail disk.)'; dsk.parts=[]; dsk.init=false; dsk.style=null; dpart=null; dvol=null; return 'DiskPart succeeded in cleaning the disk.'; }
       if(a[0]==='convert'){ if(!dsk) return 'There is no disk selected.\n\nPlease select a disk and try again.'; var st=(a[1]||'').toUpperCase(); if(st!=='GPT'&&st!=='MBR') return 'The arguments specified for this command are not valid.\nFor more information on the command type: HELP CONVERT'; if(dsk.parts.length) return VDS('The specified disk is not convertible. CDROMs and DVDs\nare examples of disks that are not convertible.'); if(dsk.style===st&&dsk.init) return VDS('The specified disk is already using the requested partition style.'); dsk.style=st; dsk.init=true; return 'DiskPart successfully converted the selected disk to '+st+' format.'; }
       if(a[0]==='create'&&a[1]==='partition'&&a[2]==='primary'){ if(!dsk) return 'There is no disk selected.\n\nPlease select a disk and try again.'; var sz=null; a.slice(3).forEach(function(x){ var m=x.match(/^size=(\d+)$/); if(m) sz=+m[1]; });
         if(!dsk.init){ dsk.init=true; dsk.style='MBR'; }
-        if(dsk.style==='MBR'&&dsk.parts.length>=4) return VDS('There is not enough usable space for this operation.')+'\n(Simulyator: MBR diskda 4 tadan ortiq asosiy bo‘lim bo‘lmaydi.)';
+        if(dsk.style==='MBR'&&dsk.parts.length>=4) return VDS('There is not enough usable space for this operation.')+'\n(Simulator: an MBR disk cannot have more than 4 primary partitions.)';
         var gs=gaps(dsk), g=sz===null?gs.sort(function(x,y){return y.size-x.size;})[0]:gs.filter(function(x){return x.size>=sz;})[0];
         if(!g||(sz!==null&&sz<1)) return VDS('There is not enough usable space for this operation.');
         var np=mkPart(dsk,g.off,sz===null?g.size:sz); dpart=np; dvol={d:dsk,p:np}; return 'DiskPart succeeded in creating the specified partition.'; }
@@ -978,45 +978,45 @@ DiskPart successfully assigned the drive letter or mount point.</pre></div>
         if(fs==='FAT32'&&v3.p.size>32768) return VDS('The volume size is too big.'); v3.p.fs=fs; v3.p.label=lab||''; v3.p.used=0; return '  100 percent completed\n\nDiskPart successfully formatted the volume.'; }
       if(a[0]==='assign'){ var v4=curVol(); if(!v4) return 'There is no volume selected.\nPlease select a volume and try again.'; var m3=t.match(/letter=([a-z])/); var L=m3?m3[1].toUpperCase():freeLetters()[0]; if(usedLetters().indexOf(L)>=0&&v4.p.letter!==L) return VDS('The specified drive letter is not free to be assigned.'); v4.p.letter=L; return 'DiskPart successfully assigned the drive letter or mount point.'; }
       if(a[0]==='remove'){ var v5=curVol(); if(!v5) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v5.p.boot) return VDS('The volume cannot be modified because it is a system or boot volume.'); v5.p.letter=''; return 'DiskPart successfully removed the drive letter or mount point.'; }
-      if(a[0]==='delete'&&(a[1]==='partition'||a[1]==='volume')){ var p6=a[1]==='partition'?dpart:(dvol&&dvol.p); if(!p6) return a[1]==='partition'?'There is no partition selected.\nPlease select a partition and try again.':'There is no volume selected.\nPlease select a volume and try again.'; if(p6.sys) return VDS('Cannot delete a protected partition without the force protected parameter set.'); var d6=dsk||dvol.d; d6.parts.splice(d6.parts.indexOf(p6),1); dpart=null; dvol=null; flags.dpDel=true; return a[1]==='partition'?'DiskPart successfully deleted the selected partition .':'DiskPart successfully deleted the volume .'; }
+      if(a[0]==='delete'&&(a[1]==='partition'||a[1]==='volume')){ var p6=a[1]==='partition'?dpart:(dvol&&dvol.p); if(!p6) return a[1]==='partition'?'There is no partition selected.\nPlease select a partition and try again.':'There is no volume selected.\nPlease select a volume and try again.'; if(p6.sys) return VDS('Cannot delete a protected partition without the force protected parameter set.'); var d6=dsk||dvol.d; d6.parts.splice(d6.parts.indexOf(p6),1); dpart=null; dvol=null; flags.dpDel=true; return a[1]==='partition'?'DiskPart successfully deleted the selected partition.':'DiskPart successfully deleted the volume.'; }
       if(a[0]==='extend'){ var v7=curVol(); if(!v7) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v7.p.fs!=='NTFS') return VDS('The volume cannot be extended because the file system does not support it.'); var g7=gapAfter(v7.d,v7.p), m7=t.match(/size=(\d+)/), s7=m7?+m7[1]:(g7?g7.size:0); if(!g7||s7<1||s7>g7.size) return VDS('There is not enough usable space for this operation.'); v7.p.size+=s7; return 'DiskPart successfully extended the volume.'; }
       if(a[0]==='shrink'){ var v8=curVol(); if(!v8) return 'There is no volume selected.\nPlease select a volume and try again.'; if(v8.p.fs!=='NTFS') return VDS('The volume cannot be shrunk because the file system does not support it.'); var mx8=v8.p.boot?Math.floor((v8.p.size-v8.p.used)*0.45):v8.p.size-v8.p.used-8, m8=t.match(/desired=(\d+)/), s8=m8?Math.min(+m8[1],mx8):mx8; if(s8<1) return VDS('The specified shrink size is too big and will cause the volume to be\nsmaller than the minimum volume size.'); v8.p.size-=s8; flags.shrunk=true; return 'DiskPart successfully shrunk the volume by:  '+s8+' MB'; }
       if(a[0]==='select') return 'The arguments specified for this command are not valid.\nFor more information on the command type: HELP SELECT';
-      return HELPDP.split('\n').slice(0,6).join('\n')+'\n...\n(Bunday buyruq yo‘q — to‘liq ro‘yxat: help)';
+      return HELPDP.split('\n').slice(0,6).join('\n')+'\n...\n(There is no such command — full list: help)';
     }
     function volLine(v,i){ var p=v.p, info=p.boot?'Boot':(p.type==='System'?'System':(p.type==='Recovery'?'Hidden':'')); return padR('Volume '+i,10)+'  '+padR(p.letter||'',3)+'  '+padR((p.label||'').slice(0,11),11)+'  '+padR(p.fs||'RAW',5)+'  '+padR('Partition',10)+'  '+padL(gbs(p.size),7)+'  '+padR('Healthy',9)+'  '+info; }
     I.addEventListener('keydown',function(e){ if(e.key!=='Enter') return; var v=I.value; I.value='';
-      if(!dpOpen){ out('C:\\Windows\\system32>'+v); if(v.trim().toLowerCase()==='diskpart'){ dpOpen=true; $('.dp-pr').textContent='DISKPART> '; out('\nMicrosoft DiskPart version 10.0.22621.1\n'); } else if(v.trim()) out('(Bu yerda faqat diskpart’ni qayta ochish mumkin: diskpart deb yozing)\n'); return; }
+      if(!dpOpen){ out('C:\\Windows\\system32>'+v); if(v.trim().toLowerCase()==='diskpart'){ dpOpen=true; $('.dp-pr').textContent='DISKPART> '; out('\nMicrosoft DiskPart version 10.0.22621.1\n'); } else if(v.trim()) out('(Here you can only reopen diskpart: type diskpart)\n'); return; }
       out('DISKPART> '+v); var r=dp(v); src='dp'; if(r) out('\n'+r); out('');
-      if(!dpOpen){ $('.dp-pr').textContent='C:\\Windows\\system32>'; out('(diskpart’ni qayta ochish uchun «diskpart» deb yozing)\n'); }
+      if(!dpOpen){ $('.dp-pr').textContent='C:\\Windows\\system32>'; out('(to reopen diskpart, type “diskpart”)\n'); }
       render(); check(); });
     $('.dp-scr').addEventListener('click',function(){ if(!window.getSelection().toString()&&dpOpen) I.focus({preventScroll:true}); });
     /* ---------- missions ---------- */
     function P1(){ return D[1]; }
     function pl(L){ var v=byLetter(L); return v&&v.d===D[1]?v.p:null; }
     var MS=[
-      ['<b>Disk Management: This is</b> Disc 1 is <b>GPT</b> And then you have to initialize it as an object.',function(){ return P1().init&&P1().style==='GPT'; }],
-      ['On disc 1 <b>20480 MB is</b> Create an NTFS table with: letter <b>E is</b>, named Projects.',function(){ var p=pl('E'); return p&&p.size===20480&&p.fs==='NTFS'&&/^loyihalar$/i.test(p.label); }],
-      ['From the Rest <b>15360 MB is</b> and the <b>exFAT</b> create a roof: letter <b>F is:</b>, called Media.',function(){ var p=pl('F'); return p&&p.size===15360&&p.fs==='exFAT'&&/^media$/i.test(p.label); }],
-      ['E: roof <b>It is 5120 MB</b> shrink (Shrink) is used .',function(){ var p=pl('E'); return p&&p.size===15360; }],
-      ['E: roof again <b>It is 5120 MB</b> Why did it work?',function(){ var p=pl('E'); return p&&p.size===20480; }],
-      ['Letters of the media roof <b>F is:</b> from <b>M is:</b> and change it to',function(){ var p=pl('M'); return p&&/^media$/i.test(p.label)&&!pl('F'); }],
-      ['<b>from diskpart:</b> Make a list of all the roofs.',function(){ return flags.lv; }],
-      ['on the disk <b>M is:</b> Choose a roof and turn it off.',function(){ return flags.dpDel&&!pl('M')&&!!pl('E'); }],
-      ['on Disk 1 with diskpart <b>10240 MB is</b> and the <b>FAT32</b> create a tom: name ZAHIRA, letter <b>Z is for</b>.',function(){ var p=pl('Z'); return p&&p.size===10240&&p.fs==='FAT32'&&/^zaxira$/i.test(p.label); }]
+      ['<b>Disk Management:</b> initialise Disk 1 as <b>GPT</b>.',function(){ return P1().init&&P1().style==='GPT'; }],
+      ['Create a <b>20480 MB</b> NTFS volume on Disk 1: letter <b>E:</b>, label “Loyihalar”.',function(){ var p=pl('E'); return p&&p.size===20480&&p.fs==='NTFS'&&/^loyihalar$/i.test(p.label); }],
+      ['From the remaining space create a <b>15360 MB</b> <b>exFAT</b> volume: letter <b>F:</b>, label “Media”.',function(){ var p=pl('F'); return p&&p.size===15360&&p.fs==='exFAT'&&/^media$/i.test(p.label); }],
+      ['Shrink volume E: by <b>5120 MB</b> (Shrink).',function(){ var p=pl('E'); return p&&p.size===15360; }],
+      ['Extend volume E: by <b>5120 MB</b> again (Extend). Why did this work?',function(){ var p=pl('E'); return p&&p.size===20480; }],
+      ['Change the letter of the Media volume from <b>F:</b> to <b>M:</b>.',function(){ var p=pl('M'); return p&&/^media$/i.test(p.label)&&!pl('F'); }],
+      ['<b>diskpart:</b> list all the volumes.',function(){ return flags.lv; }],
+      ['In diskpart select volume <b>M:</b> and delete it.',function(){ return flags.dpDel&&!pl('M')&&!!pl('E'); }],
+      ['With diskpart create a <b>10240 MB</b> <b>FAT32</b> volume on Disk 1: label “ZAXIRA”, letter <b>Z:</b>.',function(){ var p=pl('Z'); return p&&p.size===10240&&p.fs==='FAT32'&&/^zaxira$/i.test(p.label); }]
     ];
     function drawM(){ $('.d-ms').innerHTML=MS.map(function(m,i){ return '<li class="'+(i<done?'ok':(i===done?'cur':''))+'">'+m[0]+'</li>'; }).join(''); $('.d-prog').textContent=done+' / '+MS.length; }
-    function check(){ var ch=false; while(done<MS.length&&MS[done][1]()){ done++; ch=true; } if(ch){ drawM(); if(window.KG&&KG.setScore) KG.setScore('a07-disk',done,MS.length,'Disk Management and diskpart'); if(window.KG&&KG.toast) KG.toast(done===MS.length?':ik-kubok: Barcha disk topshiriqlari bajarildi!':':ik-ok: '+done+'-topshiriq bajarildi'); } }
+    function check(){ var ch=false; while(done<MS.length&&MS[done][1]()){ done++; ch=true; } if(ch){ drawM(); if(window.KG&&KG.setScore) KG.setScore('a07-disk',done,MS.length,'Disk Management and diskpart'); if(window.KG&&KG.toast) KG.toast(done===MS.length?':ik-kubok: All disk tasks are complete!':':ik-ok: '+done+'-task completed'); } }
     out('Microsoft DiskPart version 10.0.22621.1\n\nCopyright (C) Microsoft Corporation.\nOn computer: LAB-PC-07\n');
     render(); drawM();
   })();
   </script>
 
   <div class="w-trials" data-title="Predict, then test in the simulator"><script type="application/json">
-  [{"t":"Clean up system disk","task":"<p>on the disk: <code>select disk 0</code>, then <code>clean</code></p>","predict":{"q":"Nima bo‘ladi?","o":["Disk 0 is cleaned, Windows shuts down","Virtual Disk Service error: the current loading disk cannot be cleaned","diskpart asks \"Are you sure?\"","The computer restarts"],"a":1},"result":"<code>Virtual Disk Service error: Clean is not allowed on the disk containing the current boot, system, pagefile, crashdump or hibernation volume.</code>","why":"Windows doesn't allow the current disk to be cleaned automatically. However, for other disks clean <b>does not ask for anything</b> If the wrong disk is selected, data will be lost instantly."},
-   {"t":"Extend and the partition in between","task":"<p>Imagine: Disk 1 has E: (20 GB), followed by F: (15 GB), then 25 GB of unallocated space.</p>","predict":{"q":"E: Can we expand that to 25 GB?","o":["Yes, for any space","None not directly to the right of E","FAT32 only","Display only"],"a":1},"result":"No: Extend Volume is grayed out","why":"On a basic disk, the volume expands only by taking up unallocated space in its neighbor (the one on the right). First you must delete or move F:"},
-   {"t":"FAT32 and large roof","task":"<p>diskpart’da 40 GB lik bo‘limni tanlab: <code>format fs=fat32 quick</code></p>","predict":{"q":"Natija?","o":["Muvaffaqiyatli formatlanadi","Virtual Disk Service error: The volume size is too big.","automatically converts to exFAT","Disk tozalanadi"],"a":1},"result":"<code>Virtual Disk Service error: The volume size is too big.</code>","why":"Windows' installed formatting tools will not create FAT32 on disks larger than 32 GB. exFAT is selected for large flash drives."},
-   {"t":"Convert a non-empty drive","task":"<p>There are partitions on disk 1 . On the hard drive: <code>select disk 1</code>, <code>convert mbr</code></p>","predict":{"q":"Nima bo‘ladi?","o":["Moves disk to MBR, data is stored","Error: disk not converted (must be empty first)","Auto-clean the disk","Delete only the last partition"],"a":1},"result":"<code>Virtual Disk Service error: The specified disk is not convertible…</code>","why":"Disk Management and diskpart only change the style of a blank disk. To convert a system disk from MBR to GPT without losing data, Windows has a separate <code>mbr2gpt</code> It's a tool."}]
+  [{"t":"Cleaning the system disk","task":"<p>In diskpart: <code>select disk 0</code>, then <code>clean</code></p>","predict":{"q":"What happens?","o":["Disk 0 is cleaned and Windows is erased","A Virtual Disk Service error: the current boot disk is not cleaned","diskpart asks “Are you sure?”","The computer restarts"],"a":1},"result":"<code>Virtual Disk Service error: Clean is not allowed on the disk containing the current boot, system, pagefile, crashdump or hibernation volume.</code>","why":"Windows does not let you clean the disk it is running on. But for other disks clean <b>asks nothing</b> — if the wrong disk is selected, the data is gone in an instant."},
+   {"t":"Extend and a partition in between","task":"<p>Imagine: on Disk 1 there is E: (20 GB), then F: (15 GB), then 25 GB of unallocated space.</p>","predict":{"q":"Can E: be extended using those 25 GB?","o":["Yes, using any free space","No — the space is not immediately to the right of E:","Only if it is FAT32","Only through diskpart"],"a":1},"result":"No: “Extend Volume” will be greyed out","why":"On a basic disk a volume can only be extended into the unallocated space adjacent to it (on its right). First F: must be deleted or moved."},
+   {"t":"FAT32 and a large volume","task":"<p>In diskpart, with a 40 GB partition selected: <code>format fs=fat32 quick</code></p>","predict":{"q":"Result?","o":["It formats successfully","Virtual Disk Service error: The volume size is too big.","It automatically switches to exFAT","The disk is cleaned"],"a":1},"result":"<code>Virtual Disk Service error: The volume size is too big.</code>","why":"The built-in Windows formatting tools do not create FAT32 on volumes larger than 32 GB. For large USB sticks exFAT is chosen."},
+   {"t":"convert on a non-empty disk","task":"<p>Disk 1 has partitions. In diskpart: <code>select disk 1</code>, <code>convert mbr</code></p>","predict":{"q":"What happens?","o":["The disk switches to MBR and the data is kept","Error: the disk is not converted (it must be empty first)","The disk is cleaned automatically","Only the last partition is deleted"],"a":1},"result":"<code>Virtual Disk Service error: The specified disk is not convertible…</code>","why":"Disk Management and diskpart change the style of an empty disk only. To convert the system disk from MBR to GPT without losing data, Windows has a separate tool, <code>mbr2gpt</code>."}]
   </script></div>
 </section>
 
@@ -1025,18 +1025,18 @@ DiskPart successfully assigned the drive letter or mount point.</pre></div>
   <p class="lead-p">6 tasks from easy to hard, plus a Boss level.</p>
 
   <div class="w-order" data-title="1. Order of a diskpart session" data-desc="Build the sequence for preparing a new flash drive with a single NTFS partition."><script type="application/json">
-  ["diskpart (in the administrator cmd)","list disk","select disk 2","detail disk (check that it is a valid disk)","clean","create partition primary","format fs=ntfs label=\"FLESHKA\" quick","assign letter=G","exit"]
+  ["diskpart (in an administrator Cmd)","list disk","select disk 2","detail disk (to check it is the right disk)","clean","create partition primary","format fs=ntfs label=\"FLESHKA\" quick","assign letter=G","exit"]
   </script></div>
 
   <div class="w-match" data-title="2. Task and tool"><script type="application/json">
-  [["Prepare the new disk for the first time","Initialize the disk (MBR or GPT)"],["Separate space from C:","Shrink Volume"],["Enlarge the roof by taking into account adjacent space","Extend Volume"],["Change the character of a flash drive","Change Drive Letter and Paths"],["Delete all partitions on a blank disk","diskpart: clean"],["Transfer system disk to GPT without loss of data","mbr2gpt"]]
+  [["Preparing a new disk for first use","Initialize Disk (MBR/GPT)"],["Freeing space from C:","Shrink Volume"],["Enlarging a volume into adjacent free space","Extend Volume"],["Giving a USB stick a different letter","Change Drive Letter and Paths"],["Deleting all partitions on an empty disk","diskpart: clean"],["Converting the system disk to GPT without losing data","mbr2gpt"]]
   </script></div>
 
   <div class="w-quiz" data-title="3. Situational questions"><script type="application/json">
-  [{"q":"A new 6 TB disk. Which style would you choose?","o":["GPT","MBR","Farqi yo‘q","FAT32"],"a":0,"e":"MBR (512 baytli sektorlarda) faqat 2 TiB gacha manzillay oladi; qolgan qismi ishlatilmay qoladi."},
-   {"q":"The 128 GB flash drive is meant to be read on Windows, macOS and a TV with 10 GB of video inside.","o":["exFAT","FAT32","NTFS","ext4"],"a":0,"e":"FAT32 4 GB dan katta faylni saqlay olmaydi; NTFS ga macOS va ko‘p televizorlar faqat o‘qish uchun kiradi yoki umuman kirmaydi."},
-   {"q":"There are four primary partitions on an MBR disk, and we need a fifth.","o":["Extend one of the sections to create logical sections within it, or switch to GPT","Creating the fifth main section","Set the disk to FAT32","Harflarni o‘zgartirish"],"a":0,"e":"MBR limit: 4 core or 3 core + 1 extended."},
-   {"q":"on the disk <code>select disk 1</code> What's the first thing you should do after that?","o":["Check that the correct disk is selected with list disk / detail disk","darhol clean","format","exit"],"a":0,"e":"An incorrectly selected disk is the most common cause of data loss."}]
+  [{"q":"A new 6 TB disk. Which style do you choose?","o":["GPT","MBR","It makes no difference","FAT32"],"a":0,"e":"MBR (with 512-byte sectors) can address only up to 2 TiB; the rest would be left unused."},
+   {"q":"A 128 GB USB stick must be readable on Windows, macOS and a TV, and holds a 10 GB video. Which file system?","o":["exFAT","FAT32","NTFS","ext4"],"a":0,"e":"FAT32 cannot store a file larger than 4 GB; macOS and many TVs can only read NTFS or cannot access it at all."},
+   {"q":"An MBR disk has 4 primary partitions and a fifth is needed. Solution?","o":["Make one partition extended with logical drives inside it, or switch to GPT","Create a fifth primary partition","Make the disk FAT32","Change the drive letters"],"a":0,"e":"The MBR limit: 4 primary, or 3 primary + 1 extended."},
+   {"q":"In diskpart, what must be done first after <code>select disk 1</code>?","o":["Check with list disk / detail disk that the right disk is selected","clean right away","format","exit"],"a":0,"e":"A wrongly selected disk is the most common cause of data loss."}]
   </script></div>
 
   <div class="w-py" id="py-1" data-title="4. Sizes for diskpart" data-desc="Sizes in GB (whole or decimal) are given on one line, separated by spaces. For each, print the diskpart line “size=N”, where N = GB × 1024 (integer part)." data-stdin="20 15 0.5">
@@ -1120,7 +1120,7 @@ while True:
     if satr[0] == "end":
         break
     </script>
-    <script type="application/json" class="testlar">[{"in":"61440\ncreate 20480 E\ncreate 15360 F\nshrink E 5120\nextend E 5120\ndelete F\ncreate 10240 Z\nend","out":"[E 20480] [Z 10240] [- 30720]","nom":"simulyatordagi ssenariy"},{"in":"1000\ncreate 600 C\ncreate 600 D\ncreate 300 D\ncreate 300 E\nextend C 100\ndelete X\nshrink C 600\nend","out":"create D: joy yetarli emas\ncreate E: joy yetarli emas\nextend C: o‘ngida yetarli bo‘sh joy yo‘q\ndelete X: bunday bo‘lim yo‘q\nshrink C: imkonsiz\n[C 600] [D 300] [- 100]","nom":"xatolar"},{"in":"1000\ncreate 300 A\ncreate 300 B\ncreate 300 C\ndelete B\nextend A 200\ncreate 250 D\nextend C 100\nend","out":"create D: joy yetarli emas\n[A 500] [- 100] [C 400]","nom":"o‘rtadagi bo‘sh joy"},{"in":"500\ncreate 100 A\ncreate 100 A\nend","out":"create A: harf band\n[A 100] [- 400]","nom":"band harf"}]</script>
+    <script type="application/json" class="testlar">[{"in":"61440\ncreate 20480 E\ncreate 15360 F\nshrink E 5120\nextend E 5120\ndelete F\ncreate 10240 Z\nend","out":"[E 20480] [Z 10240] [- 30720]","nom":"scenario from the simulator"},{"in":"1000\ncreate 600 C\ncreate 600 D\ncreate 300 D\ncreate 300 E\nextend C 100\ndelete X\nshrink C 600\nend","out":"create D: joy yetarli emas\ncreate E: joy yetarli emas\nextend C: o‘ngida yetarli bo‘sh joy yo‘q\ndelete X: bunday bo‘lim yo‘q\nshrink C: imkonsiz\n[C 600] [D 300] [- 100]","nom":"errors"},{"in":"1000\ncreate 300 A\ncreate 300 B\ncreate 300 C\ndelete B\nextend A 200\ncreate 250 D\nextend C 100\nend","out":"create D: joy yetarli emas\n[A 500] [- 100] [C 400]","nom":"free space in the middle"},{"in":"500\ncreate 100 A\ncreate 100 A\nend","out":"create A: harf band\n[A 100] [- 400]","nom":"letter already in use"}]</script>
     <script type="text/plain" class="yechim">
 olcham = int(input())
 bolim = []   # [harf, boshi, hajm]
@@ -1193,11 +1193,11 @@ print(" ".join(q for _, q in sorted(qism)))
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="w-quiz" data-title="5 questions"><script type="application/json">
-  [{"q":"Command to quickly open Disk Management?","o":["diskmgmt.msc","diskpart.msc","devmgmt.msc","taskmgr"],"a":0,"e":"devmgmt.msc — Qurilmalar dispetcheri, diskpart — buyruqli vosita."},
-   {"q":"How many primary partitions can an MBR disk have?","o":["4 ta","128 ta","2 ta","Cheksiz"],"a":0,"e":"Or 3 basic + 1 expanded (with logical sections inside)."},
-   {"q":"diskpart’da <code>create partition primary size=10240</code> qanday bo‘lim yaratadi?","o":["10 GB (10240 MB)","10240 GB","10 MB","10 TB"],"a":0,"e":"size MB da beriladi: 10240 / 1024 = 10 GB."},
-   {"q":"Which command deletes all partitions on the selected disk without being prompted?","o":["clean","delete volume","remove","format"],"a":0,"e":"So be sure to check the disk selection before you do that."},
-   {"q":"Where should the space be for Extend?","o":["Directly to the right of this roof","Anywhere on disk","Boshqa diskda","C: diskda"],"a":0,"e":"On a basic disk, only the neighboring unallocated space is used."}]
+  [{"q":"The command that opens Disk Management quickly?","o":["diskmgmt.msc","diskpart.msc","devmgmt.msc","taskmgr"],"a":0,"e":"devmgmt.msc is Device Manager, diskpart is a command-line tool."},
+   {"q":"How many primary partitions can an MBR disk have?","o":["4 ta","128 ta","2 ta","Unlimited"],"a":0,"e":"Or 3 primary + 1 extended (with logical drives inside)."},
+   {"q":"What kind of partition does <code>create partition primary size=10240</code> create in diskpart?","o":["10 GB (10240 MB)","10240 GB","10 MB","10 TB"],"a":0,"e":"size is given in MB: 10240 / 1024 = 10 GB."},
+   {"q":"Which command deletes all partitions on the selected disk without asking?","o":["clean","delete volume","remove","format"],"a":0,"e":"That is why you must check the disk selection before it."},
+   {"q":"Where must the free space be to extend a volume (Extend)?","o":["Immediately to the right of that volume","Anywhere on the disk","On another disk","On drive C:"],"a":0,"e":"On a basic disk, only into the adjacent unallocated space."}]
   </script></div>
 </section>
 
@@ -1219,7 +1219,7 @@ print(" ".join(q for _, q in sorted(qism)))
   <h2>Independent work</h2>
   <p>Independent work topic from the course syllabus: <b>“Disk management”</b> (6 hours). Carry out the plan from your variant first on paper (a disk map), then in the simulator or on the second disk of a virtual machine. In the report, write down both the graphical method and the sequence of diskpart commands (as a script).</p>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["60 GB of disk, GPT: System backup 30 GB NTFS (S:), Media 20 GB exFAT (M:), the rest is unallocated","100 GB disk, MBR: 3 main (20, 20, 20 GB NTFS) and 1 extended with 2 logical partitions inside","32 GB flash drive: FAT32, name FLESHKA, letter G: then reformat to exFAT and write the difference","40 GB disk: create a 25 GB NTFS (D:) and then shrink it to 10 GB, opening up the free space with an exFAT (E) of 10 GB","80 GB disk: 4 ta teng NTFS bo‘lim (diskpart size= hisobini ko‘rsating)","50 GB disk: Loyihalar (P:) 20 GB → Extend bilan 35 GB ga kattalashtiring; Extend ishlashi uchun tartibni tushuntiring","Plan for a disk larger than 2 TB: calculate why you need GPT, create 3 partition plans","System disk analysis: table the Disk 0 partitions (EFI, MSR, C:, Recovery) on your computer and write a task","64 GB disk: 40 GB NTFS (O:) for games and 20 GB NTFS (H:) for documents , replace the letters later","120 GB disk: Use the same 5-part layout and differentiate between MBR and GPT","30 GB disk: clean, convert gpt, bitta bo‘lim — diskpart skriptini diskpart /s fayl.txt ko‘rinishida tayyorlang","On Linux (VM), find the second disk with lsblk and write a partitioning plan using GParted or fdisk"]
+  ["A 60 GB disk, GPT: system reserve 30 GB NTFS (S:), Media 20 GB exFAT (M:), the rest unallocated","A 100 GB disk, MBR: 3 primary partitions (20, 20, 20 GB NTFS) and 1 extended with 2 logical drives inside","A 32 GB USB stick: FAT32, label FLESHKA, letter G: — then reformat it as exFAT and describe the difference","A 40 GB disk: create a 25 GB NTFS volume (D:), then shrink it by 10 GB and make a 10 GB exFAT volume (E:) in the freed space","An 80 GB disk: 4 equal NTFS partitions (show the diskpart size= calculation)","A 50 GB disk: Loyihalar (P:) 20 GB → enlarge to 35 GB with Extend; explain the order needed for Extend to work","A plan for a disk larger than 2 TB: justify by calculation why GPT is needed and draw up a plan of 3 partitions","System disk analysis: put the Disk 0 partitions of your own computer (EFI, MSR, C:, Recovery) into a table and describe their purpose","A 64 GB disk: 40 GB NTFS (O:) for games and 20 GB NTFS (H:) for documents, then swap the letters","A 120 GB disk: draw up the same 5-partition plan for MBR and GPT and show the difference","A 30 GB disk: clean, convert gpt, one partition — prepare a diskpart script to run as diskpart /s fayl.txt","In Linux (VM) find the second disk with lsblk and write a plan for splitting it into 2 partitions with GParted or fdisk"]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1439,7 +1439,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1562,7 +1562,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

@@ -670,14 +670,14 @@ code{color:var(--accent)}
   <p class="lead-p">Before clicking a card, try to recall its meaning.</p>
   <div class="w-flip" data-title="8 terms"><script type="application/json">
   [
-   {"t":"Secure Shell (SSH)","d":"A protocol for executing commands and transferring files securely (encrypted) to another computer over a network. <b>TCP is 22</b>."},
-   {"t":"sshd","d":"The SSH server application (daemon). Service name on Ubuntu <code>ssh</code>, configuration <code>/etc/ssh/sshd_config</code>."},
-   {"t":"Host key","d":"The server ' s \" passport \": the client receives its fingerprint when it first connects <code>~/.ssh/known_hosts</code>He writes it down and then compares each time."},
-   {"t":"Key pair","d":"Shaxsiy kalit (<code>id_ed25519</code>) — faqat sizda, sir. Ochiq kalit (<code>id_ed25519.pub</code>) — serverga beriladi, uni hamma ko‘rsa ham xavfsiz."},
-   {"t":"authorized_keys","d":"On the server <code>~/.ssh/authorized_keys</code> file: list of public keys that are allowed to be accessed by this username (one in each row)."},
-   {"t":"known_hosts","d":"Client file: host keys of previously connected servers. If the key is changed, SSH will warn REMOTE HOST IDENTIFICATION HAS CHANGED!"},
-   {"t":"Passphrase","d":"The password that encrypts the private key on disk. Even if the key file is stolen, it cannot be used without a passphrase."},
-   {"t":"Port forwarding (tunnel)","d":"SSH ichidan boshqa TCP ulanishni o‘tkazish: <code>ssh -L 8080:localhost:80 user@server</code> — serverdagi 80-portni sizning 8080-portingizga «olib keladi»."}
+   {"t":"SSH (Secure Shell)","d":"A protocol for securely (encrypted) connecting to another computer over a network, running commands and transferring files. The standard port is <b>TCP 22</b>."},
+   {"t":"sshd","d":"The SSH server program (daemon). In Ubuntu the service is named <code>ssh</code> and its configuration is <code>/etc/ssh/sshd_config</code>."},
+   {"t":"Host key","d":"The server's “passport”. On the first connection the client records its fingerprint in <code>~/.ssh/known_hosts</code> and compares it every time afterwards."},
+   {"t":"Key pair","d":"The private key (<code>id_ed25519</code>) is only yours, secret. The public key (<code>id_ed25519.pub</code>) is given to the server; it is safe even if everyone sees it."},
+   {"t":"authorized_keys","d":"The <code>~/.ssh/authorized_keys</code> file on the server: the list of public keys allowed to log in as this user (one per line)."},
+   {"t":"known_hosts","d":"A file on the client: host keys of previously connected servers. If a key changes, SSH warns “REMOTE HOST IDENTIFICATION HAS CHANGED!”."},
+   {"t":"Passphrase","d":"A password that keeps the private key encrypted on disk. Even if the key file is stolen, it cannot be used without the passphrase."},
+   {"t":"Port forwarding (tunnel)","d":"Passing another TCP connection through SSH: <code>ssh -L 8080:localhost:80 user@server</code> “brings” port 80 of the server to your port 8080."}
   ]
   </script></div>
 </section>
@@ -754,10 +754,10 @@ code{color:var(--accent)}
   </div>
   <div class="callout info"><span class="ct">Did you know?</span><p>SSH was created in 1995 by the Finnish researcher Tatu Ylönen after passwords had been “sniffed” and stolen on his university network. Today the most widespread implementation is <b>OpenSSH</b> from the OpenBSD team; it ships with Linux, macOS and Windows 10/11.</p></div>
   <div class="w-tf" data-title="Warm-up: 4 ideas"><script type="application/json">
-  [{"s":"A password entered through Telnet can be seen by anyone listening in on the network.","a":true,"e":"Telnet doesn't encrypt anything, and Wireshark shows the password alphabetically."},
-   {"s":"In SSH, the session key is encrypted from client to server.","a":false,"e":"Due to DiffieHellman (ECDH), the key is not passed at all: each party calculates the same result from its secret part and the other party's public part."},
-   {"s":"Open key is<code>.pub</code>) is safe for others to see.","a":true,"e":"The public key is only for verifying the signature. Sir Private key, it should never leave your computer."},
-   {"s":"The name of the SSH server service on Ubuntu <code>sshd</code>, therefore <code>systemctl restart sshd</code> It says,","a":false,"e":"Ubuntu/Debian’da xizmat nomi <code>ssh</code> (<code>ssh.service</code>); <code>sshd</code> nomi u yerda faqat taxallus sifatida bo‘lishi mumkin. RHEL/Fedora va Windows’da esa xizmat — <code>sshd</code>."}]
+  [{"s":"Someone listening on the network can see a password typed over Telnet.","a":true,"e":"Telnet encrypts nothing. In Wireshark the password is visible letter by letter."},
+   {"s":"In SSH, the session key is sent encrypted from the client to the server.","a":false,"e":"Thanks to Diffie–Hellman (ECDH), the key is never transmitted at all: each side computes the same result from its own secret part and the other side’s public part."},
+   {"s":"It is safe to show the public key (<code>.pub</code>) to others.","a":true,"e":"The public key is only for verifying a signature. The secret is the private key, and it must never leave your computer."},
+   {"s":"In Ubuntu, the SSH server service is called <code>sshd</code>, so you write <code>systemctl restart sshd</code>.","a":false,"e":"In Ubuntu/Debian the service is called <code>ssh</code> (<code>ssh.service</code>); the name <code>sshd</code> may exist there only as an alias. In RHEL/Fedora and Windows the service is <code>sshd</code>."}]
   </script></div>
 </section>
 
@@ -824,47 +824,47 @@ code{color:var(--accent)}
     function build(s){
       var A=[], enc=false;
       function a(f,m,d,ph,t,x){A.push({f:f,m:m,d:d,ph:ph,t:t||'',x:x||'',e:enc});}
-      a('c','SYN','Mijoz 192.168.56.10 manzilining 22-portiga TCP ulanish so‘rovini yuboradi.','TCP ulanish','PS C:\\Users\\aziz> ssh aziz@192.168.56.10');
-      a('s','SYN-ACK','The server acknowledges. Connection refused if sshd is down, and the network screen blocks Connection timed out','TCP ulanish');
-      a('c','ACK','The three-step TCP handshake is over.','TCP ulanish');
-      a('s','SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13','The server sends the protocol version and application name. This line is not yet encrypted so that scanners know the server version.','Versiya almashinuvi');
-      a('c','SSH-2.0-OpenSSH_for_Windows_9.5','Mijoz ham versiyasini aytadi. Ikkalasi SSH-2.0 bo‘yicha gaplashadi (SSH-1 eskirgan va xavfli, zamonaviy OpenSSH uni umuman qo‘llamaydi).','Versiya almashinuvi');
-      a('c','KEXINIT','The list of algorithms that the client knows: key exchange (for example, curve25519-sha256), host key type (ssh-ed25519), cipher (chacha20-poly1305, aes256-gcm), MAC and compression.','Algoritm kelishuvi');
-      a('s','KEXINIT','The server also sends its list. For each category, the first algorithm in the client list that is also on the server is selected. If no common algorithm can be found, the connection will end with a no matching ... found error.','Algoritm kelishuvi');
-      a('c','KEX_ECDH_INIT (Q_C)','The client creates an ephemeral key pair and sends only the open portion; the secret portion stays with the client.','Kalit almashinuvi');
-      a('s','KEX_ECDH_REPLY (K_S, Q_S, signed by)','The server sends its ephemeral public part (Q_S), the host key (K_S) and a signature that it has placed on the exchange hash with the host key. Now both parties are assuming the same shared secret which will never appear in the network.','Kalit almashinuvi');
+      a('c','SYN','The client sends a TCP connection request to port 22 of 192.168.56.10.','TCP connection','PS C:\\Users\\aziz> ssh aziz@192.168.56.10');
+      a('s','SYN-ACK','The server agrees. If sshd were not running, you would get “Connection refused” here; if a firewall blocked it, “Connection timed out”.','TCP connection');
+      a('c','ACK','The TCP three-way handshake is complete. Now the SSH protocol begins.','TCP connection');
+      a('s','SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13','The server sends its protocol version and software name. This line is not yet encrypted, which is why scanners can learn the server version.','Version exchange');
+      a('c','SSH-2.0-OpenSSH_for_Windows_9.5','The client states its version too. Both speak SSH-2.0 (SSH-1 is obsolete and insecure; modern OpenSSH does not support it at all).','Version exchange');
+      a('c','KEXINIT','The list of algorithms the client knows: key exchange (for example, curve25519-sha256), host key type (ssh-ed25519), cipher (chacha20-poly1305, aes256-gcm), MAC and compression.','Algorithm negotiation');
+      a('s','KEXINIT','The server sends its own list too. In each category, the first algorithm in the client’s list that the server also has is chosen. If there is no common algorithm, the connection ends with a “no matching ... found” error.','Algorithm negotiation');
+      a('c','KEX_ECDH_INIT (Q_C)','The client creates a one-time (ephemeral) key pair and sends only the public part. The secret part stays with the client.','Key exchange');
+      a('s','KEX_ECDH_REPLY (K_S, Q_S, signature)','The server sends its ephemeral public part (Q_S), the host key (K_S) and its signature on the exchange hash made with the host key. Now both sides compute the same shared secret, which never appears on the network.','Key exchange');
       if(s==='first'){
-        a('cn','This server does not exist in known_hosts','Bu serverga birinchi ulanish: mijoz barmoq izini ko‘rsatib, tasdiq so‘raydi. To‘g‘ri odat — «yes» deyishdan oldin barmoq izini server konsolida <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> natijasi bilan solishtirish. Tasdiqlangach, kalit known_hosts’ga yoziladi.','Host tekshiruvi',"The authenticity of host '192.168.56.10 (192.168.56.10)' can't be established.\nED25519 key fingerprint is "+FP+".\nThis key is not known by any other names.\nAre you sure you want to continue connecting (yes/no/[fingerprint])? yes\nWarning: Permanently added '192.168.56.10' (ED25519) to the list of known hosts.");
+        a('cn','This server is not in known_hosts','First connection to this server: the client shows the fingerprint and asks for confirmation. The right habit is to compare the fingerprint with the output of <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> on the server console before answering “yes”. Once confirmed, the key is written to known_hosts.','Host verification',"The authenticity of host '192.168.56.10 (192.168.56.10)' can't be established.\nED25519 key fingerprint is "+FP+".\nThis key is not known by any other names.\nAre you sure you want to continue connecting (yes/no/[fingerprint])? yes\nWarning: Permanently added '192.168.56.10' (ED25519) to the list of known hosts.");
       } else if(s==='mitm'){
-        a('cn','HOST QUALITY is not','Serverning host kaliti known_hosts’dagidan farq qiladi. Bu o‘rtadagi odam hujumi (MITM) bo‘lishi mumkin — yoki server qayta o‘rnatilgan. SSH ulanishni darhol to‘xtatadi va parol/kalitni yubormaydi. Server qayta o‘rnatilgani aniq bo‘lsa: <code>ssh-keygen -R 192.168.56.10</code> bilan eski yozuvni o‘chirib, barmoq izini qayta tekshiring.','Host tekshiruvi',"@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\n@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\nIT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!\nSomeone could be eavesdropping on you right now (man-in-the-middle attack)!\nIt is also possible that a host key has just been changed.\nHost key for 192.168.56.10 has changed and you have requested strict checking.\nHost key verification failed.",'fail');
+        a('cn','HOST KEY MISMATCH','The server’s host key differs from the one in known_hosts. This may be a man-in-the-middle (MITM) attack, or the server was reinstalled. SSH stops the connection at once and does not send the password or key. If you know for sure the server was reinstalled, delete the old entry with <code>ssh-keygen -R 192.168.56.10</code> and check the fingerprint again.','Host verification',"@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\n@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\nIT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!\nSomeone could be eavesdropping on you right now (man-in-the-middle attack)!\nIt is also possible that a host key has just been changed.\nHost key for 192.168.56.10 has changed and you have requested strict checking.\nHost key verification failed.",'fail');
         return A;
       } else {
-        a('cn','Compatible with K_S known_hosts','The client checks the host key against a record in known_hosts and verifies its signature. matches means it\'s the same server, no strangers involved.','Host tekshiruvi');
+        a('cn','K_S matches known_hosts','The client compares the host key with the entry in known_hosts and verifies the signature. They match, so this is exactly that server, with no stranger in between.','Host verification');
       }
-      a('c','NEWKEYS','Client: "I\'m going to encrypt with new keys now".','Kalit almashinuvi');
+      a('c','NEWKEYS','Client: “From now on I encrypt with the new keys”.','Key exchange');
       enc=true;
-      a('s','NEWKEYS','The server confirms it, and from that point on all packets are encrypted and protected by MAC so the person listening to the network will now only see "random bytes".','Encrypted channel');
-      a('c','SERVICE_REQUEST ssh-userauth','The encrypted channel is now ready.','Autentifikatsiya');
-      a('s','SERVICE_ACCEPT','Server ready for user authentication.','Autentifikatsiya');
+      a('s','NEWKEYS','The server confirms too. From this moment all packets are encrypted and protected with a MAC. Someone listening on the network now sees only “random bytes”.','Encrypted channel');
+      a('c','SERVICE_REQUEST ssh-userauth','The encrypted channel is ready. Now the user authentication service is requested.','Autentifikatsiya');
+      a('s','SERVICE_ACCEPT','The server is ready to authenticate the user.','Autentifikatsiya');
       if(s==='pass'){
-        a('c','USERAUTH_REQUEST password','Parol shifrlangan kanal ichida yuboriladi; server uni PAM orqali /etc/shadow’dagi xesh bilan solishtiradi. Zaif joyi: hujumchi parolni minglab marta taxmin qilib ko‘rishi (brute force) mumkin.','Autentifikatsiya',"aziz@192.168.56.10's password: ");
-        a('sn','PAM: password is correct','Parol mos keldi. Har bir urinish /var/log/auth.log’ga yoziladi: «Accepted password for aziz from 192.168.56.1 ...».','Autentifikatsiya');
+        a('c','USERAUTH_REQUEST password','The password is sent inside the encrypted channel; the server checks it via PAM against the hash in /etc/shadow. The weak point: an attacker may try guessing the password thousands of times (brute force).','Autentifikatsiya',"aziz@192.168.56.10's password: ");
+        a('sn','PAM: password correct','The password matched. Every attempt is written to /var/log/auth.log: “Accepted password for aziz from 192.168.56.1 ...”.','Autentifikatsiya');
       } else {
-        a('c','USERAUTH_REQUEST is a public key (without signature)','The customer asks, "I have an open key like that, would you accept it?"','Autentifikatsiya');
+        a('c','USERAUTH_REQUEST publickey (unsigned)','The client asks: “I have this public key, will you accept it?” There is no signature yet.','Autentifikatsiya');
         if(s==='wrong'){
-          a('s','USERAUTH_FAILURE: public key is used to','This public key is not in the ~/.ssh/authorized_keys on the server. No other method will be offered as PasswordAuthentication is not enabled on the server The connection ends','Autentifikatsiya',"aziz@192.168.56.10: Permission denied (publickey).",'fail');
+          a('s','USERAUTH_FAILURE: publickey','This public key is not in ~/.ssh/authorized_keys on the server. Since the server has PasswordAuthentication no, no other method is offered either, and the connection ends.','Autentifikatsiya',"aziz@192.168.56.10: Permission denied (publickey).",'fail');
           return A;
         }
-        a('sn','exists in authorized_keys','The server found this public key in the file ~/.ssh/authorized_keys.','Autentifikatsiya');
-        a('s','USERAUTH_PK_OK','I like this key Now prove that you really have it.','Autentifikatsiya');
-        a('c','USERAUTH_REQUEST publickey + signed','The client uses the private key to sign a session ID (key exchange hash) and query fields. Call in SSH: The session ID is new for each connection, so the old signature cannot be reused. The private key itself is never sent!','Autentifikatsiya');
-        a('sn','Signature verified with public key','The server checks the signature with a public key in authorized_keys. True means that the client has the corresponding private key.','Autentifikatsiya');
+        a('sn','Found in authorized_keys','The server found this very public key in the file ~/.ssh/authorized_keys.','Autentifikatsiya');
+        a('s','USERAUTH_PK_OK','“This key is fine with me; now prove that you really have it”.','Autentifikatsiya');
+        a('c','USERAUTH_REQUEST publickey + signature','With the private key, the client signs the session identifier (the key exchange hash) and the request fields. This is the “challenge” in SSH: the session identifier is new for every connection, so an old signature cannot be reused. The private key itself is never sent!','Autentifikatsiya');
+        a('sn','Signature verified with the public key','The server verifies the signature with the public key in authorized_keys. It is correct, so the client has the matching private key.','Autentifikatsiya');
       }
-      a('s','USERAUTH_SUCCESS','Foydalanuvchi tasdiqlandi.','Autentifikatsiya');
-      a('c','CHANNEL_OPEN session','A single SSH connection can have multiple channels: terminal, file transfer (sftp), tunnel.','Kanal');
-      a('s','CHANNEL_OPEN_CONFIRMATION','The server has opened the channel.','Kanal');
-      a('c','CHANNEL_REQUEST pty-req, which is a shell','The client requests a pseudo-terminal (pty) and an interactive shell (bash).','Kanal');
-      a('s','CHANNEL_DATA: is the bash request','Now, every character you type goes encrypted to the server and back encrypted.','Kanal',"Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-45-generic x86_64)\naziz@ubuntu-srv:~$ ",'ok');
+      a('s','USERAUTH_SUCCESS','User authenticated.','Autentifikatsiya');
+      a('c','CHANNEL_OPEN session','One SSH connection can contain several “channels”: a terminal, file transfer (sftp), a tunnel.','Channel');
+      a('s','CHANNEL_OPEN_CONFIRMATION','The server opened the channel.','Channel');
+      a('c','CHANNEL_REQUEST pty-req, shell','The client requests a pseudo-terminal (pty) and an interactive shell (bash).','Channel');
+      a('s','CHANNEL_DATA: bash prompt','Ready! Now every character you type goes to the server encrypted, and the reply comes back encrypted too.','Channel',"Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-45-generic x86_64)\naziz@ubuntu-srv:~$ ",'ok');
       return A;
     }
     function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
@@ -881,16 +881,16 @@ code{color:var(--accent)}
         if(st.t) term+=(st.x==='fail'?'<span class="w">'+esc(st.t)+'</span>':esc(st.t))+'\n';
       }
       rowsEl.innerHTML=h; rowsEl.scrollTop=rowsEl.scrollHeight;
-      tm.innerHTML=term||'<span style="color:#7A84A8">(terminal hali bo‘sh)</span>'; tm.scrollTop=tm.scrollHeight;
+      tm.innerHTML=term||'<span style="color:#7A84A8">(the terminal is still empty)</span>'; tm.scrollTop=tm.scrollHeight;
       w.querySelector('.a11-n').textContent=(cur+1)+' / '+S.length;
       var lk=w.querySelector('.a11-lk');
       if(cur>=0){
-        var c=S[cur]; ex.innerHTML='<b>'+(cur+1)+'. '+esc(c.m)+'</b><br>'+c.d+(c.x==='fail'?'<br><b style="color:var(--bad)">That\'s where the connection ended.</b>':'')+(c.x==='ok'?'<br><b style="color:var(--ok)">Connection successfully established.</b>':'');
-        w.querySelector('.a11-ph').textContent='Bosqich: '+c.ph;
-        lk.className='a11-lk '+(c.e?'on':'off'); lk.textContent=c.e?'Kanal shifrlangan':'Channel not yet encrypted';
-      } else { ex.textContent='Choose a scenario and click “Next”.'; w.querySelector('.a11-ph').textContent='Bosqich: —'; lk.className='a11-lk off'; lk.textContent='Channel not yet encrypted'; }
+        var c=S[cur]; ex.innerHTML='<b>'+(cur+1)+'. '+esc(c.m)+'</b><br>'+c.d+(c.x==='fail'?'<br><b style="color:var(--bad)">The connection broke off here.</b>':'')+(c.x==='ok'?'<br><b style="color:var(--ok)">The connection was established successfully.</b>':'');
+        w.querySelector('.a11-ph').textContent='Stage: '+c.ph;
+        lk.className='a11-lk '+(c.e?'on':'off'); lk.textContent=c.e?'The channel is encrypted':'The channel is not encrypted yet';
+      } else { ex.textContent='Choose a scenario and click “Next”.'; w.querySelector('.a11-ph').textContent='Stage: —'; lk.className='a11-lk off'; lk.textContent='The channel is not encrypted yet'; }
     }
-    function stop(){ if(tmr){clearInterval(tmr);tmr=null;} w.querySelector('.a11-pl').textContent='Avtomatik'; }
+    function stop(){ if(tmr){clearInterval(tmr);tmr=null;} w.querySelector('.a11-pl').textContent='Automated'; }
     function next(){ if(cur<S.length-1){cur++;draw();} else stop(); }
     function setSc(s){ stop(); sc=s; S=build(s); cur=-1; draw();
       [].forEach.call(w.querySelectorAll('.a11-sc button'),function(b){b.className=(b.getAttribute('data-s')===s?'on':'');}); }
@@ -1104,18 +1104,18 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
   (function(){
     var W=document.getElementById('a11-tr'); if(!W) return;
     var IP='192.168.56.10', FP='SHA256:Vq3pK8f1yXc0QhZ2mR7tL5wN9sE4aB6dJ0uG1oP3iYk';
-    var PUB='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVZXWFlaW1xdXl9g aziz@noutbuk @ info: what is the name of this file ?';
+    var PUB='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g aziz@noutbuk';
     var CFG0=['# This is the sshd server system-wide configuration file.  See','# sshd_config(5) for more information.','','Include /etc/ssh/sshd_config.d/*.conf','','#Port 22','#AddressFamily any','#ListenAddress 0.0.0.0','','#LoginGraceTime 2m','#PermitRootLogin prohibit-password','#StrictModes yes','#MaxAuthTries 6','#MaxSessions 10','','#PubkeyAuthentication yes','','#AuthorizedKeysFile\t.ssh/authorized_keys .ssh/authorized_keys2','','# To disable tunneled clear text passwords, change to no here!','#PasswordAuthentication yes','#PermitEmptyPasswords no','','KbdInteractiveAuthentication no','','UsePAM yes','','X11Forwarding yes','PrintMotd no','','AcceptEnv LANG LC_*','','Subsystem\tsftp\t/usr/lib/openssh/sftp-server',''].join('\n');
-    var MS=[['inst','Server','install the openssh-server package'],['st','Server','Verify that the service is running with systemctl'],['fw','Server','Allow SSH on ufw, then turn on ufw'],['kg','Mijoz','Create a key pair for ed25519'],['cp','Mijoz','Copy the public key to server'],['cn','Mijoz','Connect to the server with a key (without a password)'],['ed','Server','PasswordAuthentication is disabled in sshd_config'],['tt','Server','Check the syntax with sshd -t'],['rs','Server','restart the ssh service'],['vf','Mijoz','Parol bilan kirish rad etilishini isbotlang (-o PubkeyAuthentication=no)']];
-    var KW='include port addressfamily listenaddress logingracetime permitrootlogin strictmodes maxauthtries maxsessions pubkeyauthentication authorizedkeysfile passworddauthentication permitemptypasswords kbdinteractiveauthentication challengeresponseauthentication usepam x11forwarding printmotd acceptenv subsystem allowusers allowgroups denyusers denygroups clientaliveinterval client livecountmax logle hostlevelkey banner usedns allowtcpforwarding permittunnel maxstartups'.split(' ');
+    var MS=[['inst','Server','Install the openssh-server package'],['st','Server','Check with systemctl that the service is running'],['fw','Server','Allow SSH in ufw, then enable ufw'],['kg','Mijoz','Create an Ed25519 key pair'],['cp','Mijoz','Copy the public key to the server'],['cn','Mijoz','Connect to the server with the key (without the server password)'],['ed','Server','Set PasswordAuthentication no in sshd_config'],['tt','Server','Check the syntax with sshd -t'],['rs','Server','Restart the ssh service'],['vf','Mijoz','Prove that password login is rejected (-o PubkeyAuthentication=no)']];
+    var KW='include port addressfamily listenaddress logingracetime permitrootlogin strictmodes maxauthtries maxsessions pubkeyauthentication authorizedkeysfile passwordauthentication permitemptypasswords kbdinteractiveauthentication challengeresponseauthentication usepam x11forwarding printmotd acceptenv subsystem allowusers allowgroups denyusers denygroups clientaliveinterval clientalivecountmax loglevel hostkey banner usedns allowtcpforwarding permittunnel maxstartups'.split(' ');
     var YN='pubkeyauthentication passwordauthentication permitemptypasswords kbdinteractiveauthentication challengeresponseauthentication usepam x11forwarding printmotd strictmodes usedns'.split(' ');
     var S, done, P={};
     function reset(){
       S={inst:false,active:false,ufwOn:false,ufwSSH:false,key:false,pp:false,agent:false,copied:false,known:false,cfg:CFG0,edited:false,app:eff(CFG0),remote:false,log:[]};
       done={};
       ['srv','cli'].forEach(function(k){ var p=P[k]; p.out.textContent=''; p.pend=null; p.hid=false; p.hist=[]; p.hi=0; });
-      P.srv.out.textContent='Ubuntu 24.04.1 LTS ubuntu-srv tty1\n(VM konsoli. «help» — buyruqlar ro‘yxati)\n\n';
-      P.cli.out.textContent='aziz@noutbuk terminali. «help» — buyruqlar ro‘yxati.\n\n';
+      P.srv.out.textContent='Ubuntu 24.04.1 LTS ubuntu-srv tty1\n(VM console. “help” — list of commands)\n\n';
+      P.cli.out.textContent='aziz@noutbuk terminal. “help” — list of commands.\n\n';
       W.querySelector('.a11-ed').className='a11-ed';
       prompts(); drawMs();
     }
@@ -1140,7 +1140,7 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
     function drawMs(){
       var h='', n=0; MS.forEach(function(m,i){ var ok=!!done[m[0]]; if(ok)n++; h+='<li class="'+(ok?'ok':'')+'"><b>'+(ok?'✓ ':(i+1)+'. ')+m[1]+'</b><br>'+m[2]+'</li>'; });
       W.querySelector('.a11-ms').innerHTML=h; W.querySelector('.a11-cnt').textContent=n;
-      W.querySelector('.a11-dn').textContent=(n===10?' — stend tayyor!':'');
+      W.querySelector('.a11-dn').textContent=(n===10?' — the test bench is ready!':'');
     }
     function pr(k,t){ var o=P[k].out; o.textContent+=t; o.scrollTop=o.scrollHeight; }
     function ln(k,t){ pr(k,t+'\n'); }
@@ -1158,8 +1158,8 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
       if(S.known){ then(); return; }
       ln(k,"The authenticity of host '"+IP+" ("+IP+")' can't be established.\nED25519 key fingerprint is "+FP+".\nThis key is not known by any other names.");
       ask(k,'Are you sure you want to continue connecting (yes/no/[fingerprint])? ',false,function(a){
-        if(a==='yes'||a===FP){ S.known=true; ln(k,"Warning: Permanently added"+IP+"' (ED25519) to the list of known hosts."); then(); }
-        else if(a==='no'){ ln(k,'Host key verification failed'); }
+        if(a==='yes'||a===FP){ S.known=true; ln(k,"Warning: Permanently added '"+IP+"' (ED25519) to the list of known hosts."); then(); }
+        else if(a==='no'){ ln(k,'Host key verification failed.'); }
         else { ln(k,'Please type \'yes\', \'no\' or the fingerprint.'); hostKey(k,then); }
       });
     }
@@ -1173,14 +1173,14 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
       var pm=a.match(/-p\s*(\d+)/); if(pm) port=pm[1];
       if(/-o\s*PubkeyAuthentication=no/i.test(a)) nopk=true;
       var tm=a.match(/(?:^|\s)([A-Za-z0-9_.-]+)@([A-Za-z0-9_.-]+)\s*$/);
-      if(!tm){ if(/^\S+$/.test(a)&&a.indexOf('-')!==0){ ln(k,'Could not resolve hostname '+a+': Name or service not known'); } else ln(k,'This is a list of commands that can be executed by the user.'); return; }
+      if(!tm){ if(/^\S+$/.test(a)&&a.indexOf('-')!==0){ ln(k,'ssh: Could not resolve hostname '+a+': Name or service not known'); } else ln(k,'usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-p port] [-o option] destination [command]'); return; }
       var user=tm[1], host=tm[2];
-      if(host!==IP){ if(/^[\d.]+$/.test(host)) ln(k,'ssh: connect to host '+host+' port '+port+': Connection timed out'); else ln(k,'Could not resolve hostname '+host+': Name or service not known'); return; }
+      if(host!==IP){ if(/^[\d.]+$/.test(host)) ln(k,'ssh: connect to host '+host+' port '+port+': Connection timed out'); else ln(k,'ssh: Could not resolve hostname '+host+': Name or service not known'); return; }
       if(!reach(k,port)) return;
       hostKey(k,function(){
         var A=S.app;
         if(user==='talaba' && S.key && S.copied && !nopk && A.pk!=='no'){
-          if(S.pp && !S.agent){ ask(k,"Enter the passphrase for key ' /home/default/.ssh/id_ed25519': ",true,function(){ login(k,'publickey'); }); }
+          if(S.pp && !S.agent){ ask(k,"Enter passphrase for key '/home/aziz/.ssh/id_ed25519': ",true,function(){ login(k,'publickey'); }); }
           else login(k,'publickey');
           return;
         }
@@ -1211,11 +1211,11 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
     }
     function keygen(k,c){
       if(/-t\s+(?!ed25519)\S+/.test(c) && !/-t\s+rsa/.test(c)){ ln(k,'unknown key type '+c.match(/-t\s+(\S+)/)[1]); return; }
-      if(/-t\s+rsa/.test(c)){ ln(k,'(Trenajorda Ed25519 kalitidan foydalaning: ssh-keygen -t ed25519 -C "aziz@noutbuk")'); return; }
+      if(/-t\s+rsa/.test(c)){ ln(k,'(In the simulator, use an Ed25519 key: ssh-keygen -t ed25519 -C "aziz@noutbuk")'); return; }
       function gen(){
-        ask(k,'Enter passphrase for " /home/aziz/.ssh/id_ed25519" (empty for no passphrase): ',true,function(p1){
-          ask(k,'Enter the same password again: ',true,function(p2){
-            if(p1!==p2){ ln(k,'Passphrases do not match. Try again.'); gen(); return; }
+        ask(k,'Enter passphrase for "/home/aziz/.ssh/id_ed25519" (empty for no passphrase): ',true,function(p1){
+          ask(k,'Enter same passphrase again: ',true,function(p2){
+            if(p1!==p2){ ln(k,'Passphrases do not match.  Try again.'); gen(); return; }
             S.key=true; S.pp=!!p1; S.copied=false; S.agent=false; mark('kg');
             var cm=(c.match(/-C\s+"?([^"]+)"?/)||[0,'aziz@noutbuk'])[1];
             PUB='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g '+cm;
@@ -1223,8 +1223,8 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
           });
         });
       }
-      ln(k,'Generating a public/private key pair ed25519');
-      ask(k,'Enter file in which to save the key (/home/default/.ssh/id_ed25519): ',false,function(){
+      ln(k,'Generating public/private ed25519 key pair.');
+      ask(k,'Enter file in which to save the key (/home/aziz/.ssh/id_ed25519): ',false,function(){
         if(S.key){ ask(k,'/home/aziz/.ssh/id_ed25519 already exists.\nOverwrite (y/n)? ',false,function(a){ if(a==='y') gen(); }); }
         else { ln(k,'Created directory \'/home/aziz/.ssh\'.'); gen(); }
       });
@@ -1272,7 +1272,7 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
         ln(k,'Status: active\n\nTo                         Action      From\n--                         ------      ----'+(S.ufwSSH?'\nOpenSSH                    ALLOW       Anywhere\nOpenSSH (v6)               ALLOW       Anywhere (v6)':'')); return;
       }
       if(/^(nano|vim|vi) \/etc\/ssh\/sshd_config$/.test(b)){
-        if(!S.inst){ ln(k,'(fayl hali yo‘q: avval openssh-server o‘rnating)'); return; }
+        if(!S.inst){ ln(k,'(no file yet: install openssh-server first)'); return; }
         if(!sudo){ ln(k,"[ File '/etc/ssh/sshd_config' is unwritable ]  (sudo bilan oching)"); return; }
         var ed=W.querySelector('.a11-ed'); ed.className='a11-ed on'; var ta=ed.querySelector('textarea'); ta.value=S.cfg; ta.focus(); ed.setAttribute('data-k',k); return;
       }
@@ -1285,17 +1285,17 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
       var gm=b.match(/^(?:cat \/etc\/ssh\/sshd_config(?:\s*\|\s*grep (-i )?(\S+))?|grep (-i )?(\S+) \/etc\/ssh\/sshd_config)$/);
       if(gm){ var pat=gm[2]||gm[4], ci=!!(gm[1]||gm[3]); var L=S.cfg.split('\n'); if(pat){ pat=pat.replace(/^["']|["']$/g,''); L=L.filter(function(l){ return ci?l.toLowerCase().indexOf(pat.toLowerCase())>=0:l.indexOf(pat)>=0; }); } ln(k,L.join('\n')); return; }
       if(b==='sshd -t' || b==='/usr/sbin/sshd -t'){
-        if(!sudo){ ln(k,'sshd: no hostkeys available -- exiting'); return; }
+        if(!sudo){ ln(k,'sshd: no hostkeys available -- exiting.'); return; }
         var er=check(S.cfg); if(er.length){ ln(k,er.join('\n')); return; }
         if(eff(S.cfg).pa==='no') mark('tt'); return;
       }
-      if(b==='ls -la ~/.sh'||b==='ls -l / ssh'||b==='ls ~/.ssh'){ if(!S.copied){ ln(k,'ls: cannot access \'/home/talaba/.ssh\': No such file or directory'); return; } ln(k,b==='ls ~/.ssh'?'authorized_keys':'total 12\ndrwx------ 2 talaba talaba 4096 Nov 28 09:52 .\ndrwxr-x--- 5 talaba talaba 4096 Nov 28 09:52 ..\n-rw------- 1 talaba talaba  94 Nov 28 09:52 authorized_keys'); return; }
-      if(b==='cat ~/.ssh/authorized_keys'){ ln(k,S.copied?PUB:'cat: /home/student/.ssh/authorized_keys: No such file or directory'); return; }
+      if(b==='ls -la ~/.ssh'||b==='ls -l ~/.ssh'||b==='ls ~/.ssh'){ if(!S.copied){ ln(k,'ls: cannot access \'/home/talaba/.ssh\': No such file or directory'); return; } ln(k,b==='ls ~/.ssh'?'authorized_keys':'total 12\ndrwx------ 2 talaba talaba 4096 Nov 28 09:52 .\ndrwxr-x--- 5 talaba talaba 4096 Nov 28 09:52 ..\n-rw------- 1 talaba talaba  94 Nov 28 09:52 authorized_keys'); return; }
+      if(b==='cat ~/.ssh/authorized_keys'){ ln(k,S.copied?PUB:'cat: /home/talaba/.ssh/authorized_keys: No such file or directory'); return; }
       if(/^tail( -n \d+)? \/var\/log\/auth\.log$/.test(b) || /^journalctl -u ssh/.test(b)){
         if(/^tail/.test(b) && !sudo){ ln(k,'tail: cannot open \'/var/log/auth.log\' for reading: Permission denied'); return; }
-        ln(k,S.log.length?S.log.slice(-10).join('\n'):'(hali SSH yozuvlari yo‘q)'); return;
+        ln(k,S.log.length?S.log.slice(-10).join('\n'):'(no SSH log entries yet)'); return;
       }
-      if(b==='exit'||b==='logout'){ ln(k,'(Bu VM konsoli — undan chiqmang. Mijoz yorlig‘ida ishlang.)'); return; }
+      if(b==='exit'||b==='logout'){ ln(k,'(This is the VM console — don’t leave it. Work in the Client tab.)'); return; }
       if(b==='clear'){ P[k].out.textContent=''; return; }
       if(sudo && b===''){ ln(k,'usage: sudo -h | -K | -k | -V'); return; }
       ln(k,b.split(' ')[0]+': command not found');
@@ -1303,7 +1303,7 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
     function cli(k,c){
       if(S.remote){
         if(c==='exit'||c==='logout'){ S.remote=false; ln(k,'logout\nConnection to '+IP+' closed.'); return; }
-        if(c==='help'){ ln(k,'(Siz serverdasiz: server buyruqlari ishlaydi. «exit» — mijozga qaytish)'); return; }
+        if(c==='help'){ ln(k,'(You are on the server: server commands work. “exit” — return to the client)'); return; }
         if(c==='clear'){ P[k].out.textContent=''; return; }
         srv(k,c); return;
       }
@@ -1311,23 +1311,23 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
       if(c==='clear'){ P[k].out.textContent=''; return; }
       if(c==='whoami'){ ln(k,'aziz'); return; }
       if(c==='hostname'){ ln(k,'noutbuk'); return; }
-      if(c==='exit'){ ln(k,'(Bu mahalliy terminal. Masofaviy sessiya ochiq emas.)'); return; }
+      if(c==='exit'){ ln(k,'(This is the local terminal. No remote session is open.)'); return; }
       if(/^ssh-keygen\s+-lf\s/.test(c)){ ln(k,S.key?'256 SHA256:Xh2Lk9cQe3VbT7nP0aR5sW8yZ1mD4fG6jH2kL9qU0oE aziz@noutbuk (ED25519)':'ssh-keygen: No such file or directory'); return; }
       if(/^ssh-keygen\s+-R\s/.test(c)){ S.known=false; ln(k,'# Host '+IP+' found: line 1\n/home/aziz/.ssh/known_hosts updated.\nOriginal contents retained as /home/aziz/.ssh/known_hosts.old'); return; }
       if(/^ssh-keygen(\s|$)/.test(c)){ keygen(k,c); return; }
       if(/^ssh-copy-id(\s|$)/.test(c)){ copyId(k,c); return; }
-      if(c==='ssh-add'||/^ssh-add\s+~\/\.ssh\/id_ed25519$/.test(c)){ if(!S.key){ ln(k,'Could not open a connection to your authentication agent .'); return; } if(!S.pp){ S.agent=true; ln(k,'Identity added: /home/aziz/.ssh/id_ed25519 (written by aziz@noutbuk)'); return; } ask(k,'Enter the passphrase for /home/dear/.ssh/id_ed25519: ',true,function(){ S.agent=true; ln(k,'Identity added: /home/aziz/.ssh/id_ed25519 (written by aziz@noutbuk)'); }); return; }
+      if(c==='ssh-add'||/^ssh-add\s+~\/\.ssh\/id_ed25519$/.test(c)){ if(!S.key){ ln(k,'Could not open a connection to your authentication agent.'); return; } if(!S.pp){ S.agent=true; ln(k,'Identity added: /home/aziz/.ssh/id_ed25519 (aziz@noutbuk)'); return; } ask(k,'Enter passphrase for /home/aziz/.ssh/id_ed25519: ',true,function(){ S.agent=true; ln(k,'Identity added: /home/aziz/.ssh/id_ed25519 (aziz@noutbuk)'); }); return; }
       if(/^ssh\s+/.test(c)){ sshCmd(k,c); return; }
-      if(c==='ssh'){ ln(k,'This is a list of commands that can be executed by the user.'); return; }
-      if(c==='ls -la ~/.sh'||c==='ls ~/.ssh'||c==='ls -l / ssh'){
+      if(c==='ssh'){ ln(k,'usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-p port] [-o option] destination [command]'); return; }
+      if(c==='ls -la ~/.ssh'||c==='ls ~/.ssh'||c==='ls -l ~/.ssh'){
         if(!S.key&&!S.known){ ln(k,'ls: cannot access \'/home/aziz/.ssh\': No such file or directory'); return; }
         var f=[]; if(S.key){ f.push('-rw------- 1 aziz aziz  464 Nov 28 09:50 id_ed25519'); f.push('-rw-r--r-- 1 aziz aziz  94 Nov 28 09:50 id_ed25519.pub'); } if(S.known) f.push('-rw-r--r-- 1 aziz aziz  142 Nov 28 09:51 known_hosts');
         ln(k,c==='ls ~/.ssh'?f.map(function(x){return x.split(' ').pop();}).join('  '):'total '+(f.length*4)+'\ndrwx------ 2 aziz aziz 4096 Nov 28 09:50 .\n'+f.join('\n')); return;
       }
       if(c==='cat ~/.ssh/id_ed25519.pub'){ ln(k,S.key?PUB:'cat: /home/aziz/.ssh/id_ed25519.pub: No such file or directory'); return; }
-      if(c==='files in this folder:'){ ln(k,S.key?'-----BEGIN OPENSSH PRIVATE KEY-----\n(sir! Bu faylni hech kimga ko‘rsatmang va yubormang)\n-----END OPENSSH PRIVATE KEY-----':'cat: /home/aziz/.ssh/id_ed25519: No such file or directory'); return; }
+      if(c==='cat ~/.ssh/id_ed25519'){ ln(k,S.key?'-----BEGIN OPENSSH PRIVATE KEY-----\n(secret! Do not show or send this file to anyone)\n-----END OPENSSH PRIVATE KEY-----':'cat: /home/aziz/.ssh/id_ed25519: No such file or directory'); return; }
       if(/^ping( -c \d+)? /.test(c)){ var h=c.split(' ').pop(); if(h!==IP){ ln(k,'ping: '+h+': Name or service not known'); return; } ln(k,'PING '+IP+' ('+IP+') 56(84) bytes of data.\n64 bytes from '+IP+': icmp_seq=1 ttl=64 time=0.412 ms\n64 bytes from '+IP+': icmp_seq=2 ttl=64 time=0.388 ms\n\n--- '+IP+' ping statistics ---\n2 packets transmitted, 2 received, 0% packet loss, time 1002ms'); return; }
-      if(/^(sudo |apt|systemctl|ufw|nano)/.test(c)){ ln(k,'(Bu buyruq serverda bajarilishi kerak: «Server» yorlig‘iga o‘ting yoki avval ssh bilan ulaning.)'); return; }
+      if(/^(sudo |apt|systemctl|ufw|nano)/.test(c)){ ln(k,'(This command must be run on the server: go to the “Server” tab or connect via ssh first.)'); return; }
       ln(k,c.split(' ')[0]+': command not found');
     }
     ['srv','cli'].forEach(function(k){
@@ -1370,10 +1370,10 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
 
   <h3>Test cases: predict first, then check</h3>
   <div class="w-trials" data-title="Say the result in advance"><script type="application/json">
-  [{"t":"Screen was previously on","task":"<p>Serverda <code>sudo ufw enable</code> bajarildi, lekin <code>sudo ufw allow OpenSSH</code> unutildi. Mijozdan <code>ssh talaba@192.168.56.10</code> yozildi (trenajorda ham sinang).</p>","predict":{"q":"What is the message?","o":["Connection refused","Connection timed out","Permission denied (publickey)","Host key verification failed"],"a":1},"result":"<code>ssh: connect to host 192.168.56.10 port 22: Connection timed out</code>","why":"ufw silently discards incoming packets (deny). The client waits for a response and the time runs out. Refused comes when the host responds, saying No one is listening on this port.","more":"Xulosa: refused — xizmat ishlamayapti yoki port noto‘g‘ri; timed out — yo‘lda filtr (ekran) yoki xost umuman yetib bo‘lmaydi."},
-   {"t":"Broad authorized_keys","task":"<p>The student is on the server <code>chmod 777 ~/.ssh</code> The key was copied correctly.</p>","predict":{"q":"What is a keyed entry?","o":["Works The more rights, the better","Denied: sshd requests password or Permission denied","The server service stops","known_hosts error"],"a":1},"result":"Kalit qabul qilinmaydi; auth.log’da: <code>Authentication refused: bad ownership or modes for directory /home/talaba/.ssh</code>","why":"<code>StrictModes yes</code> sshd user directory when (silent), <code>~/.ssh</code> and <code>authorized_keys</code> And if you're not familiar with the key, you don't trust it: a stranger can add their own key to it.","more":"It is correct: <code>chmod 700 ~/.ssh &amp;&amp; chmod 600 ~/.ssh/authorized_keys</code>."},
-   {"t":"First occurring value","task":"<pre class=\"code\">PasswordAuthentication yes\n...\nPasswordAuthentication no</pre><p>Fayl oxiriga yangi qator qo‘shildi, yuqoridagisi o‘chirilmadi. <code>sudo systemctl restart ssh</code> bajarildi.</p>","predict":{"q":"Password login is successful?","o":["Yes, last row column","No, first row column","sshd -t gives an error","The service won ' t start"],"a":1},"result":"Log in with password <b>will work</b>.","why":"sshd_config’da (Match bloklaridan tashqari) har bir kalit so‘z uchun <b>birinchi</b> uchragan qiymat olinadi. Shuning uchun Ubuntu fayl boshida <code>Include /etc/ssh/sshd_config.d/*.conf</code> qo‘yadi — u yerdagi sozlamalar ustun bo‘ladi.","more":"Haqiqiy qo‘llanilayotgan qiymatni ko‘rish: <code>sudo sshd -T | grep -i passwordauthentication</code>."},
-   {"t":"scp and port","task":"<p>Server 2222-portda. Talaba yozdi: <code>scp -p 2222 hisobot.pdf talaba@127.0.0.1:~/</code></p>","predict":{"q":"Nima bo‘ladi?","o":["The file will be sent on port 2222","scp understands 2222 as a file name and connects to port 22","scp does not accept port","File permissions are 2222"],"a":1},"result":"<code>2222: No such file or directory</code> and port 22 connection attempt","why":"small in scp <code>-p</code> Save file times and rights flag, does not accept arguments. <code>-P</code> I need to.","more":"Remembering: sh -p, scp -P, and sftp -P."}]
+  [{"t":"The firewall was enabled first","task":"<p>On the server <code>sudo ufw enable</code> was run, but <code>sudo ufw allow OpenSSH</code> was forgotten. On the client, <code>ssh talaba@192.168.56.10</code> is typed (try it in the simulator too).</p>","predict":{"q":"Which message appears?","o":["Connection refused","Connection timed out","Permission denied (publickey)","Host key verification failed"],"a":1},"result":"<code>ssh: connect to host 192.168.56.10 port 22: Connection timed out</code>","why":"By default ufw silently drops incoming packets (deny). The client waits for a reply and times out. “Refused” appears when the host does reply, saying “nobody is listening on this port”.","more":"Summary: refused means the service is not running or the port is wrong; timed out means a filter (firewall) on the way or the host cannot be reached at all."},
+   {"t":"authorized_keys with overly broad permissions","task":"<p>A student ran <code>chmod 777 ~/.ssh</code> on the server (“permit everything and there will be no problems”). The key was copied correctly.</p>","predict":{"q":"What happens to key-based login?","o":["It works — the more permissions, the better","Rejected: sshd asks for a password or says Permission denied","The server service stops","A known_hosts error appears"],"a":1},"result":"The key is not accepted; in auth.log: <code>Authentication refused: bad ownership or modes for directory /home/talaba/.ssh</code>","why":"With <code>StrictModes yes</code> (the default), sshd does not trust the key if the user’s directory, <code>~/.ssh</code> or <code>authorized_keys</code> is writable by others: a stranger could add their own key there.","more":"It is correct: <code>chmod 700 ~/.ssh &amp;&amp; chmod 600 ~/.ssh/authorized_keys</code>."},
+   {"t":"The first value found","task":"<pre class=\"code\">PasswordAuthentication yes\n...\nPasswordAuthentication no</pre><p>A new line was added at the end of the file; the one above was not removed. <code>sudo systemctl restart ssh</code> was run.</p>","predict":{"q":"Is password login now disabled?","o":["Yes, the last line wins","No, the first line wins","sshd -t reports an error","The service does not start"],"a":1},"result":"Password login <b>keeps working</b>.","why":"In sshd_config (outside Match blocks), for each keyword the <b>first</b> value found is used. That is why Ubuntu puts <code>Include /etc/ssh/sshd_config.d/*.conf</code> at the top of the file: the settings there take priority.","more":"To see the value actually in effect: <code>sudo sshd -T | grep -i passwordauthentication</code>."},
+   {"t":"scp and the port","task":"<p>The server is on port 2222. A student typed: <code>scp -p 2222 hisobot.pdf talaba@127.0.0.1:~/</code></p>","predict":{"q":"What happens?","o":["The file is sent through port 2222","scp takes “2222” as a file name and connects to port 22","scp does not accept a port","The file permissions become 2222"],"a":1},"result":"<code>2222: No such file or directory</code> and an attempt to connect to port 22","why":"In scp, lowercase <code>-p</code> is the “preserve file times and permissions” flag and takes no argument. For the port you need uppercase <code>-P</code>.","more":"Remember: ssh -p, scp -P, sftp -P."}]
   </script></div>
 </section>
 
@@ -1382,11 +1382,11 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
   <p class="lead-p">Part of a system administrator's job is automatically checking configurations and logs. In the tasks below you will write such small “audit” scripts in Python. Use <code>input()</code> without a prompt; the output must match the sample. The :ik-tekshir: Check button tests your solution with several tests.</p>
 
   <div class="w-order" data-title="1. The order of steps for setting up key-based login" data-desc="Put the steps in the correct order."><script type="application/json">
-  ["Mijozda <code>ssh-keygen -t ed25519 -C \"aziz@noutbuk\"</code> bilan kalit jufti yaratish","Enter a passphrase and key <code>~/.ssh/id_ed25519</code> to save","Copy the public key to the server (<code>ssh-copy-id</code> or pipe)","On the server <code>~/.ssh</code> → 700, <code>authorized_keys</code> → Verify that it is 600","Try logging in a new window","When the second session is open <code>PasswordAuthentication no</code> And he said to them, <code>sshd -t</code> and <code>systemctl restart ssh</code>"]
+  ["Create a key pair on the client with <code>ssh-keygen -t ed25519 -C \"aziz@noutbuk\"</code>","Enter a passphrase and save the key to <code>~/.ssh/id_ed25519</code>","Copy the public key to the server (<code>ssh-copy-id</code> or a pipe)","Check on the server that <code>~/.ssh</code> → 700 and <code>authorized_keys</code> → 600","Test key-based login in a new window","With the second session still open, set <code>PasswordAuthentication no</code>, then run <code>sshd -t</code> and <code>systemctl restart ssh</code>"]
   </script></div>
 
   <div class="w-match" data-title="2. The message and its cause"><script type="application/json">
-  [["<code>Connection refused</code>","sshd is not working or the port is incorrect"],["<code>Connection timed out</code>","the network screen is dropping a packet or the host cannot be reached"],["<code>Permission denied (publickey)</code>","The key is not in authorized_keys, and password access is disabled"],["<code>REMOTE HOST IDENTIFICATION HAS CHANGED!</code>","server host key is different from known_hosts"],["<code>UNPROTECTED PRIVATE KEY FILE!</code>","private key file can be accessed by others (wide permissions)"],["<code>Could not resolve hostname</code>","Hostname not found via DNS"]]
+  [["<code>Connection refused</code>","sshd is not running or the port is wrong"],["<code>Connection timed out</code>","a firewall is dropping the packet or the host is unreachable"],["<code>Permission denied (publickey)</code>","the key is not in authorized_keys and password login is disabled"],["<code>REMOTE HOST IDENTIFICATION HAS CHANGED!</code>","the server’s host key differs from the one in known_hosts"],["<code>UNPROTECTED PRIVATE KEY FILE!</code>","others can also access the private key file (permissions too broad)"],["<code>Could not resolve hostname</code>","the host name was not found via DNS"]]
   </script></div>
 
   <div class="w-py" id="py-1" data-title="3. sshd_config auditor" data-desc="The first line contains n, followed by n lines of sshd_config. Skip comments (#) and empty lines; compare keywords case-insensitively. Dangerous settings: PermitRootLogin yes, PasswordAuthentication yes, PermitEmptyPasswords yes (the value is case-insensitive too) and MaxAuthTries greater than 3. Print each one, in order of appearance, as “XAVF: KalitSo‘z qiymat” (keyword and value as written in the file), and at the end “Jami: k”. If there are no dangers, print “Xavfsiz konfiguratsiya”." data-stdin="5\n# komment\nPort 22\nPermitRootLogin yes\nPasswordAuthentication yes\nMaxAuthTries 6">
@@ -1396,7 +1396,7 @@ for _ in range(n):
     qator = input().strip()
     # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"5\n# komment\nPort 22\nPermitRootLogin yes\nPasswordAuthentication yes\nMaxAuthTries 6","out":"XAVF: PermitRootLogin yes\nXAVF: PasswordAuthentication yes\nXAVF: MaxAuthTries 6\nJami: 3","nom":"uchta xavf"},{"in":"3\nPermitRootLogin no\nPasswordAuthentication no\nMaxAuthTries 3","out":"Xavfsiz konfiguratsiya","nom":"mustahkamlangan"},{"in":"2\npermitemptypasswords yes\nPermitRootLogin prohibit-password","out":"XAVF: permitemptypasswords yes\nJami: 1","nom":"kichik harflar"},{"in":"3\n\nPort 2222\nPasswordAuthentication YES","out":"XAVF: PasswordAuthentication YES\nJami: 1","nom":"bo‘sh qator, YES"},{"in":"2\n#PasswordAuthentication yes\nMaxAuthTries 4","out":"XAVF: MaxAuthTries 4\nJami: 1","nom":"izohdagi qator hisoblanmaydi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"5\n# komment\nPort 22\nPermitRootLogin yes\nPasswordAuthentication yes\nMaxAuthTries 6","out":"XAVF: PermitRootLogin yes\nXAVF: PasswordAuthentication yes\nXAVF: MaxAuthTries 6\nJami: 3","nom":"three risks"},{"in":"3\nPermitRootLogin no\nPasswordAuthentication no\nMaxAuthTries 3","out":"Xavfsiz konfiguratsiya","nom":"mustahkamlangan"},{"in":"2\npermitemptypasswords yes\nPermitRootLogin prohibit-password","out":"XAVF: permitemptypasswords yes\nJami: 1","nom":"lowercase letters"},{"in":"3\n\nPort 2222\nPasswordAuthentication YES","out":"XAVF: PasswordAuthentication YES\nJami: 1","nom":"empty line, YES"},{"in":"2\n#PasswordAuthentication yes\nMaxAuthTries 4","out":"XAVF: MaxAuthTries 4\nJami: 1","nom":"a commented-out line does not count"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 xavf = []
@@ -1424,7 +1424,7 @@ else:
 alias = input().strip()
 n = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"labvm\n8\nHost vps-bot\n    HostName 203.0.113.25\n    User bot\n\nHost labvm\n    HostName 127.0.0.1\n    Port 2222\n    User talaba","out":"ssh -p 2222 talaba@127.0.0.1","nom":"labvm"},{"in":"vps-bot\n8\nHost vps-bot\n    HostName 203.0.113.25\n    User bot\n\nHost labvm\n    HostName 127.0.0.1\n    Port 2222\n    User talaba","out":"ssh -p 22 bot@203.0.113.25","nom":"port sukut bo‘yicha"},{"in":"github\n3\nHost github.com\n  User git\n  IdentityFile ~/.ssh/id_ed25519","out":"Host topilmadi","nom":"topilmadi"},{"in":"server1\n2\nhost server1\n  port 2200","out":"ssh -p 2200 server1","nom":"User va HostName yo‘q"}]</script>
+  <script type="application/json" class="testlar">[{"in":"labvm\n8\nHost vps-bot\n    HostName 203.0.113.25\n    User bot\n\nHost labvm\n    HostName 127.0.0.1\n    Port 2222\n    User talaba","out":"ssh -p 2222 talaba@127.0.0.1","nom":"labvm"},{"in":"vps-bot\n8\nHost vps-bot\n    HostName 203.0.113.25\n    User bot\n\nHost labvm\n    HostName 127.0.0.1\n    Port 2222\n    User talaba","out":"ssh -p 22 bot@203.0.113.25","nom":"default port"},{"in":"github\n3\nHost github.com\n  User git\n  IdentityFile ~/.ssh/id_ed25519","out":"Host topilmadi","nom":"not found"},{"in":"server1\n2\nhost server1\n  port 2200","out":"ssh -p 2200 server1","nom":"no User and HostName"}]</script>
   <script type="text/plain" class="yechim">
 alias = input().strip()
 n = int(input())
@@ -1459,7 +1459,7 @@ n = int(input())
 for _ in range(n):
     yol, huquq = input().split()
   </script>
-  <script type="application/json" class="testlar">[{"in":"4\n~/.ssh 755\n~/.ssh/id_ed25519 644\n~/.ssh/id_ed25519.pub 644\n~/.ssh/authorized_keys 664","out":"~/.ssh: XATO (tavsiya 700)\n~/.ssh/id_ed25519: XATO (tavsiya 600)\n~/.ssh/id_ed25519.pub: OK\n~/.ssh/authorized_keys: XATO (tavsiya 644)","nom":"aralash"},{"in":"4\n/home/talaba/.ssh 700\n/home/talaba/.ssh/authorized_keys 600\n/home/talaba/.ssh/id_rsa 400\n/home/talaba/.ssh/config 644","out":"/home/talaba/.ssh: OK\n/home/talaba/.ssh/authorized_keys: OK\n/home/talaba/.ssh/id_rsa: OK\n/home/talaba/.ssh/config: OK","nom":"hammasi to‘g‘ri"},{"in":"3\n~/.ssh/id_ed25519 640\n~/.ssh/known_hosts 646\n~/.ssh 777","out":"~/.ssh/id_ed25519: XATO (tavsiya 600)\n~/.ssh/known_hosts: XATO (tavsiya 644)\n~/.ssh: XATO (tavsiya 700)","nom":"guruh o‘qiy oladi, boshqalar yoza oladi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4\n~/.ssh 755\n~/.ssh/id_ed25519 644\n~/.ssh/id_ed25519.pub 644\n~/.ssh/authorized_keys 664","out":"~/.ssh: XATO (tavsiya 700)\n~/.ssh/id_ed25519: XATO (tavsiya 600)\n~/.ssh/id_ed25519.pub: OK\n~/.ssh/authorized_keys: XATO (tavsiya 644)","nom":"mixed"},{"in":"4\n/home/talaba/.ssh 700\n/home/talaba/.ssh/authorized_keys 600\n/home/talaba/.ssh/id_rsa 400\n/home/talaba/.ssh/config 644","out":"/home/talaba/.ssh: OK\n/home/talaba/.ssh/authorized_keys: OK\n/home/talaba/.ssh/id_rsa: OK\n/home/talaba/.ssh/config: OK","nom":"all correct"},{"in":"3\n~/.ssh/id_ed25519 640\n~/.ssh/known_hosts 646\n~/.ssh 777","out":"~/.ssh/id_ed25519: XATO (tavsiya 600)\n~/.ssh/known_hosts: XATO (tavsiya 644)\n~/.ssh: XATO (tavsiya 700)","nom":"the group can read, others can write"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 for _ in range(n):
@@ -1480,7 +1480,7 @@ for _ in range(n):
 t = int(input())
 n = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n6\nsshd[901]: Failed password for root from 203.0.113.5 port 52211 ssh2\nsshd[902]: Failed password for invalid user admin from 198.51.100.7 port 4000 ssh2\nsshd[903]: Failed password for root from 203.0.113.5 port 52212 ssh2\nsshd[904]: Accepted publickey for talaba from 192.168.56.1 port 50122 ssh2\nsshd[905]: Failed password for root from 203.0.113.5 port 52213 ssh2\nsshd[906]: Failed password for invalid user test from 198.51.100.7 port 4001 ssh2","out":"203.0.113.5 3","nom":"bitta hujumchi"},{"in":"2\n5\nFailed password for root from 10.0.0.9 port 1 ssh2\nFailed password for root from 10.0.0.2 port 2 ssh2\nFailed password for aziz from 10.0.0.9 port 3 ssh2\nFailed password for root from 10.0.0.2 port 4 ssh2\nAccepted password for aziz from 10.0.0.9 port 5 ssh2","out":"10.0.0.2 2\n10.0.0.9 2","nom":"teng soni — IP tartibida"},{"in":"5\n2\nFailed password for root from 10.1.1.1 port 1 ssh2\nAccepted publickey for bot from 10.1.1.2 port 2 ssh2","out":"Bloklanadigan IP yo‘q","nom":"chegaradan past"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n6\nsshd[901]: Failed password for root from 203.0.113.5 port 52211 ssh2\nsshd[902]: Failed password for invalid user admin from 198.51.100.7 port 4000 ssh2\nsshd[903]: Failed password for root from 203.0.113.5 port 52212 ssh2\nsshd[904]: Accepted publickey for talaba from 192.168.56.1 port 50122 ssh2\nsshd[905]: Failed password for root from 203.0.113.5 port 52213 ssh2\nsshd[906]: Failed password for invalid user test from 198.51.100.7 port 4001 ssh2","out":"203.0.113.5 3","nom":"a single attacker"},{"in":"2\n5\nFailed password for root from 10.0.0.9 port 1 ssh2\nFailed password for root from 10.0.0.2 port 2 ssh2\nFailed password for aziz from 10.0.0.9 port 3 ssh2\nFailed password for root from 10.0.0.2 port 4 ssh2\nAccepted password for aziz from 10.0.0.9 port 5 ssh2","out":"10.0.0.2 2\n10.0.0.9 2","nom":"equal counts — by IP order"},{"in":"5\n2\nFailed password for root from 10.1.1.1 port 1 ssh2\nAccepted publickey for bot from 10.1.1.2 port 2 ssh2","out":"Bloklanadigan IP yo‘q","nom":"below the threshold"}]</script>
   <script type="text/plain" class="yechim">
 t = int(input())
 n = int(input())
@@ -1506,7 +1506,7 @@ n = int(input())
 for i in range(1, n + 1):
     p = input().split()
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g aziz@noutbuk\nssh-dss AAAAB3NzaC1kc3MAAACBAP1 eski\nssh-ed25519","out":"1: OK (izoh: aziz@noutbuk)\n2: XATO: noma’lum tur\n3: XATO: maydon yetarli emas","nom":"uch xil holat"},{"in":"3\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g\nssh-rsa AAAA$$$invalid!!key= talaba pc\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI talaba","out":"1: OK (izohsiz)\n2: XATO: base64 noto‘g‘ri\n3: XATO: base64 noto‘g‘ri","nom":"izohsiz va buzilgan base64"},{"in":"1\necdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAI GitHub Actions kaliti","out":"1: OK (izoh: GitHub Actions kaliti)","nom":"ko‘p so‘zli izoh"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g aziz@noutbuk\nssh-dss AAAAB3NzaC1kc3MAAACBAP1 eski\nssh-ed25519","out":"1: OK (izoh: aziz@noutbuk)\n2: XATO: noma’lum tur\n3: XATO: maydon yetarli emas","nom":"three different states"},{"in":"3\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g\nssh-rsa AAAA$$$invalid!!key= talaba pc\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI talaba","out":"1: OK (izohsiz)\n2: XATO: base64 noto‘g‘ri\n3: XATO: base64 noto‘g‘ri","nom":"no comment and broken base64"},{"in":"1\necdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAI GitHub Actions kaliti","out":"1: OK (izoh: GitHub Actions kaliti)","nom":"multi-word comment"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 turlar = ("ssh-ed25519", "ssh-rsa", "ecdsa-sha2-nistp256")
@@ -1534,7 +1534,7 @@ host = input()
 port = input()
 uzoq = input()
   </script>
-  <script type="application/json" class="testlar">[{"in":"yukla\n./sayt/\ntalaba\n127.0.0.1\n2222\n/var/www/","out":"scp -P 2222 -r ./sayt/ talaba@127.0.0.1:/var/www/","nom":"katalogni yuklash"},{"in":"ol\n.\nbot\n203.0.113.25\n22\n/home/bot/bot.log","out":"scp bot@203.0.113.25:/home/bot/bot.log .","nom":"jurnalni olish"},{"in":"yukla\nhisobot.pdf\naziz\n192.168.56.10\n22\n~/","out":"scp hisobot.pdf aziz@192.168.56.10:~/","nom":"oddiy fayl"},{"in":"ol\n./zaxira\nadmin\n10.0.0.5\n2200\n/etc/nginx/","out":"scp -P 2200 -r admin@10.0.0.5:/etc/nginx/ ./zaxira","nom":"serverdan katalog"}]</script>
+  <script type="application/json" class="testlar">[{"in":"yukla\n./sayt/\ntalaba\n127.0.0.1\n2222\n/var/www/","out":"scp -P 2222 -r ./sayt/ talaba@127.0.0.1:/var/www/","nom":"uploading a directory"},{"in":"ol\n.\nbot\n203.0.113.25\n22\n/home/bot/bot.log","out":"scp bot@203.0.113.25:/home/bot/bot.log .","nom":"fetching the log"},{"in":"yukla\nhisobot.pdf\naziz\n192.168.56.10\n22\n~/","out":"scp hisobot.pdf aziz@192.168.56.10:~/","nom":"ordinary file"},{"in":"ol\n./zaxira\nadmin\n10.0.0.5\n2200\n/etc/nginx/","out":"scp -P 2200 -r admin@10.0.0.5:/etc/nginx/ ./zaxira","nom":"directory from the server"}]</script>
   <script type="text/plain" class="yechim">
 yonalish = input()
 mahalliy = input()
@@ -1579,7 +1579,7 @@ if port != 22:
 else:
     print("ssh " + user + "@" + host)
   </script>
-  <script type="application/json" class="testlar">[{"in":"aziz\n192.168.56.10\n2222","out":"ssh -p 2222 aziz@192.168.56.10","nom":"2222-port"},{"in":"bot\n203.0.113.25\n22","out":"ssh bot@203.0.113.25","nom":"standart port"},{"in":"talaba\nlab.adu.uz\n2200","out":"ssh -p 2200 talaba@lab.adu.uz","nom":"domen nomi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"aziz\n192.168.56.10\n2222","out":"ssh -p 2222 aziz@192.168.56.10","nom":"2222-port"},{"in":"bot\n203.0.113.25\n22","out":"ssh bot@203.0.113.25","nom":"default port"},{"in":"talaba\nlab.adu.uz\n2200","out":"ssh -p 2200 talaba@lab.adu.uz","nom":"domain name"}]</script>
   <script type="text/plain" class="yechim">
 user = input()
 host = input()
@@ -1619,7 +1619,7 @@ for _ in range(m):
     user, usul, port = input().split()
     # hakam qarorini chiqaring
     </script>
-    <script type="application/json" class="testlar">[{"in":"6\n# mustahkamlangan server\nPort 2222\nPermitRootLogin no\nPasswordAuthentication no\nAllowUsers talaba bot\nPasswordAuthentication yes\n5\ntalaba publickey 2222\ntalaba password 2222\nroot publickey 2222\naziz publickey 2222\nbot publickey 22","out":"talaba: RUXSAT\ntalaba: RAD: parol bilan kirish o‘chirilgan\nroot: RAD: AllowUsers ro‘yxatida yo‘q\naziz: RAD: AllowUsers ro‘yxatida yo‘q\nbot: RAD: port yopiq","nom":"mustahkamlangan server"},{"in":"0\n4\nroot password 22\nroot publickey 22\naziz password 22\naziz publickey 2222","out":"root: RAD: root uchun parol taqiqlangan\nroot: RUXSAT\naziz: RUXSAT\naziz: RAD: port yopiq","nom":"sukut sozlamalar"},{"in":"3\npermitrootlogin NO\nPUBKEYAUTHENTICATION no\n\n3\nroot password 22\nali publickey 22\nali password 22","out":"root: RAD: root kirishi taqiqlangan\nali: RAD: kalit bilan kirish o‘chirilgan\nali: RUXSAT","nom":"katta harflar"},{"in":"2\nPermitRootLogin yes\nAllowUsers root\n2\nroot password 22\nadmin password 22","out":"root: RUXSAT\nadmin: RAD: AllowUsers ro‘yxatida yo‘q","nom":"root ruxsat etilgan"}]</script>
+    <script type="application/json" class="testlar">[{"in":"6\n# mustahkamlangan server\nPort 2222\nPermitRootLogin no\nPasswordAuthentication no\nAllowUsers talaba bot\nPasswordAuthentication yes\n5\ntalaba publickey 2222\ntalaba password 2222\nroot publickey 2222\naziz publickey 2222\nbot publickey 22","out":"talaba: RUXSAT\ntalaba: RAD: parol bilan kirish o‘chirilgan\nroot: RAD: AllowUsers ro‘yxatida yo‘q\naziz: RAD: AllowUsers ro‘yxatida yo‘q\nbot: RAD: port yopiq","nom":"mustahkamlangan server"},{"in":"0\n4\nroot password 22\nroot publickey 22\naziz password 22\naziz publickey 2222","out":"root: RAD: root uchun parol taqiqlangan\nroot: RUXSAT\naziz: RUXSAT\naziz: RAD: port yopiq","nom":"default settings"},{"in":"3\npermitrootlogin NO\nPUBKEYAUTHENTICATION no\n\n3\nroot password 22\nali publickey 22\nali password 22","out":"root: RAD: root kirishi taqiqlangan\nali: RAD: kalit bilan kirish o‘chirilgan\nali: RUXSAT","nom":"capital letters"},{"in":"2\nPermitRootLogin yes\nAllowUsers root\n2\nroot password 22\nadmin password 22","out":"root: RUXSAT\nadmin: RAD: AllowUsers ro‘yxatida yo‘q","nom":"root is allowed"}]</script>
     <script type="text/plain" class="yechim">
 n = int(input())
 sozlama = {}
@@ -1664,11 +1664,11 @@ for _ in range(m):
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="w-quiz" data-title="5 questions"><script type="application/json">
-  [{"q":"What is being transmitted over the network when a key is used?","o":["Signature on the public key and session ID","Private key (encrypted)","Passphrase","authorized_keys file"],"a":0,"e":"The private key and passphrase never leave the computer. The server only verifies the signature with a public key."},
-   {"q":"What is the most correct sequence to change sshd_config on Ubuntu server?","o":["sudo sshd -t → sudo systemctl restart ssh → try in a new window","sudo reboot","sudo systemctl restart ssh → then sshd -t","sudo systemctl stop ssh → deconfigure"],"a":0,"e":"Avval sintaksis tekshiriladi, keyin qayta ishga tushiriladi; eski sessiya yopilmaydi, yangi sessiya bilan sinaladi."},
-   {"q":"The client says WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! What is the first step?","o":["Verify the fingerprint with the server administrator (has the server been reinstalled?)","Delete known_hosts immediately and say yes","StrictHostKeyChecking is disabled","Parolni o‘zgartirish"],"a":0,"e":"This could be a sign of an MITM attack. Once the cause is determined, the old record will be deleted with ssh-keygen -R."},
-   {"q":"In Windows PowerShell, what is the command to send a file to server port 2222?","o":["scp -P 2222 hisobot.pdf talaba@192.168.56.10:~/","scp -p 2222 hisobot.pdf talaba@192.168.56.10:~/","ssh -P 2222 hisobot.pdf talaba@192.168.56.10","scp hisobot.pdf talaba@192.168.56.10:2222"],"a":0,"e":"scp’da port — katta -P. Kichik -p fayl vaqtlarini saqlaydi; «host:2222» esa 2222 nomli yo‘l bo‘lib qoladi."},
-   {"q":"In what format is the key generated in PuTTYgen stored, and which file on the server does the public key go into?","o":[".ppk; ~/.ssh/authorized_keys","OpenSSH; ~/.ssh/known_hosts",".pem; /etc/ssh/sshd_config",".ppk; /etc/passwd"],"a":0,"e":"PuTTY shaxsiy kalitni .ppk formatida saqlaydi; «Public key for pasting into OpenSSH authorized_keys file» maydonidagi qator serverdagi authorized_keys’ga qo‘yiladi."}]
+  [{"q":"What is sent over the network during key-based login?","o":["The public key and a signature over the session identifier","The private key (in encrypted form)","Passphrase","The authorized_keys file"],"a":0,"e":"The private key and passphrase never leave the computer. The server only verifies the signature with the public key."},
+   {"q":"After sshd_config is changed on an Ubuntu server, which sequence is the most correct?","o":["sudo sshd -t → sudo systemctl restart ssh → test in a new window","sudo reboot","sudo systemctl restart ssh → then sshd -t","sudo systemctl stop ssh → delete the configuration"],"a":0,"e":"First the syntax is checked, then the service is restarted; the old session is not closed, and you test with a new one."},
+   {"q":"The client said “WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!”. What is the first step?","o":["Verify the fingerprint with the server administrator (was the server reinstalled?)","Immediately delete the known_hosts file and answer yes","Set StrictHostKeyChecking no","Change the password"],"a":0,"e":"This may be a sign of a MITM attack. Only after the cause is found is the old entry removed with ssh-keygen -R."},
+   {"q":"In Windows PowerShell, which command sends a file to port 2222 of the server?","o":["scp -P 2222 hisobot.pdf talaba@192.168.56.10:~/","scp -p 2222 hisobot.pdf talaba@192.168.56.10:~/","ssh -P 2222 hisobot.pdf talaba@192.168.56.10","scp hisobot.pdf talaba@192.168.56.10:2222"],"a":0,"e":"In scp the port is uppercase -P. Lowercase -p preserves file times, and “host:2222” would just be a path named 2222."},
+   {"q":"In which format is a key created in PuTTYgen saved, and into which file on the server does the public key go?","o":[".ppk; ~/.ssh/authorized_keys","OpenSSH; ~/.ssh/known_hosts",".pem; /etc/ssh/sshd_config",".ppk; /etc/passwd"],"a":0,"e":"PuTTY saves the private key in .ppk format; the line in the “Public key for pasting into OpenSSH authorized_keys file” field goes into authorized_keys on the server."}]
   </script></div>
 </section>
 
@@ -1692,18 +1692,18 @@ for _ in range(m):
   <h2>Independent work</h2>
   <p>Independent work topic from the course syllabus: <b>“Security and permissions”</b> (6 hours). Set up an SSH test bench according to your variant, document every step with screenshots and write a short security report: which risk, closed by which setting, and how you verified it.</p>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["Ubuntu VM: Switch SSH to port 2222 (take into account ufw and socket activation), connect from Windows using the ~/.ssh/config alias.",
-   "Ikki foydalanuvchi (admin, talaba) yarating; AllowUsers bilan faqat admin kira oladigan qiling va talaba rad etilganini auth.log’dan isbotlang.",
-   "PuTTYgen’da Ed25519 kalit yarating, Pageant orqali parolsiz kiring; .ppk va OpenSSH formatlari farqini tushuntiring.",
-   "Windows 11’da OpenSSH Server’ni yoqing, Ubuntu VM’dan Windows’ga ulaning; Windows’dagi administrators_authorized_keys faylining vazifasini aniqlang.",
-   "fail2ban o‘rnating, sshd jail’i uchun maxretry = 3, bantime = 10m qiling; boshqa VM’dan noto‘g‘ri parol bilan urinib, bloklanishni ko‘rsating.",
-   "Disable password logon, but allow access only from a specific IP with the Match User block for one service user (backup).",
-   "scp va sftp bilan 3 ta fayl va bitta katalogni ikki tomonga uzating; rsync -e ssh bilan farqini solishtiring.",
-   "Install nginx in the VM, open port 80 through a ssh-L tunnel in your browser without opening it externally.",
-   "Ikki kalit (ish va shaxsiy) yarating; ~/.ssh/config’da har bir host uchun alohida IdentityFile ko‘rsating va GitHub’ga SSH orqali ulanishni sinang (ssh -T git@github.com).",
-   "Re-create the server's host keys, get an alert on the client and document a secure repair procedure (fingerprint check, ssh-keygen -R).",
-   "auth.log’dan oxirgi 100 qatorni olib, mustaqil topshiriq 6 dagi skript bilan tahlil qiling; eng faol 3 ta IP va urinilgan foydalanuvchi nomlarini jadvalga yozing.",
-   "ssh-agent’ni ishga tushirib, passphrase’li kalitni qo‘shing; ssh -A (agent forwarding) qachon xavfli ekanini misol bilan tushuntiring."]
+  ["Ubuntu VM: move SSH to port 2222 (take ufw and socket activation into account) and connect from Windows using an alias in ~/.ssh/config.",
+   "Create two users (admin, talaba); use AllowUsers so that only admin can log in, and prove from auth.log that talaba was rejected.",
+   "Create an Ed25519 key in PuTTYgen and log in without a password via Pageant; explain the difference between the .ppk and OpenSSH formats.",
+   "Enable OpenSSH Server on Windows 11 and connect to Windows from the Ubuntu VM; find out the purpose of the administrators_authorized_keys file in Windows.",
+   "Install fail2ban and set maxretry = 3, bantime = 10m for the sshd jail; try a wrong password from another VM and show the ban.",
+   "Disable password login, but with a “Match User” block allow one service user (backup) to log in only from a specific IP.",
+   "Transfer 3 files and one directory in both directions with scp and sftp; compare the difference with rsync -e ssh.",
+   "Install nginx on the VM and, without exposing port 80 to the outside, open it in a browser through an ssh -L tunnel.",
+   "Create two keys (work and personal); specify a separate IdentityFile for each host in ~/.ssh/config and test the SSH connection to GitHub (ssh -T git@github.com).",
+   "Regenerate the server’s host keys, get the warning on the client and document the safe procedure for fixing it (fingerprint check, ssh-keygen -R).",
+   "Take the last 100 lines of auth.log and analyse them with the script from independent task 6; put the 3 most active IPs and the attempted user names in a table.",
+   "Start ssh-agent and add a key with a passphrase; explain with an example when ssh -A (agent forwarding) is dangerous."]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1924,7 +1924,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -2047,7 +2047,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

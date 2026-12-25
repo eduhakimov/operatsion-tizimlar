@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A13", "kind": "laboratoriya", "num": 13, "prog": "ot", "title": "分析 ext4、NTFS、FAT32 的结构", "lead": "你不小心删掉了U盘里的照片——还能找回来吗？5 GB的电影明明空间够用，却拷不进U盘——为什么？为什么在Linux中重命名文件时，文件“原地不动”？这些问题的答案在于文件系统在磁盘上的<b>结构</b>。本实验课中你将从“内部”打开FAT32、ext4和NTFS：读取引导扇区的字节、追踪FAT链、计算inode和区段（extent）、逐字节分析MFT记录。", "duration": "2 个学时（80 分钟）", "goals": ["画图并解释 FAT32、ext4 和 NTFS 在磁盘上的主要区域（引导扇区、FAT、超级块、块组、inode 表、MFT）", "从十六进制视图读取 FAT32 引导扇区（BPB）字段，并将簇地址换算为扇区", "沿 FAT 表追踪文件的簇链，并阐述删除与恢复的工作方式", "计算 ext4 中 inode 的位置，并通过传统块映射和 extent 计算文件的数据块", "从字节中解析 NTFS MFT 记录的记录头和属性，区分常驻数据与非常驻数据", "使用 Windows 工具（fsutil、chkdsk）和 Linux 工具（dumpe2fs、stat、debugfs、xxd）读取文件系统信息"], "plan": ["分析 ext4、NTFS、FAT32 的结构"], "file": "13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A13", "kind": "laboratoriya", "num": 13, "prog": "ot", "title": "分析 ext4、NTFS、FAT32 的结构", "lead": "你不小心删掉了U盘里的照片——还能找回来吗？5 GB的电影明明空间够用，却拷不进U盘——为什么？为什么在Linux中重命名文件时，文件“原地不动”？这些问题的答案在于文件系统在磁盘上的<b>结构</b>。本实验课中你将从“内部”打开FAT32、ext4和NTFS：读取引导扇区的字节、追踪FAT链、计算inode和区段（extent）、逐字节分析MFT记录。", "duration": "2课时（80分钟）", "goals": ["画图并解释 FAT32、ext4 和 NTFS 在磁盘上的主要区域（引导扇区、FAT、超级块、块组、inode 表、MFT）", "从十六进制视图读取 FAT32 引导扇区（BPB）字段，并将簇地址换算为扇区", "沿 FAT 表追踪文件的簇链，并阐述删除与恢复的工作方式", "计算 ext4 中 inode 的位置，并通过传统块映射和 extent 计算文件的数据块", "从字节中解析 NTFS MFT 记录的记录头和属性，区分常驻数据与非常驻数据", "使用 Windows 工具（fsutil、chkdsk）和 Linux 工具（dumpe2fs、stat、debugfs、xxd）读取文件系统信息"], "plan": ["分析 ext4、NTFS、FAT32 的结构"], "file": "13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -695,14 +695,14 @@ code{color:var(--accent)}
   <h2>关键术语</h2>
   <div class="w-flip" data-title="8 个术语"><script type="application/json">
   [
-   {"t":"部门和集群 （块）","d":"部门是磁盘最小的硬件单位 （512或4096字节）. 集群 （在ext4中，块） 是文件系统所分配的一种单位：多个部门，例如4KB."},
-   {"t":"引导部门和 BPB","d":"区块的第一个部门. BIOS 参数块 （BPB）  诸如区块大小，集群中的各个部门，FAT 数量和容积等参数."},
-   {"t":"文件分配表 （FAT）","d":"每个集群一个记录：文件的下一个集群号码，0 空，0x0FFFFFF8及以上链末 （FAT32）."},
-   {"t":"目录记录 （FAT）","d":"32 baytlik yozuv: 8.3 nom, atributlar, vaqt, birinchi klaster, fayl hajmi. O‘chirilganda birinchi bayt 0xE5 bo‘ladi."},
-   {"t":"Superblok (ext4)","d":"文件系统的\"护照\"：块和inode数量，区块大小，组中的块/inode，魔术号码0xEF53，从分段开始为1024字节."},
-   {"t":"Inode","d":"在 ext4 中，文件的元数据包括类型和权限，所有者，大小，时间，链接数量以及数据块地图. 文件NAME在目录中而不是inode中."},
-   {"t":"Ekstent (extent)","d":"连续的区块范围：从逻辑0区块到物理34816区块，共300个区块."},
-   {"t":"多函数和属性 （NTFS）","d":"Master File Table — har bir fayl va katalog uchun odatda 1 KB yozuv. Yozuv atributlardan iborat: $STANDARD_INFORMATION, $FILE_NAME, $DATA… Kichik fayl ma’lumoti MFT ichida (rezident)."}
+   {"t":"扇区与簇（块）","d":"扇区是磁盘最小的硬件单位（512 或 4096 字节）。簇（ext4 中称为块）是文件系统的分配单位：由若干扇区组成，例如 4 KB。"},
+   {"t":"引导扇区与 BPB","d":"分区的第一个扇区。BIOS Parameter Block（BPB）包含扇区大小、每簇扇区数、FAT 数量和大小等参数。"},
+   {"t":"FAT（文件分配表）","d":"每个簇对应一个表项：文件下一个簇的编号，0 表示空闲，0x0FFFFFF8 及以上表示链尾（FAT32）。"},
+   {"t":"目录项（FAT）","d":"32 字节的记录：8.3 文件名、属性、时间、首簇号、文件大小。删除时第一个字节变为 0xE5。"},
+   {"t":"超级块（ext4）","d":"文件系统的“身份证”：块和 inode 总数、块大小、每组的块数和 inode 数、魔数 0xEF53。位于分区起始的第 1024 字节处。"},
+   {"t":"Inode","d":"ext4 中文件的元数据：类型和权限、属主、大小、时间戳、链接数和数据块映射。文件名不在 inode 中，而在目录中。"},
+   {"t":"区段（extent）","d":"一段连续的块：“从逻辑块 0 起的 300 个块，起始于物理块 34816”。能紧凑地描述大文件。"},
+   {"t":"MFT 与属性（NTFS）","d":"主文件表（Master File Table）——每个文件和目录对应一条通常为 1 KB 的记录。记录由属性组成：$STANDARD_INFORMATION、$FILE_NAME、$DATA……小文件的数据直接存在 MFT 内（常驻）。"}
   ]
   </script></div>
 </section>
@@ -721,10 +721,10 @@ code{color:var(--accent)}
   </tbody></table></div>
   <p>FAT32 有 4 GiB 限制的原因很简单：目录项中留给文件大小的只有 <b>4 个字节</b>（32 位），最大值为 2<sup>32</sup> − 1 = 4 294 967 295 字节。因此一部 5 GB 的电影“装不进”U 盘：空间是够的，但大小字段存不下。解决办法是把 U 盘格式化为 exFAT 或 NTFS。</p>
   <div class="w-tf" data-title="热身：4个要点"><script type="application/json">
-  [{"s":"在 ext4 中，文件名将存储在其inode中.","a":false,"e":"名称在目录中 （包含inode号码）. 因此，一个inode可以有多个名称 （硬链接）."},
-   {"s":"在FAT32中删除文件时，会立即将其数据重写为零.","a":false,"e":"Faqat katalog yozuvi belgilanadi (0xE5) va FAT yozuvlari 0 qilinadi; ma’lumot ustiga yozilguncha qoladi."},
-   {"s":"在 NTFS 中，非常小的文件数据可以存储在 MFT 记录中.","a":true,"e":"Bunday $DATA atributi rezident deyiladi — alohida klaster ajratilmaydi."},
-   {"s":"ext4 超级块从字节的第一个字节开始.","a":false,"e":"Birinchi 1024 bayt yuklovchi uchun qoldiriladi; superblok 1024-baytdan boshlanadi."}]
+  [{"s":"在 ext4 中，文件名保存在它的 inode 里。","a":false,"e":"文件名保存在目录项中（与 inode 号放在一起）。所以一个 inode 可以有多个名称（硬链接）。"},
+   {"s":"在 FAT32 中删除文件时，其数据会立即被零覆盖。","a":false,"e":"只是标记目录项（0xE5）并把 FAT 表项清零；数据一直保留到被覆盖为止。"},
+   {"s":"在 NTFS 中，极小文件的数据可以直接存放在 MFT 记录内。","a":true,"e":"这种 $DATA 属性称为常驻属性——不另外分配簇。"},
+   {"s":"ext4 超级块从分区的第一个字节开始。","a":false,"e":"前 1024 字节留给引导程序；超级块从第 1024 字节开始。"}]
   </script></div>
 </section>
 
@@ -760,37 +760,37 @@ code{color:var(--accent)}
   (function(){
     var w=document.getElementById('a13-disk'); if(!w) return;
     var F={
-      fat:[['boot','引导部门 + 备份区域',8,'#FDBA74','Bo‘limning 0-sektori: o‘tish buyrug‘i, OEM nomi, <b>BPB</b> (sektor o‘lchami, klasterdagi sektorlar, zaxira sektorlar, FAT soni va hajmi, ildiz katalog klasteri). 1-sektorda FSInfo (bo‘sh klasterlar soni), 6-sektorda boot sektorning <b>zaxira nusxasi</b>. Odatda 32 sektor. Ko‘rish: <code>xxd -l 512 fat.img</code>, <code>fsck.fat -v</code>.'],
-           ['fat1','FAT #1',14,'#FDE68A','每个集群的4字节记录 （不使用上方4位）：下一个集群号码，0 空，0x0FFFFFF7 无效，≥ 0x0FFFFFF8 链尾. 8GB磁盘上的4KB与集群是~7.5MB. 如果损坏了文件就会消失，所以...'],
-           ['fat2','FAT #2',14,'#FEF3C7','…FAT jadvalining <b>nusxasi</b>. chkdsk / fsck.fat ikkalasini solishtirib, xatolarni tuzatadi.'],
-           ['root','根目录 （第 2 个集群）',10,'#86EFAC','FAT32’da ildiz katalog — oddiy fayl kabi klasterlar zanjiri (FAT12/16’da qat’iy hudud edi). Har bir yozuv 32 bayt: 8.3 nom (11 bayt), atributlar, vaqtlar, birinchi klaster (yuqori va quyi 2 baytdan), hajm (4 bayt). Uzun nomlar (LFN) atributi 0x0F bo‘lgan qo‘shimcha yozuvlarda.'],
-           ['data','数据区域 （集群3...N）',54,'#93C5FD','Fayllar va pastki kataloglar mazmuni. Klaster N ning sektori = zaxira + FAT_soni × FAT_hajmi + (N − 2) × klasterdagi_sektorlar. Klasterlar 2 dan boshlab raqamlanadi!']],
-      ext:[['boot','Boot (1 KB)',4,'#E5E7EB','节头的 1024 字节是保留给加载者，不支持文件系统.'],
-           ['sb','Superblok',6,'#FDBA74','1024 字节：英诺德和区块的数量，区块大小，组中的区块 （32768 在一个 4 KB 的区块） 和英诺德 <b>魔术数字是0xEF53</b>，属性 （extent，flex_bg，has_journal，metadata_csum）. 备份在某些组中 （sparse_super： 0， 1 和 3， 5， 7 的等级）. 查看： <code>dumpe2fs -h</code>.'],
-           ['gdt','Guruh deskriptorlari',8,'#FED7AA','每个区块组： 区块的位图， inode 的位图和 inode 表在哪里，空白的区块数量以及 inode.'],
-           ['bb','Blok bitmapi',6,'#FDE68A','Guruhdagi har bir blok uchun 1 bit: band (1) yoki bo‘sh (0). 4 KB blok = 32768 bit — shuning uchun guruhda 32768 blok.'],
-           ['ib','Inode bitmapi',6,'#FEF3C7','每个inode的1位：空或空.'],
-           ['it','Inode jadvali',18,'#86EFAC','Guruhdagi barcha inode’lar (odatda 256 bayt). Inode N joyi: guruh = (N − 1) div inode_guruhda, indeks = (N − 1) mod inode_guruhda. 2-inode — ildiz katalog, 11 — lost+found. Ko‘rish: <code>stat fayl</code>, <code>debugfs -R "stat &lt;12&gt;"</code>.'],
-           ['jr','Jurnal (8-inode)',10,'#C4B5FD','首先记录元数据的变化，如果发生停电，恢复速度很快 （fsck不会检查整个磁盘）.'],
-           ['data','数据区块 （以下简称）',42,'#93C5FD','文件和目录的内容. 通过 inode 中的扩展程序来查找文件块. 目录记录列表： inode 数 + 名字. 视图： <code>filefrag -v fayl</code>.']],
-      ntfs:[['vbr','引导部门 （VBR）',6,'#FDBA74','OEM nomi «NTFS    », BPB: sektor va klaster o‘lchami, jami sektorlar, <b>$MFT boshlanish klasteri</b> (0x30) va $MFTMirr klasteri (0x38), MFT yozuvi o‘lchami. Zaxira nusxasi — bo‘limning oxirgi sektorida.'],
-           ['mft','主文件表 （MFT）',22,'#86EFAC','Har bir fayl va katalog uchun yozuv (odatda 1024 bayt, «FILE» imzosi bilan). Birinchi 16 tasi — tizim fayllari: 0 $MFT, 1 $MFTMirr, 2 $LogFile, 3 $Volume, 4 $AttrDef, 5 . (ildiz), 6 $Bitmap, 7 $Boot, 8 $BadClus, 9 $Secure, 10 $UpCase, 11 $Extend. MFT uchun alohida «MFT zonasi» zaxiralanadi. Ko‘rish: <code>fsutil fsinfo ntfsinfo C:</code>.'],
-           ['data1','Ma’lumot klasterlari',26,'#93C5FD','Rezident bo‘lmagan atributlar mazmuni. MFT yozuvidagi $DATA atributi «data runs» bilan qaysi klasterlar ekanini tavsiflaydi (uzunlik + siljish juftliklari).'],
-           ['mirr','$MFTMirr',5,'#FDE68A','MFT’ning birinchi 4 ta yozuvining nusxasi — $MFT buzilsa, tiklash uchun.'],
-           ['log','$LogFile',8,'#C4B5FD','NTFS日志：元数据变更交易. chkdsk在停电时根据此日志恢复.'],
-           ['data2','Ma’lumot klasterlari…',28,'#BFDBFE','Fayllar mazmuni. $Bitmap tizim fayli har bir klaster band yoki bo‘shligini bildiradi.'],
-           ['bak','Boot zaxirasi',5,'#FED7AA','该分区的最后一个部门是引导部门的副本.']]
+      fat:[['boot','引导扇区 + 保留区',8,'#FDBA74','分区的 0 号扇区：跳转指令、OEM 名称、<b>BPB</b>（扇区大小、每簇扇区数、保留扇区数、FAT 数量和大小、根目录簇号）。1 号扇区是 FSInfo（空闲簇数），6 号扇区是引导扇区的<b>备份副本</b>。通常为 32 个扇区。查看：<code>xxd -l 512 fat.img</code>、<code>fsck.fat -v</code>。'],
+           ['fat1','FAT #1',14,'#FDE68A','每个簇对应一个 4 字节表项（高 4 位不使用）：下一个簇号，0 表示空闲，0x0FFFFFF7 表示坏簇，≥ 0x0FFFFFF8 表示链尾。8 GB 磁盘、4 KB 簇时约 7.5 MB。一旦损坏，文件就会“丢失”，因此……'],
+           ['fat2','FAT #2',14,'#FEF3C7','……FAT 表的<b>副本</b>。chkdsk / fsck.fat 比较两份表并修复错误。'],
+           ['root','根目录（2 号簇）',10,'#86EFAC','在 FAT32 中，根目录像普通文件一样是一条簇链（FAT12/16 中是固定区域）。每条记录 32 字节：8.3 文件名（11 字节）、属性、时间戳、首簇号（高 2 字节和低 2 字节）、大小（4 字节）。长文件名（LFN）存放在属性为 0x0F 的附加记录中。'],
+           ['data','数据区（3…N 号簇）',54,'#93C5FD','文件和子目录的内容。簇 N 的扇区号 = 保留扇区 + FAT数 × FAT大小 + (N − 2) × 每簇扇区数。簇从 2 开始编号！']],
+      ext:[['boot','Boot (1 KB)',4,'#E5E7EB','分区开头的 1024 字节留给引导程序，文件系统不使用。'],
+           ['sb','Superblok',6,'#FDBA74','从第 1024 字节起：inode 和块的数量、块大小、每组块数（4 KB 块时为 32768）和 inode 数、<b>魔数 0xEF53</b>、特性（extent、flex_bg、has_journal、metadata_csum）。备份副本位于部分块组中（sparse_super：0、1 以及 3、5、7 的幂）。查看：<code>dumpe2fs -h</code>。'],
+           ['gdt','组描述符',8,'#FED7AA','记录每个块组的：块位图、inode 位图和 inode 表的位置，以及空闲块数和空闲 inode 数。'],
+           ['bb','块位图',6,'#FDE68A','组内每个块对应 1 位：已用（1）或空闲（0）。4 KB 的块 = 32768 位——因此每组有 32768 个块。'],
+           ['ib','inode 位图',6,'#FEF3C7','每个 inode 对应 1 位：已用或空闲。'],
+           ['it','inode 表',18,'#86EFAC','组内所有 inode（通常每个 256 字节）。inode N 的位置：组号 = (N − 1) div 每组inode数，索引 = (N − 1) mod 每组inode数。2 号 inode 是根目录，11 号是 lost+found。查看：<code>stat fayl</code>、<code>debugfs -R "stat &lt;12&gt;"</code>。'],
+           ['jr','日志（inode 8）',10,'#C4B5FD','元数据的修改先写入日志——断电后恢复很快（fsck 无须检查整个磁盘）。'],
+           ['data','数据块（后续块组……）',42,'#93C5FD','文件和目录的内容。文件的数据块通过 inode 中的区段（extent）查找。目录是记录列表：inode 号 + 名称。查看：<code>filefrag -v fayl</code>。']],
+      ntfs:[['vbr','引导扇区（VBR）',6,'#FDBA74','OEM 名称“NTFS    ”，BPB：扇区和簇大小、总扇区数、<b>$MFT 起始簇号</b>（0x30）和 $MFTMirr 簇号（0x38）、MFT 记录大小。备份副本位于分区的最后一个扇区。'],
+           ['mft','MFT（主文件表）',22,'#86EFAC','每个文件和目录对应一条记录（通常 1024 字节，带“FILE”签名）。前 16 条是系统文件：0 $MFT、1 $MFTMirr、2 $LogFile、3 $Volume、4 $AttrDef、5 .（根目录）、6 $Bitmap、7 $Boot、8 $BadClus、9 $Secure、10 $UpCase、11 $Extend。为 MFT 预留单独的“MFT 区”。查看：<code>fsutil fsinfo ntfsinfo C:</code>。'],
+           ['data1','数据簇',26,'#93C5FD','非常驻属性的内容。MFT 记录中的 $DATA 属性用“data runs”（长度 + 偏移对）描述它们位于哪些簇。'],
+           ['mirr','$MFTMirr',5,'#FDE68A','MFT 前 4 条记录的副本——用于在 $MFT 损坏时恢复。'],
+           ['log','$LogFile',8,'#C4B5FD','NTFS 日志：元数据修改的事务记录。断电后，chkdsk 依据该日志进行恢复。'],
+           ['data2','数据簇……',28,'#BFDBFE','文件内容。系统文件 $Bitmap 记录每个簇是已用还是空闲。'],
+           ['bak','引导保留区',5,'#FED7AA','分区的最后一个扇区是引导扇区的副本。']]
     };
-    var Q=[['fat','fat1','在FAT32中，在第7个集群之后的文件集群是哪一个？'],['fat','root','FAT32: «RASM.JPG» faylining hajmi va birinchi klasteri qayerda?'],['fat','boot','FAT32：一个集群有多少个部门？'],['ext','sb','ext4： 区块大小 （4096） 和魔法数字 0xEF53 在哪里？'],['ext','it','ext4：文件的所有者，权限和扩展在哪里？'],['ext','bb','在哪里设置了 ext4： 5000 块的项目或空格？'],['ntfs','mft','NTFS: 300 baytlik «readme.txt» faylining mazmuni qayerda bo‘lishi mumkin?'],['ntfs','vbr','NTFS：在MFT磁盘的哪个集群里，从何处开始？']];
+    var Q=[['fat','fat1','FAT32：7 号簇之后是文件的哪个簇，记录在哪里？'],['fat','root','FAT32：“RASM.JPG”文件的大小和首簇号在哪里？'],['fat','boot','FAT32：一个簇有多少个扇区，记录在哪里？'],['ext','sb','ext4：块大小（4096）和魔数 0xEF53 在哪里？'],['ext','it','ext4：文件的属主、权限和区段（extent）在哪里？'],['ext','bb','ext4：5000 号块是已用还是空闲，标记在哪里？'],['ntfs','mft','NTFS：300 字节的“readme.txt”文件内容可能在哪里？'],['ntfs','vbr','NTFS：MFT 从磁盘的哪个簇开始，记录在哪里？']];
     var fs='fat', qi=-1, ball=0, bar=w.querySelector('.a13d-bar'), inf=w.querySelector('.a13d-inf'), qb=w.querySelector('.a13d-q');
     function draw(){ bar.innerHTML=F[fs].map(function(r){ return '<div data-r="'+r[0]+'" style="flex:'+r[2]+';background:'+r[3]+'">'+r[1]+'</div>'; }).join('');
       bar.querySelectorAll('div').forEach(function(d){ d.addEventListener('click',function(){ bar.querySelectorAll('div').forEach(function(x){x.classList.remove('sel');}); d.classList.add('sel');
         var r=F[fs].filter(function(x){return x[0]===d.dataset.r;})[0];
-        if(qi>=0){ var q=Q[qi]; if(q[1]===r[0]){ ball++; inf.innerHTML=':ik-ok: To‘g‘ri! <b>'+r[1]+'.</b> '+r[4]; } else inf.innerHTML=':ik-xato: Yo‘q, bu — '+r[1]+'. To‘g‘ri javob: '+F[q[0]].filter(function(x){return x[0]===q[1];})[0][1]+'.'; qi++; setTimeout(nextQ,1600); }
+        if(qi>=0){ var q=Q[qi]; if(q[1]===r[0]){ ball++; inf.innerHTML=':ik-ok: 正确！<b>'+r[1]+'.</b> '+r[4]; } else inf.innerHTML=':ik-xato: 不对，这是 '+r[1]+'。正确答案： '+F[q[0]].filter(function(x){return x[0]===q[1];})[0][1]+'.'; qi++; setTimeout(nextQ,1600); }
         else inf.innerHTML='<b>'+r[1]+'.</b> '+r[4]; }); }); }
     function tab(f){ fs=f; w.querySelectorAll('[data-fs]').forEach(function(b){ b.classList.toggle('primary',b.dataset.fs===f); }); draw(); }
-    function nextQ(){ if(qi>=Q.length){ qb.style.display='block'; w.querySelector('.a13d-qt').textContent='Viktorina tugadi.'; w.querySelector('.a13d-sc').textContent='Natija: '+ball+' / 8'; qi=-1; return; }
-      qb.style.display='block'; w.querySelector('.a13d-n').textContent=qi+1; w.querySelector('.a13d-qt').textContent=Q[qi][2]; w.querySelector('.a13d-sc').textContent='(ball: '+ball+')'; tab(Q[qi][0]); inf.textContent='点击答案区域'; }
+    function nextQ(){ if(qi>=Q.length){ qb.style.display='block'; w.querySelector('.a13d-qt').textContent='测验结束。'; w.querySelector('.a13d-sc').textContent='结果： '+ball+' / 8'; qi=-1; return; }
+      qb.style.display='block'; w.querySelector('.a13d-n').textContent=qi+1; w.querySelector('.a13d-qt').textContent=Q[qi][2]; w.querySelector('.a13d-sc').textContent='(ball: '+ball+')'; tab(Q[qi][0]); inf.textContent='点击作答区域。'; }
     w.querySelectorAll('[data-fs]').forEach(function(b){ b.addEventListener('click',function(){ if(qi<0) tab(b.dataset.fs); }); });
     w.querySelector('[data-q]').addEventListener('click',function(){ qi=0; ball=0; nextQ(); });
     draw();
@@ -833,7 +833,7 @@ code{color:var(--accent)}
   (function(){
     var w=document.getElementById('a13-hex'); if(!w) return;
     var H='EB 58 90 4D 53 44 4F 53 35 2E 30 00 02 08 20 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 F0 00 00 3C 00 00 00 00 00 00 02 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 1A 2B 3C 4D 4C 41 42 31 33 20 20 20 20 20 20 46 41 54 33 32 20 20 20'.split(' ').map(function(x){return parseInt(x,16);});
-    var FL=[[0,3,'跳转命令','#E5E7EB','x86 跳转命令：跳到加载代码.'],[3,8,'OEM nomi','#FDE68A','ASCII'],[11,2,'Baytlar/sektor','#FDBA74','le'],[13,1,'Sektorlar/klaster','#86EFAC','le'],[14,2,'Zaxira sektorlar','#93C5FD','le'],[16,1,'FAT soni','#C4B5FD','le'],[21,1,'Media turi','#E5E7EB','0xF8 硬盘'],[28,4,'Yashirin sektorlar','#FBCFE8','le'],[32,4,'Jami sektorlar','#FCA5A5','le'],[36,4,'FAT 容量 （部门）','#A7F3D0','le'],[44,4,'根目录集群','#BAE6FD','le'],[48,2,'FSInfo sektori','#FED7AA','le'],[50,2,'备份引导部门','#FED7AA','le'],[67,4,'卷的序列号','#DDD6FE','hex'],[71,11,'Tom belgisi','#FDE68A','ASCII'],[82,8,'FS turi','#FDE68A','ASCII']];
+    var FL=[[0,3,'Jump（跳转指令）','#E5E7EB','x86 跳转指令：跳转到引导代码。'],[3,8,'OEM 名称','#FDE68A','ASCII'],[11,2,'字节/扇区','#FDBA74','le'],[13,1,'扇区/簇','#86EFAC','le'],[14,2,'保留扇区','#93C5FD','le'],[16,1,'FAT soni','#C4B5FD','le'],[21,1,'介质类型','#E5E7EB','0xF8——硬盘（不可移动）'],[28,4,'隐藏扇区','#FBCFE8','le'],[32,4,'扇区总数','#FCA5A5','le'],[36,4,'FAT 大小（扇区）','#A7F3D0','le'],[44,4,'根目录簇号','#BAE6FD','le'],[48,2,'FSInfo 扇区','#FED7AA','le'],[50,2,'备份引导扇区','#FED7AA','le'],[67,4,'卷序列号','#DDD6FE','hex'],[71,11,'卷标','#FDE68A','ASCII'],[82,8,'文件系统类型','#FDE68A','ASCII']];
     var g=w.querySelector('.a13h-g'), out=w.querySelector('.a13h-out'), f=w.querySelector('.a13h-f');
     function fieldOf(i){ for(var k=0;k<FL.length;k++) if(i>=FL[k][0]&&i<FL[k][0]+FL[k][1]) return k; return -1; }
     var h=''; for(var r=0;r<H.length;r+=16){ h+='<span class="o">'+('0000'+r.toString(16)).slice(-4)+':</span>'; for(var c=0;c<16;c++){ var i=r+c; if(i>=H.length){h+='<span></span>';continue;} var k=fieldOf(i); h+='<span data-i="'+i+'" style="'+(k>=0?'background:'+FL[k][3]+';color:#111':'')+'">'+('0'+H[i].toString(16)).slice(-2)+'</span>'; } }
@@ -842,13 +842,13 @@ code{color:var(--accent)}
     function show(k){ var x=FL[k], b=H.slice(x[0],x[0]+x[1]), v;
       g.querySelectorAll('span[data-i]').forEach(function(s){ var i=+s.dataset.i; s.classList.toggle('on', i>=x[0]&&i<x[0]+x[1]); });
       var hx=b.map(function(y){return ('0'+y.toString(16).toUpperCase()).slice(-2);}).join(' ');
-      if(x[4]==='le'){ v=0; for(var j=b.length-1;j>=0;j--) v=v*256+b[j]; out.innerHTML='<b>'+x[2]+'</b> (ofset 0x'+x[0].toString(16).toUpperCase()+', '+x[1]+' bayt): baytlar <code>'+hx+'</code> → 小-endian： 在小字节前面 → 0x'+v.toString(16).toUpperCase()+' = <b>'+v.toLocaleString()+'</b>'; }
+      if(x[4]==='le'){ v=0; for(var j=b.length-1;j>=0;j--) v=v*256+b[j]; out.innerHTML='<b>'+x[2]+'</b> (ofset 0x'+x[0].toString(16).toUpperCase()+', '+x[1]+' 字节）：字节 <code>'+hx+'</code> → 小端序（little-endian）：低位字节在前 → 0x'+v.toString(16).toUpperCase()+' = <b>'+v.toLocaleString()+'</b>'; }
       else if(x[4]==='ASCII'){ out.innerHTML='<b>'+x[2]+'</b>: <code>'+hx+'</code> → «'+String.fromCharCode.apply(null,b)+'»'; }
-      else if(x[4]==='hex'){ out.innerHTML='<b>'+x[2]+'</b>: <code>'+hx+'</code> → '+b.slice().reverse().map(function(y){return ('0'+y.toString(16).toUpperCase()).slice(-2);}).join('').replace(/(....)(....)/,'$1-$2')+' (Windows’da tom seriya raqami shunday ko‘rinadi)'; }
+      else if(x[4]==='hex'){ out.innerHTML='<b>'+x[2]+'</b>: <code>'+hx+'</code> → '+b.slice().reverse().map(function(y){return ('0'+y.toString(16).toUpperCase()).slice(-2);}).join('').replace(/(....)(....)/,'$1-$2')+' （Windows 中卷序列号就是这样显示的）'; }
       else out.innerHTML='<b>'+x[2]+'</b>: <code>'+hx+'</code> — '+x[4];
     }
     f.querySelectorAll('button').forEach(function(b){ b.addEventListener('click',function(){ show(+b.dataset.k); }); });
-    g.querySelectorAll('span[data-i]').forEach(function(s){ s.addEventListener('click',function(){ var k=fieldOf(+s.dataset.i); if(k>=0) show(k); else out.textContent='Bayt 0x'+(+s.dataset.i).toString(16).toUpperCase()+': bu dars uchun muhim bo‘lmagan maydon yoki zaxira.'; }); });
+    g.querySelectorAll('span[data-i]').forEach(function(s){ s.addEventListener('click',function(){ var k=fieldOf(+s.dataset.i); if(k>=0) show(k); else out.textContent='字节 0x'+(+s.dataset.i).toString(16).toUpperCase()+'：本课不重要的字段或保留字段。'; }); });
   })();
   </script>
   <p>计算：保留扇区 32 个，FAT 2 份，每份 FAT 为 15 360 个扇区 → 数据区从第 <b>32 + 2 × 15 360 = 30 752</b> 扇区开始。根目录位于第 2 簇，也就是第 30 752 扇区。簇大小 = 8 × 512 = 4096 字节。</p>
@@ -883,23 +883,23 @@ code{color:var(--accent)}
     var F0=[{n:'RASM    JPG',c:[5,6,7,8],sz:15000},{n:'REFERAT DOC',c:[9,10,14,15,16],sz:19800},{n:'MUSIQA  MP3',c:[11,12,13,20,21,22,23],sz:27000},{n:'README  TXT',c:[17],sz:300}];
     var fat, files, sel=-1, ghost={}, log=w.querySelector('.a13f-log');
     function reset(){ files=JSON.parse(JSON.stringify(F0)); fat={}; for(var k=2;k<34;k++) fat[k]=0; fat[2]='EOC'; fat[3]='EOC'; fat[4]='EOC';
-      files.forEach(function(f){ f.del=false; for(var i=0;i<f.c.length;i++) fat[f.c[i]] = i+1<f.c.length? f.c[i+1] : 'EOC'; }); ghost={}; sel=-1; draw([]); log.textContent='选择一个文件. （第 2 个集群根目录，第 3 4 其他目录）'; }
+      files.forEach(function(f){ f.del=false; for(var i=0;i<f.c.length;i++) fat[f.c[i]] = i+1<f.c.length? f.c[i+1] : 'EOC'; }); ghost={}; sel=-1; draw([]); log.textContent='请选择一个文件。（2 号簇是根目录，3–4 号是其他目录。）'; }
     function draw(on){
       w.querySelector('.a13f-dir').innerHTML=files.map(function(f,i){ var nm=f.del?'σ'+f.n.slice(1):f.n; return '<div data-i="'+i+'" class="'+(i===sel?'sel ':'')+(f.del?'del':'')+'">'+(f.del?'E5':'')+' '+nm+' | 1-klaster '+f.c[0]+' | '+f.sz+' B</div>'; }).join('');
       var h=''; for(var k=2;k<34;k++){ var v=fat[k]; h+='<div class="'+(on.indexOf(k)>=0?'on ':'')+(ghost[k]?'ghost':'')+'"><b>'+k+'</b>'+(v===0?'0':v==='EOC'?'EOC':v)+'</div>'; }
       w.querySelector('.a13f-t').innerHTML=h;
       w.querySelectorAll('.a13f-dir div').forEach(function(d){ d.addEventListener('click',function(){ sel=+d.dataset.i; walk(); }); });
     }
-    function walk(){ var f=files[sel]; if(f.del){ draw([]); log.textContent='此文件已被删除：名称1字节0xE5，FAT记录0. 只有集群1 （'+f.c[0]+') va hajm ('+f.sz+' B） 已知. 点击"尝试恢复".'; return; }
+    function walk(){ var f=files[sel]; if(f.del){ draw([]); log.textContent='该文件已删除：文件名第 1 个字节为 0xE5，FAT 表项为 0。已知的只有首簇（'+f.c[0]+'）和大小（'+f.sz+' B）。请点击“尝试恢复”。'; return; }
       var path=[], k=f.c[0]; while(k!=='EOC' && path.length<40){ path.push(k); k=fat[k]; }
-      draw(path); var need=Math.ceil(f.sz/4096); log.textContent=f.n.replace(/ +/,'.')+': katalogda 1-klaster = '+f.c[0]+'\nFAT bo‘ylab: '+path.join(' -> ')+' -> EOC\n'+path.length+' 集群 （集群4096B，体积 '+f.sz+' B → '+need+' ta kerak). '+(isFrag(path)?'文件碎片化：集群不连续.':'集群是连续的，没有碎片.'); }
+      draw(path); var need=Math.ceil(f.sz/4096); log.textContent=f.n.replace(/ +/,'.')+': katalogda 1-klaster = '+f.c[0]+'\n沿 FAT 查找： '+path.join(' -> ')+' -> EOC\n'+path.length+' 个簇（簇大小 4096 B，文件大小 '+f.sz+' B → '+need+' 个簇）。 '+(isFrag(path)?'文件已产生碎片：簇不连续。':'簇是连续的——没有碎片。'); }
     function isFrag(p){ for(var i=1;i<p.length;i++) if(p[i]!==p[i-1]+1) return true; return false; }
-    w.querySelector('.a13f-del').addEventListener('click',function(){ if(sel<0||files[sel].del){ log.textContent='选择一个尚未删除的文件.'; return; } var f=files[sel]; f.del=true; f.c.forEach(function(k){ fat[k]=0; ghost[k]=true; });
-      draw([]); log.textContent='已删除：目录记录的第 1 个字节 → 0xE5 ， FAT 中 '+f.c.join(', ')+' yozuvlari → 0 (bo‘sh).\nChiziqli kataklar — ma’lumot hali diskda turibdi! Ustiga yangi fayl yozilmaguncha tiklash mumkin.'; });
-    w.querySelector('.a13f-rec').addEventListener('click',function(){ if(sel<0||!files[sel].del){ log.textContent='首先选择一个已删除的文件.'; return; } var f=files[sel], need=Math.ceil(f.sz/4096), guess=[];
+    w.querySelector('.a13f-del').addEventListener('click',function(){ if(sel<0||files[sel].del){ log.textContent='请先选择一个未删除的文件。'; return; } var f=files[sel]; f.del=true; f.c.forEach(function(k){ fat[k]=0; ghost[k]=true; });
+      draw([]); log.textContent='已删除：目录项第 1 个字节 → 0xE5，FAT 中的 '+f.c.join(', ')+' 号表项 → 0（空闲）。\n带斜线的格子——数据仍在磁盘上！在被新文件覆盖之前可以恢复。'; });
+    w.querySelector('.a13f-rec').addEventListener('click',function(){ if(sel<0||!files[sel].del){ log.textContent='请先选择一个已删除的文件。'; return; } var f=files[sel], need=Math.ceil(f.sz/4096), guess=[];
       for(var k=f.c[0]; guess.length<need && k<34; k++) guess.push(k);
       var ok = guess.join()===f.c.join();
-      draw(guess); log.textContent='恢复程序：没有链，所以从第 1 个集群开始 KETMA-KET '+need+' klaster olinadi: '+guess.join(', ')+'\n'+(ok?'Natija: fayl TO‘LIQ tiklandi (fragmentlanmagan edi). Nom 1-harfi so‘raladi: «?ASM.JPG».':'结果：文件恢复了！ 真链 '+f.c.join(', ')+' edi 不能这样恢复碎片化文件. 解决方案：根据文件签名进行搜索 （carving） 或备份');
+      draw(guess); log.textContent='恢复程序：没有簇链，因此从首簇开始连续读取 '+need+' 个簇： '+guess.join(', ')+'\n'+(ok?'结果：文件已完整恢复（它没有碎片）。需要补填文件名的第 1 个字母：“?ASM.JPG”。':'结果：恢复出的文件已损坏！真正的簇链是 '+f.c.join(', ')+' ——碎片化文件无法用这种方法恢复。解决办法：按文件签名搜索（carving）或使用备份。');
       if(ok){ f.del=false; f.c.forEach(function(k,i){ fat[k]= i+1<f.c.length? f.c[i+1]:'EOC'; delete ghost[k]; }); draw(f.c); } });
     w.querySelector('.a13f-rst').addEventListener('click',reset);
     reset();
@@ -972,9 +972,9 @@ yashirin matn</pre></div>
   <p>一条 MFT 记录中可以有多个 <code>$DATA</code> 属性：未命名的（主体内容）和命名的（ADS）。Windows 上的浏览器会给下载的文件添加 <code>Zone.Identifier</code> 流，“此文件来自 Internet”的警告就由此而来。恶意软件也曾利用 ADS 藏身。</p>
 
   <div class="w-trials" data-title="先预测，再检查"><script type="application/json">
-  [{"t":"集群大小和子文件","task":"<p>一个FAT32存储器，集群为32KB. 已将1000个1KB的文本文件转移到其中.</p>","predict":{"q":"您大约有多少磁盘空间？","o":["~1 MB","~32 MB","~1 GB","~4 MB"],"a":1},"result":"≈ 32 MB","why":"Har bir fayl kamida bitta butun klaster oladi: 1000 × 32 KB ≈ 31,25 MiB; foydali ma’lumot esa atigi ~1 MB. Qolgani — «slack» (klaster ichidagi bo‘sh qism).","more":"这就是Explorer中的\"大小\"与\"十个磁盘的大小\"的区别. 在NTFS中，非常小的文件可能会在MFT内存储，而不是集群."},
-   {"t":"在 ext4 中重命名","task":"<p>ext4’da 2 GB lik <code>film.mkv</code> faylini <code>mv film.mkv kino.mkv</code> bilan shu katalog ichida qayta nomladingiz.</p>","predict":{"q":"磁盘可以存储多少数据？","o":["2 GB","1 GB","几乎没有任何变化 ，只会改变目录记录","在inode中更改名称，移动2GB"],"a":2},"result":"只有目录记录","why":"在目录中，名称与inode号码相关联. inode和数据块将保持在位因此可以立即执行.","more":"移动到另一个文件系统 （也就是另一块磁盘） 的时候，数据确实被移动了."},
-   {"t":"格式化和恢复","task":"<p>使用FAT32重新格式化Flash卡</p>","predict":{"q":"旧文件的数据是什么？","o":["将全部重写为零","只有引导部门，FAT和根目录更新数据集群保留","Fleshka buziladi","存储和查看文件"],"a":1},"result":"数据集群将保留","why":"快速格式化只会重写服务结构.因此，专用程序可以根据文件的签名部分恢复文件.","more":"Ma’lumotni haqiqatan yo‘q qilish uchun to‘liq formatlash yoki maxsus o‘chirish vositalari kerak; SSD’da esa TRIM buyrug‘i bloklarni tez orada tozalaydi."}]
+  [{"t":"簇大小与小文件","task":"<p>FAT32 U 盘，簇大小 32 KB。向其中复制了 1000 个各 1 KB 的文本文件。</p>","predict":{"q":"磁盘大约会被占用多少空间？","o":["~1 MB","~32 MB","~1 GB","~4 MB"],"a":1},"result":"≈ 32 MB","why":"每个文件至少占用一个完整的簇：1000 × 32 KB ≈ 31.25 MiB，而有效数据只有约 1 MB。其余是“slack”（簇内的空闲部分）。","more":"资源管理器中“Size”与“Size on disk”的差别正源于此。而在 NTFS 中，极小的文件可以常驻在 MFT 内，根本不占用簇。"},
+   {"t":"在 ext4 中重命名","task":"<p>在 ext4 中，你在同一目录内用 <code>mv film.mkv kino.mkv</code> 重命名了一个 2 GB 的文件 <code>film.mkv</code>。</p>","predict":{"q":"磁盘上会移动多少数据？","o":["2 GB","1 GB","几乎没有——只修改目录项","inode 中的名称改变，移动 2 GB"],"a":2},"result":"仅目录项","why":"文件名在目录中，与 inode 号关联。inode 和数据块原地不动——所以瞬间即可完成。","more":"而移动到另一个文件系统（另一块磁盘）时，数据才会真正被复制。"},
+   {"t":"格式化与恢复","task":"<p>U 盘用“Quick Format”重新格式化过（FAT32）。</p>","predict":{"q":"旧文件的数据会怎样？","o":["全部被零覆盖","只更新引导扇区、FAT 和根目录——数据簇保留","U 盘会损坏","文件保留且仍可见"],"a":1},"result":"数据簇保留","why":"快速格式化只重写管理结构。因此专门的软件可以按文件签名恢复部分文件。","more":"要真正销毁数据，需要完全格式化或专用擦除工具；在 SSD 上，TRIM 命令很快就会清除这些块。"}]
   </script></div>
 </section>
 
@@ -992,7 +992,7 @@ def u(ofset, n):
 print("Baytlar/sektor:", u(0x0B, 2))
 # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"EB 58 90 4D 53 44 4F 53 35 2E 30 00 02 08 20 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 F0 00 00 3C 00 00 00 00 00 00 02 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 1A 2B 3C 4D 4C 41 42 31 33 20 20 20 20 20 20 46 41 54 33 32 20 20 20","out":"Baytlar/sektor: 512\nSektorlar/klaster: 8\nKlaster hajmi: 4096\nZaxira sektorlar: 32\nFAT nusxalari: 2\nFAT hajmi (sektor): 15360\nIldiz katalog klasteri: 2\nMa’lumotlar hududi boshi: 30752\nTom belgisi: LAB13","nom":"8 GB fleshka"},{"in":"EB 58 90 6D 6B 66 73 2E 66 61 74 00 02 01 20 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 02 00 F1 03 00 00 00 00 00 00 02 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 78 56 34 12 46 4C 45 53 48 4B 41 20 20 20 20 46 41 54 33 32 20 20 20","out":"Baytlar/sektor: 512\nSektorlar/klaster: 1\nKlaster hajmi: 512\nZaxira sektorlar: 32\nFAT nusxalari: 2\nFAT hajmi (sektor): 1009\nIldiz katalog klasteri: 2\nMa’lumotlar hududi boshi: 2050\nTom belgisi: FLESHKA","nom":"64 MB tasvir (mkfs.fat)"},{"in":"EB 58 90 4D 53 44 4F 53 35 2E 30 00 10 08 08 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 78 00 80 07 00 00 00 00 00 00 05 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 0D F0 AD 0B 4B 41 54 54 41 20 20 20 20 20 20 46 41 54 33 32 20 20 20","out":"Baytlar/sektor: 4096\nSektorlar/klaster: 8\nKlaster hajmi: 32768\nZaxira sektorlar: 8\nFAT nusxalari: 2\nFAT hajmi (sektor): 1920\nIldiz katalog klasteri: 5\nMa’lumotlar hududi boshi: 3848\nTom belgisi: KATTA","nom":"4K sektorli disk"}]</script>
+  <script type="application/json" class="testlar">[{"in":"EB 58 90 4D 53 44 4F 53 35 2E 30 00 02 08 20 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 F0 00 00 3C 00 00 00 00 00 00 02 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 1A 2B 3C 4D 4C 41 42 31 33 20 20 20 20 20 20 46 41 54 33 32 20 20 20","out":"Baytlar/sektor: 512\nSektorlar/klaster: 8\nKlaster hajmi: 4096\nZaxira sektorlar: 32\nFAT nusxalari: 2\nFAT hajmi (sektor): 15360\nIldiz katalog klasteri: 2\nMa’lumotlar hududi boshi: 30752\nTom belgisi: LAB13","nom":"8 GB U 盘"},{"in":"EB 58 90 6D 6B 66 73 2E 66 61 74 00 02 01 20 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 02 00 F1 03 00 00 00 00 00 00 02 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 78 56 34 12 46 4C 45 53 48 4B 41 20 20 20 20 46 41 54 33 32 20 20 20","out":"Baytlar/sektor: 512\nSektorlar/klaster: 1\nKlaster hajmi: 512\nZaxira sektorlar: 32\nFAT nusxalari: 2\nFAT hajmi (sektor): 1009\nIldiz katalog klasteri: 2\nMa’lumotlar hududi boshi: 2050\nTom belgisi: FLESHKA","nom":"64 MB 镜像（mkfs.fat）"},{"in":"EB 58 90 4D 53 44 4F 53 35 2E 30 00 10 08 08 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 78 00 80 07 00 00 00 00 00 00 05 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 0D F0 AD 0B 4B 41 54 54 41 20 20 20 20 20 20 46 41 54 33 32 20 20 20","out":"Baytlar/sektor: 4096\nSektorlar/klaster: 8\nKlaster hajmi: 32768\nZaxira sektorlar: 8\nFAT nusxalari: 2\nFAT hajmi (sektor): 1920\nIldiz katalog klasteri: 5\nMa’lumotlar hududi boshi: 3848\nTom belgisi: KATTA","nom":"4K 扇区磁盘"}]</script>
   <script type="text/plain" class="yechim">
 b = bytes.fromhex(input().replace(" ", ""))
 
@@ -1017,7 +1017,7 @@ print("Tom belgisi:", b[0x47:0x52].decode().rstrip())
 bps, spc, rsv, nf, fatsz = map(int, input().split())
 klasterlar = list(map(int, input().split()))
   </script>
-  <script type="application/json" class="testlar">[{"in":"512 8 32 2 15360\n2 5 100","out":"2: sektor 30752, bayt 15745024\n5: sektor 30776, bayt 15757312\n100: sektor 31536, bayt 16146432"},{"in":"512 1 32 2 1009\n0 3 2","out":"0: XATO (klasterlar 2 dan boshlanadi)\n3: sektor 2051, bayt 1050112\n2: sektor 2050, bayt 1049600","nom":"0-klaster"},{"in":"4096 8 8 2 1920\n7","out":"7: sektor 3888, bayt 15925248","nom":"4K sektor"}]</script>
+  <script type="application/json" class="testlar">[{"in":"512 8 32 2 15360\n2 5 100","out":"2: sektor 30752, bayt 15745024\n5: sektor 30776, bayt 15757312\n100: sektor 31536, bayt 16146432"},{"in":"512 1 32 2 1009\n0 3 2","out":"0: XATO (klasterlar 2 dan boshlanadi)\n3: sektor 2051, bayt 1050112\n2: sektor 2050, bayt 1049600","nom":"0 号簇"},{"in":"4096 8 8 2 1920\n7","out":"7: sektor 3888, bayt 15925248","nom":"4K 扇区"}]</script>
   <script type="text/plain" class="yechim">
 bps, spc, rsv, nf, fatsz = map(int, input().split())
 klasterlar = list(map(int, input().split()))
@@ -1036,7 +1036,7 @@ fat = [int(x, 16) & 0x0FFFFFFF for x in input().split()]
 boshi = int(input())
 zanjir = []
   </script>
-  <script type="application/json" class="testlar">[{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 0FFFFFFF 00000006 00000009 00000000 00000000 0000000A 0FFFFFFF\n5","out":"Zanjir: 5 -> 6 -> 9 -> 10\nKlasterlar: 4","nom":"fragmentlangan fayl"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 0FFFFFFF 00000006 00000009 00000000 00000000 0000000A 0FFFFFFF\n3","out":"Zanjir: 3 -> 4\nKlasterlar: 2"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF F0000004 00000005 00000003\n3","out":"Zanjir: 3 -> 4 -> 5\nXATO: halqa 3","nom":"halqa + yuqori bitlar"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 00000000 0FFFFFFF\n3","out":"Zanjir: 3 -> 4\nXATO: bo‘sh klaster 4","nom":"bo‘sh klaster"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 0FFFFFF7\n3","out":"Zanjir: 3\nXATO: yaroqsiz klaster 3"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000007\n3","out":"Zanjir: 3\nXATO: chegaradan tashqari 7"}]</script>
+  <script type="application/json" class="testlar">[{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 0FFFFFFF 00000006 00000009 00000000 00000000 0000000A 0FFFFFFF\n5","out":"Zanjir: 5 -> 6 -> 9 -> 10\nKlasterlar: 4","nom":"碎片化文件"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 0FFFFFFF 00000006 00000009 00000000 00000000 0000000A 0FFFFFFF\n3","out":"Zanjir: 3 -> 4\nKlasterlar: 2"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF F0000004 00000005 00000003\n3","out":"Zanjir: 3 -> 4 -> 5\nXATO: halqa 3","nom":"环 + 高位"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 00000000 0FFFFFFF\n3","out":"Zanjir: 3 -> 4\nXATO: bo‘sh klaster 4","nom":"空簇"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 0FFFFFF7\n3","out":"Zanjir: 3\nXATO: yaroqsiz klaster 3"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000007\n3","out":"Zanjir: 3\nXATO: chegaradan tashqari 7"}]</script>
   <script type="text/plain" class="yechim">
 fat = [int(x, 16) & 0x0FFFFFFF for x in input().split()]
 boshi = int(input())
@@ -1070,7 +1070,7 @@ print(xato if xato else f"Klasterlar: {len(zanjir)}")
 kl = int(input())
 hajmlar = list(map(int, input().split()))
   </script>
-  <script type="application/json" class="testlar">[{"in":"4096\n1 4096 4097 0 10000","out":"1: 1 klaster, bo‘sh qism 4095 bayt\n4096: 1 klaster, bo‘sh qism 0 bayt\n4097: 2 klaster, bo‘sh qism 4095 bayt\n0: 0 klaster, bo‘sh qism 0 bayt\n10000: 3 klaster, bo‘sh qism 2288 bayt\nJami: 7 klaster, isrof 10478 bayt"},{"in":"32768\n1024 1024 1024","out":"1024: 1 klaster, bo‘sh qism 31744 bayt\n1024: 1 klaster, bo‘sh qism 31744 bayt\n1024: 1 klaster, bo‘sh qism 31744 bayt\nJami: 3 klaster, isrof 95232 bayt","nom":"katta klaster, kichik fayllar"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4096\n1 4096 4097 0 10000","out":"1: 1 klaster, bo‘sh qism 4095 bayt\n4096: 1 klaster, bo‘sh qism 0 bayt\n4097: 2 klaster, bo‘sh qism 4095 bayt\n0: 0 klaster, bo‘sh qism 0 bayt\n10000: 3 klaster, bo‘sh qism 2288 bayt\nJami: 7 klaster, isrof 10478 bayt"},{"in":"32768\n1024 1024 1024","out":"1024: 1 klaster, bo‘sh qism 31744 bayt\n1024: 1 klaster, bo‘sh qism 31744 bayt\n1024: 1 klaster, bo‘sh qism 31744 bayt\nJami: 3 klaster, isrof 95232 bayt","nom":"大簇，小文件"}]</script>
   <script type="text/plain" class="yechim">
 kl = int(input())
 hajmlar = list(map(int, input().split()))
@@ -1090,7 +1090,7 @@ ipg, isz, bsz = map(int, input().split())
 for n in map(int, input().split()):
     pass  # hisoblang
   </script>
-  <script type="application/json" class="testlar">[{"in":"8192 256 4096\n2 12 8193 100000","out":"2: guruh 0, indeks 1, blok 0, ofset 256\n12: guruh 0, indeks 11, blok 0, ofset 2816\n8193: guruh 1, indeks 0, blok 0, ofset 0\n100000: guruh 12, indeks 1695, blok 105, ofset 3840"},{"in":"2048 128 1024\n1 0 2049 5000","out":"1: guruh 0, indeks 0, blok 0, ofset 0\n0: XATO\n2049: guruh 1, indeks 0, blok 0, ofset 0\n5000: guruh 2, indeks 903, blok 112, ofset 896","nom":"1 KB blok, 128 B inode"}]</script>
+  <script type="application/json" class="testlar">[{"in":"8192 256 4096\n2 12 8193 100000","out":"2: guruh 0, indeks 1, blok 0, ofset 256\n12: guruh 0, indeks 11, blok 0, ofset 2816\n8193: guruh 1, indeks 0, blok 0, ofset 0\n100000: guruh 12, indeks 1695, blok 105, ofset 3840"},{"in":"2048 128 1024\n1 0 2049 5000","out":"1: guruh 0, indeks 0, blok 0, ofset 0\n0: XATO\n2049: guruh 1, indeks 0, blok 0, ofset 0\n5000: guruh 2, indeks 903, blok 112, ofset 896","nom":"1 KB 块，128 B inode"}]</script>
   <script type="text/plain" class="yechim">
 ipg, isz, bsz = map(int, input().split())
 for n in map(int, input().split()):
@@ -1110,7 +1110,7 @@ for ofset in map(int, input().split()):
     L = ofset // B
     # darajani aniqlang
   </script>
-  <script type="application/json" class="testlar">[{"in":"4096\n10000 49152 5000000 5368709120","out":"10000: to‘g‘ridan-to‘g‘ri: i_block[2]\n49152: bir darajali: i_block[12] -> [0]\n5000000: ikki darajali: i_block[13] -> [0] -> [184]\n5368709120: uch darajali: i_block[14] -> [0] -> [254] -> [1012]"},{"in":"1024\n0 12287 12288 274431 274432 20000000000","out":"0: to‘g‘ridan-to‘g‘ri: i_block[0]\n12287: to‘g‘ridan-to‘g‘ri: i_block[11]\n12288: bir darajali: i_block[12] -> [0]\n274431: bir darajali: i_block[12] -> [255]\n274432: ikki darajali: i_block[13] -> [0] -> [0]\n20000000000: chegaradan tashqari","nom":"1 KB blok, chegaralar"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4096\n10000 49152 5000000 5368709120","out":"10000: to‘g‘ridan-to‘g‘ri: i_block[2]\n49152: bir darajali: i_block[12] -> [0]\n5000000: ikki darajali: i_block[13] -> [0] -> [184]\n5368709120: uch darajali: i_block[14] -> [0] -> [254] -> [1012]"},{"in":"1024\n0 12287 12288 274431 274432 20000000000","out":"0: to‘g‘ridan-to‘g‘ri: i_block[0]\n12287: to‘g‘ridan-to‘g‘ri: i_block[11]\n12288: bir darajali: i_block[12] -> [0]\n274431: bir darajali: i_block[12] -> [255]\n274432: ikki darajali: i_block[13] -> [0] -> [0]\n20000000000: chegaradan tashqari","nom":"1 KB 块，边界情况"}]</script>
   <script type="text/plain" class="yechim">
 B = int(input())
 p = B // 4
@@ -1141,7 +1141,7 @@ n = int(input())
 ekst = [tuple(map(int, input().split())) for _ in range(n)]
 sorovlar = list(map(int, input().split()))
   </script>
-  <script type="application/json" class="testlar">[{"in":"2\n0 512 34816\n512 256 36864\n0 511 512 700 800","out":"Jami bloklar: 768\n0 -> 34816\n511 -> 35327\n512 -> 36864\n700 -> 37052\n800 -> teshik"},{"in":"3\n0 10 1000\n100 5 2000\n50 1 3000\n9 10 50 104 105","out":"Jami bloklar: 16\n9 -> 1009\n10 -> teshik\n50 -> 3000\n104 -> 2004\n105 -> teshik","nom":"sparse fayl, tartibsiz ekstentlar"}]</script>
+  <script type="application/json" class="testlar">[{"in":"2\n0 512 34816\n512 256 36864\n0 511 512 700 800","out":"Jami bloklar: 768\n0 -> 34816\n511 -> 35327\n512 -> 36864\n700 -> 37052\n800 -> teshik"},{"in":"3\n0 10 1000\n100 5 2000\n50 1 3000\n9 10 50 104 105","out":"Jami bloklar: 16\n9 -> 1009\n10 -> teshik\n50 -> 3000\n104 -> 2004\n105 -> teshik","nom":"稀疏文件，区段无序"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 ekst = [tuple(map(int, input().split())) for _ in range(n)]
@@ -1197,7 +1197,7 @@ print("Imzo:", b[0:4].decode())
 o = u(0x14, 2)          # birinchi atribut
 # atributlarni 0xFFFFFFFF gacha aylanib chiqing
     </script>
-    <script type="application/json" class="testlar">[{"in":"46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 01 00 38 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F1 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 70 00 00 00 00 00 18 00 00 00 00 00 54 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 10 00 00 00 00 00 00 0F 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 03 73 00 61 00 6C 00 6F 00 6D 00 2E 00 74 00 78 00 74 00 00 00 00 00 80 00 00 00 28 00 00 00 00 00 18 00 00 00 00 00 0F 00 00 00 18 00 00 00 53 61 6C 6F 6D 2C 20 41 6E 64 69 6A 6F 6E 21 00 FF FF FF FF 00 00 00 00","out":"Imzo: FILE\nHolat: ishlatilmoqda, fayl\nAtributlar: $STANDARD_INFORMATION, $FILE_NAME, $DATA\nNom: salom.txt\n$DATA: rezident, 15 bayt: Salom, Andijon!","nom":"kichik fayl (rezident)"},{"in":"46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 00 00 58 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F2 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 70 00 00 00 00 00 18 00 00 00 00 00 54 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 30 00 00 00 00 00 00 00 25 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 03 65 00 73 00 6B 00 69 00 2E 00 64 00 6F 00 63 00 78 00 00 00 00 00 80 00 00 00 48 00 00 00 01 00 40 00 00 00 02 00 00 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 00 30 00 00 00 00 00 00 00 25 00 00 00 00 00 00 00 25 00 00 00 00 00 00 21 03 34 12 00 00 00 00 FF FF FF FF 00 00 00 00","out":"Imzo: FILE\nHolat: o‘chirilgan, fayl\nAtributlar: $STANDARD_INFORMATION, $FILE_NAME, $DATA\nNom: eski.docx\n$DATA: rezident emas, hajmi 9472 bayt","nom":"o‘chirilgan fayl"},{"in":"46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 03 00 40 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F3 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 68 00 00 00 00 00 18 00 00 00 00 00 50 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 10 00 00 00 00 07 03 52 00 61 00 73 00 6D 00 6C 00 61 00 72 00 90 00 00 00 38 00 00 00 00 00 18 00 00 00 00 00 20 00 00 00 18 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 FF FF FF FF 00 00 00 00","out":"Imzo: FILE\nHolat: ishlatilmoqda, katalog\nAtributlar: $STANDARD_INFORMATION, $FILE_NAME, $INDEX_ROOT\nNom: Rasmlar\n$DATA: yo‘q","nom":"katalog"}]</script>
+    <script type="application/json" class="testlar">[{"in":"46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 01 00 38 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F1 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 70 00 00 00 00 00 18 00 00 00 00 00 54 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 10 00 00 00 00 00 00 0F 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 03 73 00 61 00 6C 00 6F 00 6D 00 2E 00 74 00 78 00 74 00 00 00 00 00 80 00 00 00 28 00 00 00 00 00 18 00 00 00 00 00 0F 00 00 00 18 00 00 00 53 61 6C 6F 6D 2C 20 41 6E 64 69 6A 6F 6E 21 00 FF FF FF FF 00 00 00 00","out":"Imzo: FILE\nHolat: ishlatilmoqda, fayl\nAtributlar: $STANDARD_INFORMATION, $FILE_NAME, $DATA\nNom: salom.txt\n$DATA: rezident, 15 bayt: Salom, Andijon!","nom":"小文件（常驻）"},{"in":"46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 00 00 58 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F2 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 70 00 00 00 00 00 18 00 00 00 00 00 54 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 30 00 00 00 00 00 00 00 25 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 03 65 00 73 00 6B 00 69 00 2E 00 64 00 6F 00 63 00 78 00 00 00 00 00 80 00 00 00 48 00 00 00 01 00 40 00 00 00 02 00 00 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 00 30 00 00 00 00 00 00 00 25 00 00 00 00 00 00 00 25 00 00 00 00 00 00 21 03 34 12 00 00 00 00 FF FF FF FF 00 00 00 00","out":"Imzo: FILE\nHolat: o‘chirilgan, fayl\nAtributlar: $STANDARD_INFORMATION, $FILE_NAME, $DATA\nNom: eski.docx\n$DATA: rezident emas, hajmi 9472 bayt","nom":"已删除的文件"},{"in":"46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 03 00 40 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F3 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 68 00 00 00 00 00 18 00 00 00 00 00 50 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 10 00 00 00 00 07 03 52 00 61 00 73 00 6D 00 6C 00 61 00 72 00 90 00 00 00 38 00 00 00 00 00 18 00 00 00 00 00 20 00 00 00 18 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 FF FF FF FF 00 00 00 00","out":"Imzo: FILE\nHolat: ishlatilmoqda, katalog\nAtributlar: $STANDARD_INFORMATION, $FILE_NAME, $INDEX_ROOT\nNom: Rasmlar\n$DATA: yo‘q","nom":"目录"}]</script>
     <script type="text/plain" class="yechim">
 b = bytes.fromhex(input().replace(" ", ""))
 
@@ -1235,11 +1235,11 @@ print("$DATA:", data)
 <section class="sec" data-toc="巩固" data-sub="练习">
   <h2>巩固</h2>
   <div class="w-quiz" data-title="5 个问题"><script type="application/json">
-  [{"q":"为什么FAT32的最大单个文件大小为4GB-1字节？","o":["目录记录的体积空间为 32 位","由于集群大小为 4 KB","因为FAT表太小","Windows cheklovi"],"a":0,"e":"2^32 − 1 = 4 294 967 295 bayt."},
-   {"q":"字节/部门空间在 GPA <code>00 02</code>价格是多少？","o":["512","2","2 000","0x0002"],"a":0,"e":"Little-endian: 0x0200 = 512."},
-   {"q":"储备32个，FAT数2个，FAT量1000个，集群中的4个部门.第10个集群从哪一个部门开始？","o":["2064","2032","2072","2040"],"a":0,"e":"32 + 2·1000 + (10 − 2)·4 = 2032 + 32 = 2064."},
-   {"q":"ext4’da inode’lar/guruh = 8192. 8192-inode qaysi guruhda?","o":["0 组 （最后的索引）","1-guruh","2-guruh","8192-guruh"],"a":0,"e":"(8192 − 1) div 8192 = 0, indeks 8191."},
-   {"q":"NTFS’da rezident $DATA atributi nimani bildiradi?","o":["存储文件内容在 MFT 中","Fayl o‘chirilgan","Fayl shifrlangan","Fayl tarmoqda"],"a":0,"e":"不能为小文件分配集群."}]
+  [{"q":"为什么 FAT32 中单个文件最大为 4 GiB − 1 字节？","o":["目录项中的大小字段是 32 位的","因为簇大小是 4 KB","因为 FAT 表太小","Windows 限制"],"a":0,"e":"2^32 − 1 = 4 294 967 295 字节。"},
+   {"q":"BPB 中的字节/扇区字段为 <code>00 02</code>。它的值是多少？","o":["512","2","2 000","0x0002"],"a":0,"e":"Little-endian: 0x0200 = 512."},
+   {"q":"保留扇区 32，FAT 数 2，FAT 大小 1000，每簇 4 个扇区。10 号簇从哪个扇区开始？","o":["2064","2032","2072","2040"],"a":0,"e":"32 + 2·1000 + (10 − 2)·4 = 2032 + 32 = 2064."},
+   {"q":"ext4 中每组 inode 数 = 8192。8192 号 inode 在哪个组？","o":["0 号组（最后一个索引）","第 1 组","第 2 组","第 8192 组"],"a":0,"e":"(8192 − 1) div 8192 = 0，索引 8191。"},
+   {"q":"NTFS 中的常驻 $DATA 属性表示什么？","o":["文件内容存放在 MFT 记录内部","文件已删除","文件已加密","文件位于网络上"],"a":0,"e":"小文件不分配簇。"}]
   </script></div>
 </section>
 
@@ -1263,18 +1263,18 @@ print("$DATA:", data)
   <h2>自主学习</h2>
   <p>课程大纲中的自主学习主题：<b>“文件系统”</b>和<b>“磁盘管理”</b>（各 6 学时）。在磁盘映像上完成你方案号对应的实验，把结果（命令、屏幕截图、计算过程）写入报告，并结合文件系统结构解释你观察到的现象。</p>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["在 FAT32 形象中删除文件，并与 xxd/Python 对目录记录 0xE5 和 FAT 的变化进行反复比较.",
-   "在 FAT32 形象中创建一个长名 （LFN） 文件，并对目录中的 0x0F 属性记录进行分析.",
-   "写出1000个不同集群大小的文件 （512 B， 4 KB， 32 KB），测量slack并将其放入表格.",
-   "ext4 tasvirida qattiq havola (ln) va ramziy havola (ln -s) yarating; inode raqamlari va Links maydonini tushuntiring.",
-   "ext4’da katta fayl yarating, filefrag -v bilan ekstentlarini tahlil qiling; fragmentatsiyani sun’iy hosil qilib, natijani solishtiring.",
-   "使用 dumpe2fs 查找超级块备份组，并解释 sparse_super 规则.",
-   "使用 debugfs 找到被删除的文件的 inode （lsdel） 并讨论是否可以恢复.",
-   "创建一个具有不同字节/内存值的 ext4，并比较内存数和小文件容量.",
-   "在 NTFS 中，从 fsutil fsinfo ntfsinfo 结果计算 MFT 的大小，起始位置和记录数.",
-   "NTFS ADS: Zone.Identifier oqimini o‘qing, o‘z oqimingizni yarating va PowerShell Get-Item -Stream bilan ko‘ring.",
-   "尝试将一个 5 GB 的文件写入 FAT32，exFAT 和 NTFS Flash Drive，并解释结果 （包含磁盘图像）.",
-   "在FAT32，NTFS和ext4中测量并比较相同的10，000个文件所占空间."]
+  ["在 FAT32 镜像中删除文件，用 xxd/Python 比较删除前后目录项中的 0xE5 和 FAT 的变化。",
+   "在 FAT32 镜像中创建长文件名（LFN）文件，分析目录中属性为 0x0F 的记录。",
+   "在不同簇大小（512 B、4 KB、32 KB）下写入 1000 个小文件，测量“slack”并列表。",
+   "在 ext4 镜像中创建硬链接（ln）和符号链接（ln -s）；解释 inode 号和 Links 字段。",
+   "在 ext4 中创建大文件，用 filefrag -v 分析其区段；人为制造碎片后比较结果。",
+   "用 dumpe2fs 找出存放超级块备份的块组，并解释 sparse_super 规则。",
+   "用 debugfs（lsdel）查找已删除文件的 inode，并讨论恢复的可能性。",
+   "用不同的 bytes-per-inode（-i）值创建 ext4，比较 inode 数量和可容纳的小文件数。",
+   "在 NTFS 中，根据 fsutil fsinfo ntfsinfo 的结果计算 MFT 的大小、起始位置和记录数。",
+   "NTFS ADS：读取 Zone.Identifier 流，创建自己的流，并用 PowerShell 的 Get-Item -Stream 查看。",
+   "尝试把一个 5 GB 的文件写入 FAT32、exFAT 和 NTFS U 盘，并解释结果（使用磁盘镜像）。",
+   "测量并比较在 FAT32、NTFS 和 ext4 上写入相同的 10 000 个文件所需时间和占用空间。"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1471,7 +1471,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1485,7 +1485,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1494,7 +1494,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1617,7 +1617,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

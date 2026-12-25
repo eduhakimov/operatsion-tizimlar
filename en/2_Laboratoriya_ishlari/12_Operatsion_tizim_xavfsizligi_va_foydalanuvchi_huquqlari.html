@@ -697,14 +697,14 @@ code{color:var(--accent)}
   <h2>Key terms</h2>
   <div class="w-flip" data-title="8 terms"><script type="application/json">
   [
-   {"t":"Local account and Microsoft account","d":"Lokal hisob faqat shu kompyuterda mavjud; Microsoft hisobi bulutdagi akkaunt bilan bog‘langan (OneDrive, parolni tiklash)."},
-   {"t":"Administrators and Users groups","d":"Administrators — kompyuter ustidan to‘liq nazorat; Users (standart) — o‘z profili doirasida ishlaydi, tizimni o‘zgartira olmaydi."},
-   {"t":"Security Identifier (SID) is","d":"Unique identifier of the account or group. Permissions are assigned to an ID, not a name: <code>S-1-5-32-544</code> Administrators group"},
-   {"t":"UAC (User Account Control) is","d":"A mechanism that asks for confirmation before any system-altering actions: consent from the administrator, password from the default user."},
-   {"t":"Local security policy","d":"<code>secpol.msc</code> — parol, hisobni bloklash, audit, foydalanuvchi huquqlari va xavfsizlik parametrlari to‘plami."},
-   {"t":"Account lockout","d":"Temporarily block accounts after a certain number of incorrect passwords against password-selecting attacks."},
-   {"t":"NTFS permissions and ACLs","d":"The list of permissions in each file/folder: who (SID) what rights (read, write, edit, full) allow or deny."},
-   {"t":"icacls","d":"NTFS ruxsatlarini ko‘rish va o‘zgartirish buyrug‘i: <code>icacls D:\\Baholar /grant Talabalar:(OI)(CI)RX</code>."}
+   {"t":"Local account and Microsoft account","d":"A local account exists only on this computer; a Microsoft account is linked to a cloud account (OneDrive, password recovery)."},
+   {"t":"The Administrators and Users groups","d":"Administrators have full control over the computer; Users (standard) work within their own profile and cannot change the system."},
+   {"t":"SID (Security Identifier)","d":"The unique identifier of an account or group. Permissions are granted to the SID, not the name: <code>S-1-5-32-544</code> is the Administrators group."},
+   {"t":"UAC (User Account Control)","d":"A mechanism that asks for confirmation before actions that change the system: consent from an administrator, an administrator password from a standard user."},
+   {"t":"Local security policy","d":"<code>secpol.msc</code> is a set of password, account lockout, audit, user rights and security option settings."},
+   {"t":"Account lockout","d":"Temporarily locking an account after a set number of wrong passwords, as protection against password guessing."},
+   {"t":"NTFS permissions and ACL","d":"The list of permissions on each file or folder: who (SID), what right (read, write, modify, full), allow or deny."},
+   {"t":"icacls","d":"The command for viewing and changing NTFS permissions: <code>icacls D:\\Baholar /grant Talabalar:(OI)(CI)RX</code>."}
   ]
   </script></div>
 </section>
@@ -729,10 +729,10 @@ code{color:var(--accent)}
     <tr><td>4. Never notify</td><td>Programs silently get administrator rights</td><td>Changes that require administrator rights are automatically denied</td></tr>
   </tbody></table></div>
   <div class="w-tf" data-title="Warm-up: 4 ideas"><script type="application/json">
-  [{"s":"The user's programs in the Administrators group will run with default privileges on silent even when UAC is enabled.","a":true,"e":"The administrator receives two tokens: a daily standard and a full token that is uploaded by request."},
-   {"s":"A standard user can install the program by pressing Ha in the UAC window.","a":false,"e":"The standard user is prompted for a password: the administrator account name and password must be entered."},
-   {"s":"Permissions are assigned to the user ID, not their username.","a":true,"e":"Shuning uchun hisob nomini o‘zgartirsangiz, ruxsatlar saqlanib qoladi; o‘chirib qayta yaratsangiz — yo‘qoladi (yangi SID)."},
-   {"s":"Windows Home nashrida secpol.msc mavjud.","a":false,"e":"Home nashrida yo‘q; parol va bloklash siyosatini <code>net accounts</code> bilan o‘zgartirish mumkin."}]
+  [{"s":"Programs of a user in the Administrators group run with standard rights by default when UAC is enabled.","a":true,"e":"An administrator gets two “tokens”: an everyday standard one and a full one that is elevated on request."},
+   {"s":"A standard user can install a program by clicking “Yes” in the UAC window.","a":false,"e":"A standard user gets a password prompt: an administrator account name and password must be entered."},
+   {"s":"Permissions are granted to the user’s SID, not to the user name.","a":true,"e":"So if you rename an account, the permissions remain; if you delete it and create it again, they are lost (new SID)."},
+   {"s":"secpol.msc is available in Windows Home.","a":false,"e":"Not available in the Home edition; the password and lockout policy can be changed with <code>net accounts</code>."}]
   </script></div>
 </section>
 
@@ -772,11 +772,11 @@ Last logon                   Never
 Local Group Memberships      *Talabalar            *Users
 Global Group memberships     *None
 The command completed successfully.</pre></div>
-  <pre class="code"><span class="code-cap">PowerShell (administrator)</span>$ p = Read-Host -AsSecureString which <span class="ts">"Parol"</span>
-New-LocalUser -Name <span class="ts">"talaba2"</span> - Password $ p - FullName <span class="ts">"Student two"</span>
-Add-LocalGroupMember -Group is not supported <span class="ts">"Talabalar"</span> -Member of the <span class="ts">"talaba2"</span>
-This is a member of the group <span class="ts">"Administrators"</span>   <span class="tc"># who are the administrators?</span>
-Disable the local user name <span class="ts">"Guest"</span>                <span class="tc"># Keep guest account open</span></pre>
+  <pre class="code"><span class="code-cap">PowerShell (administrator)</span>$p = Read-Host -AsSecureString <span class="ts">"Parol"</span>
+New-LocalUser -Name <span class="ts">"talaba2"</span> -Password $p -FullName <span class="ts">"Talaba Ikki"</span>
+Add-LocalGroupMember -Group <span class="ts">"Talabalar"</span> -Member <span class="ts">"talaba2"</span>
+Get-LocalGroupMember -Group <span class="ts">"Administrators"</span>   <span class="tc"># kimlar administrator?</span>
+Disable-LocalUser -Name <span class="ts">"Guest"</span>                <span class="tc"># mehmon hisobi o‘chiq bo‘lsin</span></pre>
 
   <h3>Sample task 2. How UAC protects you</h3>
   <p><b>Task:</b> perform the same actions in an administrator and a standard account at different UAC levels and record in a table which prompt appears. First predict in the simulator, then check in the VM.</p>
@@ -816,7 +816,7 @@ Disable the local user name <span class="ts">"Guest"</span>                <span
   (function(){
     var w=document.getElementById('a12-uac'); if(!w) return;
     var CAT={setup:'C',hosts:'C',pf:'C',time:'B',tz:'A',docs:'A',user:'B',hkcu:'A'};
-    var NOM={setup:'Dastur o‘rnatish',hosts:'edit the hosts file',pf:'Write to Program Files',time:'Change the system time',tz:'Changing the time zone',docs:'Writing in own documents',user:'Create a new user',hkcu:'Change the background image'};
+    var NOM={setup:'Installing a program',hosts:'Editing the hosts file',pf:'Writing to Program Files',time:'Changing the system time',tz:'Changing the time zone',docs:'Writing to your own documents',user:'Creating a new user',hkcu:'Changing the wallpaper'};
     function qaror(h,d,c){
       if(c==='A') return 'none';
       if(h==='a'){ if(d===4) return 'silent'; if(c==='B') return d===1?'consent-dim':'silent'; return d===3?'consent':'consent-dim'; }
@@ -827,18 +827,18 @@ Disable the local user name <span class="ts">"Guest"</span>                <span
       var h=w.querySelector('.a12u-h').value, d=+w.querySelector('.a12u-d').value, a=w.querySelector('.a12u-a').value, c=CAT[a], r=qaror(h,d,c);
       scr.className='a12u-scr'+(r.indexOf('dim')>=0?' dim':'');
       var box=function(col,title,body){ return '<div class="a12u-box"><div class="a12u-hd" style="background:'+col+'">'+title+'</div><div class="a12u-bd">'+body+'</div></div>'; };
-      if(r==='none'){ scr.innerHTML='<span>:ik-ok: '+NOM[a]+' Done, without any requests.</span>'; why.innerHTML='<b>Why is that?</b> This action is only within the permissions granted to a user\'s own profile or standard user (e.g., the right to change time zone also exists in the Users group).'; }
-      else if(r==='silent'){ scr.innerHTML='<span>:ik-ogoh: '+NOM[a]+' silently executed with administrator privileges</span>'; why.innerHTML= d===4?'<b>It\'s not safe!</b> At the UAC never level, any application with an administrator account even a malicious one can get full access without being asked.':'<b>Why do you ask?</b> At the silent level, Windows\' self-signed configuration tools (which are automatically uploaded) run without authentication as an administrator account. At the always notification level, this is also by request.'; }
-      else if(r.indexOf('consent')===0){ scr.innerHTML=box('#2563EB','Manage user accounts','Do you want to allow this application to make changes on your device?<br><b>'+NOM[a]+'</b><br><br><button class="btn sm primary" type="button">Ha</button> <button class="btn sm" type="button">Yo‘q</button>'); why.innerHTML='<b>The consent prompt .</b> You don\'t need a password as you are an administrator, just click Yes. '+(r==='consent-dim'?'The screen is blurry: this is a safe desktop other applications cannot send the button-clicking signal to this window.':'The screen is not blurry, but the third-degree window looks like a normal desktop, which is less secure.'); }
-      else if(r.indexOf('cred')===0){ scr.innerHTML=box('#B45309','Manage user accounts','Enter the administrator name and password to continue.<br><b>'+NOM[a]+'</b><input placeholder="Foydalanuvchi nomi" disabled><input placeholder="Parol" disabled><button class="btn sm primary" type="button">Ha</button> <button class="btn sm" type="button">Yo‘q</button>'); why.innerHTML='<b>The credential prompt .</b> The default user can\'t authorize it the administrator has to come in and enter a password.'; }
-      else { scr.innerHTML='<span>:ik-taqiq: '+NOM[a]+' Access is denied</span>'; why.innerHTML='<b>Automatically rejected</b> At the UAC "never report" level, standard user requests that require administrator privileges are rejected without even asking for a password.'; }
+      if(r==='none'){ scr.innerHTML='<span>:ik-ok: '+NOM[a]+' — done, without any prompt.</span>'; why.innerHTML='<b>Why?</b> This action stays within the user’s own profile or within a right also granted to standard users (for example, the Users group also has the right to change the time zone). Administrator rights are not required.'; }
+      else if(r==='silent'){ scr.innerHTML='<span>:ik-ogoh: '+NOM[a]+' — silently performed with administrator rights.</span>'; why.innerHTML= d===4?'<b>Dangerous!</b> At the UAC “never” level, any program in an administrator account, including malware, gets full rights without asking.':'<b>Why no prompt?</b> At the default level, Windows’ own signed configuration tools (auto-elevating ones) run without confirmation in an administrator account. At the “Always notify” level, these prompt too.'; }
+      else if(r.indexOf('consent')===0){ scr.innerHTML=box('#2563EB','User Account Control','Do you want to allow this app to make changes to your device?<br><b>'+NOM[a]+'</b><br><br><button class="btn sm primary" type="button">Yes</button> <button class="btn sm" type="button">No</button>'); why.innerHTML='<b>Consent prompt.</b> You are an administrator, so no password is needed; just click “Yes”. '+(r==='consent-dim'?'The screen is dimmed: this is the “secure desktop”, where other programs cannot send button click signals to this window.':'The screen is not dimmed: at level 3 the window appears on the normal desktop, which is less secure.'); }
+      else if(r.indexOf('cred')===0){ scr.innerHTML=box('#B45309','User Account Control','To continue, enter an administrator name and password.<br><b>'+NOM[a]+'</b><input placeholder="Foydalanuvchi nomi" disabled><input placeholder="Parol" disabled><button class="btn sm primary" type="button">Yes</button> <button class="btn sm" type="button">No</button>'); why.innerHTML='<b>Credential prompt.</b> A standard user cannot give permission alone: an administrator has to come and type the password. In a computer lab this is exactly what stops students from installing programs.'; }
+      else { scr.innerHTML='<span>:ik-taqiq: '+NOM[a]+' — denied (Access is denied).</span>'; why.innerHTML='<b>Automatic denial.</b> At the UAC “Never notify” level, a standard user’s requests that need administrator rights are denied without even asking for a password.'; }
     });
   })();
   </script>
   <div class="w-trials" data-title="Predict first, then check in the VM"><script type="application/json">
-  [{"t":"Standard account and time zone","task":"<p><code>talaba1</code> Go to Settings → Time and language → Change time zone.</p>","predict":{"q":"Nima bo‘ladi?","o":["Parol so‘raladi","Rad etiladi","So‘roqsiz o‘zgaradi","The computer restarts"],"a":2},"result":"So‘roqsiz o‘zgaradi","why":"SeTimeZonePrivilege is also given to the Users group by default: if a student travels to another city, they should be able to correct the clock.","more":"The SeSystemtimePrivilege is an administrator-only privilege that affects logs and certificate checks."},
-   {"t":"Administrator and hosts file","task":"<p>Administrator hisobida Bloknotni oddiy ochib, <code>C:\\Windows\\System32\\drivers\\etc\\hosts</code> faylini saqlashga urining.</p>","predict":{"q":"Natija?","o":["Saqlanadi","Access is denied Notepad not started as administrator","UAC window will be output and saved","The file is lost"],"a":1},"result":"Cannot be saved: not allowed","why":"As an administrator account, the application will also run with a standard token. The blocknote itself does not ask for uploading. It must be opened with Run as administrator to generate a UAC request.","more":"It's a case of least privilege: even an administrator wouldn't accidentally corrupt a system file."},
-   {"t":"Trying to write an old program to Program Files","task":"<p>Eski (UAC’ni bilmaydigan) 32-bitli dastur o‘z sozlamalarini <code>C:\\Program Files (x86)\\EskiDastur\\config.ini</code> ga yozadi, standart foydalanuvchi ishlatmoqda.</p>","predict":{"q":"Nima bo‘ladi?","o":["Stops with error","The entry will be silently forwarded to the user ' s VirtualStore folder","The file will be written to Program Files","UAC asks for a password"],"a":1},"result":"VirtualStore’ga yo‘naltiriladi","why":"UAC fayl va reyestr virtualizatsiyasi eski dasturlar buzilmasligi uchun yozuvni <code>%LOCALAPPDATA%\\VirtualStore</code> ga yo‘naltiradi.","more":"Bu faqat manifestsiz 32-bitli eski dasturlarga taalluqli; zamonaviy dasturlar sozlamalarni AppData’da saqlaydi."}]
+  [{"t":"Standard account and time zone","task":"Sign in as <p><code>talaba1</code> and go to Settings → Time & language → change the time zone.</p>","predict":{"q":"What happens?","o":["A password is requested","It is denied","It changes without a prompt","The computer restarts"],"a":2},"result":"It changes without a prompt","why":"The “Change the time zone” right (SeTimeZonePrivilege) is granted to the Users group by default: a student travelling to another city must be able to correct the clock.","more":"The right to change the system time itself (SeSystemtimePrivilege), however, belongs only to administrators, because it affects logs and certificate checks."},
+   {"t":"The administrator and the hosts file","task":"<p>In an administrator account, open Notepad normally and try to save the file <code>C:\\Windows\\System32\\drivers\\etc\\hosts</code>.</p>","predict":{"q":"Result?","o":["It is kept","“Access is denied”: Notepad was not run as administrator","A UAC window appears and the file is saved","The file is lost"],"a":1},"result":"It is not saved: no permission","why":"Even in an administrator account, a program runs with the standard token. Notepad does not ask for elevation itself. You must open it with “Run as administrator”; then the UAC prompt appears.","more":"This is “least privilege” at work: even an administrator will not damage a system file by accident."},
+   {"t":"An old program wants to write to Program Files","task":"<p>An old (UAC-unaware) 32-bit program writes its settings to <code>C:\\Program Files (x86)\\EskiDastur\\config.ini</code>, and a standard user is running it.</p>","predict":{"q":"What happens?","o":["It stops with an error","The write is silently redirected to the user’s VirtualStore folder","The file is written to Program Files","UAC asks for a password"],"a":1},"result":"It is redirected to VirtualStore","why":"UAC file and registry virtualization redirects the write to <code>%LOCALAPPDATA%\\VirtualStore</code> so that old programs do not break.","more":"This applies only to old 32-bit programs without a manifest; modern programs keep their settings in AppData."}]
   </script></div>
 
   <h3>Sample task 3. Local security policy</h3>
@@ -894,17 +894,17 @@ The command completed successfully.</pre></div>
     function set(k,cls,txt){ var e=w.querySelector('[data-s='+k+']'); e.className='a12s-st '+cls; e.textContent=txt; return cls==='ok'?1:0; }
     function upd(){
       var s=0, h=v('hist'), mx=v('max'), mn=v('min'), ln=v('len'), cx=v('cx'), rv=v('rev'), t=v('thr'), d=v('dur'), r=v('win');
-      s+= h>=10?set('hist','ok','✓ Old passwords cannot be restored (recommended: 24)'):set('hist','warn','! the student can use two passwords in a row');
-      s+= (mx===0||mx>=180)?set('max','ok','✓ tez-tez majburiy almashtirish shart emas (NIST yondashuvi); parol sizsa — darhol almashtiriladi'):(mx<30?set('max','bad','very often: people switch to Password1, Password2...'):set('max','warn','! is allowed, but modern recommendations do not require periodic replacement'));
-      s+= (h>0&&mn>=1)||h===0?set('min','ok','✓ Cannot bypass history'):set('min','bad','There is a history, but the minimum time limit is 0: you can change your password 10 times in a row and go back to the old one');
-      s+= ln>=12?set('len','ok','✓ Length is the strongest factor (Microsoft default: 14)'):(ln>=8?set('len','warn','! 8–11 — minimal; 12+ tavsiya etiladi'):set('len','bad','Passwords too short or empty are allowed'));
-      s+= cx===1?set('cx','ok','✓ At least 3 out of 4 categories (uppercase, lower case, number, character) are mandatory'):set('cx','warn','Passwords such as ! qwertyuiop12 are accepted');
-      s+= rv===0?set('rev','ok','✓ open passwords in hash view only'):set('rev','bad','save the password in a form that can be unlocked almost open text!');
-      s+= (t>=3&&t<=10)?set('thr','ok','✓ Stops the selection attack, and doesn\'t overwhelm a student'):(t===0?set('thr','bad','Never locked out You can choose an unlimited number of passwords'):(t<3?set('thr','warn','It\'s very hard: the error sweep also blocks, and DoS is easy.'):set('thr','warn','! juda yumshoq')));
-      s+= (t===0)?set('dur','warn','Negative because the lock is open'):(d===0?set('dur','warn','! 0 = administrator qo‘lda ochmaguncha bloklangan — sinfda noqulay'):(d>=15?set('dur','ok','✓ Significantly slows down the selection attack'):set('dur','warn','! short: the attacker waits, continues')));
-      s+= (r>d&&d>0)?set('win','bad','Windows requirement: this value cannot be greater than the lock duration'):(r>=1?set('win','ok','✓ The error counter resets to zero after this time'):set('win','bad','✗ kamida 1 daqiqa'));
+      s+= h>=10?set('hist','ok','✓ old passwords cannot be reused (recommended: 24)'):set('hist','warn','! a student can alternate between two passwords');
+      s+= (mx===0||mx>=180)?set('max','ok','✓ frequent forced changes are unnecessary (the NIST approach); if a password leaks, change it at once'):(mx<30?set('max','bad','✗ far too often: people switch to “Password1”, “Password2”…'):set('max','warn','! allowed, but modern recommendations do not require periodic changes'));
+      s+= (h>0&&mn>=1)||h===0?set('min','ok','✓ the history cannot be bypassed'):set('min','bad','✗ there is a history, but the minimum age is 0: by changing the password 10 times in a row you can return to the old one');
+      s+= ln>=12?set('len','ok','✓ length is the strongest factor (Microsoft baseline setting: 14)'):(ln>=8?set('len','warn','! 8–11 is the minimum; 12+ is recommended'):set('len','bad','✗ a very short or empty password is allowed'));
+      s+= cx===1?set('cx','ok','✓ at least 3 of 4 categories (uppercase, lowercase, digit, symbol) are required'):set('cx','warn','! passwords like “qwertyuiop12” are accepted');
+      s+= rv===0?set('rev','ok','✓ off: passwords are stored only as hashes'):set('rev','bad','✗ storing passwords in a reversible form is almost plain text!');
+      s+= (t>=3&&t<=10)?set('thr','ok','✓ stops guessing attacks without troubling students too much'):(t===0?set('thr','bad','✗ never locks out: unlimited password guessing is possible'):(t<3?set('thr','warn','! too strict: typos cause lockouts, and deliberate lockout (DoS) is easy'):set('thr','warn','! too lenient')));
+      s+= (t===0)?set('dur','warn','— irrelevant because lockout is off'):(d===0?set('dur','warn','! 0 = locked until an administrator unlocks it manually, inconvenient in a classroom'):(d>=15?set('dur','ok','✓ slows guessing attacks considerably'):set('dur','warn','! short: the attacker waits and carries on')));
+      s+= (r>d&&d>0)?set('win','bad','✗ Windows requirement: this value cannot be greater than the lockout duration'):(r>=1?set('win','ok','✓ the error counter resets to zero after this period'):set('win','bad','✗ at least 1 minute'));
       w.querySelector('.a12s-sc').textContent=s+' / 9';
-      w.querySelector('.a12s-cmd').textContent='REM administrator cmd:\nnet accounts /uniquepw:'+h+' /maxpwage:'+(mx===0?'UNLIMITED':mx)+' /minpwage:'+mn+' /minpwlen:'+ln+' /lockoutthreshold:'+t+(t>0?' /lockoutduration:'+d+' /lockoutwindow:'+r:'')+'\nREM Murakkablik va «reversible encryption» net accounts bilan o‘zgarmaydi: secpol.msc (yoki secedit) orqali sozlanadi.';
+      w.querySelector('.a12s-cmd').textContent='REM administrator cmd:\nnet accounts /uniquepw:'+h+' /maxpwage:'+(mx===0?'UNLIMITED':mx)+' /minpwage:'+mn+' /minpwlen:'+ln+' /lockoutthreshold:'+t+(t>0?' /lockoutduration:'+d+' /lockoutwindow:'+r:'')+'\nREM Complexity and “reversible encryption” are not changed with net accounts: they are configured via secpol.msc (or secedit).';
     }
     w.querySelectorAll('input').forEach(function(i){ i.addEventListener('input',upd); }); upd();
   })();
@@ -950,7 +950,7 @@ login = input()
 minlen = int(input())
 parol = input()
   </script>
-  <script type="application/json" class="testlar">[{"in":"talaba1\n12\nQovun-Metro-77","out":"QABUL"},{"in":"talaba1\n12\nAzIz2006!","out":"RAD: qisqa"},{"in":"aziz\n8\nmyAZIZ2026!","out":"RAD: login bor","nom":"login katta harfda"},{"in":"aziz\n8\nqovunmetro2026","out":"RAD: murakkablik","nom":"2 toifa"},{"in":"ab\n6\nab12CD","out":"QABUL","nom":"login 2 belgi — tekshirilmaydi"},{"in":"vali\n10\nandijon_shahri","out":"RAD: murakkablik","nom":"kichik + belgi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"talaba1\n12\nQovun-Metro-77","out":"QABUL"},{"in":"talaba1\n12\nAzIz2006!","out":"RAD: qisqa"},{"in":"aziz\n8\nmyAZIZ2026!","out":"RAD: login bor","nom":"login in capital letters"},{"in":"aziz\n8\nqovunmetro2026","out":"RAD: murakkablik","nom":"2 categories"},{"in":"ab\n6\nab12CD","out":"QABUL","nom":"2-character login — not checked"},{"in":"vali\n10\nandijon_shahri","out":"RAD: murakkablik","nom":"lowercase + symbol"}]</script>
   <script type="text/plain" class="yechim">
 login = input()
 minlen = int(input())
@@ -982,7 +982,7 @@ for _ in range(k):
     v = int(v)
     # qoidalarni qo‘llang
   </script>
-  <script type="application/json" class="testlar">[{"in":"3 15 10\n6\n0 FAIL\n1 FAIL\n2 FAIL\n5 OK\n17 OK\n18 FAIL","out":"0: XATO (1/3)\n1: XATO (2/3)\n2: BLOKLANDI (17 gacha)\n5: BLOKLANGAN\n17: KIRISH\n18: XATO (1/3)","nom":"bloklash va ochilish"},{"in":"3 30 10\n5\n0 FAIL\n4 FAIL\n15 FAIL\n16 FAIL\n17 FAIL","out":"0: XATO (1/3)\n4: XATO (2/3)\n15: XATO (1/3)\n16: XATO (2/3)\n17: BLOKLANDI (47 gacha)","nom":"oyna o‘tib hisoblagich nollandi"},{"in":"2 10 10\n5\n0 FAIL\n1 OK\n2 FAIL\n3 FAIL\n13 FAIL","out":"0: XATO (1/2)\n1: KIRISH\n2: XATO (1/2)\n3: BLOKLANDI (13 gacha)\n13: XATO (1/2)","nom":"OK nollaydi; aynan tugash vaqtida"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3 15 10\n6\n0 FAIL\n1 FAIL\n2 FAIL\n5 OK\n17 OK\n18 FAIL","out":"0: XATO (1/3)\n1: XATO (2/3)\n2: BLOKLANDI (17 gacha)\n5: BLOKLANGAN\n17: KIRISH\n18: XATO (1/3)","nom":"lock and unlock"},{"in":"3 30 10\n5\n0 FAIL\n4 FAIL\n15 FAIL\n16 FAIL\n17 FAIL","out":"0: XATO (1/3)\n4: XATO (2/3)\n15: XATO (1/3)\n16: XATO (2/3)\n17: BLOKLANDI (47 gacha)","nom":"the window passed, the counter was reset"},{"in":"2 10 10\n5\n0 FAIL\n1 OK\n2 FAIL\n3 FAIL\n13 FAIL","out":"0: XATO (1/2)\n1: KIRISH\n2: XATO (1/2)\n3: BLOKLANDI (13 gacha)\n13: XATO (1/2)","nom":"OK resets it; exactly at the expiry time"}]</script>
   <script type="text/plain" class="yechim">
 T, D, R = map(int, input().split())
 k = int(input())
@@ -1024,7 +1024,7 @@ while True:
     satrlar.append(s)
 # tahlil qiling
   </script>
-  <script type="application/json" class="testlar">[{"in":"User name                    talaba7\nAccount active               Yes\nPassword required            No\nLocal Group Memberships      *Administrators       *Users\n                             *Remote Desktop Users\nGlobal Group memberships     *None\nThe command completed successfully.","out":"Foydalanuvchi: talaba7\nFaol: Ha\nParol talab qilinadi: Yo‘q\nGuruhlar: Administrators, Users, Remote Desktop Users\nOGOH: administrator huquqi\nOGOH: parolsiz kirish mumkin","nom":"xavfli hisob"},{"in":"User name                    talaba1\nFull Name\nAccount active               Yes\nAccount expires              Never\n\nPassword required            Yes\nUser may change password     Yes\n\nLocal Group Memberships      *Talabalar            *Users\nGlobal Group memberships     *None\nThe command completed successfully.","out":"Foydalanuvchi: talaba1\nFaol: Ha\nParol talab qilinadi: Ha\nGuruhlar: Talabalar, Users","nom":"to‘g‘ri hisob"},{"in":"User name                    Guest\nAccount active               No\nPassword required            No\nLocal Group Memberships      *Guests\nGlobal Group memberships     *None\nThe command completed successfully.","out":"Foydalanuvchi: Guest\nFaol: Yo‘q\nParol talab qilinadi: Yo‘q\nGuruhlar: Guests\nOGOH: parolsiz kirish mumkin","nom":"mehmon"}]</script>
+  <script type="application/json" class="testlar">[{"in":"User name                    talaba7\nAccount active               Yes\nPassword required            No\nLocal Group Memberships      *Administrators       *Users\n                             *Remote Desktop Users\nGlobal Group memberships     *None\nThe command completed successfully.","out":"Foydalanuvchi: talaba7\nFaol: Ha\nParol talab qilinadi: Yo‘q\nGuruhlar: Administrators, Users, Remote Desktop Users\nOGOH: administrator huquqi\nOGOH: parolsiz kirish mumkin","nom":"risky account"},{"in":"User name                    talaba1\nFull Name\nAccount active               Yes\nAccount expires              Never\n\nPassword required            Yes\nUser may change password     Yes\n\nLocal Group Memberships      *Talabalar            *Users\nGlobal Group memberships     *None\nThe command completed successfully.","out":"Foydalanuvchi: talaba1\nFaol: Ha\nParol talab qilinadi: Ha\nGuruhlar: Talabalar, Users","nom":"correct account"},{"in":"User name                    Guest\nAccount active               No\nPassword required            No\nLocal Group Memberships      *Guests\nGlobal Group memberships     *None\nThe command completed successfully.","out":"Foydalanuvchi: Guest\nFaol: Yo‘q\nParol talab qilinadi: Yo‘q\nGuruhlar: Guests\nOGOH: parolsiz kirish mumkin","nom":"guest"}]</script>
   <script type="text/plain" class="yechim">
 import re
 satrlar = []
@@ -1096,7 +1096,7 @@ foyd = qator[0]
 kimlar = set(qator) | {"Everyone"}
 n = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"aziz Users Talabalar\n3\nALLOW Users R\nALLOW Talabalar RXW\nDENY Talabalar W","out":"RX"},{"in":"dilnoza Users Oqituvchilar\n2\nALLOW Oqituvchilar F\nALLOW Everyone R","out":"RWXD","nom":"F"},{"in":"mehmon Guests\n2\nALLOW Users RX\nDENY Everyone W","out":"-","nom":"hech narsa"},{"in":"aziz Users Talabalar\n4\nALLOW aziz F\nDENY Users D\nALLOW Everyone R\nDENY Oqituvchilar RWXD","out":"RWX","nom":"shaxsiy F, guruh D taqiq"}]</script>
+  <script type="application/json" class="testlar">[{"in":"aziz Users Talabalar\n3\nALLOW Users R\nALLOW Talabalar RXW\nDENY Talabalar W","out":"RX"},{"in":"dilnoza Users Oqituvchilar\n2\nALLOW Oqituvchilar F\nALLOW Everyone R","out":"RWXD","nom":"F"},{"in":"mehmon Guests\n2\nALLOW Users RX\nDENY Everyone W","out":"-","nom":"nothing"},{"in":"aziz Users Talabalar\n4\nALLOW aziz F\nDENY Users D\nALLOW Everyone R\nDENY Oqituvchilar RWXD","out":"RWX","nom":"personal F, group D deny"}]</script>
   <script type="text/plain" class="yechim">
 qator = input().split()
 foyd = qator[0]
@@ -1203,7 +1203,7 @@ qator = input().split()
 kimlar = set(qator) | {"Everyone"}
 # share yozuvlarini o‘qing (Read/Change/Full -> harflar), keyin NTFS
     </script>
-    <script type="application/json" class="testlar">[{"in":"aziz Users Talabalar\n2\nALLOW Everyone Read\nALLOW Talabalar Change\n2\nALLOW Talabalar RX\nALLOW aziz W","out":"Lokal: RWX\nTarmoq: RWX","nom":"asosiy"},{"in":"aziz Users Talabalar\n1\nALLOW Everyone Read\n1\nALLOW Talabalar F","out":"Lokal: RWXD\nTarmoq: RX","nom":"share cheklaydi"},{"in":"dilnoza Users Oqituvchilar\n2\nALLOW Everyone Full\nDENY Oqituvchilar Change\n1\nALLOW Oqituvchilar F","out":"Lokal: RWXD\nTarmoq: -","nom":"share taqiq"},{"in":"mehmon Guests\n1\nALLOW Everyone Full\n2\nALLOW Users RX\nDENY Guests R","out":"Lokal: -\nTarmoq: -","nom":"NTFS’da ruxsat yo‘q"},{"in":"aziz Users Talabalar\n2\nALLOW Users Change\nDENY aziz Read\n2\nALLOW Users RWX\nALLOW Everyone D","out":"Lokal: RWXD\nTarmoq: WD","nom":"share’da Read taqiqlangan"}]</script>
+    <script type="application/json" class="testlar">[{"in":"aziz Users Talabalar\n2\nALLOW Everyone Read\nALLOW Talabalar Change\n2\nALLOW Talabalar RX\nALLOW aziz W","out":"Lokal: RWX\nTarmoq: RWX","nom":"main"},{"in":"aziz Users Talabalar\n1\nALLOW Everyone Read\n1\nALLOW Talabalar F","out":"Lokal: RWXD\nTarmoq: RX","nom":"the share restricts"},{"in":"dilnoza Users Oqituvchilar\n2\nALLOW Everyone Full\nDENY Oqituvchilar Change\n1\nALLOW Oqituvchilar F","out":"Lokal: RWXD\nTarmoq: -","nom":"share taqiq"},{"in":"mehmon Guests\n1\nALLOW Everyone Full\n2\nALLOW Users RX\nDENY Guests R","out":"Lokal: -\nTarmoq: -","nom":"no permission in NTFS"},{"in":"aziz Users Talabalar\n2\nALLOW Users Change\nDENY aziz Read\n2\nALLOW Users RWX\nALLOW Everyone D","out":"Lokal: RWXD\nTarmoq: WD","nom":"Read is denied on the share"}]</script>
     <script type="text/plain" class="yechim">
 SHARE = {"Read": set("RX"), "Change": set("RWXD"), "Full": set("RWXD")}
 
@@ -1239,11 +1239,11 @@ print("Tarmoq:", korinish(tarmoq))
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="w-quiz" data-title="5 questions"><script type="application/json">
-  [{"q":"What happens at the silent UAC level when a standard user wants to install an application?","o":["Requires administrator name and password","Yes button only","Nothing is installed","Kompyuter bloklanadi"],"a":0,"e":"A standard user credential prompt is generated."},
-   {"q":"A user-created command without leaving a password in the command history?","o":["<code>net user talaba1 * /add</code>","<code>net user talaba1 Parol123 /add</code>","<code>net add talaba1</code>","<code>user /new talaba1</code>"],"a":0,"e":"* belgisi parolni yashirin kiritishni so‘raydi."},
-   {"q":"What happens if the blocking interval is 0?","o":["Account never blocked","Blocked at first error","No password required","Hisob o‘chiriladi"],"a":0,"e":"0 — bloklash o‘chirilgan; cheksiz parol tanlash mumkin."},
-   {"q":"The user gets R from the Users group, W from the Students group, and W is forbidden to students.","o":["R","RW","W","Hech narsa"],"a":0,"e":"Combining permissions (RW), the ban removes W → R ."},
-   {"q":"Share permissions in the network folder Read, NTFS permission Modify. Effective rights over the network?","o":["Read","Modify","Full Control","Hech narsa"],"a":0,"e":"The more restrictive of the two is valid."}]
+  [{"q":"If a standard user wants to install a program, what appears at the default UAC level?","o":["An administrator name and password are requested","Only a “Yes” button","Nothing: it is installed","The computer is locked"],"a":0,"e":"A standard user gets a credential prompt."},
+   {"q":"Which command creates a user without leaving the password in the command history?","o":["<code>net user talaba1 * /add</code>","<code>net user talaba1 Parol123 /add</code>","<code>net add talaba1</code>","<code>user /new talaba1</code>"],"a":0,"e":"The * character asks for the password to be typed hidden."},
+   {"q":"What happens if the lockout threshold is 0?","o":["The account is never locked","It is locked at the first error","No password is required","The account is deleted"],"a":0,"e":"0 means lockout is disabled; unlimited password guessing is possible."},
+   {"q":"A user gets R through the Users group and W through the Talabalar group, and W is denied to Talabalar. What is the effective permission?","o":["R","RW","W","Nothing"],"a":0,"e":"The permissions combine (RW), and the deny removes W → R."},
+   {"q":"In a network folder, the share permission is Read and the NTFS permission is Modify. What is the effective right over the network?","o":["Read","Modify","Full Control","Nothing"],"a":0,"e":"The more restrictive of the two applies."}]
   </script></div>
 </section>
 
@@ -1266,18 +1266,18 @@ print("Tarmoq:", korinish(tarmoq))
   <h2>Independent work</h2>
   <p>Independent work topic from the course syllabus: <b>“Security and permissions”</b> (6 hours). Draw up a security plan for the Windows computers of the organization in your variant: a list of users and groups, a permission matrix (folders × groups), password and lockout policy values (with justification), the UAC level, and a script of commands that implements it all (<code>.cmd</code> or PowerShell). Test the script in a VM and attach the results.</p>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["The department's computer class: 20 students, 3 teachers, 1 lab technician.",
-   "Dekanat: dekan, 2 ta uslubchi, kotiba; «Buyruqlar» va «Talabalar_ro‘yxati» papkalari.",
-   "Library: open computers for students (guest mode) and a librarian.",
-   "Kichik ofis (IT-startap): 5 dasturchi, 1 dizayner, 1 buxgalter; «Moliya» papkasi faqat buxgalter va direktorga.",
-   "The school's computer room: students, teachers, deputy director.",
-   "Family computer: parent (administrator), 2 children (standard), and guest.",
-   "Klinika qabulxonasi: registrator, 3 shifokor, administrator; bemor kartalari papkasi.",
-   "Internet-kafe: 10 kompyuter, mijozlar hisobi, administrator; sessiya oxirida tozalash.",
-   "Operating room of a bank branch: operators, cashier, head of the branch, auditor (read-only).",
-   "University examination center: examinees (limited), supervisor, and technical staff.",
-   "Gazeta tahririyati: jurnalistlar, muharrirlar, bosh muharrir; «Nashrga_tayyor» papkasi.",
-   "The office of the car service: masters (only orders), manager, accountant."]
+  ["Department computer lab: 20 students, 3 teachers, 1 lab assistant.",
+   "Dean's office: the dean, 2 academic coordinators, a secretary; the «Buyruqlar» and «Talabalar_ro‘yxati» folders.",
+   "Library: computers open to readers (guest mode) and a librarian.",
+   "Small office (IT start-up): 5 developers, 1 designer, 1 accountant; the “Finance” folder only for the accountant and the director.",
+   "School computer science room: pupils, a teacher, the deputy head.",
+   "Family computer: a parent (administrator), 2 children (standard), a guest.",
+   "Clinic reception: a receptionist, 3 doctors, an administrator; a folder of patient records.",
+   "Internet café: 10 computers, a customer account, an administrator; cleanup at the end of each session.",
+   "Bank branch operations hall: operators, a cashier, the branch manager, an auditor (read only).",
+   "University exam centre: examinees (restricted), an invigilator, a technician.",
+   "Newspaper editorial office: journalists, editors, the editor-in-chief; a “Nashrga_tayyor” folder.",
+   "Car service office: mechanics (orders only), a manager, an accountant."]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1497,7 +1497,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1620,7 +1620,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

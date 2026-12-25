@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "M03", "kind": "maruza", "num": 3, "prog": "ot", "title": "Процессы и потоки (processes & threads): состояния, обмен контекстами", "lead": "На вашем ноутбуке открыты 15 вкладок в Chrome, Telegram, Spotify и VS Code. А в процессоре, скажем, 8 ядер. Как более 300 «дел» выглядят выполняющимися одновременно? Ответ — <b>процессы</b>, <b>потоки</b> и <b>переключение контекста</b>, происходящее тысячи раз в секунду. На этом занятии вы сами будете управлять «жизненным путём» процесса в симуляторе машины состояний и посчитаете цену переключения контекста.", "duration": "2 академических часа (80 минут)", "goals": ["различать понятия программы, процесса и потока и объяснять устройство процесса в памяти (код, данные, куча, стек)", "перечислять содержимое блока управления процессом (PCB)", "применять пять основных состояний процесса и переходы между ними (admit, dispatch, timeout, wait, wakeup, exit)", "читать коды состояний R, S, D, T, Z в Linux через ps и /proc", "объяснять этапы переключения контекста и его прямую и косвенную стоимость", "моделировать на Python конечный автомат состояний, эффективность переключения контекста и очередь Round Robin"], "plan": ["Понятие процесса и потока", "Основные состояния процессов", "Переключение контекста и его значение"], "file": "03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "M03", "kind": "maruza", "num": 3, "prog": "ot", "title": "Процессы и потоки: состояния, переключение контекста", "lead": "На вашем ноутбуке открыты 15 вкладок в Chrome, Telegram, Spotify и VS Code. А в процессоре, скажем, 8 ядер. Как более 300 «дел» выглядят выполняющимися одновременно? Ответ — <b>процессы</b>, <b>потоки</b> и <b>переключение контекста</b>, происходящее тысячи раз в секунду. На этом занятии вы сами будете управлять «жизненным путём» процесса в симуляторе машины состояний и посчитаете цену переключения контекста.", "duration": "2 академических часа (80 минут)", "goals": ["различать понятия программы, процесса и потока и объяснять устройство процесса в памяти (код, данные, куча, стек)", "перечислять содержимое блока управления процессом (PCB)", "применять пять основных состояний процесса и переходы между ними (admit, dispatch, timeout, wait, wakeup, exit)", "читать коды состояний R, S, D, T, Z в Linux через ps и /proc", "объяснять этапы переключения контекста и его прямую и косвенную стоимость", "моделировать на Python конечный автомат состояний, эффективность переключения контекста и очередь Round Robin"], "plan": ["Понятие процесса и потока", "Основные состояния процессов", "Переключение контекста и его значение"], "file": "03_Jarayonlar_va_oqimlar_holatlar_kontekst_almashinuvi.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="Содержание"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>Операционные системы</span></a>
@@ -670,16 +670,16 @@ code{color:var(--accent)}
   <p class="lead-p">Сначала вспомните сами, затем нажмите на карточку и проверьте себя.</p>
   <div class="w-flip" data-title="10 основных терминов"><script type="application/json">
   [
-   {"t":"Jarayon (process)","d":"Копия выполняемого приложения: код, данные, стек, накопитель, открытые файлы и состояние процессора."},
-   {"t":"Oqim (thread)","d":"Это независимые потоки внутри процесса, которые делятся кодом, данными и файлами, но у каждого из них есть свои стеки и регистры."},
-   {"t":"Идентификатор процесса (PID)","d":"OT присваивает уникальный номер каждому процессу. В Linux первый процесс (systemd) PID 1."},
-   {"t":"Блок управления процессом (PCB)","d":"Блок управления процессом: процесс в ядре ОТ паспорт PID, статус, регистры, карта памяти, открытые файлы, приоритеты."},
-   {"t":"Состояние процесса","d":"Текущее состояние процесса: новое, готовое, в процессе, ожидание, завершенное."},
-   {"t":"Очередь готовых","d":"Список процессов, полностью готовых к запуску в ожидании процессора."},
-   {"t":"Kontekst (context)","d":"Все, что вам нужно для дальнейшего продолжения процесса: реестры, ПК (программный калькулятор), указатель стека, карта памяти."},
-   {"t":"Контекстный переключатель","d":"Перевод процессора из одного процесса (потока) в другой: сохранение текущего контекста на ПКБ и загрузка нового."},
-   {"t":"Dispetcher (dispatcher)","d":"Часть ядра, которая фактически запускает процессор в выбранный программистом процесс: переключает контекст и возвращает его в пользовательский режим."},
-   {"t":"Процесс зомби (zombie)","d":"Процесс, который завершен, но родитель еще не прочитал его исходный код."}
+   {"t":"Процесс","d":"Экземпляр выполняющейся программы: код, данные, стек, куча, открытые файлы и состояние процессора. ОС выделяет ресурсы процессам."},
+   {"t":"Поток (thread)","d":"Независимый путь выполнения внутри процесса. Потоки одного процесса разделяют код, данные и файлы, но у каждого свои стек и регистры."},
+   {"t":"PID (process identifier)","d":"Уникальный номер, который ОС присваивает каждому процессу. В Linux первый процесс (systemd) имеет PID 1."},
+   {"t":"PCB (process control block)","d":"Блок управления процессом: «паспорт» процесса в ядре ОС — PID, состояние, регистры, карта памяти, открытые файлы, приоритет."},
+   {"t":"Состояние процесса (state)","d":"Положение процесса в данный момент: новый, готов, выполняется, ожидание, завершён."},
+   {"t":"Очередь готовых (ready queue)","d":"Список процессов, полностью готовых к работе и ожидающих процессор."},
+   {"t":"Контекст (context)","d":"Вся информация, нужная, чтобы позже продолжить процесс ровно с того места: регистры, счётчик команд (PC), указатель стека, карта памяти."},
+   {"t":"Переключение контекста (context switch)","d":"Перевод процессора с одного процесса (потока) на другой: сохранение текущего контекста в PCB и загрузка нового."},
+   {"t":"Диспетчер (dispatcher)","d":"Часть ядра, которая фактически отдаёт процессор выбранному планировщиком процессу: переключает контекст и возвращает в режим пользователя."},
+   {"t":"Зомби-процесс (zombie)","d":"Процесс, который уже завершился, но родительский процесс ещё не прочитал его код возврата. В Linux его состояние — Z."}
   ]
   </script></div>
 </section>
@@ -792,7 +792,7 @@ code{color:var(--accent)}
     var ffState='S (sleeping)', ffStat='Sl', hist=[], hi=0;
     function ps(){return "    PID STAT CMD\n      1 Ss   /sbin/init\n    612 Ss   /usr/sbin/sshd -D\n   1630 Ss   -bash\n   2417 "+(ffStat+'   ').slice(0,4)+" /usr/lib/firefox/firefox\n   2503 Sl   /usr/lib/firefox/firefox -contentproc -childID 1\n   2560 Sl   /usr/lib/firefox/firefox -contentproc -childID 2\n   3011 R+   python3 hisob.py\n   3044 D    cp katta_fayl.iso /media/fleshka/\n   3102 Z    [skript.sh] &lt;defunct&gt;\n   3150 R+   ps -e -o pid,stat,cmd\n";}
     var O={
-      help:"Buyruqlar:\n  ps -e -o pid,stat,cmd     jarayonlar va ularning holati (STAT)\n  ps -o nlwp,cmd -p 2417    firefox nechta oqimdan iborat\n  ps -T -p 2417 | head      firefox oqimlari (SPID)\n  cat /proc/2417/status     PCB’ning bir qismi: holat, oqimlar, almashinuvlar\n  pstree -p 1630            jarayonlar daraxti\n  vmstat 1 3                cs ustuni — soniyasiga kontekst almashinuvlari\n  nproc                     yadrolar soni\n  kill -STOP 2417 / kill -CONT 2417   jarayonni to‘xtatish / davom ettirish\n  clear\n",
+      help:"Команды:\n  ps -e -o pid,stat,cmd     процессы и их состояние (STAT)\n  ps -o nlwp,cmd -p 2417    из скольких потоков состоит firefox\n  ps -T -p 2417 | head      потоки firefox (SPID)\n  cat /proc/2417/status     часть PCB: состояние, потоки, переключения\n  pstree -p 1630            дерево процессов\n  vmstat 1 3                столбец cs — переключения контекста в секунду\n  nproc                     число ядер\n  kill -STOP 2417 / kill -CONT 2417   остановить / продолжить процесс\n  clear\n",
       nlwp:"NLWP CMD\n  87 /usr/lib/firefox/firefox\n",
       threads:"    PID    SPID TTY          TIME CMD\n   2417    2417 ?        00:02:11 firefox\n   2417    2421 ?        00:00:00 gmain\n   2417    2422 ?        00:00:03 gdbus\n   2417    2431 ?        00:00:14 IPC I/O Parent\n   2417    2433 ?        00:00:02 Timer\n   2417    2440 ?        00:00:09 Socket Thread\n   2417    2452 ?        00:00:31 Renderer\n   2417    2455 ?        00:00:04 AudioIPC\n   2417    2460 ?        00:00:01 DOM Worker\n",
       pstree:"bash(1630)─┬─firefox(2417)─┬─firefox(2503)\n           │               └─firefox(2560)\n           ├─python3(3011)\n           ├─cp(3044)\n           └─skript.sh(3102)\n",
@@ -809,25 +809,25 @@ code{color:var(--accent)}
       if(/^ps -o nlwp/.test(s)) return O.nlwp;
       if(/^ps -T -p 2417/.test(s)||/^ps -Lf? -p 2417/.test(s)) return O.threads;
       if(s==='cat /proc/2417/status') return status();
-      if(/^cat \/proc\/\d+\/status$/.test(s)) return "cat: "+s.slice(4)+": No such file or directory\n(Simulyatorda faqat 2417 bor)\n";
+      if(/^cat \/proc\/\d+\/status$/.test(s)) return "cat: "+s.slice(4)+": No such file or directory\n(В симуляторе есть только 2417)\n";
       if(/^pstree/.test(s)) return O.pstree;
       if(/^vmstat/.test(s)) return O.vmstat;
       if(s==='nproc') return O.nproc;
       if(s==='kill -STOP 2417'){ffState='T (stopped)';ffStat='Tl';return "[firefox to‘xtatildi: holat T. ps yoki cat /proc/2417/status bilan tekshiring]\n";}
       if(s==='kill -CONT 2417'){ffState='S (sleeping)';ffStat='Sl';return "[firefox davom ettirildi: holat yana S]\n";}
-      return s.split(' ')[0]+": command not found (simulyator: help)\n";
+      return s.split(' ')[0]+": command not found (симулятор: help)\n";
     }
     function esc(t){return t.replace(/&(?!lt;|gt;)/g,'&amp;').replace(/</g,'&lt;');}
     function exec(c){var r=run(c); if(r===null) return; scr.innerHTML+='<span style="color:#8AE234">talaba@ot-lab</span>:<span style="color:#729FCF">~</span>$ '+esc(c)+'\n'+r; scr.scrollTop=scr.scrollHeight; if(c.trim()){hist.push(c);hi=hist.length;}}
     inp.addEventListener('keydown',function(e){ if(e.key==='Enter'){exec(inp.value);inp.value='';} else if(e.key==='ArrowUp'&&hi>0){hi--;inp.value=hist[hi];e.preventDefault();} });
-    [['ps','ps -e -o pid,stat,cmd'],['oqimlar soni','ps -o nlwp,cmd -p 2417'],['oqimlar','ps -T -p 2417 | head'],['/proc status','cat /proc/2417/status'],['pstree','pstree -p 1630'],['vmstat','vmstat 1 3'],['STOP','kill -STOP 2417'],['CONT','kill -CONT 2417'],['help','help']].forEach(function(b){var x=document.createElement('button');x.type='button';x.textContent=b[0];x.addEventListener('click',function(){exec(b[1]);});bt.appendChild(x);});
+    [['ps','ps -e -o pid,stat,cmd'],['число потоков','ps -o nlwp,cmd -p 2417'],['oqimlar','ps -T -p 2417 | head'],['/proc status','cat /proc/2417/status'],['pstree','pstree -p 1630'],['vmstat','vmstat 1 3'],['STOP','kill -STOP 2417'],['CONT','kill -CONT 2417'],['help','help']].forEach(function(b){var x=document.createElement('button');x.type='button';x.textContent=b[0];x.addEventListener('click',function(){exec(b[1]);});bt.appendChild(x);});
   })();
   </script>
 
   <div class="w-trials" data-title="Прогноз с помощью терминала"><script type="application/json">
-  [{"t":"Сколько потоков Firefox?","task":"<p>В терминале <b>количество потоков</b> Нажмите кнопку</p>","predict":{"q":"Сколько потоков может быть в процессе просмотра?","o":["1 ta","Несколько десятков","Равно числу ядров точно 8","0 ta"],"a":1},"result":"NLWP = 87","why":"NLWP number of lightweight processes, то есть количество потоков. Количество потоков не зависит от количества ядер: большинство из них находятся в состоянии ожидания долгое время."},
-   {"t":"Почему cp находится в положении D?","task":"<p><b>пс</b> нажмите кнопку и посмотрите строку PID 3044.</p>","predict":{"q":"Что означает положение D?","o":["Невозможно отключить ожидание ждет ответ диска/устройства","Процедура удалена","Процесс отладки диска","Процесс на высшем приоритете"],"a":0},"result":"3044 D cp katta_fayl.iso /media/fleshka/","why":"Fleshkaga katta fayl yozilmoqda; jarayon qurilma javobini kutadi va bu vaqtda signal bilan ham uzib bo‘lmaydi."},
-   {"t":"Kontekst almashinuvlari","task":"<p><b>/proc status</b> tugmasini bosing, oxirgi ikki qatorga qarang.</p>","predict":{"q":"Какие обмены должны быть больше?","o":["voluntary (добровольный) сам процесс перешел в ожидание","nonvoluntary (обязательный) приостановлен таймер","Они всегда равны","Ikkalasi 0"],"a":0},"result":"voluntary 15234, nonvoluntary 842","why":"Браузер долго ждёт сеть и пользователя освобождает процессор сам."}]
+  [{"t":"Сколько потоков у Firefox?","task":"<p>В терминале нажмите кнопку <b>число потоков</b>.</p>","predict":{"q":"Сколько потоков может быть в процессе браузера?","o":["1 ta","Несколько десятков","Ровно 8 — по числу ядер","0 ta"],"a":1},"result":"NLWP = 87","why":"NLWP — number of lightweight processes, то есть число потоков. Оно не зависит от числа ядер: большинство потоков подолгу находятся в ожидании."},
+   {"t":"Почему cp находится в состоянии D?","task":"<p><b>Нажмите кнопку </b>ps и посмотрите на строку с PID 3044.</p>","predict":{"q":"Что означает состояние D?","o":["Непрерываемое ожидание — ждёт ответа диска/устройства","Процесс удалён (deleted)","Процесс проходит отладку (debug)","У процесса наивысший приоритет"],"a":0},"result":"3044 D cp katta_fayl.iso /media/fleshka/","why":"На флешку записывается большой файл; процесс ждёт ответа устройства и в это время его нельзя прервать даже сигналом."},
+   {"t":"Переключения контекста","task":"<p><b>Нажмите кнопку </b>/proc status и посмотрите на две последние строки.</p>","predict":{"q":"Каких переключений должно быть больше?","o":["voluntary (добровольные) — процесс сам ушёл в ожидание","nonvoluntary (принудительные) — остановил таймер","Их всегда поровну","Оба 0"],"a":0},"result":"voluntary 15234, nonvoluntary 842","why":"Браузер подолгу ждёт сеть и пользователя и сам освобождает процессор. У вычислительных программ больше принудительных переключений."}]
   </script></div>
 </section>
 
@@ -921,23 +921,23 @@ code{color:var(--accent)}
     var SN=['Новый','Готов','Bajarilmoqda','Ожидание','Завершён'];
     var EV=[['admit','admit',0,1],['dispatch','dispatch',1,2],['timeout','timeout',2,1],['wait','wait (I/O)',2,3],['wakeup','wakeup (ввод-вывод завершён)',3,1],['exit','exit',2,4]];
     var P,sel,run,last,cs,ready,log,did;
-    function reset(){P=[{id:101,n:'telegram'},{id:102,n:'spotify'},{id:103,n:'python3 hisob.py'},{id:104,n:'chrome'}].map(function(x){x.s=0;return x;});sel=0;run=-1;last=-1;cs=0;ready=[];log=[];did={wait:0,term:0};draw();msg('Выберите действие, затем нажмите событие.','');}
+    function reset(){P=[{id:101,n:'telegram'},{id:102,n:'spotify'},{id:103,n:'python3 hisob.py'},{id:104,n:'chrome'}].map(function(x){x.s=0;return x;});sel=0;run=-1;last=-1;cs=0;ready=[];log=[];did={wait:0,term:0};draw();msg('Выберите процесс, затем нажмите на событие. Для начала выполните admit для всех процессов.','');}
     var tb=w.querySelector('.m03-tb'), m=w.querySelector('.m03-msg');
     function msg(t,c){m.className='m03-msg'+(c?' '+c:'');m.innerHTML=t;}
     function draw(){
       tb.innerHTML='';
       P.forEach(function(p,i){var tr=document.createElement('tr');tr.className='p'+(i===sel?' sel':'');tr.innerHTML='<td>'+p.id+'</td><td>'+p.n+'</td><td><span class="st s'+p.s+'">'+SN[p.s]+'</span></td>';tr.addEventListener('click',function(){sel=i;draw();});tb.appendChild(tr);});
-      w.querySelector('.m03-run').textContent=run<0?'bo‘sh':(P[run].id+' '+P[run].n);
-      w.querySelector('.m03-q').textContent='Tayyor navbati: ['+ready.map(function(i){return P[i].id;}).join(', ')+']   Kutishda: ['+P.filter(function(p){return p.s===3;}).map(function(p){return p.id;}).join(', ')+']';
-      w.querySelector('.m03-cs').textContent='Kontekst almashinuvlari: '+cs;
+      w.querySelector('.m03-run').textContent=run<0?'пусто':(P[run].id+' '+P[run].n);
+      w.querySelector('.m03-q').textContent='Очередь готовых: ['+ready.map(function(i){return P[i].id;}).join(', ')+']   В ожидании: ['+P.filter(function(p){return p.s===3;}).map(function(p){return p.id;}).join(', ')+']';
+      w.querySelector('.m03-cs').textContent='Переключений контекста: '+cs;
       w.querySelector('.m03-log').textContent=log.slice(-8).join('\n');
-      var M=[['Перевести все 4 процесса в режим готовности',P.every(function(p){return p.s>0;})],['Сделайте как минимум 3 замены контекста',cs>=3],['Перевести процесс в режим ожидания и снова подготовить',did.wait>0],['Довести как минимум 2 процесса до состояния завершенных',P.filter(function(p){return p.s===4;}).length>=2]];
+      var M=[['Переведите все 4 процесса в состояние «Готов»',P.every(function(p){return p.s>0;})],['Сделайте не менее 3 переключений контекста',cs>=3],['Переведите один процесс в «Ожидание» и снова сделайте готовым',did.wait>0],['Доведите не менее 2 процессов до состояния «Завершён»',P.filter(function(p){return p.s===4;}).length>=2]];
       w.querySelector('.m03-mis').innerHTML=M.map(function(x){return '<div class="'+(x[1]?'ok':'')+'">'+(x[1]?'✓ ':'– ')+x[0]+'</div>';}).join('');
     }
     function apply(i,k,quiet){
       var p=P[i], e=EV[k];
-      if(p.s!==e[2]){ if(!quiet) msg(':ik-xato: <b>'+e[0]+'</b> faqat «'+SN[e[2]]+'» holatidan mumkin, '+p.id+' esa hozir «'+SN[p.s]+'».'+(k===1&&p.s===3?' Ожидающий процесс не может выйти прямо в процессор сначала должен быть готовым с помощью wakeup.':'')+(p.s===4?' Законченный процесс не может быть восстановлен.':''),'bad'); return false; }
-      if(k===1&&run>=0){ if(!quiet) msg(':ik-taqiq: Protsessor band: '+P[run].id+' Вы можете выполнить только один процесс за раз в одном ядре, и освободить его с помощью тайм-аута, ожидания или exit.','bad'); return false; }
+      if(p.s!==e[2]){ if(!quiet) msg(':ik-xato: <b>'+e[0]+'</b> возможен только из состояния «'+SN[e[2]]+'», '+p.id+' сейчас «'+SN[p.s]+'».'+(k===1&&p.s===3?' Ожидающий процесс не может сразу попасть на процессор — сначала он должен стать готовым через wakeup.':'')+(p.s===4?' Завершённый процесс не воскресает.':''),'bad'); return false; }
+      if(k===1&&run>=0){ if(!quiet) msg(':ik-taqiq: Процессор занят: '+P[run].id+' выполняется. На одном ядре одновременно работает только один процесс. Сначала освободите ядро через timeout, wait или exit.','bad'); return false; }
       p.s=e[3];
       if(k===0) ready.push(i);
       if(k===1){ ready.splice(ready.indexOf(i),1); if(last>=0&&last!==i){cs++;} run=i; last=i; }
@@ -946,7 +946,7 @@ code{color:var(--accent)}
       if(k===4){ ready.push(i); if(did.w) did.wait=1; }
       if(k===5){ run=-1; }
       log.push(p.id+': '+e[0]+' → '+SN[p.s]);
-      if(!quiet) msg(':ik-ok: '+p.id+' ('+p.n+'): '+SN[e[2]]+' → <b>'+SN[e[3]]+'</b>.'+(k===1&&cs>0?' Контекст изменился: предыдущие регистры процессов сохранены на ПКБ, новые загружены.':''),'ok');
+      if(!quiet) msg(':ik-ok: '+p.id+' ('+p.n+'): '+SN[e[2]]+' → <b>'+SN[e[3]]+'</b>.'+(k===1&&cs>0?' Контекст переключён: регистры прежнего процесса сохранены в PCB, регистры нового загружены.':''),'ok');
       draw(); return true;
     }
     var evb=w.querySelector('.m03-ev');
@@ -959,7 +959,7 @@ code{color:var(--accent)}
       if(wt>=0&&Math.random()<0.5){apply(wt,4,false);return;}
       if(ready.length){apply(ready[0],1,false);return;}
       if(wt>=0){apply(wt,4,false);return;}
-      msg(':ik-tabrik: Barcha jarayonlar tugadi. Qaytadan boshlash uchun «Qaytadan» ni bosing.','ok');
+      msg(':ik-tabrik: Все процессы завершены. Чтобы начать сначала, нажмите «Заново».','ok');
     });
     w.querySelector('.m03-rs').addEventListener('click',reset);
     reset();
@@ -979,7 +979,7 @@ code{color:var(--accent)}
   <div class="callout warn"><span class="ct">Процессы-зомби и процессы-сироты</span><p>Когда процесс завершается, его PCB удаляется не сразу: родитель должен вызвать <code>wait()</code> и получить код завершения потомка. Пока он этого не сделал, потомок — <b>зомби</b> (Z). Если родитель завершится раньше потомка, тот останется <b>сиротой</b> (orphan), и его «усыновит» <code>systemd</code> (PID 1). В лабораторной работе 15 вы увидите это на практике с <code>fork()</code> и <code>wait()</code>.</p></div>
 
   <div class="w-match" data-title="Сопоставьте ситуацию и переход"><script type="application/json">
-  [["Python dasturi input() ga yetdi","wait: В процессе → Ждать"],["Пользователь нажал Enter","wakeup: ожидание → готовность"],["Остановка таймера: квантовый отключение","timeout: Запускается → Готова"],["Организатор выбрал Spotify","dispatch: Готово → Запускается"],["Задачи конца в диспетчере задач","exit: Завершается → Заканчивается"],["Открыть приложение , нажав на иконку","admit: Новый → Готовый"]]
+  [["Программа на Python дошла до input()","wait: Выполняется → Ожидание"],["Пользователь нажал Enter","wakeup: Ожидание → Готов"],["Прерывание таймера: квант закончился","timeout: Выполняется → Готов"],["Планировщик выбрал Spotify","dispatch: Готов → Выполняется"],["«End task» в Task Manager","exit: Выполняется → Завершён"],["Вы открыли программу, щёлкнув по значку","admit: Новый → Готов"]]
   </script></div>
 </section>
 
@@ -1043,9 +1043,9 @@ code{color:var(--accent)}
       tl.innerHTML=''; var t=0,k=0;
       while(t<100){ var a=Math.min(q,100-t); var i=document.createElement('i'); i.style.width=a+'%'; i.style.background=col[k%col.length]; i.title='P'+(k%n+1)+': '+a+' ms'; tl.appendChild(i); t+=a; if(t>=100) break; var b=Math.min(c,100-t); var j=document.createElement('i'); j.style.width=b+'%'; j.style.background='#EF4444'; j.title='almashinuv '+b+' ms'; tl.appendChild(j); t+=b; k++; }
       var v=w.querySelector('.m03-verd');
-      if(ef<0.8) v.innerHTML=':ik-xato: Kvant juda kichik: protsessor vaqtining '+((1-ef)*100).toFixed(0)+'%i переходит на обмен. Система в трафике мало полезной работы.';
-      else if(rt>200) v.innerHTML=':ik-kutish: Samaradorlik yaxshi, lekin javob kutish '+rt.toFixed(0)+' ms пользователь чувствует потерю (около 100200 мс задержки).';
-      else v.innerHTML=':ik-ok: Muvozanat: samaradorlik '+(ef*100).toFixed(0)+'%, javob '+rt.toFixed(0)+' MS: Реальные ОТ выбирают квантовые с такой же компромиссной точкой зрения.';
+      if(ef<0.8) v.innerHTML=':ik-xato: Квант слишком мал: '+((1-ef)*100).toFixed(0)+'% времени процессора уходит на переключения. Система «в пробке» — полезной работы мало.';
+      else if(rt>200) v.innerHTML=':ik-kutish: Эффективность хорошая, но ожидание отклика — '+rt.toFixed(0)+' мс — пользователь заметит «подвисание» (задержка больше примерно 100–200 мс уже ощущается).';
+      else v.innerHTML=':ik-ok: Баланс: эффективность '+(ef*100).toFixed(0)+'%, отклик '+rt.toFixed(0)+' мс. Реальные ОС выбирают квант с помощью такого же компромисса.';
     }
     [Q,C,N].forEach(function(x){x.addEventListener('input',upd);}); upd();
   })();
@@ -1061,10 +1061,10 @@ code{color:var(--accent)}
   </tbody></table></div>
 
   <div class="w-tf" data-title="Быстрая проверка: тема 3.3"><script type="application/json">
-  [{"s":"Процессор выполняет полезную работу во время смены контекста.","a":false,"e":"Алмашинув чистый избыток (overhead): это только подготовка к следующему полезному делу."},
-   {"s":"Обмен между потоками процесса обычно дешевле, чем обмен между процессами.","a":true,"e":"Поле адреса не меняется сохраняются таблица страниц, TLB и кэш."},
-   {"s":"Чем меньше квантов, тем эффективнее система.","a":false,"e":"Маленький квант - это много обмена, много растраты. Большой квант - медленный ответ. Нужен компромисс."},
-   {"s":"Выключение таймера вызывает принудительную (nonvoluntary) замену.","a":true,"e":"Процесс останавливается, потому что квант исчерпан."}]
+  [{"s":"Во время переключения контекста процессор выполняет полезную работу.","a":false,"e":"Переключение — чистые накладные расходы (overhead): это лишь подготовка к следующей полезной работе."},
+   {"s":"Переключение между потоками одного процесса обычно дешевле, чем между процессами.","a":true,"e":"Адресное пространство не меняется — таблица страниц, TLB и кэш сохраняются."},
+   {"s":"Чем меньше квант, тем эффективнее система.","a":false,"e":"Малый квант — много переключений и потерь. Большой квант — медленный отклик. Нужен компромисс."},
+   {"s":"Прерывание таймера вызывает принудительное (nonvoluntary) переключение.","a":true,"e":"Процесс останавливают из-за окончания кванта, даже если он сам этого не хочет."}]
   </script></div>
 </section>
 
@@ -1095,11 +1095,11 @@ code{color:var(--accent)}
     <div><span class="e">:ik-globus:</span><b>Браузер</b>Каждая вкладка — отдельный процесс: если один сайт «упадёт», остальные продолжат работать.</div>
   </div>
   <div class="w-tf" data-title="Верно или неверно?"><script type="application/json">
-  [{"s":"В процессоре с одним ядром одновременно могут выполняться два процесса.","a":false,"e":"Одно ядро - это один поток в одно время."},
-   {"s":"ПХД хранится в ядре.","a":true,"e":"Пользовательские приложения не могут изменять PCB это важно для безопасности."},
-   {"s":"Состояние R в Linux означает, что процесс находится прямо сейчас в процессоре.","a":false,"e":"R выполняется или готово к исполнению (в очереди)."},
-   {"s":"Все процессы одного процесса используют один общий стек.","a":false,"e":"Har bir oqimning o‘z steki bor; kod, ma’lumot va fayllar umumiy."},
-   {"s":"Когда вы переходите к другому процессу в обмене контекстом, карта памяти также меняется.","a":true,"e":"Каждый процесс имеет свою таблицу страниц."}]
+  [{"s":"На одноядерном процессоре два процесса могут одновременно быть в состоянии «Выполняется».","a":false,"e":"Одно ядро — один выполняющийся поток в каждый момент."},
+   {"s":"PCB хранится в памяти ядра.","a":true,"e":"Программы пользователя не могут изменить PCB — это важно для защиты."},
+   {"s":"Состояние R в Linux означает, что процесс прямо сейчас на процессоре.","a":false,"e":"R — выполняется или готов к выполнению (в очереди)."},
+   {"s":"Потоки одного процесса используют один общий стек.","a":false,"e":"У каждого потока свой стек; код, данные и файлы общие."},
+   {"s":"Если при переключении контекста происходит переход к другому процессу, меняется и карта памяти.","a":true,"e":"У каждого процесса своя таблица страниц."}]
   </script></div>
 </section>
 
@@ -1137,7 +1137,7 @@ n = int(input())
 holat = "Yangi"
 # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"4\nadmit\ndispatch\nwait\ndispatch","out":"admit: Tayyor\ndispatch: Bajarilmoqda\nwait: Kutish\nXato: Kutish holatida dispatch mumkin emas","nom":"kutishdan to‘g‘ri protsessorga — xato"},{"in":"5\nadmit\ndispatch\ntimeout\ndispatch\nexit","out":"admit: Tayyor\ndispatch: Bajarilmoqda\ntimeout: Tayyor\ndispatch: Bajarilmoqda\nexit: Tugagan","nom":"to‘liq hayot"},{"in":"2\ndispatch\nadmit","out":"Xato: Yangi holatida dispatch mumkin emas","nom":"admitsiz"},{"in":"7\nadmit\ndispatch\nwait\nwakeup\ndispatch\nexit\nadmit","out":"admit: Tayyor\ndispatch: Bajarilmoqda\nwait: Kutish\nwakeup: Tayyor\ndispatch: Bajarilmoqda\nexit: Tugagan\nXato: Tugagan holatida admit mumkin emas","nom":"tugagandan keyin"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4\nadmit\ndispatch\nwait\ndispatch","out":"admit: Tayyor\ndispatch: Bajarilmoqda\nwait: Kutish\nXato: Kutish holatida dispatch mumkin emas","nom":"из ожидания сразу на процессор — ошибка"},{"in":"5\nadmit\ndispatch\ntimeout\ndispatch\nexit","out":"admit: Tayyor\ndispatch: Bajarilmoqda\ntimeout: Tayyor\ndispatch: Bajarilmoqda\nexit: Tugagan","nom":"полный жизненный цикл"},{"in":"2\ndispatch\nadmit","out":"Xato: Yangi holatida dispatch mumkin emas","nom":"admitsiz"},{"in":"7\nadmit\ndispatch\nwait\nwakeup\ndispatch\nexit\nadmit","out":"admit: Tayyor\ndispatch: Bajarilmoqda\nwait: Kutish\nwakeup: Tayyor\ndispatch: Bajarilmoqda\nexit: Tugagan\nXato: Tugagan holatida admit mumkin emas","nom":"после завершения"}]</script>
   <script type="text/plain" class="yechim">
 OTISH = {
     ("Yangi", "admit"): "Tayyor",
@@ -1183,7 +1183,7 @@ qoldi = [int(input()) for _ in range(n)]
 navbat = deque(range(n))
 # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"4\n1\n3\n10\n4\n6","out":"P1: 25\nP2: 9\nP3: 22\nAlmashinuvlar: 5\nJami: 25","nom":"3 jarayon"},{"in":"5\n0\n2\n3\n3","out":"P1: 3\nP2: 6\nAlmashinuvlar: 1\nJami: 6","nom":"almashinuv bepul"},{"in":"2\n1\n1\n5","out":"P1: 5\nAlmashinuvlar: 0\nJami: 5","nom":"yolg‘iz jarayon"},{"in":"3\n2\n4\n2\n7\n4\n1","out":"P1: 2\nP2: 26\nP3: 23\nP4: 15\nAlmashinuvlar: 6\nJami: 26","nom":"4 jarayon"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4\n1\n3\n10\n4\n6","out":"P1: 25\nP2: 9\nP3: 22\nAlmashinuvlar: 5\nJami: 25","nom":"3 процесса"},{"in":"5\n0\n2\n3\n3","out":"P1: 3\nP2: 6\nAlmashinuvlar: 1\nJami: 6","nom":"бесплатное переключение"},{"in":"2\n1\n1\n5","out":"P1: 5\nAlmashinuvlar: 0\nJami: 5","nom":"один процесс"},{"in":"3\n2\n4\n2\n7\n4\n1","out":"P1: 2\nP2: 26\nP3: 23\nP4: 15\nAlmashinuvlar: 6\nJami: 26","nom":"4 процесса"}]</script>
   <script type="text/plain" class="yechim">
 from collections import deque
 q = int(input())
@@ -1235,16 +1235,16 @@ if son["Z"] > 0:
 <section class="sec" data-toc="Итоговый тест" data-sub="Контроль">
   <h2>Итоговый тест</h2>
   <div class="w-quiz" data-title="Итоговый тест по лекции 3"><script type="application/json">
-  [{"q":"Jarayon nima?","o":["Программа в исполнении: код, данные, ресурсы и состояние процессора","Файл .exe на диске","Одно ядро процессора","Foydalanuvchi paroli"],"a":0,"e":"Программа пассивная, процесс активный."},
-   {"q":"Что не является потоками процесса?","o":["Стек и регистров","Kodni","Global ma’lumotlarni","Ochiq fayllarni"],"a":0,"e":"У каждого потока есть стеки и регистры."},
-   {"q":"Что не хранится на ПХД?","o":["Снимок рабочего стола пользователя","PID и состояние","Регистры и счетчик приложений","Список открытых файлов"],"a":0,"e":"PCB - это информация, необходимая для управления процессом."},
-   {"q":"Процесс, который вы выполняете, запросил диск для чтения.","o":["Ожидание","Готов","Завершён","Новый"],"a":0,"e":"wait: В процессе → Ждать."},
-   {"q":"Ожидаемый I/O завершен.","o":["Готов","Bajarilmoqda","Завершён","Новый"],"a":0,"e":"wakeup: Kutish → Tayyor; protsessorni hali dispetcher berishi kerak."},
-   {"q":"Что обычно вызывает переход к Running → Standby?","o":["Прекращение таймера (конец кванта)","Fayl o‘qilishi","Jarayonning tugashi","Jarayonning yaratilishi"],"a":0,"e":"timeout превентивная остановка."},
-   {"q":"В Linux <code>ps</code> 4 в редакции <code>Z</code> что это значит?","o":["Зомби: закончен, но родители не получили код выхода из процесса","Uxlayotgan","To‘xtatilgan","Самый быстрый процесс"],"a":0,"e":"Ota-jarayon wait() chaqirishi kerak."},
-   {"q":"Что делается в первую очередь при обмене контекстом?","o":["Сохранить контекст текущего процесса на ПКБ","Загрузка новых регистров процессов","Diskni formatlash","Запросить разрешения у пользователя"],"a":0,"e":"Сохранить → выбрать → загрузить"},
-   {"q":"Почему обмен между потоками дешевле?","o":["Не изменяется адресная строка (таблица страниц , TLB)","Никаких регистров в потоках","Потоки будут работать на диске","Потоки работают без квантов"],"a":0,"e":"Течения внутри одного процесса на одной карте памяти."},
-   {"q":"q = 4 ms, c = 1 ms bo‘lsa, samaradorlik q/(q+c) qancha?","o":["80%","75%","96%","25%"],"a":0,"e":"4 / 5 = 0.8."}]
+  [{"q":"Что такое процесс?","o":["Выполняющаяся программа: код, данные, ресурсы и состояние процессора","Файл .exe на диске","Одно ядро процессора","Пароль пользователя"],"a":0,"e":"Программа пассивна, процесс активен."},
+   {"q":"Что не разделяют потоки одного процесса?","o":["Стек и регистры","Код","Глобальные данные","Открытые файлы"],"a":0,"e":"У каждого потока свои стек и регистры."},
+   {"q":"Что не хранится в PCB?","o":["Картинка рабочего стола пользователя","PID и состояние","Регистры и счётчик команд","Список открытых файлов"],"a":0,"e":"PCB — это сведения, необходимые для управления процессом."},
+   {"q":"Выполняющийся процесс запросил чтение с диска. В какое состояние он перейдёт?","o":["Ожидание","Готов","Завершён","Новый"],"a":0,"e":"wait: Выполняется → Ожидание."},
+   {"q":"Ожидаемый ввод-вывод завершился. Куда перейдёт процесс?","o":["Готов","Выполняется","Завершён","Новый"],"a":0,"e":"wakeup: Ожидание → Готов; процессор ещё должен выделить диспетчер."},
+   {"q":"Что обычно вызывает переход «Выполняется → Готов»?","o":["Прерывание таймера (квант закончился)","Чтение файла","Завершение процесса","Создание процесса"],"a":0,"e":"timeout — принудительная (preemptive) остановка."},
+   {"q":"Что означает <code>Z</code> в выводе <code>ps</code> в Linux?","o":["Зомби: завершён, но родитель не получил код возврата","Спящий","Приостановлено","Самый быстрый процесс"],"a":0,"e":"Родительский процесс должен вызвать wait()."},
+   {"q":"Что выполняется первым при переключении контекста?","o":["Сохранение контекста текущего процесса в PCB","Загрузка регистров нового процесса","Форматирование диска","Запрос разрешения у пользователя"],"a":0,"e":"Сохранить → выбрать → загрузить."},
+   {"q":"Почему переключение между потоками дешевле?","o":["Не меняется адресное пространство (таблица страниц, TLB)","У потоков нет регистров","Потоки выполняются на диске","Потоки работают без кванта"],"a":0,"e":"Потоки одного процесса находятся в одной карте памяти."},
+   {"q":"Если q = 4 мс и c = 1 мс, чему равна эффективность q/(q+c)?","o":["80%","75%","96%","25%"],"a":0,"e":"4 / 5 = 0.8."}]
   </script></div>
 </section>
 
@@ -1273,7 +1273,7 @@ if son["Z"] > 0:
     <li>Объясните наблюдения с помощью модели с пятью состояниями и подготовьте отчёт на 1 страницу (со снимками экрана).</li>
   </ol>
   <div class="w-variant" data-title="Индивидуальное задание"><script type="application/json">
-  ["Google Chrome: количество процессов и потоков при открытии 5 вкладок","Mozilla Firefox: дерево процессов и названия потоков","Телеграм Desktop: состояние при пустующем рабочем месте и отправке файлов","VS Code: процессы редактирования, расширения и терминалы","Python skripti: cheksiz hisoblash sikli (R holati) va input() kutishi (S holati)","Spotify или другой музыкальный проигрыватель: обмен потоком звука и контекстом","Microsoft Word: потоки во время автосохранения","Процессор и потоки во время видеозвонков через Zoom или Google Meet","Копировать большой файл в флешку: состояние D и ожидание ввода-вывода","Игры (или их запускатели): количество потоков и нагрузка процессора","Windows Explorer: при открытии папки и поиске","Linux’da sleep 100 va yes > /dev/null buyruqlari: S va R holatlarini solishtirish"]
+  ["Google Chrome: число процессов и потоков при 5 открытых вкладках","Mozilla Firefox: дерево процессов и имена потоков","Telegram Desktop: состояние в простое и при отправке файла","VS Code: процессы редактора, расширений и терминала","Скрипт Python: бесконечный вычислительный цикл (состояние R) и ожидание input() (состояние S)","Spotify или другой музыкальный плеер: звуковой поток и переключения контекста","Microsoft Word: потоки во время автосохранения","Zoom или Google Meet: CPU и потоки во время видеозвонка","Копирование большого файла на флешку: состояние D и ожидание ввода-вывода","Компьютерная игра (или её лаунчер): число потоков и загрузка CPU","Windows Explorer: при открытии папки и во время поиска","Команды sleep 100 и yes > /dev/null в Linux: сравнение состояний S и R"]
   </script></div>
   <div class="table-wrap"><div class="cap">Критерии оценивания (индивидуальное задание)</div>
   <table><thead><tr><th>Критерий</th><th>Баллы</th></tr></thead><tbody>
@@ -1494,7 +1494,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Ключевые понятия','Нажмите на карточку, чтобы увидеть определение');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>нажмите — определение</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' открыто';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Развернуть все'), b=el('button','btn sm','Свернуть все'), s=el('button','btn sm','↻ Перемешать'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1617,7 +1617,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Опыты</span><span class="w-title">'+esc(w.dataset.title||'Попробуйте и объясните')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Выполните каждый опыт в программе: сначала <b>предскажите</b> результат, затем <b>понаблюдайте</b>, потом откройте <b>пояснение</b> и запишите свой вывод. Все отметки сохраняются в этом браузере.';
+  desc.innerHTML=w.dataset.desc||'Выполните каждый опыт в программе: сначала <b>предскажите</b> результат, затем <b>понаблюдайте</b>, после этого откройте <b>объяснение</b> и запишите свой вывод. Все отметки сохраняются в этом браузере.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Развернуть все</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

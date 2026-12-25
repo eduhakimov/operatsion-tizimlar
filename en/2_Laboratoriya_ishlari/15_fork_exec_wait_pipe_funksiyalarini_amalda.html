@@ -695,16 +695,16 @@ code{color:var(--accent)}
   <h2>Key terms</h2>
   <div class="w-flip" data-title="10 terms"><script type="application/json">
   [
-   {"t":"fork()","d":"Returns the child's PID to the parent, 0 to the child, and −1 for an error."},
-   {"t":"PID and PPID","d":"Jarayon identifikatori va ota jarayon identifikatori: <code>getpid()</code>, <code>getppid()</code>."},
-   {"t":"exec() oilasi","d":"execl, execlp, execv, execvp, execve… Jarayon tasvirini yangi dastur bilan almashtiradi; PID o‘zgarmaydi. Muvaffaqiyatli bo‘lsa — qaytmaydi."},
-   {"t":"wait() / waitpid()","d":"Ota bola jarayon tugashini kutadi va uning chiqish holatini oladi; bola yozuvini tizimdan «tozalaydi»."},
-   {"t":"Status of the exit","d":"The integer that waitpid returns is WIFEXITED/WEXITSTATUS with a simple end and code, ending in WIFSIGNALED/WTERMSIG ."},
-   {"t":"Zombi (defunct)","d":"Tugagan, lekin otasi hali wait qilmagan jarayon. Resurslari bo‘shatilgan, faqat jarayonlar jadvalidagi yozuvi qolgan (ps’da STAT = Z)."},
-   {"t":"The orphan process","d":"The process whose parent terminated before it. init (PID 1) or subreaper) takes over and then waits."},
-   {"t":"pipe()","d":"One-way nuclear buffer: <code>fd[0]</code> reading ability, <code>fd[1]</code> Typing tip. Linux has a silent storage capacity of 64KB."},
-   {"t":"Fayl deskriptori va dup2()","d":"Ochiq faylning butun son raqami: 0 — stdin, 1 — stdout, 2 — stderr. <code>dup2(a, b)</code> b ni a ning nusxasiga aylantiradi (qayta yo‘naltirish)."},
-   {"t":"EOF and SIGPIPE","d":"Barcha yozish uchlari yopilsa, o‘quvchi read() da 0 (EOF) oladi. Barcha o‘qish uchlari yopilgan quvurga yozish — SIGPIPE/EPIPE."}
+   {"t":"fork()","d":"Creates an almost complete copy (child) of the current process. Returns the child’s PID to the parent, 0 to the child and −1 on error."},
+   {"t":"PID and PPID","d":"Process identifier and parent process identifier: <code>getpid()</code>, <code>getppid()</code>."},
+   {"t":"The exec() family","d":"execl, execlp, execv, execvp, execve… Replaces the process image with a new program; the PID does not change. On success it does not return."},
+   {"t":"wait() / waitpid()","d":"The parent waits for a child process to finish and gets its exit status; this “cleans” the child’s entry from the system."},
+   {"t":"Exit status","d":"The integer returned by waitpid: WIFEXITED/WEXITSTATUS for normal exit and its code, WIFSIGNALED/WTERMSIG for termination by a signal."},
+   {"t":"Zombie (defunct)","d":"A process that has finished but whose parent has not yet called wait. Its resources are freed; only its entry in the process table remains (STAT = Z in ps)."},
+   {"t":"Orphan process","d":"A process whose parent finished before it did. init (PID 1) or a “subreaper” adopts it and later calls wait."},
+   {"t":"pipe()","d":"A one-way kernel buffer: <code>fd[0]</code> is the read end, <code>fd[1]</code> the write end. The default capacity in Linux is 64 KiB."},
+   {"t":"File descriptor and dup2()","d":"The integer number of an open file: 0 is stdin, 1 stdout, 2 stderr. <code>dup2(a, b)</code> makes b a copy of a (redirection)."},
+   {"t":"EOF and SIGPIPE","d":"If all write ends are closed, the reader gets 0 (EOF) from read(). Writing to a pipe whose read ends are all closed gives SIGPIPE/EPIPE."}
   ]
   </script></div>
 </section>
@@ -725,7 +725,7 @@ code{color:var(--accent)}
         <line x1="335" y1="150" x2="395" y2="150" stroke="#FB923C" stroke-width="2" marker-end="url(#a15ar)"/><text x="365" y="142" text-anchor="middle" fill="currentColor">exec()</text>
         <rect x="400" y="130" width="120" height="40" rx="10" fill="#F472B6" fill-opacity=".2" stroke="#F472B6"/><text x="460" y="155" text-anchor="middle" fill="currentColor">ls (new image)</text>
         <line x1="520" y1="150" x2="580" y2="150" stroke="#FB923C" stroke-width="2" marker-end="url(#a15ar)"/><text x="550" y="142" text-anchor="middle" fill="currentColor">exit(0)</text>
-        <rect x="585" y="130" width="85" height="40" rx="10" fill="#94A3B8" fill-opacity=".25" stroke="#94A3B8"/><text x="627" y="155" text-anchor="middle" fill="currentColor">zombi</text>
+        <rect x="585" y="130" width="85" height="40" rx="10" fill="#94A3B8" fill-opacity=".25" stroke="#94A3B8"/><text x="627" y="155" text-anchor="middle" fill="currentColor">zombie</text>
         <line x1="627" y1="130" x2="610" y2="64" stroke="#4ADE80" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a15ar)"/>
         <text x="340" y="205" text-anchor="middle" fill="currentColor" font-size="12">After the child finishes, it remains a “zombie” until the parent collects its status with wait(); after wait the entry is removed.</text>
       </g>
@@ -743,10 +743,10 @@ code{color:var(--accent)}
   </tbody></table></div>
   <p>What does a child inherit from its parent? A copy of memory (modern kernels use <b>copy-on-write</b>: pages are copied only when someone writes to them), open file descriptors (that is why pipe works!), the current directory and environment variables. What differs: PID, PPID, the value returned by fork(), pending signals and resource counters.</p>
   <div class="w-tf" data-title="Warm-up: 4 ideas"><script type="application/json">
-  [{"s":"fork() bolada 0 qaytaradi, chunki bolaning PID’i 0 ga teng.","a":false,"e":"Bolaning PID’i oddiy musbat son (getpid() bilan ko‘rish mumkin). 0 — faqat «sen bolasan» degan belgi."},
-   {"s":"exec() muvaffaqiyatli bo‘lsa, undan keyingi qatorlar bajarilmaydi.","a":true,"e":"Jarayon tasviri butunlay almashadi; keyingi kod faqat exec xato bilan qaytganda ishlaydi."},
-   {"s":"If the child changes the variable, then the value in the parent also changes.","a":false,"e":"Har birida xotira nusxasi; o‘zgarish faqat o‘ziga ta’sir qiladi. Ma’lumot almashish uchun pipe kabi IPC kerak."},
-   {"s":"Ota wait() qilmasa, tugagan bola zombi bo‘lib qoladi.","a":true,"e":"The record is saved until the parent finishes or waits."}]
+  [{"s":"fork() returns 0 in the child because the child’s PID equals 0.","a":false,"e":"The child’s PID is an ordinary positive number (you can see it with getpid()). 0 is only a mark meaning “you are the child”."},
+   {"s":"If exec() succeeds, the lines after it are not executed.","a":true,"e":"The process image is replaced entirely; the following code runs only if exec returns with an error."},
+   {"s":"If the child changes a variable, the value in the parent changes too.","a":false,"e":"Each has its own copy of memory; a change affects only itself. To exchange data you need IPC such as a pipe."},
+   {"s":"If the parent does not call wait(), a finished child remains a zombie.","a":true,"e":"The entry is kept until the parent finishes or calls wait."}]
   </script></div>
 </section>
 
@@ -814,7 +814,7 @@ Ota: bola 5211 tugadi, kod 7</pre></div>
     <div class="a15f-g">
       <div>
         <label>Template: <select class="a15f-s"></select></label>
-        <label class="a15f-nl" style="margin-left:8px">N = number <input type="number" class="a15f-n" min="1" max="5" value="3" style="width:60px"></label>
+        <label class="a15f-nl" style="margin-left:8px">N = <input type="number" class="a15f-n" min="1" max="5" value="3" style="width:60px"></label>
         <pre class="code a15f-code"></pre>
         <div class="row" style="gap:6px;display:flex;flex-wrap:wrap;align-items:center"><label>Your prediction: <input type="number" class="a15f-p" min="1" max="64" style="width:70px"> processes</label><button class="btn sm primary a15f-go" type="button">:ik-ijro: Draw the tree</button></div>
         <div class="a15f-res">Make a prediction and click.</div>
@@ -826,11 +826,11 @@ Ota: bola 5211 tugadi, kod 7</pre></div>
   (function(){
     var w=document.getElementById('a15-fk'); if(!w) return;
     var A=[
-      {t:'1. Bitta fork',c:'fork();\nprintf("Salom\\n");',o:function(){return ['fork','print Salom'];}},
-      {t:'2. Ikki fork',c:'fork();\nfork();\nprintf("Salom\\n");',o:function(){return ['fork','fork','print Salom'];}},
-      {t:'3 , N forks in a cycle',c:'for (int i = 0; i < N; i++)\n    fork();\nprintf("Salom\\n");',n:1,o:function(n){var r=[];for(var i=0;i<n;i++)r.push('fork');r.push('print Salom');return r;}},
-      {t:'4 . Fork and printf in the loop',c:'for (int i = 0; i < N; i++) {\n    fork();\n    printf("%d\\n", i);\n}',n:1,o:function(n){var r=[];for(var i=0;i<n;i++){r.push('fork');r.push('print '+i);}return r;}},
-      {t:'5. only the child forks',c:'if (fork() == 0)\n    fork();\nprintf("Salom\\n");',o:function(){return ['fork','ifc 1','fork','print Salom'];}},
+      {t:'1. One fork',c:'fork();\nprintf("Salom\\n");',o:function(){return ['fork','print Salom'];}},
+      {t:'2. Two forks',c:'fork();\nfork();\nprintf("Salom\\n");',o:function(){return ['fork','fork','print Salom'];}},
+      {t:'3. N forks in a loop',c:'for (int i = 0; i < N; i++)\n    fork();\nprintf("Salom\\n");',n:1,o:function(n){var r=[];for(var i=0;i<n;i++)r.push('fork');r.push('print Salom');return r;}},
+      {t:'4. fork and printf inside a loop',c:'for (int i = 0; i < N; i++) {\n    fork();\n    printf("%d\\n", i);\n}',n:1,o:function(n){var r=[];for(var i=0;i<n;i++){r.push('fork');r.push('print '+i);}return r;}},
+      {t:'5. Only the child forks',c:'if (fork() == 0)\n    fork();\nprintf("Salom\\n");',o:function(){return ['fork','ifc 1','fork','print Salom'];}},
       {t:'6. fork() && fork()',c:'fork() && fork();\nprintf("Salom\\n");',o:function(){return ['fork','ifp 1','fork','print Salom'];}},
       {t:'7. fork() || fork()',c:'fork() || fork();\nprintf("Salom\\n");',o:function(){return ['fork','ifc 1','fork','print Salom'];}},
       {t:'8. fork() && fork() || fork()',c:'fork() && fork() || fork();\nprintf("Salom\\n");',o:function(){return ['fork','ifp 1','fork','ifc 1','fork','print Salom'];}}
@@ -842,7 +842,7 @@ Ota: bola 5211 tugadi, kod 7</pre></div>
       while(q.length){ var p=q.shift(); all.push(p); var pc=p.pc;
         while(pc<ops.length){ var o=ops[pc].split(' ');
           if(o[0]==='fork'){ var b={pid:next++,ppid:p.pid,pc:pc+1,r:0,d:p.d+1}; p.r=b.pid; q.push(b); out.push('['+p.pid+'] fork() -> '+b.pid+'   ['+b.pid+'] fork() -> 0'); }
-          else if(o[0]==='print'){ out.push('['+p.pid+'] chiqardi: '+o.slice(1).join(' ')); }
+          else if(o[0]==='print'){ out.push('['+p.pid+'] printed: '+o.slice(1).join(' ')); }
           else if(o[0]==='ifp'){ if(p.r===0) pc+=+o[1]; }
           else if(o[0]==='ifc'){ if(p.r!==0) pc+=+o[1]; }
           pc++; } }
@@ -857,17 +857,17 @@ Ota: bola 5211 tugadi, kod 7</pre></div>
     }
     s.addEventListener('change',function(){cur();}); nIn.addEventListener('input',function(){cur();});
     w.querySelector('.a15f-go').addEventListener('click',function(){
-      var c=cur(), res=sim(c.a.o(c.n)), k=res.all.length, pr=res.out.filter(function(x){return x.indexOf('chiqardi')>0;}).length, g=+w.querySelector('.a15f-p').value;
+      var c=cur(), res=sim(c.a.o(c.n)), k=res.all.length, pr=res.out.filter(function(x){return x.indexOf('] printed')>0;}).length, g=+w.querySelector('.a15f-p').value;
       draw(res); w.querySelector('.a15f-out').textContent=res.out.join('\n');
-      w.querySelector('.a15f-res').innerHTML=(g?(g===k?':ik-ok: To‘g‘ri bashorat! ':':ik-xato: Bashoratingiz '+g+', aslida '):'')+'<b>'+k+'</b> process (with a trace), <b>'+pr+'</b> This is the exit row.'+(c.a.n&&+s.value===2?' Formula: 2<sup>N</sup>.':'')+(c.a.n&&+s.value===3?' Formula: 2<sup>N+1</sup> − 2 qator.':'');
+      w.querySelector('.a15f-res').innerHTML=(g?(g===k?':ik-ok: Correct prediction! ':':ik-xato: Your prediction '+g+', actually '):'')+'<b>'+k+'</b> processes (including the root), <b>'+pr+'</b> output lines.'+(c.a.n&&+s.value===2?' Formula: 2<sup>N</sup>.':'')+(c.a.n&&+s.value===3?' Formula: 2<sup>N+1</sup> − 2 lines.':'');
     });
     cur();
   })();
   </script>
   <div class="w-trials" data-title="Predict first, then check on Linux"><script type="application/json">
-  [{"t":"printf and buffer classic trap","task":"<p><code>fork1.c</code> ni natijani faylga yo‘naltirib ishga tushiring: <code>./fork1 &gt; natija.txt; cat natija.txt</code></p>","predict":{"q":"How many times does the Bachelor line appear?","o":["1 marta","2 marta","0 marta","Different every time"],"a":1},"result":"<b>2 marta</b>","why":"Terminalga chiqishda stdout qatorma-qator buferlanadi va «\\n» da darhol chiqadi. Faylga yo‘naltirilganda esa to‘liq buferlanadi: «Boshlandi…» fork paytida hali buferda edi va bola buferning nusxasini oldi — ikkalasi ham uni chiqardi.","more":"Yechim: fork’dan oldin <code>fflush(stdout)</code> (Python’da <code>flush=True</code>) — shuning uchun fork1.py da shunday yozilgan."},
-   {"t":"O‘zgaruvchi nusxasi","task":"<pre class=\"code\">int x = 10;\nif (fork() == 0) { x = 99; exit(0); }\nwait(NULL);\nprintf(\"%d\\n\", x);</pre>","predict":{"q":"What does the father produce?","o":["99","10","0","Aniqlab bo‘lmaydi"],"a":1},"result":"<code>10</code>","why":"The child has copied-on-write, but the father's x remains unchanged.","more":"The exit code (0255), pipe, or shared memory to return the result to the parent."},
-   {"t":"Siklda fork","task":"<pre class=\"code\">for (int i = 0; i &lt; 3; i++) {\n    fork();\n    printf(\"%d\\n\", i);\n}</pre>","predict":{"q":"How many rows does that make?","o":["3","8","14","6"],"a":2},"result":"<b>14</b> qator","why":"i=0 da 2 jarayon chiqaradi, i=1 da 4 ta, i=2 da 8 ta: 2 + 4 + 8 = 14. Jarayonlar soni oxirida 8 ta.","more":"Vizualizatorda 4-andozani N=3 bilan tekshiring."}]
+  [{"t":"printf and the buffer — a classic trap","task":"Run <p><code>fork1.c</code> with the output redirected to a file: <code>./fork1 &gt; natija.txt; cat natija.txt</code></p>","predict":{"q":"How many times is the line “Boshlandi” printed?","o":["1 time","2 times","0 times","Different every time"],"a":1},"result":"<b>2 times</b>","why":"When writing to a terminal, stdout is line-buffered and is flushed at once on “\\n”. When redirected to a file, it is fully buffered: “Boshlandi…” was still in the buffer at the time of fork, and the child got a copy of the buffer, so both printed it.","more":"The fix: <code>fflush(stdout)</code> before fork (<code>flush=True</code> in Python), which is why fork1.py is written that way."},
+   {"t":"A copy of the variable","task":"<pre class=\"code\">int x = 10;\nif (fork() == 0) { x = 99; exit(0); }\nwait(NULL);\nprintf(\"%d\\n\", x);</pre>","predict":{"q":"What does the parent print?","o":["99","10","0","It cannot be determined"],"a":1},"result":"<code>10</code>","why":"The child changed its own memory copy (copy-on-write). The parent’s x does not change.","more":"To return a result to the parent, use an exit code (0–255), a pipe or shared memory."},
+   {"t":"fork in a loop","task":"<pre class=\"code\">for (int i = 0; i &lt; 3; i++) {\n    fork();\n    printf(\"%d\\n\", i);\n}</pre>","predict":{"q":"How many lines are printed in total?","o":["3","8","14","6"],"a":2},"result":"<b>14</b> lines","why":"At i=0, 2 processes print; at i=1, 4; at i=2, 8: 2 + 4 + 8 = 14. At the end there are 8 processes.","more":"Check template 4 in the visualizer with N=3."}]
   </script></div>
 
   <h3>Sample task 2. exec() and wait(): how the shell works</h3>
@@ -1002,31 +1002,31 @@ wait4(-1, NULL, 0, NULL)                = 4502</pre></div>
     var tube=w.querySelector('.a15p-tube'), log=w.querySelector('.a15p-log'), we=w.querySelector('.a15p-we'), re=w.querySelector('.a15p-re');
     function L(s){ log.textContent+='\n'+s; log.scrollTop=log.scrollHeight; }
     function draw(ws,rs){ var h=''; for(var i=0;i<cap;i++) h+='<i class="'+(i<used?'f':'')+'"></i>'; tube.innerHTML=h; we.className='a15p-end a15p-we '+(wOpen?(ws||''):'off'); re.className='a15p-end a15p-re '+(rOpen?(rs||''):'off'); }
-    function reset(){ cap=+w.querySelector('.a15p-cap').value; used=0; wOpen=true; rOpen=true; t=0; written=0; readN=0; eof=false; log.textContent='Tayyor. pipe(fd) -> [3, 4]; sig‘im '+cap+' birlik.'; draw(); }
+    function reset(){ cap=+w.querySelector('.a15p-cap').value; used=0; wOpen=true; rOpen=true; t=0; written=0; readN=0; eof=false; log.textContent='Ready. pipe(fd) -> [3, 4]; capacity '+cap+' units.'; draw(); }
     function step(){
       t++; var ws='', rs='', wr=+w.querySelector('.a15p-w').value, rr=+w.querySelector('.a15p-r').value, leak=w.querySelector('.a15p-leak').checked;
       if(wOpen && wr>0){
-        if(!rOpen){ L('t='+t+': write() -> EPIPE: o‘qish uchi yopiq, yozuvchiga SIGPIPE yuborildi (ls tugadi)'); wOpen=false; ws='blk'; }
-        else { var k=Math.min(wr,cap-used); used+=k; written+=k; if(k<wr){ ws='blk'; L('t='+t+': yozuvchi '+k+' wrote and BLOCKED pipe full (waiting for reader)'); } else ws='run'; }
+        if(!rOpen){ L('t='+t+': write() -> EPIPE: the read end is closed, SIGPIPE was sent to the writer (ls finished)'); wOpen=false; ws='blk'; }
+        else { var k=Math.min(wr,cap-used); used+=k; written+=k; if(k<wr){ ws='blk'; L('t='+t+': writer '+k+' wrote and is BLOCKED: the pipe is full (waiting for the reader)'); } else ws='run'; }
       }
       if(rOpen && rr>0){
         if(used>0){ var r=Math.min(rr,used); used-=r; readN+=r; rs='run'; }
-        else if(!wOpen && !leak){ if(!eof){ L('t='+t+': read() -> 0 (EOF): barcha yozish uchlari yopiq. wc natijani chiqarib tugadi. Jami o‘qildi: '+readN); eof=true; rOpen=false; } }
-        else { rs='blk'; if(!wOpen && leak){ if(!eof){ eof=true; L('t='+t+': read() BLOKLANDI — quvur bo‘sh, lekin otada fd[1] hali ochiq, shuning uchun EOF kelmaydi. wc ABADIY kutadi (osilib qoladi)!'); } } else if(t%3===0) L('t='+t+': o‘quvchi BLOKLANDI — quvur bo‘sh (yozuvchini kutadi)'); }
+        else if(!wOpen && !leak){ if(!eof){ L('t='+t+': read() -> 0 (EOF): all write ends are closed. wc printed the result and finished. Total read: '+readN); eof=true; rOpen=false; } }
+        else { rs='blk'; if(!wOpen && leak){ if(!eof){ eof=true; L('t='+t+': read() is BLOCKED: the pipe is empty, but fd[1] is still open in the parent, so no EOF comes. wc waits FOREVER (hangs)!'); } } else if(t%3===0) L('t='+t+': the reader is BLOCKED: the pipe is empty (waiting for the writer)'); }
       }
       draw(ws,rs);
     }
     w.querySelector('.a15p-go').addEventListener('click',function(){ run=!run; if(run){ timer=setInterval(step,500); } else { clearInterval(timer); } });
-    w.querySelector('.a15p-cw').addEventListener('click',function(){ if(!wOpen) return; wOpen=false; L('t='+t+': close(fd[1]) — yozuvchi yozishni tugatdi. Jami yozildi: '+written); draw(); });
-    w.querySelector('.a15p-cr').addEventListener('click',function(){ if(!rOpen) return; rOpen=false; L('t='+t+': close(fd[0]) — o‘quvchi chiqib ketdi (masalan, head -1 kerakli qatorni oldi)'); draw(); });
+    w.querySelector('.a15p-cw').addEventListener('click',function(){ if(!wOpen) return; wOpen=false; L('t='+t+': close(fd[1]) — the writer has finished. Total written: '+written); draw(); });
+    w.querySelector('.a15p-cr').addEventListener('click',function(){ if(!rOpen) return; rOpen=false; L('t='+t+': close(fd[0]): the reader has left (for example, head -1 got the line it needed)'); draw(); });
     w.querySelector('.a15p-rs').addEventListener('click',function(){ run=false; clearInterval(timer); reset(); });
     ['.a15p-cap','.a15p-w','.a15p-r'].forEach(function(c,i){ var el=w.querySelector(c); el.addEventListener('input',function(){ w.querySelector(['.a15p-cv','.a15p-wv','.a15p-rv'][i]).textContent=el.value; if(i===0){ run=false; clearInterval(timer); reset(); } }); });
     reset();
   })();
   </script>
   <div class="w-trials" data-title="Predictions about pipes"><script type="application/json">
-  [{"t":"The parent did not close the thread","task":"<p><code>konveyer.c</code> da otaning <code>close(fd[1])</code> qatorini o‘chirib, qayta kompilyatsiya qiling va ishga tushiring.</p>","predict":{"q":"Nima bo‘ladi?","o":["Natija avvalgidek: 9","The app hangs the wc won ' t finish","Stops error from occurring","wc 0 chiqaradi"],"a":1},"result":"<b>Osilib qoladi</b>","why":"wc EOF only in the <i>all of them</i> The parent is still holding fd[1] , which means that wc waits for more data to arrive, and the parent will wait wc: mutual waiting.","more":"Stop with Ctrl+C. Rule: Every process immediately closes the ends of a pipeline that it doesn't need."},
-   {"t":"Student left early","task":"<p><code>yes | head -3</code> buyrug‘ini bajaring. <code>yes</code> cheksiz «y» yozadi.</p>","predict":{"q":"When does it stop?","o":["Never need to Ctrl+C","When head removes line 3, yes gets SIGPIPE on the next recording and ends","64 KiB yozgach","Darhol"],"a":1},"result":"After the head is removed, SIGPIPE","why":"O‘qish uchi yopilgach quvurga yozish SIGPIPE yuboradi; uning sukut harakati — jarayonni tugatish.","more":"<code>echo ${PIPESTATUS[@]}</code> — 141 0 (141 = 128 + 13, SIGPIPE)."}]
+  [{"t":"The parent did not close the write end","task":"Delete the parent’s <code>close(fd[1])</code> line in <p><code>konveyer.c</code>, recompile and run it.</p>","predict":{"q":"What happens?","o":["Result is the same as before: 9","The program hangs: wc never finishes","It stops with an error","wc prints 0"],"a":1},"result":"<b>It hangs</b>","why":"wc gets EOF only when <i>all</i> write ends of the pipe are closed. The parent still holds fd[1], so wc waits for more data while the parent waits for wc: they wait for each other.","more":"Stop it with Ctrl+C. Rule: each process immediately closes the pipe ends it does not need."},
+   {"t":"The reader left early","task":"Run the command <p><code>yes | head -3</code>. <code>yes</code> writes “y” endlessly.</p>","predict":{"q":"When does yes stop?","o":["Never: Ctrl+C is needed","After head takes 3 lines and exits, yes gets SIGPIPE on its next write and ends","After writing 64 KiB","Immediately"],"a":1},"result":"After head exits, with SIGPIPE","why":"Writing to a pipe after the read end is closed sends SIGPIPE, whose default action is to terminate the process.","more":"<code>echo ${PIPESTATUS[@]}</code> — 141 0 (141 = 128 + 13, SIGPIPE)."}]
   </script></div>
 </section>
 
@@ -1040,7 +1040,7 @@ R, keyingi = map(int, input().split())
 ota = {R: 1}            # PID -> PPID
 k = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"100 101\n4\nfork 100\nfork 101\nfork 100\nfork 205","out":"fork() [100]: otaga 101, bolaga 0\nfork() [101]: otaga 102, bolaga 0\nfork() [100]: otaga 103, bolaga 0\nXATO: 205 yo‘q\nDaraxt:\n100 1\n101 100\n102 101\n103 100"},{"in":"3120 4021\n2\nfork 3120\nfork 4021","out":"fork() [3120]: otaga 4021, bolaga 0\nfork() [4021]: otaga 4022, bolaga 0\nDaraxt:\n3120 1\n4021 3120\n4022 4021","nom":"bash -> fork1 -> bola"}]</script>
+  <script type="application/json" class="testlar">[{"in":"100 101\n4\nfork 100\nfork 101\nfork 100\nfork 205","out":"fork() [100]: otaga 101, bolaga 0\nfork() [101]: otaga 102, bolaga 0\nfork() [100]: otaga 103, bolaga 0\nXATO: 205 yo‘q\nDaraxt:\n100 1\n101 100\n102 101\n103 100"},{"in":"3120 4021\n2\nfork 3120\nfork 4021","out":"fork() [3120]: otaga 4021, bolaga 0\nfork() [4021]: otaga 4022, bolaga 0\nDaraxt:\n3120 1\n4021 3120\n4022 4021","nom":"bash -> fork1 -> child"}]</script>
   <script type="text/plain" class="yechim">
 R, keyingi = map(int, input().split())
 ota = {R: 1}
@@ -1066,7 +1066,7 @@ ops = [input().split() for _ in range(k)]
 navbat = deque([{"pid": 100, "pc": 0, "r": 0}])
 yangi = 101
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\nfork\nfork\nprint Salom","out":"Jarayonlar: 4\nChiqishlar: 4\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 101","nom":"fork(); fork();"},{"in":"6\nfork\nifp 1\nfork\nifc 1\nfork\nprint X","out":"Jarayonlar: 5\nChiqishlar: 5\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 101\n104 <- 102","nom":"fork() && fork() || fork()"},{"in":"6\nfork\nifc 2\nprint bola\nexit\nfork\nprint ota","out":"Jarayonlar: 3\nChiqishlar: 3\nDaraxt:\n101 <- 100\n102 <- 100","nom":"bola chiqib ketadi"},{"in":"6\nfork\nprint 0\nfork\nprint 1\nfork\nprint 2","out":"Jarayonlar: 8\nChiqishlar: 14\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 100\n104 <- 101\n105 <- 101\n106 <- 102\n107 <- 104","nom":"sikl ichida print"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\nfork\nfork\nprint Salom","out":"Jarayonlar: 4\nChiqishlar: 4\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 101","nom":"fork(); fork();"},{"in":"6\nfork\nifp 1\nfork\nifc 1\nfork\nprint X","out":"Jarayonlar: 5\nChiqishlar: 5\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 101\n104 <- 102","nom":"fork() && fork() || fork()"},{"in":"6\nfork\nifc 2\nprint bola\nexit\nfork\nprint ota","out":"Jarayonlar: 3\nChiqishlar: 3\nDaraxt:\n101 <- 100\n102 <- 100","nom":"the child exits"},{"in":"6\nfork\nprint 0\nfork\nprint 1\nfork\nprint 2","out":"Jarayonlar: 8\nChiqishlar: 14\nDaraxt:\n101 <- 100\n102 <- 100\n103 <- 100\n104 <- 101\n105 <- 101\n106 <- 102\n107 <- 104","nom":"print inside a loop"}]</script>
   <script type="text/plain" class="yechim">
 from collections import deque
 k = int(input())
@@ -1107,7 +1107,7 @@ n = int(input())
 bolalar = [tuple(map(int, input().split())) for _ in range(n)]
 w = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n4022 300 0\n4023 100 1\n4024 300 2\n2","out":"wait() -> PID 4023, kod 1 (t=100)\nwait() -> PID 4022, kod 0 (t=300)\nZombi: 4024"},{"in":"2\n501 50 0\n502 20 3\n4","out":"wait() -> PID 502, kod 3 (t=20)\nwait() -> PID 501, kod 0 (t=50)\nwait() -> -1 (ECHILD)\nwait() -> -1 (ECHILD)\nZombi: yo‘q","nom":"ortiqcha wait"},{"in":"3\n10 5 0\n11 1 0\n12 3 0\n0","out":"Zombi: 11 12 10","nom":"ota umuman kutmaydi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n4022 300 0\n4023 100 1\n4024 300 2\n2","out":"wait() -> PID 4023, kod 1 (t=100)\nwait() -> PID 4022, kod 0 (t=300)\nZombi: 4024"},{"in":"2\n501 50 0\n502 20 3\n4","out":"wait() -> PID 502, kod 3 (t=20)\nwait() -> PID 501, kod 0 (t=50)\nwait() -> -1 (ECHILD)\nwait() -> -1 (ECHILD)\nZombi: yo‘q","nom":"an extra wait"},{"in":"3\n10 5 0\n11 1 0\n12 3 0\n0","out":"Zombi: 11 12 10","nom":"the parent does not wait at all"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 bolalar = [tuple(map(int, input().split())) for _ in range(n)]
@@ -1151,7 +1151,7 @@ holat = {S: "ishlayapti"}
 tugash = {}          # PID -> tugash tartib raqami (zombilar uchun)
 k = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"200\n6\nfork 200 300\nfork 300 301\nexit 301\nwait 300\nfork 300 302\nexit 300","out":"wait 300 -> 301\n200 1 ishlayapti\n300 200 zombi\n301 300 tozalandi\n302 1 ishlayapti"},{"in":"10\n7\nfork 10 11\nfork 10 12\nwait 10\nexit 12\nexit 11\nwait 10\nwait 10","out":"wait 10 -> kutadi\nwait 10 -> 12\nwait 10 -> 11\n10 1 ishlayapti\n11 10 tozalandi\n12 10 tozalandi","nom":"tugash tartibida tozalash"},{"in":"10\n6\nfork 10 20\nfork 20 21\nexit 21\nexit 20\nwait 10\nwait 20","out":"wait 10 -> 20\nwait 20 -> -1\n10 1 ishlayapti\n20 10 tozalandi\n21 1 tozalandi","nom":"zombi bola yetim bo‘lib init tomonidan tozalandi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"200\n6\nfork 200 300\nfork 300 301\nexit 301\nwait 300\nfork 300 302\nexit 300","out":"wait 300 -> 301\n200 1 ishlayapti\n300 200 zombi\n301 300 tozalandi\n302 1 ishlayapti"},{"in":"10\n7\nfork 10 11\nfork 10 12\nwait 10\nexit 12\nexit 11\nwait 10\nwait 10","out":"wait 10 -> kutadi\nwait 10 -> 12\nwait 10 -> 11\n10 1 ishlayapti\n11 10 tozalandi\n12 10 tozalandi","nom":"reaping in order of termination"},{"in":"10\n6\nfork 10 20\nfork 20 21\nexit 21\nexit 20\nwait 10\nwait 20","out":"wait 10 -> 20\nwait 20 -> -1\n10 1 ishlayapti\n20 10 tozalandi\n21 1 tozalandi","nom":"the zombie child was orphaned and reaped by init"}]</script>
   <script type="text/plain" class="yechim">
 S = int(input())
 ppid = {S: 1}
@@ -1198,7 +1198,7 @@ k = int(input())
 bor = 0
 w_ochiq = r_ochiq = True
   </script>
-  <script type="application/json" class="testlar">[{"in":"10\n7\nwrite 6\nwrite 6\nread 3\nread 20\nread 1\nclose_w\nread 1","out":"write: 6 bayt\nwrite: 4 bayt, qolgani BLOK (to‘la)\nread: 3 bayt\nread: 7 bayt\nread: BLOK (bo‘sh)\nclose: yozish uchi yopildi\nread: 0 (EOF)\nBuferda: 0 bayt"},{"in":"4\n6\nwrite 4\nwrite 1\nclose_r\nwrite 2\nclose_w\nwrite 1","out":"write: 4 bayt\nwrite: BLOK (to‘la)\nclose: o‘qish uchi yopildi\nwrite: EPIPE (SIGPIPE)\nclose: yozish uchi yopildi\nwrite: EPIPE (SIGPIPE)\nBuferda: 4 bayt","nom":"SIGPIPE"},{"in":"65536\n3\nwrite 70000\nread 4096\nwrite 5000","out":"write: 65536 bayt, qolgani BLOK (to‘la)\nread: 4096 bayt\nwrite: 4096 bayt, qolgani BLOK (to‘la)\nBuferda: 65536 bayt","nom":"Linux sukut sig‘imi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"10\n7\nwrite 6\nwrite 6\nread 3\nread 20\nread 1\nclose_w\nread 1","out":"write: 6 bayt\nwrite: 4 bayt, qolgani BLOK (to‘la)\nread: 3 bayt\nread: 7 bayt\nread: BLOK (bo‘sh)\nclose: yozish uchi yopildi\nread: 0 (EOF)\nBuferda: 0 bayt"},{"in":"4\n6\nwrite 4\nwrite 1\nclose_r\nwrite 2\nclose_w\nwrite 1","out":"write: 4 bayt\nwrite: BLOK (to‘la)\nclose: o‘qish uchi yopildi\nwrite: EPIPE (SIGPIPE)\nclose: yozish uchi yopildi\nwrite: EPIPE (SIGPIPE)\nBuferda: 4 bayt","nom":"SIGPIPE"},{"in":"65536\n3\nwrite 70000\nread 4096\nwrite 5000","out":"write: 65536 bayt, qolgani BLOK (to‘la)\nread: 4096 bayt\nwrite: 4096 bayt, qolgani BLOK (to‘la)\nBuferda: 65536 bayt","nom":"Linux default capacity"}]</script>
   <script type="text/plain" class="yechim">
 C = int(input())
 k = int(input())
@@ -1246,7 +1246,7 @@ C, r = map(int, input().split())
 bolaklar = input().split()
 bor, t, i = 0, 0, 0
   </script>
-  <script type="application/json" class="testlar">[{"in":"6 1\n5 5","out":"1: Y+5 O-1 [4]\n2: Y blok O-1 [3]\n3: Y blok O-1 [2]\n4: Y blok O-1 [1]\n5: Y+5 O-1 [5]\n6: Y yopilgan O-1 [4]\n7: Y yopilgan O-1 [3]\n8: Y yopilgan O-1 [2]\n9: Y yopilgan O-1 [1]\n10: Y yopilgan O-1 [0]\nYozuvchi blok: 3, O‘quvchi blok: 0","nom":"sekin o‘quvchi"},{"in":"8 4\n2 - - 3 -","out":"1: Y+2 O-2 [0]\n2: Y band O blok [0]\n3: Y band O blok [0]\n4: Y+3 O-3 [0]\n5: Y band O blok [0]\nYozuvchi blok: 0, O‘quvchi blok: 3","nom":"sekin yozuvchi"},{"in":"8 3\n4 4 4 2","out":"1: Y+4 O-3 [1]\n2: Y+4 O-3 [2]\n3: Y+4 O-3 [3]\n4: Y+2 O-3 [2]\n5: Y yopilgan O-2 [0]\nYozuvchi blok: 0, O‘quvchi blok: 0","nom":"muvozanat"}]</script>
+  <script type="application/json" class="testlar">[{"in":"6 1\n5 5","out":"1: Y+5 O-1 [4]\n2: Y blok O-1 [3]\n3: Y blok O-1 [2]\n4: Y blok O-1 [1]\n5: Y+5 O-1 [5]\n6: Y yopilgan O-1 [4]\n7: Y yopilgan O-1 [3]\n8: Y yopilgan O-1 [2]\n9: Y yopilgan O-1 [1]\n10: Y yopilgan O-1 [0]\nYozuvchi blok: 3, O‘quvchi blok: 0","nom":"slow reader"},{"in":"8 4\n2 - - 3 -","out":"1: Y+2 O-2 [0]\n2: Y band O blok [0]\n3: Y band O blok [0]\n4: Y+3 O-3 [0]\n5: Y band O blok [0]\nYozuvchi blok: 0, O‘quvchi blok: 3","nom":"slow writer"},{"in":"8 3\n4 4 4 2","out":"1: Y+4 O-3 [1]\n2: Y+4 O-3 [2]\n3: Y+4 O-3 [3]\n4: Y+2 O-3 [2]\n5: Y yopilgan O-2 [0]\nYozuvchi blok: 0, O‘quvchi blok: 0","nom":"balance"}]</script>
   <script type="text/plain" class="yechim">
 C, r = map(int, input().split())
 bolaklar = input().split()
@@ -1306,7 +1306,7 @@ for a, b in quvurlar:
     print(f"pipe() -> [{a}, {b}]")
 # fork, dup2, close, exec ...
     </script>
-    <script type="application/json" class="testlar">[{"in":"ls | wc -l","out":"pipe() -> [3, 4]\nfork() -> 101 (ls)\n  [101] dup2(4, 1)\n  [101] close(3, 4)\n  [101] exec(ls)\nfork() -> 102 (wc -l)\n  [102] dup2(3, 0)\n  [102] close(3, 4)\n  [102] exec(wc -l)\nclose(3, 4)\nwait() x2","nom":"ls | wc -l"},{"in":"ls -l | grep txt | wc -l","out":"pipe() -> [3, 4]\npipe() -> [5, 6]\nfork() -> 101 (ls -l)\n  [101] dup2(4, 1)\n  [101] close(3, 4, 5, 6)\n  [101] exec(ls -l)\nfork() -> 102 (grep txt)\n  [102] dup2(3, 0)\n  [102] dup2(6, 1)\n  [102] close(3, 4, 5, 6)\n  [102] exec(grep txt)\nfork() -> 103 (wc -l)\n  [103] dup2(5, 0)\n  [103] close(3, 4, 5, 6)\n  [103] exec(wc -l)\nclose(3, 4, 5, 6)\nwait() x3","nom":"uch buyruq"},{"in":"date","out":"fork() -> 101 (date)\n  [101] exec(date)\nwait() x1","nom":"quvursiz"}]</script>
+    <script type="application/json" class="testlar">[{"in":"ls | wc -l","out":"pipe() -> [3, 4]\nfork() -> 101 (ls)\n  [101] dup2(4, 1)\n  [101] close(3, 4)\n  [101] exec(ls)\nfork() -> 102 (wc -l)\n  [102] dup2(3, 0)\n  [102] close(3, 4)\n  [102] exec(wc -l)\nclose(3, 4)\nwait() x2","nom":"ls | wc -l"},{"in":"ls -l | grep txt | wc -l","out":"pipe() -> [3, 4]\npipe() -> [5, 6]\nfork() -> 101 (ls -l)\n  [101] dup2(4, 1)\n  [101] close(3, 4, 5, 6)\n  [101] exec(ls -l)\nfork() -> 102 (grep txt)\n  [102] dup2(3, 0)\n  [102] dup2(6, 1)\n  [102] close(3, 4, 5, 6)\n  [102] exec(grep txt)\nfork() -> 103 (wc -l)\n  [103] dup2(5, 0)\n  [103] close(3, 4, 5, 6)\n  [103] exec(wc -l)\nclose(3, 4, 5, 6)\nwait() x3","nom":"three commands"},{"in":"date","out":"fork() -> 101 (date)\n  [101] exec(date)\nwait() x1","nom":"quvursiz"}]</script>
     <script type="text/plain" class="yechim">
 buyruqlar = [b.strip() for b in input().split("|")]
 N = len(buyruqlar)
@@ -1335,11 +1335,11 @@ print(f"wait() x{N}")
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="w-quiz" data-title="5 questions"><script type="application/json">
-  [{"q":"<code>fork(); fork(); fork();</code> dan keyin jami nechta jarayon bo‘ladi?","o":["8","3","6","4"],"a":0,"e":"Har bir fork jarayonlar sonini ikki baravar oshiradi: 2³ = 8."},
-   {"q":"fork() bola jarayonda nimani qaytaradi?","o":["0","Bola PID’ini","Ota PID’ini","−1"],"a":0,"e":"Bolada 0; otada bola PID’i; xatoda −1."},
-   {"q":"execlp(\"ls\", \"ls\", NULL) muvaffaqiyatli bajarildi. Undan keyingi printf nima qiladi?","o":["Never run","Performed after ls","Runs before ls","Xato beradi"],"a":0,"e":"Replaced the process image with ls old code no longer exists."},
-   {"q":"In the column STAT in ps, Z is...","o":["Zombie: over, but the father didn't wait","Uxlayotgan jarayon","Yuqori ustuvorlik","Yetim jarayon"],"a":0,"e":"&lt;defunct&gt; bilan ko‘rinadi."},
-   {"q":"Quvurdan o‘qiyotgan jarayon qachon EOF (read() = 0) oladi?","o":["When all the write ends of the pipeline are closed and the buffer is empty","Bufer bo‘shaganda","When a writer closes once, even if others are open","Hech qachon"],"a":0,"e":"If there is even one open writing tip left, the reader waits."}]
+  [{"q":"How many processes are there in total after <code>fork(); fork(); fork();</code>?","o":["8","3","6","4"],"a":0,"e":"Each fork doubles the number of processes: 2³ = 8."},
+   {"q":"What does fork() return in the child process?","o":["0","The child’s PID","The parent’s PID","−1"],"a":0,"e":"0 in the child; the child’s PID in the parent; −1 on error."},
+   {"q":"execlp(\"ls\", \"ls\", NULL) succeeded. What does the printf after it do?","o":["It is never executed","It runs after ls","It runs before ls","It raises an error"],"a":0,"e":"The process image was replaced by ls: the old code no longer exists."},
+   {"q":"Z in the STAT column of ps means…","o":["Zombie: finished, but the parent has not called wait","Sleeping process","High priority","Orphan process"],"a":0,"e":"It is shown with &lt;defunct&gt;."},
+   {"q":"When does a process reading from a pipe get EOF (read() = 0)?","o":["When all write ends of the pipe are closed and the buffer is empty","When the buffer is empty","When the writer calls close once, even if others are open","Never"],"a":0,"e":"As long as even one write end stays open, the reader keeps waiting."}]
   </script></div>
 </section>
 
@@ -1363,18 +1363,18 @@ print(f"wait() x{N}")
   <h2>Independent work</h2>
   <p>Independent-study topics from the course syllabus: <b>“Inter-process communication (IPC)”</b> and <b>“System calls”</b> (6 hours each). Write the program for your variant in C (or with Python’s <code>os</code> module on Linux), run it in a VM, analyse the result with <code>ps</code>/<code>pstree</code>/<code>strace</code> and draw a diagram of the process tree.</p>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["Ota 3 ta bola yaratsin; har bir bola o‘z raqamini va PID’ini chiqarib, raqami bilan chiqsin; ota barcha chiqish kodlarini yig‘ib chiqarsin.",
-   "Let the child count the sum of numbers from 1 to N, and send the result through a pipe to his father.",
-   "Ikki bola: biri faylni o‘qib quvurga yozsin, ikkinchisi qatorlarni sanab chiqarsin (cat | wc -l ning qo‘lda versiyasi).",
-   "«ls | sort | head -5» konveyerini fork, pipe, dup2, exec bilan yig‘ing.",
-   "Create a zombie process, show it with ps, and then clean it in the SIGCHLD handler with waitpid.",
-   "Yetim jarayon yarating: ota tugagach bolaning PPID’i o‘zgarishini getppid() bilan kuzating.",
-   "The father should open two channels of communication with the child: send a question and get an answer (ping-pong 5 times).",
-   "Kichik shell: foydalanuvchi kiritgan buyruqni fork + execvp + waitpid bilan bajarib, chiqish kodini chiqarsin; «exit» bilan tugasin.",
-   "waitpid(..., WNOHANG) bilan 3 ta har xil vaqt uxlaydigan bolani so‘rov (polling) usulida kuzating.",
-   "Bola SIGSEGV bilan qulasin (NULL ko‘rsatkich); ota WIFSIGNALED/WTERMSIG bilan buni aniqlasin.",
-   "Measure the pipe capacity: If a child doesn't read, the parent will block after how many bytes (fcntl O_NONBLOCK or with a timer).",
-   "Python’da (Linux) os.fork, os.pipe va os.waitpid bilan parallel 4 ta bola — har biri ro‘yxatning choragini yig‘ib, otaga yuborsin."]
+  ["Let the parent create 3 children; each child prints its number and PID and exits with its number; the parent collects and prints all the exit codes.",
+   "The child computes the sum of numbers from 1 to N and sends the result to the parent through a pipe.",
+   "Two children: one reads a file and writes it into a pipe, the other counts the lines and prints the number (a hand-made version of cat | wc -l).",
+   "Build the “ls | sort | head -5” pipeline with fork, pipe, dup2 and exec.",
+   "Create a zombie process, show it with ps, then clean it up with waitpid in a SIGCHLD handler.",
+   "Create an orphan process: use getppid() to watch the child’s PPID change after the parent finishes.",
+   "Let the parent open two pipes to the child for two-way communication: send a question and get an answer (ping-pong 5 times).",
+   "A mini shell: run the command entered by the user with fork + execvp + waitpid and print the exit code; end on “exit”.",
+   "Use waitpid(..., WNOHANG) to poll 3 children that sleep for different times.",
+   "Let the child crash with SIGSEGV (NULL pointer); the parent detects it with WIFSIGNALED/WTERMSIG.",
+   "Measure the pipe capacity: if the child does not read, after how many bytes does the parent block (with fcntl O_NONBLOCK or a timer).",
+   "In Python (Linux), with os.fork, os.pipe and os.waitpid, run 4 parallel children, each summing a quarter of a list and sending it to the parent."]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1595,7 +1595,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1718,7 +1718,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

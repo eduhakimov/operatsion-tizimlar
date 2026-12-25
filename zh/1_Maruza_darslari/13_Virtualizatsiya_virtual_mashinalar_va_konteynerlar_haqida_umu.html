@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/13_Virtualizatsiya_virtual_mashinalar_va_konteynerlar_haqida_umu.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/1_Maruza_darslari/13_Virtualizatsiya_virtual_mashinalar_va_konteynerlar_haqida_umu.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/1_Maruza_darslari/13_Virtualizatsiya_virtual_mashinalar_va_konteynerlar_haqida_umu.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/1_Maruza_darslari/13_Virtualizatsiya_virtual_mashinalar_va_konteynerlar_haqida_umu.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/13_Virtualizatsiya_virtual_mashinalar_va_konteynerlar_haqida_umu.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "M13", "kind": "maruza", "num": 13, "prog": "ot", "title": "虚拟化、虚拟机和容器概述", "lead": "一台笔记本上同时运行Windows、Ubuntu和Kali Linux；Uzum Market的服务器在“黑色星期五”几秒内扩充十倍；你的Telegram机器人能在任意服务器上启动，再也不用说“可它在我电脑上是好的”——这一切都归功于<b>虚拟化</b>。本讲座中你将学习虚拟机监控程序如何把一套“硬件”变成多台计算机、虚拟机内部发生了什么，以及为什么容器成了当今云计算的主要“砖块”。", "duration": "2 个学时（80 分钟）", "goals": ["解释虚拟化的概念、类型以及 Popek–Goldberg 要求", "区分1型（裸金属）和2型（托管型）虚拟机监控程序，并分别举出实际例子", "阐述陷入并模拟（trap-and-emulate）、二进制翻译、半虚拟化和硬件辅助虚拟化（VT-x、AMD-V）之间的区别", "解释虚拟机中的处理器、内存（EPT/NPT）和 I/O 是如何虚拟化的", "了解容器是基于 namespaces、cgroups 和分层镜像构建的", "从隔离性、速度、密度和安全性方面比较虚拟机和容器，并选择适合具体场景的技术"], "plan": ["虚拟化的概念", "虚拟机及其工作原理", "容器及其优点"], "file": "13_Virtualizatsiya_virtual_mashinalar_va_konteynerlar_haqida_umu.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "M13", "kind": "maruza", "num": 13, "prog": "ot", "title": "虚拟化、虚拟机和容器概述", "lead": "一台笔记本上同时运行Windows、Ubuntu和Kali Linux；Uzum Market的服务器在“黑色星期五”几秒内扩充十倍；你的Telegram机器人能在任意服务器上启动，再也不用说“可它在我电脑上是好的”——这一切都归功于<b>虚拟化</b>。本讲座中你将学习虚拟机监控程序如何把一套“硬件”变成多台计算机、虚拟机内部发生了什么，以及为什么容器成了当今云计算的主要“砖块”。", "duration": "2课时（80分钟）", "goals": ["解释虚拟化的概念、类型以及 Popek–Goldberg 要求", "区分1型（裸金属）和2型（托管型）虚拟机监控程序，并分别举出实际例子", "阐述陷入并模拟（trap-and-emulate）、二进制翻译、半虚拟化和硬件辅助虚拟化（VT-x、AMD-V）之间的区别", "解释虚拟机中的处理器、内存（EPT/NPT）和 I/O 是如何虚拟化的", "了解容器是基于 namespaces、cgroups 和分层镜像构建的", "从隔离性、速度、密度和安全性方面比较虚拟机和容器，并选择适合具体场景的技术"], "plan": ["虚拟化的概念", "虚拟机及其工作原理", "容器及其优点"], "file": "13_Virtualizatsiya_virtual_mashinalar_va_konteynerlar_haqida_umu.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -670,16 +670,16 @@ code{color:var(--accent)}
   <p class="lead-p">先自己回想术语的含义，再点击卡片核对。</p>
   <div class="w-flip" data-title="10个核心术语"><script type="application/json">
   [
-   {"t":"Virtualizatsiya (virtualization)","d":"将物理资源 （处理器，内存，磁盘，网络） 软件分为多个逻辑的独立副本或将多个资源显示为一个逻辑资源."},
-   {"t":"虚拟机监控器（hypervisor, VMM）","d":"虚拟机监控器 （Virtual Machine Monitor） 是一个软件层，用于创建和运行虚拟机并分配硬件资源给它们."},
-   {"t":"主机和客户端","d":"主机是虚拟机运行的物理计算机 （或它的OT）.客户端是虚拟机内运行的操作系统."},
-   {"t":"类型 1 hypervisor（bare-metal）","d":"它直接运行在硬件上，没有独立的OT：VMware ESXi，微软Hyper-V，Xen，KVM."},
-   {"t":"类型 2 hypervisor（hosted）","d":"它可以作为一个应用程序在普通的OT （Windows，macOS，Linux） 中运行：VirtualBox，VMware Workstation，并列桌面."},
-   {"t":"虚拟机（VM）","d":"虚拟计算机由Hypervisor创建，它包含一个虚拟CPU，虚拟内存，虚拟磁盘和网络卡，并内部运行全客户端的OT."},
-   {"t":"快照 （情况图）","d":"虚拟机当前状态的副本 （磁盘，内存，设置）. 如果发生错误，可以单击返回."},
-   {"t":"Konteyner (container)","d":"应用程序和其库在独立的环境中运行，但它们与计算机相同. <b>从主机的核心</b> 是一般使用的."},
-   {"t":"命名空间和组","d":"Linux核心的机制. 名字空间  过程是什么 <b>如何查看</b> 限制 （PID，网络，文件系统...）， cgroups 多少资源 <b>如何使用</b> 限制了 （CPU，内存，I/O）."},
-   {"t":"Obraz (image)","d":"一个容器或虚拟机的固定的模板：文件系统层和运行设置. 立即创建多个容器."}
+   {"t":"虚拟化（virtualization）","d":"用软件把一个物理资源（处理器、内存、磁盘、网络）划分成多个相互隔离的逻辑副本，或把多个资源呈现为一个逻辑资源。"},
+   {"t":"虚拟机监控器（hypervisor, VMM）","d":"创建、运行虚拟机并为其分配硬件资源的软件层。又称虚拟机监视器（Virtual Machine Monitor）。"},
+   {"t":"宿主机（host）与客户机（guest）","d":"宿主机是运行虚拟机的物理计算机（或其操作系统）。客户操作系统是运行在虚拟机内部的操作系统。"},
+   {"t":"类型 1 hypervisor（bare-metal）","d":"直接运行在硬件上，下面没有单独的操作系统：VMware ESXi、Microsoft Hyper-V、Xen、KVM。"},
+   {"t":"类型 2 hypervisor（hosted）","d":"作为应用程序运行在普通操作系统（Windows、macOS、Linux）中：VirtualBox、VMware Workstation、Parallels Desktop。"},
+   {"t":"虚拟机（VM）","d":"由虚拟机监控程序创建的“软件计算机”：拥有虚拟 CPU、虚拟内存、虚拟磁盘和网卡，内部运行完整的客户操作系统。"},
+   {"t":"快照（snapshot）","d":"虚拟机在某一时刻状态（磁盘、内存、设置）的副本。出错时可一键恢复到该状态。"},
+   {"t":"容器（container）","d":"操作系统级虚拟化：应用及其库运行在独立环境中，但共享<b>宿主机的内核</b>。"},
+   {"t":"命名空间与 cgroups","d":"Linux 内核机制。Namespaces 限制进程能<b>看到什么</b>（PID、网络、文件系统……），cgroups 限制它能<b>使用多少资源</b>（CPU、内存、I/O）。"},
+   {"t":"镜像（image）","d":"用于容器或虚拟机的现成、不可变模板：文件系统层和启动设置。一个镜像可创建许多容器。"}
   ]
   </script></div>
 </section>
@@ -708,7 +708,7 @@ code{color:var(--accent)}
     <tr><td>1974</td><td>Popek 与 Goldberg 的论文</td><td>给出了体系结构可被虚拟化的形式化条件</td></tr>
     <tr><td>1979</td><td>Unix 中的 <code>chroot</code></td><td>容器的“祖父”：为进程更换文件系统根目录</td></tr>
     <tr><td>1998–1999</td><td>VMware、VMware Workstation</td><td>借助<b>二进制翻译</b>实现 x86 虚拟化——个人电脑上的 VM 时代开始</td></tr>
-    <tr><td>2003</td><td>这里</td><td>开源虚拟机监控器，<b>半虚拟化</b>思想；早期云的基础</td></tr>
+    <tr><td>2003</td><td>Xen</td><td>开源虚拟机监控器，<b>半虚拟化</b>思想；早期云的基础</td></tr>
     <tr><td>2005–2006</td><td>Intel VT-x、AMD-V</td><td>处理器中加入了虚拟化的硬件支持</td></tr>
     <tr><td>2007</td><td>KVM 加入 Linux 内核</td><td>Linux 内核本身可以充当虚拟机监控器</td></tr>
     <tr><td>2008</td><td>内核中的 cgroups、LXC</td><td>Linux 容器的基础已经具备</td></tr>
@@ -752,7 +752,7 @@ code{color:var(--accent)}
     <h4 style="margin-top:0">:ik-sozlama: 客户机内核的指令在哪里执行？</h4>
     <div class="m13-bar">
       <button class="btn sm on" type="button" data-m="te">纯 trap-and-emulate（旧版 x86）</button>
-      <button class="btn sm" type="button" data-m="bt">Binar tarjima</button>
+      <button class="btn sm" type="button" data-m="bt">二进制翻译</button>
       <button class="btn sm" type="button" data-m="hw">VT-x + EPT</button>
     </div>
     <div class="table-wrap" style="margin:0"><table><thead><tr><th>#</th><th>指令</th><th>类型</th><th>发生了什么</th></tr></thead><tbody class="m13-tb"></tbody></table></div>
@@ -767,27 +767,27 @@ code{color:var(--accent)}
   (function(){
     var w=document.getElementById('m13-tr'); if(!w) return;
     var K=[
-      {c:'MOV EAX, 5',t:'oddiy',d:'输入注册表中的值'},
-      {c:'亚美尼亚',t:'oddiy',d:'arifmetika'},
-      {c:'CLI',t:'imtiyozli',d:'uzilishlarni o‘chirish'},
-      {c:'POPF',t:'sezgir, imtiyozsiz',d:'复制旗 （包括IF）'},
-      {c:'MOV CR3，EAX 没有',t:'imtiyozli',d:'覆盖页表'},
+      {c:'MOV EAX, 5',t:'oddiy',d:'向寄存器写入值'},
+      {c:'ADD EAX, EBX',t:'oddiy',d:'arifmetika'},
+      {c:'CLI',t:'imtiyozli',d:'关闭中断'},
+      {c:'POPF',t:'敏感、非特权',d:'从栈中恢复标志位（包括 IF）'},
+      {c:'MOV CR3, EAX',t:'imtiyozli',d:'切换页表'},
       {c:'IN AL, 0x60',t:'imtiyozli (I/O)',d:'从键盘端口读取'},
-      {c:'INC ECX',t:'oddiy',d:'hisoblagichni oshirish'},
-      {c:'HLT',t:'imtiyozli',d:'protsessorni to‘xtatish'}
+      {c:'INC ECX',t:'oddiy',d:'计数器加一'},
+      {c:'HLT',t:'imtiyozli',d:'停止处理器'}
     ];
     var R={
-      te:function(k){ if(k.t==='oddiy') return ['t-ok','在CPU上直接',0,0];
-        if(k.c==='POPF') return ['t-bad','错误：没有trap！ IF标志被默许忽略了 访问者认为OT断开启用，其实并非如此',0,1];
-        return ['t-ex','在虚拟状态下模仿TRAP → VMM',1,0]; },
-      bt:function(k){ if(k.t==='oddiy') return ['t-ok','直接在CPU上 （不需要翻译）',0,0];
-        return ['t-bt','预先翻译： 安全序列 / VMM函数被调用',0,0]; },
-      hw:function(k){ if(k.t==='oddiy') return ['t-ok','在CPU上直接',0,0];
-        if(k.c==='CLI'||k.c==='POPF') return ['t-ok','在non-root模式下，客人正确地在自己的旗上进行了登陆',0,0];
-        if(k.c.indexOf('CR3')>=0) return ['t-ok','打开EPT：客户可以自动控制CR3，无需退出',0,0];
-        return ['t-ex','VM EXIT → 重新使用KVM设备/HLT → 转换到VM ENTRY',1,0]; }
+      te:function(k){ if(k.t==='oddiy') return ['t-ok','直接在 CPU 上执行',0,0];
+        if(k.c==='POPF') return ['t-bad','错误：没有发生 trap！IF 标志被悄悄忽略——客户操作系统以为中断已开启，实际并没有',0,1];
+        return ['t-ex','TRAP → VMM 在虚拟状态上进行了模拟',1,0]; },
+      bt:function(k){ if(k.t==='oddiy') return ['t-ok','直接在 CPU 上执行（无需翻译）',0,0];
+        return ['t-bt','已预先翻译：调用了安全指令序列 / VMM 函数',0,0]; },
+      hw:function(k){ if(k.t==='oddiy') return ['t-ok','直接在 CPU 上执行',0,0];
+        if(k.c==='CLI'||k.c==='POPF') return ['t-ok','在 non-root 模式下对客户机自己的标志位正确执行，无需退出',0,0];
+        if(k.c.indexOf('CR3')>=0) return ['t-ok','EPT 已启用：客户机自行管理自己的 CR3，无需退出',0,0];
+        return ['t-ex','VM EXIT → 虚拟机监控程序（KVM）处理了设备/HLT → VM ENTRY',1,0]; }
     };
-    var NOM={te:'Sof trap-and-emulate',bt:'Binar tarjima',hw:'VT-x + EPT'};
+    var NOM={te:'Sof trap-and-emulate',bt:'二进制翻译',hw:'VT-x + EPT'};
     var mode='te', i=0, ex=0, er=0, tb=w.querySelector('.m13-tb'), sm=w.querySelector('.m13-sum');
     function draw(){
       var h=''; for(var j=0;j<K.length;j++){ h+='<tr'+(j===i-1?' class="cur"':'')+'><td>'+(j+1)+'</td><td class="kod">'+K[j].c+'</td><td>'+K[j].t+'<br><small style="color:var(--muted)">'+K[j].d+'</small></td><td class="r'+j+'">'+(j<i?K[j]._h:'<span style="color:var(--muted)">…</span>')+'</td></tr>'; }
@@ -796,10 +796,10 @@ code{color:var(--accent)}
     function step(){
       if(i>=K.length) return;
       var r=R[mode](K[i]); K[i]._h='<span class="'+r[0]+'">'+r[1]+'</span>'; ex+=r[2]; er+=r[3]; i++; draw();
-      sm.textContent='Rejim: '+NOM[mode]+'\nBajarildi: '+i+'/'+K.length+'   进入VMM （trap/VM exit） 的时间： '+ex+'   Noto‘g‘ri bajarilgan: '+er+
-        (i===K.length?(er?'\nXulosa: eski x86 Popek–Goldberg shartiga javob bermaydi — POPF trap bermaydi. Shuning uchun binar tarjima yoki apparat yordami kerak.':(mode==='hw'?'\nXulosa: apparat yordami bilan mehmon yadrosi deyarli «o‘z uyida»: faqat haqiqiy qurilma bilan ishlash va HLT gipervizorga chiqdi.':'\nXulosa: tarjima tufayli xato yo‘q, lekin VMM yadro kodini oldindan ko‘zdan kechirishi kerak — bu murakkab va vaqt oladi.')):'');
+      sm.textContent='模式： '+NOM[mode]+'\nBajarildi: '+i+'/'+K.length+'   切换到 VMM 的次数（trap/VM exit）： '+ex+'   执行错误的次数： '+er+
+        (i===K.length?(er?'\n结论：旧版 x86 不满足 Popek–Goldberg 条件——POPF 不产生 trap。因此需要二进制翻译或硬件支持。':(mode==='hw'?'\n结论：有了硬件支持，客户机内核几乎“像在自己家”：只有访问真实设备和 HLT 才退出到虚拟机监控程序。':'\n结论：借助翻译不会出错，但 VMM 必须预先检查内核代码——这很复杂，也耗时间。')):'');
     }
-    function reset(){ i=0; ex=0; er=0; draw(); sm.textContent='Rejim: '+NOM[mode]+'. «Qadam» tugmasini bosing.'; }
+    function reset(){ i=0; ex=0; er=0; draw(); sm.textContent='模式： '+NOM[mode]+'。请点击“单步”按钮。'; }
     w.querySelectorAll('[data-m]').forEach(function(b){ b.addEventListener('click',function(){ w.querySelectorAll('[data-m]').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); mode=b.getAttribute('data-m'); reset(); }); });
     w.querySelector('.m13-q').addEventListener('click',step);
     w.querySelector('.m13-all').addEventListener('click',function(){ while(i<K.length) step(); });
@@ -841,14 +841,14 @@ print("Mehmonning virtual holati:", virtual)
   <h3>虚拟化的类型</h3>
   <p>“虚拟化”一词不只针对 VM。数据中心里几乎每种资源都被虚拟化：</p>
   <div class="w-match" data-title="类型及其示例"><script type="application/json">
-  [["Server virtualizatsiyasi","在一个实体服务器上使用数十个虚拟机 （VMware ESXi，Hyper-V，KVM）"],["桌面虚拟化 （VDI）","员工的Windows桌面运行在服务器上，通过浏览器或薄型客户端连接"],["Tarmoq virtualizatsiyasi","在一个物理交换机上多个VLAN，软件交换机和虚拟网络卡"],["存储器虚拟化","多个磁盘作为一个逻辑容量 （LVM， SAN） 或一个磁盘作为多个虚拟磁盘"],["在线虚拟化","在一个Linux内核上，数百个孤立的容器 （Docker，LXC）"],["Ilova virtualizatsiyasi","应用程序在独立的环境中运行，而不是安装到OT （例如Java虚拟机，沙盒包）"]]
+  [["服务器虚拟化","一台物理服务器上运行数十台虚拟机（VMware ESXi、Hyper-V、KVM）"],["桌面虚拟化（VDI）","员工的 Windows 桌面运行在服务器上，通过浏览器或瘦客户机连接"],["网络虚拟化","一台物理交换机上划分多个 VLAN，以及软件交换机和虚拟网卡"],["存储虚拟化","多块磁盘组成一个逻辑卷（LVM、SAN），或一块磁盘分成多个虚拟磁盘"],["操作系统级虚拟化","一个 Linux 内核上运行数百个隔离的容器（Docker、LXC）"],["应用虚拟化","应用无需安装进操作系统，在自己的隔离环境中运行（如 Java 虚拟机、沙箱软件包）"]]
   </script></div>
 
   <div class="w-tf" data-title="快速检测：主题 13.1"><script type="application/json">
-  [{"s":"虚拟化概念最早是在2000年代被云计算提供商所提出的.","a":false,"e":"这个概念起源于1960年代的IBM主机 （CP-40， CP-67， VM/370），后来被云计算推广."},
-   {"s":"在trap-and-emulate模式下，有特权的指令将管理权转移到VMM.","a":true,"e":"由于客户端在低特权状态下运行，它会产生一个优势指令陷，让 VM 在虚拟状态上模拟."},
-   {"s":"经典的x86架构完全满足了波佩克·戈德伯格要求.","a":false,"e":"它包含了非特权但敏感的指令 （例如，POPF） 因此需要二进制翻译和后来的 VT-x/AMD-V."},
-   {"s":"在虚拟化中，客户通过特殊的hypercall来调用OT.","a":true,"e":"客户端认为它\"在虚拟机内\"，并直接向超级浏览器请求特权操作."}]
+  [{"s":"虚拟化的思想是 2000 年代由云服务商首先提出的。","a":false,"e":"这一思想诞生于 1960 年代的 IBM 大型机（CP-40、CP-67、VM/370）。云计算使它普及开来。"},
+   {"s":"在 trap-and-emulate 方法中，特权指令把控制权交给 VMM。","a":true,"e":"由于客户机内核以低特权运行，特权指令会触发 trap，VMM 在虚拟状态上模拟它。"},
+   {"s":"经典 x86 体系结构完全满足 Popek–Goldberg 条件。","a":false,"e":"它存在非特权但敏感的指令（如 POPF）——因此需要二进制翻译，后来还需要 VT-x/AMD-V。"},
+   {"s":"在半虚拟化中，客户操作系统通过专门的调用（hypercall）请求虚拟机监控程序。","a":true,"e":"客户机内核知道自己“在虚拟机里”，直接向虚拟机监控程序请求特权操作。"}]
   </script></div>
 </section>
 
@@ -887,8 +887,8 @@ print("Mehmonning virtual holati:", virtual)
       #m13-st .m13-b i{display:block;height:100%;background:var(--accent);transition:width .4s}
     </style>
     <div class="m13-tabs">
-      <button class="btn sm on" type="button" data-a="t1">1-tur gipervizor</button>
-      <button class="btn sm" type="button" data-a="t2">2-tur gipervizor</button>
+      <button class="btn sm on" type="button" data-a="t1">第 1 类虚拟机管理程序</button>
+      <button class="btn sm" type="button" data-a="t2">第 2 类虚拟机管理程序</button>
       <button class="btn sm" type="button" data-a="ct">容器</button>
     </div>
     <div class="m13-stk"></div>
@@ -899,19 +899,19 @@ print("Mehmonning virtual holati:", virtual)
   (function(){
     var w=document.getElementById('m13-st'); if(!w) return;
     var D={
-      hw:['k-hw','Apparat','物理服务器：处理器 （VT-x/AMD-V），操作内存，磁盘，网络卡. 所有这些层最终都运行在这个"铁上".'],
-      hv1:['k-hv','超级浏览器 （ESXi / Hyper- V / KVM）','第一种类型的超视器是第一个在硬件上加载，它将vCPU，内存和设备分配到虚拟机中并将它们分离.'],
-      host:['k-os','主机操作系统 （Windows / macOS / Linux）','Oddiy operatsion tizim. 2-tur gipervizor uning ichida ilova sifatida ishlaydi; konteynerlarda esa xost OT yadrosi barcha konteynerlar uchun umumiy.'],
-      hv2:['k-hv','超级浏览器应用 （VirtualBox）','类型2的超视频：它是主机OT的一个进程 （和核心模块）. 它通过主机OT驱动器访问设备，因此速度稍慢一些.'],
-      eng:['k-eng','容器引擎 （Docker / containerd）','从图像中创建容器，并对核心的命名空间和cgroups机制进行配置. 没有单独的核心或客户端！'],
-      gos:['k-os','Mehmon OT','每个虚拟机里面都有一个完整的操作系统：它自己的核心，驱动程序和服务. 这就是 虚拟机的重量资源 （数百MB 几GB）.'],
-      lib:['k-lib','Kutubxonalar','Ilovaga kerakli kutubxona va utilitalar (masalan, Python 3.12, libssl). Konteyner obrazida faqat shular bo‘ladi.'],
-      app:['k-app','Ilova','您正在使用的应用程序：Web服务器，Telegram bot，数据库.']
+      hw:['k-hw','硬件','物理服务器：处理器（支持 VT-x/AMD-V）、内存、磁盘、网卡。所有层次最终都运行在这套硬件上。'],
+      hv1:['k-hv','虚拟机监控程序（ESXi / Hyper-V / KVM）','1 型虚拟机监控程序最先在硬件上启动，为各虚拟机分配 vCPU、内存和设备，并将它们相互隔离。'],
+      host:['k-os','宿主操作系统（Windows / macOS / Linux）','普通操作系统。2 型虚拟机监控程序作为应用运行于其中；而在容器方式下，宿主操作系统内核为所有容器共享。'],
+      hv2:['k-hv','虚拟机监控应用程序（VirtualBox）','2 型虚拟机监控程序：宿主操作系统中的一个进程（及内核模块）。它通过宿主系统的驱动访问设备——因此稍慢。'],
+      eng:['k-eng','容器引擎（Docker / containerd）','由镜像创建容器，并配置内核的 namespaces 和 cgroups 机制。没有单独的内核或客户操作系统！'],
+      gos:['k-os','Mehmon OT','每台虚拟机里都是完整的操作系统：自己的内核、驱动和服务。这正是虚拟机“重”的来源（几百 MB 到几 GB）。'],
+      lib:['k-lib','Kutubxonalar','应用所需的库和工具（如 Python 3.12、libssl）。容器镜像里只有这些。'],
+      app:['k-app','Ilova','你想运行的程序：Web 服务器、Telegram 机器人、数据库。']
     };
     var A={
-      t1:{rows:['hw','hv1',['VM 1','VM 2','VM 3']],vm:['gos','lib','app'],m:[['启动','10–60 s',2],['Obraz hajmi','GB lar',1],['Izolyatsiya','juda kuchli',5],['Zichlik (1 serverda)','o‘nlab',2]]},
-      t2:{rows:['hw','host','hv2',['VM 1','VM 2']],vm:['gos','lib','app'],m:[['启动','20–90 s',1],['Obraz hajmi','GB lar',1],['Izolyatsiya','kuchli',4],['Zichlik (1 kompyuterda)','bir nechta',1]]},
-      ct:{rows:['hw','host','eng',['Konteyner 1','Konteyner 2','Konteyner 3','Konteyner 4']],vm:['lib','app'],m:[['启动','< 1 s',5],['Obraz hajmi','MB lar',5],['Izolyatsiya','平均 （核心总）',3],['Zichlik (1 serverda)','yuzlab',5]]}
+      t1:{rows:['hw','hv1',['VM 1','VM 2','VM 3']],vm:['gos','lib','app'],m:[['启动','10–60 s',2],['镜像大小','GB lar',1],['Izolyatsiya','非常强',5],['密度（每台服务器）','数十个',2]]},
+      t2:{rows:['hw','host','hv2',['VM 1','VM 2']],vm:['gos','lib','app'],m:[['启动','20–90 s',1],['镜像大小','GB lar',1],['Izolyatsiya','kuchli',4],['密度（每台计算机）','少数几个',1]]},
+      ct:{rows:['hw','host','eng',['Konteyner 1','Konteyner 2','Konteyner 3','Konteyner 4']],vm:['lib','app'],m:[['启动','< 1 s',5],['镜像大小','MB lar',5],['Izolyatsiya','中等（共享内核）',3],['密度（每台服务器）','yuzlab',5]]}
     };
     var stk=w.querySelector('.m13-stk'), inf=w.querySelector('.m13-info'), met=w.querySelector('.m13-met');
     function L(k){ var d=D[k]; return '<div class="m13-l '+d[0]+'" data-k="'+k+'">'+d[1]+'</div>'; }
@@ -923,7 +923,7 @@ print("Mehmonning virtual holati:", virtual)
       });
       stk.innerHTML=h;
       met.innerHTML=s.m.map(function(x){ return '<div class="m13-m"><b>'+x[0]+'</b><span>'+x[1]+'</span><div class="m13-b"><i style="width:'+(x[2]*20)+'%"></i></div></div>'; }).join('');
-      inf.innerHTML=a==='ct'?'<b>这些容器：</b> 每个"盒子"里面没有客户端，只有库和应用程序.它们都使用同一个主机核心.':(a==='t1'?'<b>一种：</b> 每个虚拟机都是一个完整的客户端操作系统.':'<b>二类：</b> 超视频是主机网络中的一个应用程序，就像学生笔记本的虚拟盒子一样.');
+      inf.innerHTML=a==='ct'?'<b>容器：</b>每个“盒子”里没有客户操作系统——只有库和应用。它们都使用同一个宿主机内核。':(a==='t1'?'<b>1 型：</b>虚拟机监控程序直接位于硬件之上。每台虚拟机都有完整的客户操作系统。':'<b>2 型：</b>虚拟机监控程序是宿主操作系统中的应用。学生笔记本上的 VirtualBox 正是如此。');
     }
     stk.addEventListener('click',function(e){ var t=e.target.closest('.m13-l'); if(!t) return;
       stk.querySelectorAll('.m13-l').forEach(function(x){ x.classList.toggle('sel',x.getAttribute('data-k')===t.getAttribute('data-k')); });
@@ -957,7 +957,7 @@ print("Mehmonning virtual holati:", virtual)
         <line x1="182" y1="75" x2="250" y2="75" stroke="#EA580C" stroke-width="2.5" marker-end="url(#m13ar)"/>
         <line x1="427" y1="75" x2="495" y2="75" stroke="#EA580C" stroke-width="2.5" marker-end="url(#m13ar)"/>
         <text x="216" y="140" font-size="12" style="fill:var(--text-2)">客户机操作系统的</text><text x="216" y="156" font-size="12" style="fill:var(--text-2)">页表</text>
-        <text x="461" y="140" font-size="12" style="fill:var(--text-2)">gipervizorning</text><text x="461" y="156" font-size="12" style="fill:var(--text-2)">EPT / NPT 表</text>
+        <text x="461" y="140" font-size="12" style="fill:var(--text-2)">虚拟机管理程序的</text><text x="461" y="156" font-size="12" style="fill:var(--text-2)">EPT / NPT 表</text>
       </g>
     </svg>
     <figcaption><b>图 13.1</b> 虚拟机中的内存访问：GVA → GPA（客户机页表）→ HPA（虚拟机监控程序页表）。两个阶段都由处理器的 MMU 完成。</figcaption>
@@ -993,9 +993,9 @@ Waiting for VM "Ubuntu-24.04" to power on...
 VM "Ubuntu-24.04" has been successfully started.</pre></div>
 
   <div class="w-quiz" data-title="判断虚拟机监控程序的类型"><script type="application/json">
-  [{"q":"学生已经在Windows 11笔记本电脑上安装了VirtualBox，并且正在使用Kali Linux.这是哪种类型？","o":["2 种 （托管） 的超视窗","1 种 （普通金属） 高视镜","Konteyner","虚拟化主机"],"a":0,"e":"虚拟Box 是主机OT （Windows） 中的一个应用程序."},
-   {"q":"银行数据中心的服务器上直接安装了VMware ESXi.这是什么类型？","o":["1-tur gipervizor","2-tur gipervizor","Ilova virtualizatsiyasi","Emulyator"],"a":0,"e":"首先在ESXi上加载的是金属."},
-   {"q":"什么是EPT/NPT技术可以加速的？","o":["将客户端物理地址转换为主机物理地址 （在设备层面）","Disk yozuvlarini","如何加密网络数据包","如何下载容器图像"],"a":0,"e":"第二阶段的翻译是MMU本身完成的，不需要影子表和大量VM退出."}]
+  [{"q":"一名学生在 Windows 11 笔记本上安装了 VirtualBox，并在其中运行 Kali Linux。这属于哪种类型？","o":["2 型（hosted）虚拟机监控程序","1 型（bare-metal）虚拟机监控程序","封装容器","半虚拟化大型机"],"a":0,"e":"VirtualBox 是宿主操作系统（Windows）中的应用。"},
+   {"q":"银行数据中心把 VMware ESXi 直接安装在服务器上。这属于哪种类型？","o":["第 1 类虚拟机管理程序","第 2 类虚拟机管理程序","应用虚拟化","仿真器"],"a":0,"e":"ESXi 最先在硬件上启动——即 bare-metal。"},
+   {"q":"EPT/NPT 技术加速的是什么？","o":["把客户机物理地址转换为宿主机物理地址（硬件层面）","磁盘写入","加密网络数据包","下载容器镜像"],"a":0,"e":"第二级地址转换由 MMU 自己完成——不再需要影子页表和大量 VM exit。"}]
   </script></div>
 </section>
 
@@ -1117,7 +1117,7 @@ bot    0.42%   41.3MiB / 256MiB    16.13%</pre></div>
       w.querySelector('.m13-ram').textContent=ram; w.querySelector('.m13-app').textContent=app;
       w.querySelector('.m13-vm').textContent=vm; w.querySelector('.m13-ct').textContent=ct;
       w.querySelector('.m13-svm').innerHTML=sq(vm,'#2563EB'); w.querySelector('.m13-sct').innerHTML=sq(ct,'#16A34A');
-      w.querySelector('.m13-x').innerHTML=vm>0?('Konteynerlar <b>'+(ct/vm).toFixed(1)+' 一次</b> 应用程序越小，客户端的重量就越大. 将应用程序扩展到 2048 MB，看看差距如何缩小.'):'没有足够的内存来容纳一个VM！';
+      w.querySelector('.m13-x').innerHTML=vm>0?('容器 <b>'+(ct/vm).toFixed(1)+' 倍</b>。应用越小，客户操作系统的“重量”就越明显。把应用增大到 2048 MB，观察差距如何缩小。'):'内存连一个 VM 都不够！';
     }
     r1.addEventListener('input',upd); r2.addEventListener('input',upd); upd();
   })();
@@ -1132,7 +1132,7 @@ ram_gb = int(input())
 ilova_mb = int(input())
 # davom ettiring
     </script>
-    <script type="application/json" class="testlar">[{"in":"64\n512","out":"VM: 41 ta\nKonteyner: 117 ta\nFarq: 2.9 marta","nom":"64 GB, 512 MB"},{"in":"128\n256","out":"VM: 100 ta\nKonteyner: 451 ta\nFarq: 4.5 marta","nom":"128 GB, 256 MB"},{"in":"4\n2048","out":"VM: 0 ta\nKonteyner: 0 ta\nFarq: -","nom":"juda kichik server"},{"in":"16\n64","out":"VM: 13 ta\nKonteyner: 152 ta\nFarq: 11.7 marta","nom":"kichik ilovalar"}]</script>
+    <script type="application/json" class="testlar">[{"in":"64\n512","out":"VM: 41 ta\nKonteyner: 117 ta\nFarq: 2.9 marta","nom":"64 GB, 512 MB"},{"in":"128\n256","out":"VM: 100 ta\nKonteyner: 451 ta\nFarq: 4.5 marta","nom":"128 GB, 256 MB"},{"in":"4\n2048","out":"VM: 0 ta\nKonteyner: 0 ta\nFarq: -","nom":"极小的服务器"},{"in":"16\n64","out":"VM: 13 ta\nKonteyner: 152 ta\nFarq: 11.7 marta","nom":"小型应用"}]</script>
     <script type="text/plain" class="yechim">
 ram_gb = int(input())
 ilova_mb = int(input())
@@ -1168,10 +1168,10 @@ else:
   <div class="callout info"><span class="ct">你知道吗？</span><p>虚拟机与容器之间的界限正在消失。<b>MicroVM</b>（例如 AWS 开发的 Firecracker）是可在百毫秒级时间内启动的超轻量虚拟机，用于在无服务器（serverless）函数之间实现强隔离。而 <b>gVisor</b> 和 <b>Kata Containers</b> 则让你“像用 Docker 一样”使用容器，同时在其下面增加一层保护（用户态内核或轻量级虚拟机）。</p></div>
 
   <div class="w-tf" data-title="快速自测：主题 13.3"><script type="application/json">
-  [{"s":"每个 Docker 容器内都有一个独立的 Linux 内核.","a":false,"e":"集装箱是共享主机核心的简单过程，它们被隔离."},
-   {"s":"cgroups限制了容器使用的内存和CPU.","a":true,"e":"Masalan, --memory 256m va --cpus 0.5 aynan cgroups orqali amalga oshadi."},
-   {"s":"你可以在Linux主机上运行Windows VM，但不能直接在Linux内核中运行Windows容器.","a":true,"e":"VM o‘z yadrosini olib keladi; konteyner xost yadrosiga bog‘liq."},
-   {"s":"您只能从一个字符创建一个容器.","a":false,"e":"图像模板：它可以创建多个相同的容器，每个都会得到自己的文字层."}]
+  [{"s":"每个 Docker 容器内部都运行着一个独立的 Linux 内核。","a":false,"e":"容器共享宿主机内核：它们是经过隔离的普通进程。"},
+   {"s":"cgroups 限制容器使用的内存和 CPU 数量。","a":true,"e":"例如，--memory 256m 和 --cpus 0.5 正是通过 cgroups 实现的。"},
+   {"s":"在 Linux 宿主机上可以运行 Windows VM，但无法在 Linux 内核上直接运行 Windows 容器。","a":true,"e":"VM 自带内核；容器依赖宿主机内核。"},
+   {"s":"一个镜像只能创建一个容器。","a":false,"e":"镜像是模板：可以用它创建任意多个相同的容器，每个容器都有自己的可写层。"}]
   </script></div>
 </section>
 
@@ -1203,23 +1203,23 @@ else:
     <div><span class="e">:ik-talaba:</span><b>学生的笔记本</b>VirtualBox里的Ubuntu：做实验课前先拍快照——出错了一键就能恢复。</div>
   </div>
   <div class="w-match" data-title="技术及其作用"><script type="application/json">
-  [["VT-x / AMD-V","对处理器进行虚拟化的硬件支持"],["EPT / NPT","在第二阶段的地址翻译中"],["virtio","虚拟设备驱动器"],["namespaces","限制容器可以看到的内容"],["cgroups","限制容器使用的资源量"],["Kubernetes","编排容器"]]
+  [["VT-x / AMD-V","处理器对虚拟化的硬件支持"],["EPT / NPT","硬件实现的第二级地址转换"],["virtio","半虚拟化设备驱动"],["namespaces","限制容器能看到什么"],["cgroups","限制容器能使用多少资源"],["Kubernetes","编排容器"]]
   </script></div>
 </section>
 
 <section class="sec" data-toc="总测验" data-sub="考核">
   <h2>总测验</h2>
   <div class="w-quiz" data-title="讲座 13 结业测试"><script type="application/json">
-  [{"q":"超级网络的另一个名称是什么？","o":["虚拟机监视器 （VMM）","Konteyner dvigateli","文件系统驱动程序","Yuklovchi (bootloader)"],"a":0,"e":"Hypervisor = Virtual Machine Monitor."},
-   {"q":"以下哪一个是类型 1（bare-metal）hypervisor？","o":["VMware ESXi","Oracle VirtualBox","VMware Workstation","Parallels Desktop"],"a":0,"e":"它可以直接安装在内置设备上."},
-   {"q":"什么特征不属于Popeck/Goldberg的要求？","o":["Grafik interfeys","Ekvivalentlik","Resurs nazorati","Samaradorlik"],"a":0,"e":"三个要求：同等性，资源控制和效率."},
-   {"q":"为什么我们不能把经典的x86虚拟化成纯粹的trap-and-emulate？","o":["一些敏感指令是无特权的","在 x86 中没有特权环","x86 不是 64 位元","不支持x86虚拟内存"],"a":0,"e":"例如，POPF在低权限情况下会默默忽略 IF 标志."},
-   {"q":"什么是虚拟化的主要想法？","o":["客户端被转换为OT并通过hypercall调用超视窗","将新模式添加到处理器","所有指令都将被软件模拟","Konteynerlar ishlatiladi"],"a":0,"e":"客户端知道它在VM中，并与之互动."},
-   {"q":"在 VT-x 上，客户端的 OT 模式是什么？","o":["VMX non-root","VMX root","Real rejim","SMM"],"a":0,"e":"Gipervizor — root, mehmon — non-root; ayrim hodisalarda VM exit."},
-   {"q":"为什么需要EPT/NPT？","o":["在设备层面将客户端物理地址转换为主机物理地址","用于磁盘加密","用于容器网","为了加载超级网络"],"a":0,"e":"第二阶段的翻译不需要图."},
-   {"q":"什么机制使容器中的进程认为它是PID 1？","o":["PID namespace","cgroups","overlayfs","SELinux"],"a":0,"e":"PID 命名空间将进程的数字分别编号."},
-   {"q":"容器与虚拟机的主要缺点是什么？","o":["由于所有容器共享一个主机核心 ，因此隔离较弱","缓慢启动","太多磁盘空间","Linux’da ishlamaydi"],"a":0,"e":"核弱点可能会影响整个集装箱."},
-   {"q":"一个图像和它所构成的容器之间的关系是什么？","o":["Obraz — o‘zgarmas shablon; konteyner — uning ustiga yozuv qatlami qo‘shilgan ishlayotgan nusxasi","它们是一回事","从容器中只能创建一个图形","图片正在运行的进程，容器文件"],"a":0,"e":"Bitta obrazdan ko‘p konteyner; har biri o‘z yozuv qatlami bilan."}]
+  [{"q":"虚拟机监控程序的另一个名称是什么？","o":["虚拟机监视器（VMM）","容器引擎","文件系统驱动","引导加载程序（bootloader）"],"a":0,"e":"Hypervisor = Virtual Machine Monitor."},
+   {"q":"以下哪一个是类型 1（bare-metal）hypervisor？","o":["VMware ESXi","Oracle VirtualBox","VMware Workstation","Parallels Desktop"],"a":0,"e":"ESXi 直接安装在硬件之上。"},
+   {"q":"哪一项属性不属于 Popek–Goldberg 要求？","o":["图形界面","等价性","资源控制","效率"],"a":0,"e":"三项要求：等价性、资源控制、高效性。"},
+   {"q":"为什么经典 x86 无法用纯 trap-and-emulate 方法进行虚拟化？","o":["部分敏感指令是非特权指令，不会触发 trap","x86 没有特权级环","x86 当时不是 64 位的","x86 不支持虚拟内存"],"a":0,"e":"例如，在低特权级下 POPF 会悄悄忽略 IF 标志。"},
+   {"q":"半虚拟化的核心思想是什么？","o":["修改客户操作系统，使其通过 hypercall 调用虚拟机监控程序","给处理器增加一种新模式","所有指令都用软件模拟","使用容器"],"a":0,"e":"客户机知道自己“在 VM 里”，并主动配合。"},
+   {"q":"在 VT-x 中，客户操作系统运行在哪种模式下？","o":["VMX non-root","VMX root","实模式","SMM"],"a":0,"e":"虚拟机监控器处于 root 模式，客户机处于 non-root 模式；某些事件会触发 VM exit。"},
+   {"q":"EPT/NPT 有什么用？","o":["在硬件层面把客户机物理地址转换为宿主机物理地址","用于磁盘加密","用于容器网络","用于引导虚拟机监控程序"],"a":0,"e":"第二级地址转换使影子页表不再需要。"},
+   {"q":"哪种机制让容器中的进程认为自己是 PID 1？","o":["PID namespace","cgroups","overlayfs","SELinux"],"a":0,"e":"PID namespace 对进程单独编号。"},
+   {"q":"与 VM 相比，容器的主要缺点是什么？","o":["所有容器共享同一个宿主机内核，因此隔离性较弱","启动很慢","占用过多磁盘空间","在 Linux 上无法运行"],"a":0,"e":"内核漏洞可能影响所有容器。"},
+   {"q":"镜像与由它创建的容器之间是什么关系？","o":["镜像是不可变的模板；容器是在其上添加了可写层的运行实例","它们是一回事","一个容器只能创建一个镜像","镜像是正在运行的进程，容器是文件"],"a":0,"e":"一个镜像可以创建多个容器，每个都有自己的可写层。"}]
   </script></div>
 </section>
 
@@ -1248,18 +1248,18 @@ else:
     <li>阐述你所选编号的课题，并在结尾针对自己的实际情况，对“虚拟机还是容器？”这一问题给出有理有据的回答。</li>
   </ol>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["KVM va QEMU: Linux yadrosi qanday qilib 1-tur gipervizorga aylanadi; virt-manager bilan VM yaratish bosqichlari.",
-   "微软Hyper-V和WSL2：Windows中的root分区，是WSL2的轻量级VM架构.",
-   "VMware ESXi 和 vSphere：集群，vMotion （实时迁移） 和高可用性 （HA） 的原理.",
-   "Oracle VirtualBox: tarmoq rejimlari (NAT, Bridged, Host-only, Internal) — har biri qachon kerak; amaliy sinov.",
-   "汉和虚拟化： dom0/domU的概念，以及超级呼叫机制.",
-   "英特尔VT-x和AMD-V：VMCS/VMCB，与VM退出原因以及EPT/NPT方案.",
-   "实时迁移：复制前算法的步骤，失页面问题和停止时间.",
-   "Linux 命名空间： 使用 unshare 指令手动创建 PID 和 UTS 名域 （命令和结果）.",
-   "cgroups v2: xotira va CPU cheklovlari, OOM killer; docker run --memory/--cpus misolida.",
-   "多克图像层和覆盖面：分析多克历史的结果，减少图像大小的方法.",
-   "库贝内特的基本原理：pod，deployment，自动扩展.",
-   "微软 VM 和沙盒容器： Firecracker，gVisor，Kata Containers 是VM和容器之间的桥梁."]
+  ["KVM 与 QEMU：Linux 内核如何变成 1 型虚拟机监控程序；用 virt-manager 创建 VM 的步骤。",
+   "Microsoft Hyper-V 与 WSL2：Windows 中的 root partition、WSL2 的轻量级 VM 架构。",
+   "VMware ESXi 与 vSphere：集群、vMotion（live migration）和高可用性（HA）的原理。",
+   "Oracle VirtualBox：网络模式（NAT、Bridged、Host-only、Internal）——各自何时使用；实际测试。",
+   "Xen 与半虚拟化：dom0/domU 概念、hypercall 机制。",
+   "Intel VT-x 与 AMD-V：VMCS/VMCB、VM exit 的原因、EPT/NPT——附示意图。",
+   "Live migration：pre-copy 算法的各阶段、“脏页”问题与停机时间。",
+   "Linux namespaces：用 unshare 命令手动创建 PID 和 UTS 命名空间（命令及结果）。",
+   "cgroups v2：内存与 CPU 限制、OOM killer；以 docker run --memory/--cpus 为例。",
+   "Docker 镜像层与 overlayfs：分析 docker history 的结果、减小镜像体积的方法。",
+   "Kubernetes 基础：pod、deployment、自动扩缩容——以网上商店为例。",
+   "MicroVM 与沙箱容器：Firecracker、gVisor、Kata Containers——VM 与容器之间的桥梁。"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1457,7 +1457,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1471,7 +1471,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1480,7 +1480,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1492,7 +1492,7 @@ $$('.w-kbd').forEach(function(w){
   var data=readJSON(w); if(!data||data.length<2) return; var id=shell(w,'Trenajyor','记住快捷键');
   var box=el('div'); w.appendChild(box); var right=0, total=0, streak=0, best=0, pool=[];
   var stats=el('div','kt-stats'); w.appendChild(stats);
-  var tbl=el('details','acc','<summary>全部快捷键</summary><div class="acc-body"><div class="table-wrap" style="margin:6px 0"><table><thead><tr><th>操作</th><th>按键</th></tr></thead><tbody>'+data.map(function(d){return '<tr><td>'+d.d+'</td><td>'+d.k.split(' / ').map(function(k){return k.split('+').map(function(x){return '<kbd>'+esc(x)+'</kbd>';}).join('+');}).join(' yoki ')+'</td></tr>';}).join('')+'</tbody></table></div></div>');
+  var tbl=el('details','acc','<summary>全部快捷键</summary><div class="acc-body"><div class="table-wrap" style="margin:6px 0"><table><thead><tr><th>操作</th><th>按键</th></tr></thead><tbody>'+data.map(function(d){return '<tr><td>'+d.d+'</td><td>'+d.k.split(' / ').map(function(k){return k.split('+').map(function(x){return '<kbd>'+esc(x)+'</kbd>';}).join('+');}).join(' 或 ')+'</td></tr>';}).join('')+'</tbody></table></div></div>');
   w.appendChild(tbl);
   function next(){ if(!pool.length) pool=shuffle(data.map(function(d,i){return i;})); var i=pool.pop(); var d=data[i];
     var others=shuffle(data.filter(function(x,j){return j!==i && x.k!==d.k;})).slice(0,3).map(function(x){return x.k;}); var opts=shuffle([d.k].concat(others));
@@ -1603,7 +1603,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

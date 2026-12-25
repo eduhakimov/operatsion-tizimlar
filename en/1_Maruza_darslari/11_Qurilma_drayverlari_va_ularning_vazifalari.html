@@ -669,16 +669,16 @@ code{color:var(--accent)}
   <h2>Key terms</h2>
   <div class="w-flip" data-title="10 key terms"><script type="application/json">
   [
-   {"t":"The kernel module","d":"A piece of code that can be added to a running kernel without reloading. In Linux, drivers are basically <code>.ko</code> It's in the form of a module."},
-   {"t":"Plug and Play (PnP)","d":"When a device is connected, the OT automatically detects it, allocates resources and loads the appropriate driver."},
-   {"t":"VID / PID","d":"Vendor ID va Product ID — USB/PCI qurilmaning «pasporti». Masalan, <code>0781:5567</code> — SanDisk Cruzer Blade fleshkasi."},
-   {"t":"Class driver","d":"A common driver for the entire class of devices: USB flash drives, keyboard/mouse (HID), webcams (UVC)."},
-   {"t":"INF fayl","d":"Windows driver installation description: which device IDs match, which files are moved to where, what settings."},
-   {"t":"IRP (I/O Request Packet) is used","d":"An I/O request in Windows is a package. The I/O manager creates it and sends it through the driver stack."},
-   {"t":"Drayverlar steki","d":"Multi-layered drivers serving the same device: filter → functional → bus driver."},
-   {"t":"ioctl","d":"I/O control System call for special commands that do not support read/write (sound level, screen brightness, disk geometry)."},
-   {"t":"Digital signature (signing the driver)","d":"A signature confirming who issued the driver and that it hasn't been modified. 64-bit Windows won't load an unsigned kernel driver."},
-   {"t":"BSOD / kernel is oops","d":"The result of a serious kernel error: blue screen in Windows, oops/panic in Linux."}
+   {"t":"Kernel module","d":"A piece of code added to a running kernel without rebooting. In Linux drivers mostly take the form of <code>.ko</code> modules."},
+   {"t":"Plug and Play (PnP)","d":"When a device is connected, the OS detects it automatically, allocates resources and loads a suitable driver."},
+   {"t":"VID / PID","d":"Vendor ID and Product ID are the “passport” of a USB/PCI device. For example, <code>0781:5567</code> is a SanDisk Cruzer Blade flash drive."},
+   {"t":"Class driver","d":"A common driver for a whole class of devices: USB flash drives, keyboards/mice (HID), webcams (UVC)."},
+   {"t":"INF file","d":"A driver installation description in Windows: which device IDs it matches, which files are copied where, and what settings apply."},
+   {"t":"IRP (I/O Request Packet)","d":"The “packet” of an I/O request in Windows. The I/O manager creates it and sends it down the driver stack."},
+   {"t":"Driver stack","d":"Several layered drivers serving one device: filter → function → bus driver."},
+   {"t":"ioctl","d":"“I/O control” is a system call for special commands that do not fit into read/write (volume, screen brightness, disk geometry)."},
+   {"t":"Driver signing","d":"A signature confirming who released the driver and that it has not been altered. 64-bit Windows does not load an unsigned kernel driver."},
+   {"t":"BSOD / kernel oops","d":"The result of a serious kernel-level error: a “blue screen” in Windows, an oops/panic in Linux. The cause is often a faulty driver."}
   ]
   </script></div>
 </section>
@@ -780,11 +780,11 @@ name:           usb_storage</pre></div>
   (function(){
     var w=document.getElementById('m11-dm'); if(!w) return;
     var D=[
-      {n:'SanDisk Cruzer Blade',id:'USB\\VID_0781&PID_5567',cls:'Mass Storage (08/06/50)',kat:'Disk qurilmalari',drv:'usbstor.sys (sinf drayveri)',how:'class'},
+      {n:'SanDisk Cruzer Blade',id:'USB\\VID_0781&PID_5567',cls:'Mass Storage (08/06/50)',kat:'Disk drives',drv:'usbstor.sys (sinf drayveri)',how:'class'},
       {n:'Logitech K120',id:'USB\\VID_046D&PID_C31C',cls:'HID (03)',kat:'Klaviaturalar',drv:'kbdhid.sys (HID sinf drayveri)',how:'class'},
-      {n:'TP-Link Archer T2U',id:'USB\\VID_2357&PID_0138',cls:'Vendor Specific (FF)',kat:'Tarmoq adapterlari',drv:'Realtek mtku/rtwlanu.sys (ishlab chiqaruvchi)',how:'wu'},
-      {n:'Mustek ScanExpress',id:'USB\\VID_055F&PID_0219',cls:'Vendor Specific (FF)',kat:'Tasvir qurilmalari',drv:'mustek_usb.sys (faqat ishlab chiqaruvchi saytida)',how:'vendor'},
-      {n:'The USB video camera',id:'USB\\VID_0C45&PID_6366',cls:'Video (0E) — UVC',kat:'Kameralar',drv:'usbvideo.sys (UVC sinf drayveri)',how:'class'}
+      {n:'TP-Link Archer T2U',id:'USB\\VID_2357&PID_0138',cls:'Vendor Specific (FF)',kat:'Network adapters',drv:'Realtek mtku/rtwlanu.sys (manufacturer)',how:'wu'},
+      {n:'Mustek ScanExpress',id:'USB\\VID_055F&PID_0219',cls:'Vendor Specific (FF)',kat:'Imaging devices',drv:'mustek_usb.sys (only on the manufacturer’s website)',how:'vendor'},
+      {n:'USB Video Camera',id:'USB\\VID_0C45&PID_6366',cls:'Video (0E) — UVC',kat:'Kameralar',drv:'usbvideo.sys (UVC sinf drayveri)',how:'class'}
     ];
     var st=[null,null,null,null,null], sel=-1, tree=w.querySelector('.m11d-tree'), log=w.querySelector('.m11d-log');
     function L(s){ log.textContent+='\n'+s; log.scrollTop=log.scrollHeight; }
@@ -792,38 +792,38 @@ name:           usb_storage</pre></div>
       var h='DESKTOP-OT11', ok=0;
       D.forEach(function(d,i){ if(st[i]===null) return;
         var cls = st[i]==='ok'?'m11d-ok':st[i]==='virus'?'m11d-r':'m11d-y';
-        var bel = st[i]==='ok'?'[ishlayapti]':st[i]==='virus'?'[XAVF: zararli drayver!]':'[ ! drayver yo‘q]';
+        var bel = st[i]==='ok'?'[ishlayapti]':st[i]==='virus'?'[XAVF: zararli drayver!]':'[ ! no driver]';
         if(st[i]==='ok') ok++;
-        h+='<div data-i="'+i+'" class="'+(sel===i?'sel':'')+'">├ '+(st[i]==='ok'?d.kat:'Boshqa qurilmalar')+': '+(st[i]==='ok'?d.n:'Noma’lum qurilma')+' <span class="'+cls+'">'+bel+'</span></div>';
+        h+='<div data-i="'+i+'" class="'+(sel===i?'sel':'')+'">├ '+(st[i]==='ok'?d.kat:'Other devices')+': '+(st[i]==='ok'?d.n:'Unknown device')+' <span class="'+cls+'">'+bel+'</span></div>';
       });
-      tree.innerHTML=h; w.querySelector('.m11d-sc').textContent=ok+' / 5 qurilma ishlayapti';
-      tree.querySelectorAll('[data-i]').forEach(function(el){ el.addEventListener('click',function(){ sel=+el.getAttribute('data-i'); draw(); L('Tanlandi: '+D[sel].id+' Now select the driver source'); }); });
+      tree.innerHTML=h; w.querySelector('.m11d-sc').textContent=ok+' / 5 devices are working';
+      tree.querySelectorAll('[data-i]').forEach(function(el){ el.addEventListener('click',function(){ sel=+el.getAttribute('data-i'); draw(); L('Selected: '+D[sel].id+' — now choose the driver source'); }); });
     }
     w.querySelectorAll('[data-d]').forEach(function(b){ b.addEventListener('click',function(){
-      var i=+b.getAttribute('data-d'), d=D[i]; if(st[i]!==null){ L(d.n+' allaqachon ulangan.'); return; }
-      L('--- USB: yangi qurilma ---\nDeskriptor o‘qildi: '+d.id+', sinf: '+d.cls);
-      L('1) The specific ID in the DriverStore ('+d.id.split('\\')[1]+') bo‘yicha izlash...');
-      if(d.how==='class'){ L('   aniq mos topilmadi\n2) Sinf ID bo‘yicha izlash... topildi: '+d.drv+'\n   yuklandi, qurilma ishga tushirildi (probe/AddDevice OK)'); st[i]='ok'; }
-      else { L('   topilmadi\n2) Sinf ID bo‘yicha izlash: «Vendor Specific» — umumiy drayver yo‘q\n   Natija: Noma’lum qurilma, kod 28 (drayver o‘rnatilmagan)'); st[i]='no'; sel=i; }
+      var i=+b.getAttribute('data-d'), d=D[i]; if(st[i]!==null){ L(d.n+' is already connected.'); return; }
+      L('--- USB: new device ---\nDescriptor read: '+d.id+', class: '+d.cls);
+      L('1) Searching the DriverStore for the exact ID ('+d.id.split('\\')[1]+')...');
+      if(d.how==='class'){ L('   no exact match found\n2) Searching by class ID... found: '+d.drv+'\n   loaded, device started (probe/AddDevice OK)'); st[i]='ok'; }
+      else { L('   not found\n2) Searching by class ID: “Vendor Specific” — there is no generic driver\n   Result: Unknown device, code 28 (driver not installed)'); st[i]='no'; sel=i; }
       draw();
     });});
     w.querySelectorAll('[data-a]').forEach(function(b){ b.addEventListener('click',function(){
-      if(sel<0||st[sel]==='ok'){ L('First select the device marked in yellow (no driver).'); return; }
+      if(sel<0||st[sel]==='ok'){ L('First select the device with the yellow mark (no driver).'); return; }
       var a=b.getAttribute('data-a'), d=D[sel];
-      if(a==='random'){ st[sel]='virus'; L('Noma’lum saytdan «driver_pack_2026.exe» yuklandi...\nImzo: YO‘Q. Ichida reklama dasturi va yadroga yuklanadigan noma’lum drayver!\nXulosa: drayverlar yadro huquqi bilan ishlaydi — shubhali manba butun tizimni xavf ostiga qo‘yadi. Qurilmani olib tashlab, qayta urinib ko‘ring.'); draw(); setTimeout(function(){ st[sel]='no'; draw(); },2500); return; }
-      if(a==='wu'){ if(d.how==='wu'){ st[sel]='ok'; L('Windows Update: Microsoft imzolagan paket topildi -> '+d.drv+'\nO‘rnatildi. Qurilma ishlayapti.'); } else L('Windows Update: No package found for this device. Check the manufacturer\'s site.'); }
-      if(a==='vendor'){ st[sel]='ok'; L('Loaded package signed from manufacturer site: '+d.drv+'\nINF fayl ID’ni o‘z ichiga oladi: '+d.id+' -> o‘rnatildi. Qurilma ishlayapti.'); }
+      if(a==='random'){ st[sel]='virus'; L('“driver_pack_2026.exe” was downloaded from an unknown site...\nSignature: NONE. Inside are adware and an unknown driver that loads into the kernel!\nConclusion: drivers run with kernel privileges — a dubious source puts the whole system at risk. Remove the device and try again.'); draw(); setTimeout(function(){ st[sel]='no'; draw(); },2500); return; }
+      if(a==='wu'){ if(d.how==='wu'){ st[sel]='ok'; L('Windows Update: found a package signed by Microsoft -> '+d.drv+'\nInstalled. The device is working.'); } else L('Windows Update: no package was found for this device. Try the manufacturer’s website.'); }
+      if(a==='vendor'){ st[sel]='ok'; L('A signed package was downloaded from the manufacturer’s website: '+d.drv+'\nThe INF file contains the ID: '+d.id+' -> installed. The device is working.'); }
       draw();
-      if(st.every(function(x){return x==='ok';})) L('\nTABRIKLAYMIZ! Barcha 5 qurilma ishlayapti.');
+      if(st.every(function(x){return x==='ok';})) L('\nCONGRATULATIONS! All 5 devices are working.');
     });});
   })();
   </script>
 
   <div class="w-tf" data-title="Quick check: Topic 11.1"><script type="application/json">
-  [{"s":"A USB flash drive usually doesn't need a separate manufacturer driver.","a":true,"e":"A class driver that comes with the standard OT Mass Storage class is sufficient."},
-   {"s":"A user-mode driver error sends the entire system to a blue screen.","a":false,"e":"The user-mode driver runs in a separate process error mostly only stops itself."},
-   {"s":"A filter driver can monitor or modify requests from above or below another driver.","a":true,"e":"That's how antivirus, encryption and backup work."},
-   {"s":"The network adapter of the VPN application the actual hardware driver.","a":false,"e":"This is a virtual driver: no hardware, it's created by software."}]
+  [{"s":"A USB flash drive usually does not need a separate manufacturer’s driver.","a":true,"e":"The Mass Storage class is standard — the class driver that comes with the OS is enough."},
+   {"s":"An error in a user-mode driver brings the whole system to a “blue screen”.","a":false,"e":"A user-mode driver runs in a separate process — its error mostly stops only itself."},
+   {"s":"A filter driver can sit above or below another driver and watch or modify requests.","a":true,"e":"Antivirus, encryption and backup programs work this way."},
+   {"s":"The network adapter of a VPN program is a real hardware driver.","a":false,"e":"It is a virtual driver: there is no hardware, the “device” is created by software."}]
   </script></div>
 </section>
 
@@ -936,7 +936,7 @@ for _ in range(k):
     buyruq, _, arg = satr.partition(" ")
     # buyruqlarga ishlov bering
     </script>
-    <script type="application/json" class="testlar">[{"in":"6\nwrite salom\nread 3\nread 10\nread 2\nioctl SIZE\nfoo","out":"OK 5\nsal\nom\nEOF\n5\nEINVAL","nom":"asosiy"},{"in":"7\nwrite abc\nwrite def\nseek 2\nread 3\nioctl CLEAR\nread 1\nioctl SIZE","out":"OK 3\nOK 3\nOK\ncde\nOK\nEOF\n0","nom":"seek va clear"},{"in":"3\nioctl BLINK\nread 1\nwrite Andijon","out":"EINVAL\nEOF\nOK 7","nom":"bo‘sh qurilma"}]</script>
+    <script type="application/json" class="testlar">[{"in":"6\nwrite salom\nread 3\nread 10\nread 2\nioctl SIZE\nfoo","out":"OK 5\nsal\nom\nEOF\n5\nEINVAL","nom":"main"},{"in":"7\nwrite abc\nwrite def\nseek 2\nread 3\nioctl CLEAR\nread 1\nioctl SIZE","out":"OK 3\nOK 3\nOK\ncde\nOK\nEOF\n0","nom":"seek va clear"},{"in":"3\nioctl BLINK\nread 1\nwrite Andijon","out":"EINVAL\nEOF\nOK 7","nom":"empty device"}]</script>
     <script type="text/plain" class="yechim">
 k = int(input())
 bufer = ""
@@ -971,7 +971,7 @@ for _ in range(k):
   <h3>Error handling and power</h3>
   <p>Real devices are “temperamental”: a cable comes loose, a disk sector cannot be read, the Wi-Fi signal drops. A good driver: (1) sets a <b>timeout</b> on every command; (2) on a temporary error <b>retries</b> several times; (3) tries to recover the device with a <b>reset</b>; (4) returns a precise <b>error code</b> to the OS (in Linux <code>-EIO</code>, <code>-ETIMEDOUT</code>, <code>-ENODEV</code>). On a laptop, the driver also puts an idle device into a low-power state: Windows has states from D0 (fully on) to D3 (off).</p>
   <div class="w-match" data-title="Event → which driver entry point is called?"><script type="application/json">
-  [["Flash drive connected to USB port","probe() / AddDevice"],["The program ran cat /dev/hello","open() va read()"],["The volume button is clicked","ioctl()"],["Network card received packet","ISR (processor of the decomposition)"],["Notebook cover is closed","suspend() / IRP_MJ_POWER"],["Drained from the flash drive","remove()"]]
+  [["A flash drive was plugged into a USB port","probe() / AddDevice"],["A program ran cat /dev/salom","open() and read()"],["The volume button was pressed","ioctl()"],["The network card received a packet","ISR (interrupt service routine)"],["The laptop lid was closed","suspend() / IRP_MJ_POWER"],["The flash drive was pulled out","remove()"]]
   </script></div>
 </section>
 
@@ -1012,7 +1012,7 @@ for _ in range(n):
     drayverlar.append((nom, mos))
 # eng aniq mos drayverni toping
   </script>
-  <script type="application/json" class="testlar">[{"in":"USB\\VID_0781&PID_5567|USB\\Class_08&SubClass_06|USB\\Class_08\n3\nusbstor USB\\Class_08&SubClass_06\nsandisk_tool USB\\VID_0781&PID_5567\ngeneric USB\\Class_08","out":"sandisk_tool","nom":"aniq VID/PID"},{"in":"USB\\VID_046D&PID_C31C|USB\\Class_03&SubClass_01|USB\\Class_03\n2\nmouhid USB\\Class_03&SubClass_02\nkbdhid USB\\Class_03\n","out":"kbdhid","nom":"faqat sinf"},{"in":"USB\\VID_055F&PID_0219|USB\\Class_FF\n2\nusbstor USB\\Class_08\nkbdhid USB\\Class_03","out":"Kod 28: drayver topilmadi","nom":"topilmadi"},{"in":"PCI\\VEN_8086&DEV_15F3|PCI\\CC_0200\n3\ne1000 PCI\\CC_0200\nigc PCI\\VEN_8086&DEV_15F3\nigc_old PCI\\VEN_8086&DEV_15F3","out":"igc","nom":"teng aniqlik"}]</script>
+  <script type="application/json" class="testlar">[{"in":"USB\\VID_0781&PID_5567|USB\\Class_08&SubClass_06|USB\\Class_08\n3\nusbstor USB\\Class_08&SubClass_06\nsandisk_tool USB\\VID_0781&PID_5567\ngeneric USB\\Class_08","out":"sandisk_tool","nom":"exact VID/PID"},{"in":"USB\\VID_046D&PID_C31C|USB\\Class_03&SubClass_01|USB\\Class_03\n2\nmouhid USB\\Class_03&SubClass_02\nkbdhid USB\\Class_03\n","out":"kbdhid","nom":"class only"},{"in":"USB\\VID_055F&PID_0219|USB\\Class_FF\n2\nusbstor USB\\Class_08\nkbdhid USB\\Class_03","out":"Kod 28: drayver topilmadi","nom":"not found"},{"in":"PCI\\VEN_8086&DEV_15F3|PCI\\CC_0200\n3\ne1000 PCI\\CC_0200\nigc PCI\\VEN_8086&DEV_15F3\nigc_old PCI\\VEN_8086&DEV_15F3","out":"igc","nom":"equal specificity"}]</script>
   <script type="text/plain" class="yechim">
 idlar = input().split("|")
 n = int(input())
@@ -1052,14 +1052,14 @@ print(eng if eng else "Kod 28: drayver topilmadi")
   <script>
   (function(){
     var w=document.getElementById('m11-path'); if(!w) return;
-    var P={win:{L:[['The program (photo viewer)','ReadFile(h, buf, 65536)'],['ntdll.dll → tizim chaqiruvi','NtReadFile, switch to the kernel mode'],['I/O menejer','The IRP_MJ_READ package is created'],['File system driver','exfat.sys / ntfs.sys: fayl ofsetini disk bloklariga aylantiradi'],['Disk class driver','disk.sys: SCSI READ buyrug‘ini tayyorlaydi'],['Funksional drayver','usbstor.sys: buyruqni USB Bulk paketlariga o‘raydi'],['Shina drayveri','USB host-controller driver: transmitted with DMA'],['Apparat','The flash drive reads from NAND memory']],
-      M:['The application has called a Windows API function.','ntdll.dll tizim chaqiruvini bajaradi: protsessor yadro rejimiga o‘tadi.','The I/O manager places the request in an IRP standard package and sends it to the top of the device stack.','Fayl tizimi: «rasm.jpg ning 0-baytidan 64 KB» → «diskning 12 345 678-sektoridan 128 ta sektor». Kesh tekshiriladi — ma’lumot keshda bo‘lsa, yo‘l shu yerda tugaydi!','Disk drayveri umumiy disk buyrug‘ini (SCSI READ(10)) shakllantiradi.','usbstor.sys buyruqni USB «Bulk-Only Transport» formatiga o‘raydi.','The USB host driver starts transferring data over DMA. Processor is free occupied with other tasks.','Flash sends data → DMA writes to RAM → disconnects → each driver returns the IRP up (IoCompleteRequest) → ReadFile is returned.']},
-      lin:{L:[['The program (eog / Python)','read(fd, buf, 65536)'],['glibc → syscall','read system call, core mode'],['VFS','umumiy fayl qatlami: file->f_op->read_iter'],['The file system (exfat/vfat)','fayl ofseti → bloklar; sahifa keshi tekshiriladi'],['Blok qatlami','bio request, and I/O scheduler (mq-deadline)'],['SCSI + usb-storage','SCSI READ(10) → USB Bulk-Only Transport'],['xhci_hcd','USB host controller driver, DMA'],['Apparat','Fleshka kontrolleri']],
-      M:['Dastur oddiy read() chaqiradi — u qurilma turini bilmaydi.','glibc executes syscall: the processor goes into kernel mode.','VFS (Virtual File System) A common layer for all file systems. It calls the desired file system via a table of functions (f_op) in a file object.','The file system calculates the necessary blocks. There is no access to the disk at all if the data is in a page cache!','The block layer places the query into the bio-structure and puts it in an I/O scheduler queue.','The SCSI layer and USB storage driver will convert the command to a USB format.','xhci_hcd DMA uzatishni boshlaydi; jarayon kutish holatiga o‘tadi, protsessor boshqa jarayonga beriladi.','Ma’lumot keldi → uzilish → bio yakunlandi → jarayon uyg‘otildi → read() o‘qilgan baytlar sonini qaytardi.']}};
+    var P={win:{L:[['Program (photo viewer)','ReadFile(h, buf, 65536)'],['ntdll.dll → system call','NtReadFile, switch to kernel mode'],['I/O menejer','An IRP_MJ_READ packet is created'],['File system driver','exfat.sys / ntfs.sys: turns the file offset into disk blocks'],['Disk class driver','disk.sys: prepares the SCSI READ command'],['Function driver','usbstor.sys: wraps the command into USB Bulk packets'],['Bus driver','USB host controller driver: transfer by DMA'],['Hardware','The flash drive controller reads from NAND memory']],
+      M:['The program called a Windows API function. So far everything is in user mode.','ntdll.dll makes the system call: the processor switches to kernel mode.','The I/O manager puts the request into an IRP, a standard “packet”, and sends it to the top of the device stack.','File system: “64 KB from byte 0 of rasm.jpg” → “128 sectors from disk sector 12 345 678”. The cache is checked — if the data is there, the journey ends here!','The disk driver forms a generic disk command (SCSI READ(10)).','usbstor.sys wraps the command into the USB “Bulk-Only Transport” format.','The USB host driver starts the data transfer by DMA. The processor is freed and gets on with other work.','The flash drive sends the data → DMA writes it to RAM → interrupt → each driver passes the IRP back up (IoCompleteRequest) → ReadFile returns.']},
+      lin:{L:[['Program (eog / Python)','read(fd, buf, 65536)'],['glibc → syscall','read system call, kernel mode'],['VFS','generic file layer: file->f_op->read_iter'],['File system (exfat/vfat)','file offset → blocks; the page cache is checked'],['Block layer','bio request, I/O scheduler (mq-deadline)'],['SCSI + usb-storage','SCSI READ(10) → USB Bulk-Only Transport'],['xhci_hcd','USB host controller driver, DMA'],['Hardware','USB flash drive controller']],
+      M:['The program calls an ordinary read() — it does not know the type of device.','glibc executes the syscall instruction: the processor switches to kernel mode.','VFS (Virtual File System) is the common layer for all file systems. Through the function table of the file object (f_op) it calls the right file system.','The file system calculates the required blocks. If the data is in the page cache, the disk is not accessed at all!','The block layer puts the request into a bio structure and places it in the I/O scheduler queue.','The SCSI layer and the usb-storage driver wrap the command into the USB format.','xhci_hcd starts the DMA transfer; the process goes into the waiting state and the processor is given to another process.','The data arrived → interrupt → the bio completed → the process was woken → read() returned the number of bytes read.']}};
     var os='win', k=-1, lay=w.querySelector('.m11p-lay'), msg=w.querySelector('.m11p-msg');
     function draw(){ var d=P[os], n=d.L.length;
       lay.innerHTML=d.L.map(function(x,i){ var c=''; if(k>=n){c='up';} else if(i===k)c='on'; else if(i<k)c='up'; return '<div class="'+c+'"><b>'+x[0]+'</b><small class="m11p-k">'+x[1]+'</small></div>'; }).join('');
-      msg.innerHTML = k<0?'Press “Next step”.':(k<n?'<b>'+(k+1)+'-qadam.</b> '+d.M[k]:'<b>The answer came back up.</b> The entire journey takes anywhere from a few microseconds to milliseconds, depending largely on the device.');
+      msg.innerHTML = k<0?'Press “Next step”.':(k<n?'<b>'+(k+1)+'-step.</b> '+d.M[k]:'<b>The reply has gone back up.</b> The whole journey takes from a few microseconds to milliseconds — this time depends mainly on the device itself.');
     }
     w.querySelectorAll('[data-os]').forEach(function(b){ b.addEventListener('click',function(){ os=b.getAttribute('data-os'); k=-1; w.querySelectorAll('[data-os]').forEach(function(x){x.classList.toggle('primary',x===b);}); draw(); }); });
     w.querySelector('[data-x=next]').addEventListener('click',function(){ if(k<P[os].L.length) k++; draw(); });
@@ -1086,7 +1086,7 @@ WUDFRd       Windows Driver Foundation -  Kernel</pre></div>
   <p><code>driverquery /v</code> shows each driver's state (Running/Stopped) and file path, while <code>driverquery /si</code> shows whether it is signed. <code>pnputil /enum-drivers</code> lists the packages installed in the DriverStore.</p>
 
   <div class="w-order" data-title="From plugging in a flash drive to the appearance of /dev/sdb" data-desc="Put the steps in the correct order."><script type="application/json">
-  ["The host controller driver detects a new device","The device descriptor is read: VID, PID, class","Search for a matching driver alias/INF","usb-storage moduli yuklanadi va probe() chaqiriladi","The disk driver registers the drive as a block device","creates the node udev /dev/sdb"]
+  ["The host controller driver detects a new device","The device descriptor is read: VID, PID, class","A suitable driver is looked up by alias/INF","The usb-storage module is loaded and probe() is called","The disk driver registers the device as a block device","udev creates the /dev/sdb node"]
   </script></div>
 </section>
 
@@ -1118,27 +1118,27 @@ WUDFRd       Windows Driver Foundation -  Kernel</pre></div>
     <div><span class="e">:ik-hujjat:</span><b>The dean's office printer</b>A large share of “the printer isn't working” complaints are due to a wrong or old driver; installing the right one for the model from the manufacturer's website often solves the problem.</div>
   </div>
   <div class="w-tf" data-title="True or false?"><script type="application/json">
-  [{"s":"In Linux <code>cat /dev/salom</code> The command calls the read entry point of the driver.","a":true,"e":"cat calls open/read, and VFS directs the driver via file_operations."},
-   {"s":"When pnP finds several compatible drivers, it selects the first one in alphabetical order.","a":false,"e":"Eng aniq ID’ga mos (VID/PID → sinf) drayver tanlanadi; imzo va versiya ham hisobga olinadi."},
-   {"s":"In Windows, IRP drivers are extended from top to bottom along the stack.","a":true,"e":"Filtr → funksional → shina; yakunlanganda javob yuqoriga qaytadi."},
-   {"s":"Ma’lumot sahifa keshida bo‘lsa ham read() har doim qurilmagacha boradi.","a":false,"e":"If the cache is created, the query will be completed at the file system level without invoking a driver."},
-   {"s":"<code>ioctl</code> Used for custom control commands that don't support read/write.","a":true,"e":"For example, requesting disk geometry or changing terminal mode."}]
+  [{"s":"In Linux the command <code>cat /dev/salom</code> calls the driver’s read entry point.","a":true,"e":"cat calls open/read, and VFS routes them to the driver through file_operations."},
+   {"s":"If PnP finds several suitable drivers, it picks the first one alphabetically.","a":false,"e":"The driver matching the most specific ID (VID/PID → class) is chosen; signature and version are also taken into account."},
+   {"s":"In Windows an IRP is passed down the driver stack from top to bottom.","a":true,"e":"Filter → function → bus; on completion the reply goes back up."},
+   {"s":"Even if the data is in the page cache, read() always goes all the way to the device.","a":false,"e":"On a cache hit the request ends at the file system level — the driver is not called."},
+   {"s":"<code>ioctl</code> is used for special control commands that do not fit into read/write.","a":true,"e":"For example, querying disk geometry or changing the terminal mode."}]
   </script></div>
 </section>
 
 <section class="sec" data-toc="Final test" data-sub="Assessment">
   <h2>Final test</h2>
   <div class="w-quiz" data-title="Final test for Lecture 11"><script type="application/json">
-  [{"q":"What is a device driver?","o":["A software module that controls a specific device and provides a standard interface to the OT","External housing of the device","BIOS sozlamasi","Foydalanuvchi interfeysi"],"a":0,"e":"The driver converts the OT requests into device commands."},
-   {"q":"What device typically works with a class driver inside the OT?","o":["The USB keyboard (HID) is","Professional skaner","Diskret videokarta","Special measuring instrument"],"a":0,"e":"HID is a standard class, with kbdhid/usbhid drivers."},
-   {"q":"What driver function is called when a device connects in Linux?","o":["probe()","main()","printf()","exit()"],"a":0,"e":"probe() qurilmani ishga tushiradi va resurslarni ajratadi."},
-   {"q":"What is the name of the structure that carries an I/O request in Windows?","o":["IRP (I/O Request Packet) is used","PCB","FAT","MBR"],"a":0,"e":"The I/O manager creates an IRP and sends it to the drivers stack."},
-   {"q":"What is the function of a filter driver?","o":["Monitor or change other driver requests","Power supply of the installation","Refresh only the screen","BIOS’ni yangilash"],"a":0,"e":"Antivirus and encryption software use filter drivers."},
-   {"q":"Based on what information does pnP select a driver?","o":["Device IDs (VID/PID, class) and INF/alias compatibility","Qurilma rangi","Foydalanuvchi ismi","Fayl kengaytmasi"],"a":0,"e":"Select the driver with the most accurate matching ID."},
-   {"q":"A command that displays the kernel modules loaded in Linux?","o":["lsmod","ls","top","mount"],"a":0,"e":"lsmod; batafsil ma’lumot — modinfo."},
-   {"q":"Why won't 64-bit Windows load unsigned core drivers?","o":["To block malicious or modified core code","To increase speed","To save disk space","For the license price"],"a":0,"e":"The signature acknowledges authorship and integrity."},
-   {"q":"Ma’lumot sahifa keshida bo‘lsa, read() so‘rovi qayerda yakunlanadi?","o":["File system/cache level, not going to the device","Always in the installation","BIOS’da","Tarmoqda"],"a":0,"e":"The cache completely bypasses the disk address."},
-   {"q":"What's the main advantage of a user mode driver?","o":["The error does not crash the entire system","Always works faster","Signature not required","Automatically accepting connections"],"a":0,"e":"It operates in a separate process, with restricted rights."}]
+  [{"q":"What is a device driver?","o":["A software module that controls a particular device and gives the OS a standard interface","The outer casing of a device","BIOS setting","User interface"],"a":0,"e":"A driver turns OS requests into device commands."},
+   {"q":"Which device usually works with a class driver built into the OS?","o":["A USB keyboard (HID)","Professional scanner","Discrete graphics card","A special measuring instrument"],"a":0,"e":"HID is a standard class with the kbdhid/usbhid drivers."},
+   {"q":"Which driver function is called in Linux when a device is connected?","o":["probe()","main()","printf()","exit()"],"a":0,"e":"probe() starts up the device and allocates resources."},
+   {"q":"What is the structure that carries an I/O request in Windows called?","o":["IRP (I/O Request Packet)","PCB","FAT","MBR"],"a":0,"e":"The I/O manager creates an IRP and sends it to the driver stack."},
+   {"q":"What is the task of a filter driver?","o":["To monitor or modify another driver’s requests","To supply the device with power","Only to refresh the screen","Update the BIOS"],"a":0,"e":"Antivirus and encryption programs use filter drivers."},
+   {"q":"On the basis of what information does PnP choose a driver?","o":["Device IDs (VID/PID, class) and their INF/alias match","Device color","User name","File extension"],"a":0,"e":"The driver with the most specific matching ID is chosen."},
+   {"q":"Which command shows the loaded kernel modules in Linux?","o":["lsmod","ls","top","mount"],"a":0,"e":"lsmod; for detailed information, modinfo."},
+   {"q":"Why does 64-bit Windows not load unsigned kernel drivers?","o":["To block malicious or altered code with kernel privileges","To increase speed","To save disk space","Because of licence prices"],"a":0,"e":"A signature confirms the author and integrity."},
+   {"q":"If the data is in the page cache, where does a read() request end?","o":["At the file system/cache level, without reaching the device","Always at the device","In the BIOS","On the network"],"a":0,"e":"The cache bypasses the disk access entirely."},
+   {"q":"What is the main advantage of a user-mode driver?","o":["Its error does not bring down the whole system","It is always faster","No signature is required","It receives interrupts itself"],"a":0,"e":"It runs in a separate process with limited rights."}]
   </script></div>
 </section>
 
@@ -1167,18 +1167,18 @@ WUDFRd       Windows Driver Foundation -  Kernel</pre></div>
     <li>Extend the “virtual driver” model from the lecture: add the commands <code>ioctl UPPER</code> (convert the buffer to upper case) and <code>ioctl STAT</code> (how many times read/write have been called).</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["USB flash drive: from connection to read file (with dmesg/Event Viewer notes).",
-   "USB keyboard: HID class driver and the path from a button click to an application.",
-   "Wi-Fi adapter: the connection between driver, firmware and network stack.",
-   "Printer: a spoiler, printer driver and port monitor (based on the Windows printing architecture).",
-   "Webcam: UVC classroom driver, video buffer and an app (Zoom/Telegram).",
-   "NVMe SSD: nvme drayveri, navbatlar, read() yo‘li.",
-   "Sound card: ALSA (Linux) or WASAPI (Windows) and an audio driver.",
-   "Graphics card: user and core components (for example, DirectX/Vulkan → driver → GPU).",
-   "The Bluetooth headset includes a Bluetooth stick, A2DP profile and driver.",
-   "Virtual Network Adapter (VPN/VirtualBox): This is how a driverless device works.",
-   "Sensor screen (laptop/tablet): HID-over-I2C and the disconnects.",
-   "Smartphone camera (Android): the driver and HAL layer in the Linux kernel."]
+  ["USB flash drive: from connection to reading a file (with dmesg/Event Viewer records).",
+   "USB keyboard: the HID class driver and the path from a key press to the program.",
+   "Wi-Fi adapter: how the driver, firmware and network stack are connected.",
+   "Printer: the spooler, printer driver and port monitor (Windows printing architecture).",
+   "Webcam: the UVC class driver, the video frame buffer and the application (Zoom/Telegram).",
+   "NVMe SSD: the nvme driver, queues, the read() path.",
+   "Sound card: ALSA (Linux) or WASAPI (Windows) and the audio driver.",
+   "Video card: the user and kernel parts (for example DirectX/Vulkan → driver → GPU).",
+   "Bluetooth headset: the Bluetooth stack, profile (A2DP) and driver.",
+   "Virtual network adapter (VPN/VirtualBox): how a driver works without hardware.",
+   "Touch screen (laptop/tablet): HID-over-I2C and interrupts.",
+   "Smartphone camera (Android): the driver in the Linux kernel and the HAL layer."]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1399,7 +1399,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1522,7 +1522,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

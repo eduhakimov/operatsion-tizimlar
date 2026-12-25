@@ -670,16 +670,16 @@ code{color:var(--accent)}
   <p class="lead-p">First try to recall the meaning of the term yourself, then click the card to check.</p>
   <div class="w-flip" data-title="10 key terms"><script type="application/json">
   [
-   {"t":"Physical memory","d":"A microchip of real RAM, where each byte represents the number of bits in memory. <b>physical address</b> There are: 0 to the amount of RAM."},
-   {"t":"The virtual memory","d":"The imaginary address space assigned to each process. It can be larger than the physical memory due to RAM and disk swap."},
-   {"t":"Logical (virtual) location","d":"Address used by the application: <code>0x00401A2C</code>The processor converts it to a physical address via the MMU."},
-   {"t":"Memory Management Unit (MMU) is","d":"A hardware device inside the processor: it translates a logical address to a physical address when each memory is accessed and checks permissions."},
-   {"t":"Segment","d":"The logical part of the program: code, data, stack, heap. Each segment is characterized by its base and limit."},
-   {"t":"Page and frame","d":"Bits of equal size virtual memory <b>pages</b>And RAM is the same size. <b>boxes</b>It's typically 4 KiB."},
-   {"t":"Table of pages","d":"Har bir jarayon uchun «sahifa raqami → ramka raqami» xaritasi; har bir yozuvda valid (present), dirty, ruxsat bitlari bor."},
-   {"t":"TLB (Translation Lookaside Buffer) is","d":"A small and very fast cache inside the MMU: it remembers your last translations, so you don't have to refer to the page table every time."},
-   {"t":"Page fault","d":"A disconnect that says the required page is not in RAM. OT loads the page from disk, and removes another page if needed."},
-   {"t":"Swap (area of exchange)","d":"Diskdagi maxsus joy (Linux’da swap bo‘limi yoki fayli, Windows’da <code>pagefile.sys</code>): RAM’dan chiqarilgan sahifalar shu yerda saqlanadi."}
+   {"t":"Physical memory","d":"The actual main memory (RAM) chips. Every byte has a <b>physical address</b>: from 0 up to the RAM size."},
+   {"t":"Virtual memory","d":"The “imaginary” address space given to each process. Thanks to RAM and swap on disk it can be larger than physical memory."},
+   {"t":"Logical (virtual) address","d":"The address a program uses: <code>0x00401A2C</code>. The processor turns it into a physical address through the MMU."},
+   {"t":"MMU (Memory Management Unit)","d":"A hardware unit inside the processor: on every memory access it translates the logical address into a physical one and checks permissions."},
+   {"t":"Segment","d":"A logical part of a program: code, data, stack, heap. Each segment is described by its starting address (base) and length (limit)."},
+   {"t":"Page and frame","d":"Virtual memory is divided into equal-sized pieces called <b>pages</b>, and RAM into <b>frames</b> of the same size. Usually 4 KiB."},
+   {"t":"Page table","d":"A “page number → frame number” map for each process; every entry has valid (present), dirty and permission bits."},
+   {"t":"TLB (Translation Lookaside Buffer)","d":"A small, very fast cache inside the MMU: it remembers recent translations so as not to consult the page table every time."},
+   {"t":"Page fault","d":"An interrupt reporting that the required page is not in RAM. The OS loads the page from disk, evicting another page if necessary."},
+   {"t":"Swap (swap space)","d":"A special place on disk (a swap partition or file in Linux, <code>pagefile.sys</code> in Windows) where pages evicted from RAM are kept."}
   ]
   </script></div>
 </section>
@@ -769,10 +769,10 @@ NAME      TYPE  SIZE   USED PRIO
   <p>On Windows you can see the same information in <b>Task Manager → Performance → Memory</b>: the “Committed” line shows how much virtual memory (RAM + <code>pagefile.sys</code>) is in use, and “In use” shows physical RAM.</p>
 
   <div class="w-tf" data-title="Quick check: Topic 7.1"><script type="application/json">
-  [{"s":"The address the application uses is always the same as its actual location on the RAM chip.","a":false,"e":"Dastur mantiqiy (virtual) manzil bilan ishlaydi; MMU uni fizik manzilga tarjima qiladi."},
-   {"s":"In an external fragmentation, a continuous piece may not be found even if the total volume of free space is sufficient.","a":true,"e":"Space is scattered in tiny holes."},
-   {"s":"Due to virtual memory, a process can have more address space than physical RAM.","a":true,"e":"Unused pages are kept on disk (swapped) and loaded when needed."},
-   {"s":"The disk is faster than the RAM, so increasing the swap will speed up your computer.","a":false,"e":"A disk (even an SSD) is a thousand times slower than RAM.Relying too much on swaps can slow down the system (thrashing)."}]
+  [{"s":"The address a program uses is always the same as the real address in the RAM chip.","a":false,"e":"A program works with a logical (virtual) address; the MMU translates it into a physical one."},
+   {"s":"With external fragmentation a contiguous block may not be found even if the total free space is sufficient.","a":true,"e":"The free space is scattered in small “holes”."},
+   {"s":"Thanks to virtual memory a process can have an address space larger than the physical RAM.","a":true,"e":"Unused pages stay on disk (swap) and are loaded when needed."},
+   {"s":"Disk is faster than RAM, so increasing swap speeds up the computer.","a":false,"e":"A disk (even an SSD) is thousands of times slower than RAM. Relying heavily on swap slows the system down (thrashing)."}]
   </script></div>
 </section>
 
@@ -812,8 +812,8 @@ NAME      TYPE  SIZE   USED PRIO
       <div>
         <table><thead><tr><th>s</th><th>Contents</th><th>base</th><th>limit</th></tr></thead><tbody class="m07s-tb"></tbody></table>
         <div class="row" style="margin-top:12px">
-          <label>s is <select class="m07s-s"></select></label>
-          <label>d is <input class="m07s-d" type="number" min="0" value="53"></label>
+          <label>s = <select class="m07s-s"></select></label>
+          <label>d = <input class="m07s-d" type="number" min="0" value="53"></label>
           <button class="btn sm primary m07s-go" type="button">Translate</button>
           <button class="btn sm m07s-rnd" type="button">Random</button>
         </div>
@@ -841,10 +841,10 @@ NAME      TYPE  SIZE   USED PRIO
     function go(){
       var s=parseInt(sel.value,10), d=parseInt(inp.value,10), seg=S[s];
       var rows=tb.querySelectorAll('tr'); for(var i=0;i<rows.length;i++) rows[i].className=(i===s?'on':'');
-      if(isNaN(d)||d<0){ out.className='m07s-out bad'; out.textContent='The displacement d must be a non-negative integer.'; ptr.style.display='none'; return; }
+      if(isNaN(d)||d<0){ out.className='m07s-out bad'; out.textContent='The offset d must be a non-negative integer.'; ptr.style.display='none'; return; }
       if(d>=seg.l){
         nEr++; out.className='m07s-out bad';
-        out.textContent='1) Segment jadvali: s='+s+' → base='+seg.b+', limit='+seg.l+'\n2) Tekshiruv: d='+d+' < '+seg.l+' ?  YO‘Q\n3) MMU uzilish (trap) beradi → OT jarayonni to‘xtatadi:\n   Segmentation fault (core dumped)';
+        out.textContent='1) Segment jadvali: s='+s+' → base='+seg.b+', limit='+seg.l+'\n2) Tekshiruv: d='+d+' < '+seg.l+' ?  NO\n3) The MMU raises a trap → the OS stops the process:\n   Segmentation fault (core dumped)';
         ptr.style.display='block'; ptr.style.borderTopColor='var(--bad)'; ptr.style.top=Math.min(99,y(seg.b+d))+'%';
       } else {
         nOk++; out.className='m07s-out ok';
@@ -882,9 +882,9 @@ NAME      TYPE  SIZE   USED PRIO
   <p>Each line shows permissions: <code>r-xp</code> is read and execute (code), <code>rw-p</code> is read and write (heap, stack). Trying to write to a code region also causes a protection fault.</p>
 
   <div class="w-quiz" data-title="Segment translation: calculate it yourself"><script type="application/json">
-  [{"q":"7.2-jadval bo‘yicha <code>&lt;4, 999&gt;</code> manzilining fizik manzili qancha?","o":["5699","4700","Segmentation fault","5700"],"a":0,"e":"999 &lt; 1000 — ruxsat. 4700 + 999 = 5699."},
-   {"q":"<code>&lt;1, 400&gt;</code> manzili-chi?","o":["Trap: 400 ≥ the limit","6700","6699","6300"],"a":0,"e":"The limit is 400, the shift can be 0...399."},
-   {"q":"What problem doesn't segmentation fully solve?","o":["Tashqi fragmentatsiya","Protecting processes from each other","Mark the code as read-only","Share code between processes"],"a":0,"e":"Because the segments are of different lengths, RAM is still divided into teshik."}]
+  [{"q":"Using Table 7.2, what is the physical address of <code>&lt;4, 999&gt;</code>?","o":["5699","4700","Segmentation fault","5700"],"a":0,"e":"999 &lt; 1000 — allowed. 4700 + 999 = 5699."},
+   {"q":"And what about address <code>&lt;1, 400&gt;</code>?","o":["Trap: 400 ≥ limit","6700","6699","6300"],"a":0,"e":"With limit 400 the offset may be 0…399. 400 is out of bounds."},
+   {"q":"Which problem does segmentation not fully solve?","o":["External fragmentation","Protecting processes from one another","Marking code as read-only","Sharing code between processes"],"a":0,"e":"Because segments differ in length, RAM still gets split into “holes”."}]
   </script></div>
 </section>
 
@@ -1017,7 +1017,7 @@ print(p, d, ramka, fizik)
       // boshlang'ich holat: 0->1, 2->3, 7->0 ; 2-ramka bo'sh
       load(0,1); load(2,3); load(7,0);
       q('.m07p-bits').textContent='—';
-      q('.m07p-log').textContent='Initial state: Pages 0, 2, and 7 are in RAM, box 2 is blank. Enter the address.';
+      q('.m07p-log').textContent='Initial state: pages 0, 2 and 7 are in RAM, frame 2 is free. Enter an address.';
       render({}); stats();
     }
     function load(p,f){ st.frames[f]=p; st.pt[p].f=f; st.pt[p].v=true; st.pt[p].d=false; st.clock++; st.pt[p].used=st.clock; st.fifo.push(f); }
@@ -1025,22 +1025,22 @@ print(p, d, ramka, fizik)
     function snap(){ return JSON.parse(JSON.stringify({pt:st.pt, frames:st.frames, tlb:st.tlb})); }
     function render(h,D){
       D=D||st; var s='';
-      for(var i=0;i<2;i++){ var e=D.tlb[i]; s+= e? cell('p'+e.p+' → f'+e.f, h.tlb===i?h.tlbc:'') : cell('<small>bo‘sh</small>'); }
+      for(var i=0;i<2;i++){ var e=D.tlb[i]; s+= e? cell('p'+e.p+' → f'+e.f, h.tlb===i?h.tlbc:'') : cell('<small>empty</small>'); }
       q('.m07p-tlb').innerHTML=s;
       s='';
       for(i=0;i<NP;i++){ var r=D.pt[i]; s+=cell(i+' <small>'+NAMES[i]+'</small>', '').replace('</div>', '<span>'+(r.v?('f'+r.f+(r.d?' <small>D</small>':'')):'<small>v=0</small>')+'</span></div>'); }
       q('.m07p-pt').innerHTML=s;
       var pts=q('.m07p-pt').children; for(i=0;i<NP;i++){ if(!D.pt[i].v) pts[i].className+=' inv'; if(h.pt===i) pts[i].className+=' '+(h.ptc||'hl'); }
       s='';
-      for(i=0;i<NF;i++){ var p=D.frames[i]; s+=cell('f'+i+' <span>'+(p===null?'<small>bo‘sh</small>':('p'+p+' <small>'+NAMES[p]+'</small>'))+'</span>', h.fr===i?(h.frc||'hl'):''); }
+      for(i=0;i<NF;i++){ var p=D.frames[i]; s+=cell('f'+i+' <span>'+(p===null?'<small>empty</small>':('p'+p+' <small>'+NAMES[p]+'</small>'))+'</span>', h.fr===i?(h.frc||'hl'):''); }
       q('.m07p-ram').innerHTML=s;
       s='';
       for(i=0;i<NP;i++){ if(!D.pt[i].v) s+=cell('p'+i+' <small>'+NAMES[i]+'</small>', h.dk===i?'miss':''); }
-      q('.m07p-dsk').innerHTML=s||'<small>bo‘sh</small>';
+      q('.m07p-dsk').innerHTML=s||'<small>empty</small>';
     }
     function stats(){
       q('.m07p-n').textContent=st.n; q('.m07p-th').textContent=st.th; q('.m07p-pf').textContent=st.pf; q('.m07p-wb').textContent=st.wb;
-      q('.m07p-hr').textContent= st.n? Math.round((st.n-st.pf)/st.n*100)+'% (RAM’da topildi)' : '—';
+      q('.m07p-hr').textContent= st.n? Math.round((st.n-st.pf)/st.n*100)+'% (found in RAM)' : '—';
     }
     function bin(x,n){ var s=x.toString(2); while(s.length<n) s='0'+s; return s; }
     function access(va, wr, done){
@@ -1057,35 +1057,35 @@ print(p, d, ramka, fizik)
         steps.push({s:snap(),h:{tlb:ti,tlbc:'hit'}});
         steps.push({s:snap(),h:{tlb:ti,tlbc:'hit',fr:f,frc:'hit'}});
       } else {
-        lines.push('2) TLB: p'+p+' no (TLB miss) → reference to the page table');
+        lines.push('2) TLB: p'+p+' not found (TLB miss) → consult the page table');
         steps.push({s:snap(),h:{pt:p,ptc:'hl'}});
         if(st.pt[p].v){
           f=st.pt[p].f; st.clock++; st.pt[p].used=st.clock; if(wr) st.pt[p].d=true;
-          lines.push('3) Jadval: valid=1 → p'+p+' RAM’da, f'+f);
+          lines.push('3) Jadval: valid=1 → p'+p+' in RAM, f'+f);
           steps.push({s:snap(),h:{pt:p,ptc:'hit',fr:f,frc:'hit'}});
         } else {
           st.pf++;
-          lines.push('3) Jadval: valid=0 → PAGE FAULT! OT ishga tushadi');
+          lines.push('3) Table: valid=0 → PAGE FAULT! The OS takes over');
           steps.push({s:snap(),h:{pt:p,ptc:'miss',dk:p}});
           var free=st.frames.indexOf(null);
-          if(free>=0){ f=free; lines.push('4) There is a blank frame: f'+f); }
+          if(free>=0){ f=free; lines.push('4) There is a free frame: f'+f); }
           else {
             if(alg==='fifo'){ f=st.fifo.shift(); }
             else { var best=-1,bu=1e18; for(i=0;i<NF;i++){ var u=st.pt[st.frames[i]].used; if(u<bu){bu=u;best=i;} } f=best; var k=st.fifo.indexOf(f); if(k>=0) st.fifo.splice(k,1); }
             var vp=st.frames[f], vr=st.pt[vp];
-            lines.push('4) There are no empty boxes → '+alg.toUpperCase()+' qurbonni tanladi: p'+vp+' (f'+f+')'+(vr.d?' dirty, writes to disk first':' is unchanged, just discarded'));
+            lines.push('4) No free frame → '+alg.toUpperCase()+' chose the victim: p'+vp+' (f'+f+')'+(vr.d?' — dirty, written to disk first':' — unchanged, simply discarded'));
             if(vr.d) st.wb++;
             vr.v=false; vr.f=-1; vr.d=false; st.frames[f]=null;
             for(i=st.tlb.length-1;i>=0;i--) if(st.tlb[i].p===vp) st.tlb.splice(i,1);
           }
           load(p,f); if(wr) st.pt[p].d=true;
-          lines.push('5) p'+p+' diskdan f'+f+' loaded, table updated, command executed again');
+          lines.push('5) p'+p+' is loaded from disk into f'+f+' , the table is updated and the instruction is re-executed');
           steps.push({s:snap(),h:{pt:p,ptc:'hl',fr:f,frc:'miss'}});
         }
         st.tlb.push({p:p,f:f}); if(st.tlb.length>2) st.tlb.shift();
         steps.push({s:snap(),h:{tlb:st.tlb.length-1,tlbc:'hl',fr:f,frc:'hit'}});
       }
-      lines.push((lines.length+1)+') Fizik manzil = f × 1024 + d = '+f+' × 1024 + '+d+' = '+(f*PS+d)+(wr?'  [yozish → dirty]':''));
+      lines.push((lines.length+1)+') Physical address = f × 1024 + d = '+f+' × 1024 + '+d+' = '+(f*PS+d)+(wr?'  [yozish → dirty]':''));
       // animatsiya
       busy=true; var k2=0;
       (function next(){
@@ -1096,7 +1096,7 @@ print(p, d, ramka, fizik)
     function go(){
       if(busy) return;
       var va=parseInt(q('.m07p-va').value,10);
-      if(isNaN(va)||va<0||va>8191){ q('.m07p-log').textContent='The address must be between 0 and 8191 (8 pages × 1024 bytes). Addresses greater than 8192 are not part of the process → Segmentation fault.'; return; }
+      if(isNaN(va)||va<0||va>8191){ q('.m07p-log').textContent='The address must be from 0 to 8191 (8 pages × 1024 bytes). An address of 8192 or more does not belong to the process → Segmentation fault.'; return; }
       access(va, q('.m07p-wr').checked);
     }
     q('.m07p-go').addEventListener('click',go);
@@ -1111,9 +1111,9 @@ print(p, d, ramka, fizik)
   })();
   </script>
   <div class="w-trials" data-title="Make a prediction in the simulator"><script type="application/json">
-  [{"t":"Sahifa qayerda?","task":"<p>Restart the simulator and <code>2100</code> enter the address.</p>","predict":{"q":"What will happen?","o":["TLB hit","TLB miss, but page is found in the table no page fault","Page fault: page 2 is loaded on a blank f2","Segmentation fault"],"a":1},"result":"p = 2100 // 1024 = 2, d = 52. TLB’da 2-sahifa yo‘q, lekin jadvalda valid = 1 → f3. Fizik manzil = 3 × 1024 + 52 = <b>3124</b>.","why":"In the initial state, pages 0, 2, and 7 are in RAM. First calculate the page number, then look at the TLB, then the table This is how MMU works.","more":"Now enter the same location again for a TLB hit."},
-   {"t":"Lokallik tamoyili","task":"<p>Sequentially <code>100</code>, <code>200</code>, <code>900</code> enter their addresses.</p>","predict":{"q":"How many TLB hits are there?","o":["0","1","2","3"],"a":2},"result":"The first one is TLB miss, the next two are TLB hit.","why":"All three addresses are on page 0 (0...1023). Close references within a single page make TLB very effective <b>spatial locality</b>."},
-   {"t":"Dirty sahifa","task":"<p>Restart (FIFO). Select recording <code>7500</code> And then you take the sign, and you go -- <code>3500</code>, <code>4200</code>, <code>5300</code>, <code>6300</code> Enter the number.</p>","predict":{"q":"What happens in the final call (6300)?","o":["Finds empty box, nothing is extracted","Qurbon — 7-sahifa; u dirty, shuning uchun avval diskka yoziladi","Sacrifice Page 0, it's just thrown away","Segmentation fault"],"a":1},"result":"3500 takes up the empty f2, 4200 and 5300 produce p0 and p2 in FIFO, while 6300 is the next oldest page <b>p7 is</b>Because it's dirty, the Disk is written to counter increases by 1.","why":"The new copy of the modified page is only in RAM. Deleting it without saving it to disk would result in data loss. A clean (unmodified) page can simply be discarded there's a copy on disk."}]
+  [{"t":"Where is the page?","task":"<p>Restart the simulator and enter the address <code>2100</code>.</p>","predict":{"q":"What will happen?","o":["TLB hit","TLB miss, but the page is found in the table — no page fault","Page fault: page 2 is loaded into the free frame f2","Segmentation fault"],"a":1},"result":"p = 2100 // 1024 = 2, d = 52. Page 2 is not in the TLB, but in the table valid = 1 → f3. Physical address = 3 × 1024 + 52 = <b>3124</b>.","why":"Initially pages 0, 2 and 7 are in RAM. First calculate the page number, then look in the TLB, then in the table — the MMU works in exactly this order.","more":"Now enter the same address again — this time it will be a TLB hit."},
+   {"t":"The principle of locality","task":"<p>Enter the addresses <code>100</code>, <code>200</code>, <code>900</code> one after another.</p>","predict":{"q":"How many TLB hits will there be?","o":["0","1","2","3"],"a":2},"result":"The first is a TLB miss (found in the table), the next two are TLB hits.","why":"All three addresses are on page 0 (0…1023). Nearby accesses within one page make the TLB very effective — this is <b>spatial locality</b>."},
+   {"t":"Dirty page","task":"<p>Restart (FIFO). Tick “write” and enter <code>7500</code>. Then untick it and enter <code>3500</code>, <code>4200</code>, <code>5300</code>, <code>6300</code> one after another.</p>","predict":{"q":"What happens on the last access (6300)?","o":["A free frame is found and nothing is evicted","The victim is page 7; it is dirty, so it is written to disk first","The victim is page 0 and it is simply discarded","Segmentation fault"],"a":1},"result":"3500 takes the free f2, 4200 and 5300 evict p0 and p2 by FIFO, and 6300 evicts the next oldest page, <b>p7</b>. Because it is dirty, the “Written to disk” counter goes up by 1.","why":"The new copy of a modified page exists only in RAM. Throwing it away without saving it to disk would lose data. A clean (unmodified) page can simply be discarded — a copy of it is on the disk."}]
   </script></div>
 
   <h3>Page replacement algorithms</h3>
@@ -1215,14 +1215,14 @@ print(p, d, ramka, fizik)
       });
       q('.m07r-out').innerHTML=h;
       var msg=q('.m07r-msg');
-      if(!ref.length){ msg.textContent='Enter a row of addresses (page numbers, separated by space).'; return; }
-      if(k===0){ msg.textContent='Murojaatlar: '+ref.length+' ta, ramkalar: '+n+' ta. Step is the button.'; return; }
+      if(!ref.length){ msg.textContent='Enter the reference string (page numbers separated by spaces).'; return; }
+      if(k===0){ msg.textContent='References: '+ref.length+' , frames: '+n+' . Press “Step”.'; return; }
       var p=ref[k-1], t=[];
       ALG.forEach(function(a){ var c=sims[a[0]][k-1]; t.push(a[1]+': '+(c.f?'F':'✓')); });
       if(k===ref.length){
         var cnt=ALG.map(function(a){ return sims[a[0]].filter(function(x){return x.f;}).length; });
-        msg.innerHTML='Yakun: FIFO = <b>'+cnt[0]+'</b>, LRU = <b>'+cnt[1]+'</b>, Optimal = <b>'+cnt[2]+'</b>. Optimal har doim eng kam — u kelajakni «biladi». LRU odatda unga eng yaqin real algoritm.';
-      } else msg.textContent=k+'-murojaat: sahifa '+p+' → '+t.join(' · ');
+        msg.innerHTML='Yakun: FIFO = <b>'+cnt[0]+'</b>, LRU = <b>'+cnt[1]+'</b>, Optimal = <b>'+cnt[2]+'</b>. Optimal is always the lowest — it “knows” the future. LRU is usually the closest real algorithm to it.';
+      } else msg.textContent=k+'-th access: page '+p+' → '+t.join(' · ');
     }
     function stop(){ if(timer){ clearInterval(timer); timer=null; q('.m07r-play').innerHTML=':ik-ijro: Automatic'; } }
     q('.m07r-step').addEventListener('click',function(){ stop(); if(k<ref.length){ k++; draw(); } });
@@ -1231,11 +1231,11 @@ print(p, d, ramka, fizik)
     q('.m07r-play').addEventListener('click',function(){
       if(timer){ stop(); return; }
       if(k>=ref.length) k=0;
-      q('.m07r-play').innerHTML=':ik-pauza: To‘xtatish';
+      q('.m07r-play').innerHTML=':ik-pauza: Stop';
       timer=setInterval(function(){ if(k<ref.length){ k++; draw(); } else stop(); },650);
     });
     q('.m07r-cl').addEventListener('click',function(){ stop(); q('.m07r-ref').value='7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1'; q('.m07r-n').value='3'; build(); });
-    q('.m07r-bel').addEventListener('click',function(){ stop(); q('.m07r-ref').value='1 2 3 4 1 2 5 1 2 3 4 5'; build(); q('.m07r-msg').textContent='Trouble line. first, go through the end with 3 boxes, then 4 boxes and notice the result FIFO!'; });
+    q('.m07r-bel').addEventListener('click',function(){ stop(); q('.m07r-ref').value='1 2 3 4 1 2 5 1 2 3 4 5'; build(); q('.m07r-msg').textContent='Belady’s string. First run it to the end with 3 frames, then with 4 — watch the FIFO result!'; });
     q('.m07r-ref').addEventListener('change',function(){ stop(); build(); });
     q('.m07r-n').addEventListener('change',function(){ stop(); build(); });
     build();
@@ -1246,7 +1246,7 @@ print(p, d, ramka, fizik)
   <p>Logically, more frames should mean fewer page faults. But in 1969 L. Belady showed the opposite for FIFO: on the string <code>1 2 3 4 1 2 5 1 2 3 4 5</code> there are <b>9</b> page faults with 3 frames but <b>10</b> with 4 frames. This is called <b>Belady’s anomaly</b>. LRU and Optimal are free of this flaw (“stack algorithms”).</p>
   <div class="callout warn"><span class="ct">Thrashing (a page “storm”)</span><p>If the pages the processes are actively using (the <b>working set</b>) add up to more than RAM, the system spends most of its time moving pages out to disk and back: the disk light stays on non-stop, the processor is almost idle and the computer “freezes”. The solution is to run fewer programs at once or add RAM. This is exactly what you feel when you open 40 Chrome tabs on an old laptop.</p></div>
   <div class="w-match" data-title="Concept and its meaning"><script type="application/json">
-  [["TLB","Quick cache where recent translations are stored"],["Page fault","Disconnect when page is out of RAM"],["Dirty bit","Written to page, must be saved before printing"],["Belady anomaliyasi","Increase in fault even if a frame is added to FIFO"],["Thrashing","The system is mostly busy flipping pages"],["Optimal algoritm","Retrieves the latest page needed in the future"]]
+  [["TLB","A fast cache that stores recent translations"],["Page fault","An interrupt saying the page is not in RAM"],["Dirty bit","The page has been written to; it must be saved before eviction"],["Belady’s anomaly","In FIFO, faults increase even though a frame is added"],["Thrashing","The system is mostly busy swapping pages"],["Optimal algorithm","Evicts the page that will be needed furthest in the future"]]
   </script></div>
 </section>
 
@@ -1275,7 +1275,7 @@ for p in qator:
     fault += 1
 print("FIFO:", fault, "ta page fault")
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 9 ta page fault","nom":"Belady, 3 ramka"},{"in":"4\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 10 ta page fault","nom":"Belady, 4 ramka"},{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"FIFO: 15 ta page fault","nom":"klassik qator"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 9 ta page fault","nom":"Belady, 3 frames"},{"in":"4\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 10 ta page fault","nom":"Belady, 4 frames"},{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"FIFO: 15 ta page fault","nom":"classic reference string"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 qator = [int(x) for x in input().split()]
@@ -1307,11 +1307,11 @@ print("FIFO:", fault, "ta page fault")
     <div><span class="e">:ik-globus:</span><b>Browser</b>In Chrome each tab is a separate process with its own virtual address space — if one site “crashes”, the others keep working.</div>
   </div>
   <div class="w-tf" data-title="True or false?"><script type="application/json">
-  [{"s":"If the page size is 4 KiB, it takes 12 bits to move.","a":true,"e":"4096 = 2<sup>12</sup>."},
-   {"s":"A segment table stores the base and limit for each segment.","a":true,"e":"Tarjima: d &lt; limit bo‘lsa, fizik = base + d."},
-   {"s":"If there is a page fault, the process will automatically shut down.","a":false,"e":"In a typical page fault, it loads the OT page and runs the command again. The process only stops at the wrong location."},
-   {"s":"There is no Belady anomaly in the LRU algorithm.","a":true,"e":"LRU stack algorithm: the more frames, the less faults."},
-   {"s":"The TLB page stores a full copy of the table.","a":false,"e":"TLB is so small (tens to hundreds of records) it only stores the latest translations."}]
+  [{"s":"If the page size is 4 KiB, the offset needs 12 bits.","a":true,"e":"4096 = 2<sup>12</sup>."},
+   {"s":"The segment table stores a base and a limit for every segment.","a":true,"e":"Translation: if d &lt; limit, physical = base + d."},
+   {"s":"If there is a page fault, the process is necessarily terminated.","a":false,"e":"On an ordinary page fault the OS loads the page and re-executes the instruction. A process is stopped only for an invalid address."},
+   {"s":"Belady’s anomaly does not occur with the LRU algorithm.","a":true,"e":"LRU is a stack algorithm: adding frames does not increase the number of faults."},
+   {"s":"The TLB stores a full copy of the page table.","a":false,"e":"The TLB is very small (tens to hundreds of entries) — it keeps only recent translations."}]
   </script></div>
 </section>
 
@@ -1324,7 +1324,7 @@ sahifa = int(input())
 manzil = int(input())
 # p va d ni hisoblang
   </script>
-  <script type="application/json" class="testlar">[{"in":"4096\n20000","out":"Sahifa: 4\nSiljish: 3616"},{"in":"1024\n5000","out":"Sahifa: 4\nSiljish: 904"},{"in":"4096\n4095","out":"Sahifa: 0\nSiljish: 4095","nom":"sahifa chegarasi"},{"in":"2048\n2048","out":"Sahifa: 1\nSiljish: 0","nom":"yangi sahifa boshi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4096\n20000","out":"Sahifa: 4\nSiljish: 3616"},{"in":"1024\n5000","out":"Sahifa: 4\nSiljish: 904"},{"in":"4096\n4095","out":"Sahifa: 0\nSiljish: 4095","nom":"page boundary"},{"in":"2048\n2048","out":"Sahifa: 1\nSiljish: 0","nom":"start of a new page"}]</script>
   <script type="text/plain" class="yechim">
 sahifa = int(input())
 manzil = int(input())
@@ -1338,7 +1338,7 @@ sahifa = int(input())
 jadval = [int(x) for x in input().split()]
 manzil = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"1024\n5 2 -1 7\n1500","out":"Fizik manzil: 2524"},{"in":"1024\n5 2 -1 7\n2100","out":"Page fault: sahifa 2"},{"in":"1024\n5 2 -1 7\n5000","out":"Segmentation fault","nom":"jadvaldan tashqarida"},{"in":"4096\n3 9 0\n8200","out":"Fizik manzil: 8","nom":"0-ramka"},{"in":"1024\n5 2 -1 7\n4095","out":"Fizik manzil: 8191","nom":"oxirgi bayt"}]</script>
+  <script type="application/json" class="testlar">[{"in":"1024\n5 2 -1 7\n1500","out":"Fizik manzil: 2524"},{"in":"1024\n5 2 -1 7\n2100","out":"Page fault: sahifa 2"},{"in":"1024\n5 2 -1 7\n5000","out":"Segmentation fault","nom":"outside the table"},{"in":"4096\n3 9 0\n8200","out":"Fizik manzil: 8","nom":"frame 0"},{"in":"1024\n5 2 -1 7\n4095","out":"Fizik manzil: 8191","nom":"last byte"}]</script>
   <script type="text/plain" class="yechim">
 sahifa = int(input())
 jadval = [int(x) for x in input().split()]
@@ -1357,7 +1357,7 @@ else:
   <script type="text/plain" class="kod">
 k = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n2 53","out":"Fizik manzil: 4353"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n3 852","out":"Fizik manzil: 4052"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n0 1222","out":"Segmentation fault","nom":"limitdan katta"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n1 400","out":"Segmentation fault","nom":"aynan limit"},{"in":"2\n100 50\n900 10\n5 0","out":"Segmentation fault","nom":"segment yo‘q"}]</script>
+  <script type="application/json" class="testlar">[{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n2 53","out":"Fizik manzil: 4353"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n3 852","out":"Fizik manzil: 4052"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n0 1222","out":"Segmentation fault","nom":"greater than the limit"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n1 400","out":"Segmentation fault","nom":"exactly the limit"},{"in":"2\n100 50\n900 10\n5 0","out":"Segmentation fault","nom":"no such segment"}]</script>
   <script type="text/plain" class="yechim">
 k = int(input())
 jadval = []
@@ -1377,7 +1377,7 @@ n = int(input())
 qator = [int(x) for x in input().split()]
 # maslahat: ro‘yxat oxiri — eng yaqinda ishlatilgan sahifa
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"LRU: 12 ta page fault","nom":"klassik, 3 ramka"},{"in":"4\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"LRU: 8 ta page fault","nom":"klassik, 4 ramka"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"LRU: 10 ta page fault"},{"in":"2\n1 1 1 1","out":"LRU: 1 ta page fault","nom":"bir xil sahifa"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"LRU: 12 ta page fault","nom":"classic, 3 frames"},{"in":"4\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"LRU: 8 ta page fault","nom":"classic, 4 frames"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"LRU: 10 ta page fault"},{"in":"2\n1 1 1 1","out":"LRU: 1 ta page fault","nom":"the same page"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 qator = [int(x) for x in input().split()]
@@ -1399,7 +1399,7 @@ print("LRU:", fault, "ta page fault")
 n = int(input())
 qator = [int(x) for x in input().split()]
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"OPT: 9 ta page fault","nom":"klassik"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"OPT: 7 ta page fault"},{"in":"4\n1 2 3 4 1 2 5 1 2 3 4 5","out":"OPT: 6 ta page fault"},{"in":"1\n1 2 1 2","out":"OPT: 4 ta page fault","nom":"1 ramka"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"OPT: 9 ta page fault","nom":"classic"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"OPT: 7 ta page fault"},{"in":"4\n1 2 3 4 1 2 5 1 2 3 4 5","out":"OPT: 6 ta page fault"},{"in":"1\n1 2 1 2","out":"OPT: 4 ta page fault","nom":"1 frame"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 qator = [int(x) for x in input().split()]
@@ -1432,7 +1432,7 @@ print("OPT:", fault, "ta page fault")
 m = int(input())
 h = int(input()) / 100
   </script>
-  <script type="application/json" class="testlar">[{"in":"100\n80","out":"EAT = 120.0 ns"},{"in":"100\n99","out":"EAT = 101.0 ns"},{"in":"60\n95","out":"EAT = 63.0 ns"},{"in":"80\n0","out":"EAT = 160.0 ns","nom":"TLB yo‘q"}]</script>
+  <script type="application/json" class="testlar">[{"in":"100\n80","out":"EAT = 120.0 ns"},{"in":"100\n99","out":"EAT = 101.0 ns"},{"in":"60\n95","out":"EAT = 63.0 ns"},{"in":"80\n0","out":"EAT = 160.0 ns","nom":"no TLB"}]</script>
   <script type="text/plain" class="yechim">
 m = int(input())
 h = int(input()) / 100
@@ -1454,7 +1454,7 @@ def fifo(n):
 
 # n = 1..M uchun natijalar va Belady holatlarini chiqaring
     </script>
-    <script type="application/json" class="testlar">[{"in":"1 2 3 4 1 2 5 1 2 3 4 5\n5","out":"n=1: 12\nn=2: 12\nn=3: 9\nn=4: 10\nn=5: 5\nBelady: 3->4","nom":"Belady qatori"},{"in":"7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1\n4","out":"n=1: 20\nn=2: 15\nn=3: 15\nn=4: 10\nBelady: yo‘q","nom":"klassik qator"},{"in":"1 2 3 1 2 3\n2","out":"n=1: 6\nn=2: 6\nBelady: yo‘q","nom":"teng — anomaliya emas"}]</script>
+    <script type="application/json" class="testlar">[{"in":"1 2 3 4 1 2 5 1 2 3 4 5\n5","out":"n=1: 12\nn=2: 12\nn=3: 9\nn=4: 10\nn=5: 5\nBelady: 3->4","nom":"Belady string"},{"in":"7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1\n4","out":"n=1: 20\nn=2: 15\nn=3: 15\nn=4: 10\nBelady: yo‘q","nom":"classic reference string"},{"in":"1 2 3 1 2 3\n2","out":"n=1: 6\nn=2: 6\nBelady: yo‘q","nom":"equal — not an anomaly"}]</script>
     <script type="text/plain" class="yechim">
 qator = [int(x) for x in input().split()]
 M = int(input())
@@ -1485,16 +1485,16 @@ else:
 <section class="sec" data-toc="Final test" data-sub="Assessment">
   <h2>Final test</h2>
   <div class="w-quiz" data-title="Final test for Lecture 7"><script type="application/json">
-  [{"q":"What is the hardware device that converts a logical location to a physical location?","o":["MMU","ALU","DMA kontroller","BIOS"],"a":0,"e":"Memory Management Unit The memory management unit."},
-   {"q":"What is external fragmentation?","o":["Enough space, but no large continuous piece","Unused space in a block","End of disk space","Filling of TLB"],"a":0,"e":"Empty memory is fragmented into tiny bits."},
-   {"q":"Segment jadvalidagi base = 3200, limit = 1100. <code>d = 852</code> uchun fizik manzil?","o":["4052","2348","4300","Segmentation fault"],"a":0,"e":"852 &lt; 1100, 3200 + 852 = 4052."},
-   {"q":"Page 4 KB, virtual address 12,300 page number p and shift d?","o":["p = 3, d = 12","p = 3, d = 300","p = 12, d = 3","p = 2, d = 4108"],"a":0,"e":"12300 // 4096 = 3, 12300 − 12288 = 12."},
-   {"q":"What happens to the query when the valid (present) bit in the page table is 0?","o":["Page fault","TLB hit","Segment error is always","Hech narsa"],"a":0,"e":"The page is not in RAM the OS needs to load it."},
-   {"q":"Why do we need TLB?","o":["To speed up address translation","To speed up disk read","For scheduling actions","To encrypt the files"],"a":0,"e":"You don't have to go to the Recent Translations cache table every time."},
-   {"q":"Which algorithm requires knowing future contacts?","o":["Optimal (OPT)","FIFO","LRU","Clock"],"a":0,"e":"So it's just used as a reference."},
-   {"q":"<code>1 2 3 4 1 2 5 1 2 3 4 5</code> So the FIFO in row 3 gives us a 9, and then we have a 10 in row 4.","o":["Belady anomaliyasi","Thrashing","Ichki fragmentatsiya","Lokallik tamoyili"],"a":0,"e":"When the frame was added, fault occurred."},
-   {"q":"What happens when a page with Dirty bit 1 is extracted from RAM?","o":["Writes to disk first","Only to be discarded","TLB’ga ko‘chiriladi","Jarayon to‘xtatiladi"],"a":0,"e":"The new copy of the page that was changed is only in RAM."},
-   {"q":"If most of the system time is spent going back and forth between pages on disk, this ...","o":["thrashing","demand paging","swapping out","kompaksiya"],"a":0,"e":"Occurs when the workbook is out of RAM."}]
+  [{"q":"Which hardware unit converts a logical address into a physical one?","o":["MMU","ALU","DMA controller","BIOS"],"a":0,"e":"Memory Management Unit."},
+   {"q":"What is external fragmentation?","o":["There is enough free space, but no large contiguous block","Unused space inside an allocated block","Running out of free disk space","The TLB filling up"],"a":0,"e":"Free memory is scattered in small pieces."},
+   {"q":"In the segment table base = 3200, limit = 1100. What is the physical address for <code>d = 852</code>?","o":["4052","2348","4300","Segmentation fault"],"a":0,"e":"852 &lt; 1100, 3200 + 852 = 4052."},
+   {"q":"Page size 4 KiB, virtual address 12 300. What are the page number p and offset d?","o":["p = 3, d = 12","p = 3, d = 300","p = 12, d = 3","p = 2, d = 4108"],"a":0,"e":"12300 // 4096 = 3, 12300 − 12288 = 12."},
+   {"q":"If the valid (present) bit in the page table is 0, what happens on access?","o":["Page fault","TLB hit","Always a segmentation fault","Nothing"],"a":0,"e":"The page is not in RAM — the OS has to load it."},
+   {"q":"What is the TLB for?","o":["To speed up address translation","To speed up disk reads","To schedule processes","To encrypt files"],"a":0,"e":"A cache of recent translations — no need to go to the table every time."},
+   {"q":"Which algorithm requires knowing future references?","o":["Optimal (OPT)","FIFO","LRU","Clock"],"a":0,"e":"That is why it is used only as a benchmark."},
+   {"q":"On the string <code>1 2 3 4 1 2 5 1 2 3 4 5</code> FIFO gives 9 faults with 3 frames and 10 with 4. What is this phenomenon called?","o":["Belady’s anomaly","Thrashing","Internal fragmentation","The principle of locality"],"a":0,"e":"Faults increased when a frame was added."},
+   {"q":"What is done when a page whose dirty bit is 1 is evicted from RAM?","o":["It is written to disk first","It is simply discarded","It is moved to the TLB","The process is stopped"],"a":0,"e":"The page has changed — its new copy is only in RAM."},
+   {"q":"If the system spends most of its time moving pages out to disk and back, this is …","o":["thrashing","demand paging","swapping out","kompaksiya"],"a":0,"e":"It happens when the working set does not fit into RAM."}]
   </script></div>
 </section>
 
@@ -1523,18 +1523,18 @@ else:
     <li>In your conclusion, explain in 4–5 sentences which algorithm or method is better and why.</li>
   </ol>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["Find the FIFO, LRU, Optimal fault numbers in boxes 3 and 4 for a row of addresses 1 2 3 4 2 1 2 3 7 6 3 2 1 2 3 6.",
-   "Page 2 KiB, page table [6, 4, -1, 9, 1]. Determine the physical address or page fault/segmentation fault for each of the virtual addresses 1000, 4500, 6200, 9000.",
-   "For a 32-bit address and an 8 KiB page: calculate the scroll bits, number of pages, one-level table size if PTE is 4 bytes.",
-   "The segment table is as follows: (0: 219, 600), (1: 2300, 14), (2: 90, 100), (3: 1327, 580), (4: 1952, 96). Addresses &lt;0,430&gt;, &lt;1,10&gt;, &lt;2,500&gt;, &lt;3,400&gt;, &lt;4,112&gt; What is the name of this book?",
-   "TLB hit ulushi 70%, 85%, 95%, 99% va m = 100 ns uchun EAT ni hisoblang va grafik chizing (Python yoki Excel).",
-   "Find your own series of references that show the troubleshooting anomaly (using a Boss level program) and comment.",
-   "First fit, Best fit va Worst fit: bo‘sh bloklar 100, 500, 200, 300, 600 KB; so‘rovlar 212, 417, 112, 426 KB. Har bir strategiya natijasini jadvalda ko‘rsating.",
-   "Draw and compare the FIFO and LRU fault graphs in boxes 1 through 6 for row 0 1 2 3 0 1 4 0 1 2 3 4.",
-   "The /proc/ of a process in Linux&lt;pid&gt;Explore the /maps file: enter code, heap, stack and library areas into a table with their permissions.",
-   "Learn the second-choice (Clock) algorithm and model it manually in 3 frames for row 7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1.",
-   "Two-level page table: A 32-bit address divided into 10+10+12 bits. Find the level indexes and each offset for 0x00403A7C.",
-   "Windows’da pagefile.sys sozlamalarini (System Properties → Advanced → Performance → Virtual memory) o‘rganing va avtomatik/qo‘lda rejimlar farqini tavsiflang."]
+  ["For the reference string 1 2 3 4 2 1 5 6 2 1 2 3 7 6 3 2 1 2 3 6, find the number of faults of FIFO, LRU and Optimal with 3 and 4 frames.",
+   "Page size 2 KiB, page table [6, 4, -1, 9, 1]. For virtual addresses 1000, 4500, 6200 and 9000 determine the physical address or page fault/segmentation fault.",
+   "For a 32-bit address and 8 KiB pages calculate the offset bits, the number of pages and, with a 4-byte PTE, the size of a single-level table.",
+   "Segment table: (0: 219, 600), (1: 2300, 14), (2: 90, 100), (3: 1327, 580), (4: 1952, 96). Translate the addresses &lt;0,430&gt;, &lt;1,10&gt;, &lt;2,500&gt;, &lt;3,400&gt;, &lt;4,112&gt;.",
+   "Calculate EAT for TLB hit ratios of 70%, 85%, 95%, 99% with m = 100 ns and plot a graph (Python or Excel).",
+   "Find your own reference string that shows Belady’s anomaly (use the Boss level program) and explain it.",
+   "First fit, Best fit and Worst fit: free blocks of 100, 500, 200, 300, 600 KB; requests of 212, 417, 112, 426 KB. Show the result of each strategy in a table.",
+   "For the reference string 0 1 2 3 0 1 4 0 1 2 3 4, plot FIFO and LRU fault graphs for 1 to 6 frames and compare them.",
+   "In Linux, study the /proc/&lt;pid&gt;/maps file of some process: list the code, heap, stack and library regions with their permissions in a table.",
+   "Study the second-chance (Clock) algorithm and simulate it by hand with 3 frames for the string 7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1.",
+   "A two-level page table: a 32-bit address is split into 10+10+12 bits. For the address 0x00403A7C find the index at each level and the offset.",
+   "Study the pagefile.sys settings in Windows (System Properties → Advanced → Performance → Virtual memory) and describe the difference between the automatic and manual modes."]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1755,7 +1755,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1878,7 +1878,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A17", "kind": "laboratoriya", "num": 17, "prog": "ot", "title": "模拟 MMU Paging 和 TLB 的工作", "lead": "在第7讲中你看到，每个虚拟地址都通过页表转换成物理地址。但如果每次访问都要先从内存读页表，程序就会慢一倍（4级页表则慢五倍！）。今天你将在模拟器中观察处理器的<b>MMU</b>单元及其“随身小本”——<b>TLB</b>是如何工作的，手工和用代码进行地址转换，计算有效访问时间，最后编写一个完整的MMU模拟器。", "duration": "2 个学时（80 分钟）", "goals": ["将虚拟地址拆分为页号（VPN）和页内偏移（offset），并根据页面大小确定位宽", "根据页表进行地址转换，并区分缺页与段错误", "计算多级页表的索引（32 位 10+10+12，x86-64 9+9+9+9+12）", "在 LRU 和 FIFO 置换策略下模拟 TLB 的命中与未命中，并求出命中率", "用公式计算有效访问时间（EAT），评估 TLB 的影响", "编写结合 TLB、页表和页框置换的 MMU 模拟器"], "plan": ["模拟 MMU Paging 和 TLB 的工作"], "file": "17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A17", "kind": "laboratoriya", "num": 17, "prog": "ot", "title": "模拟 MMU Paging 和 TLB 的工作", "lead": "在第7讲中你看到，每个虚拟地址都通过页表转换成物理地址。但如果每次访问都要先从内存读页表，程序就会慢一倍（4级页表则慢五倍！）。今天你将在模拟器中观察处理器的<b>MMU</b>单元及其“随身小本”——<b>TLB</b>是如何工作的，手工和用代码进行地址转换，计算有效访问时间，最后编写一个完整的MMU模拟器。", "duration": "2课时（80分钟）", "goals": ["将虚拟地址拆分为页号（VPN）和页内偏移（offset），并根据页面大小确定位宽", "根据页表进行地址转换，并区分缺页与段错误", "计算多级页表的索引（32 位 10+10+12，x86-64 9+9+9+9+12）", "在 LRU 和 FIFO 置换策略下模拟 TLB 的命中与未命中，并求出命中率", "用公式计算有效访问时间（EAT），评估 TLB 的影响", "编写结合 TLB、页表和页框置换的 MMU 模拟器"], "plan": ["模拟 MMU Paging 和 TLB 的工作"], "file": "17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -669,14 +669,14 @@ code{color:var(--accent)}
   <h2>关键术语</h2>
   <div class="w-flip" data-title="8 个术语"><script type="application/json">
   [
-   {"t":"存储管理单元 （MMU）","d":"处理器中的硬件块将每个虚拟地址转换为实体地址，并检查访问权限."},
-   {"t":"VPN 和 抵消","d":"虚拟地址的顶部位是虚拟页面号码 （VPN），底部位是页面内移动.每4KB页面的移动为12比特."},
-   {"t":"Kadr (frame)","d":"页面大小的物理内存区块. 页表返回 VPN → 号 （PFN）."},
-   {"t":"页表输入 （PTE）","d":"页表记录：图形号码和位数  valid， R/W， U/S， accessed， dirty （已访问）"},
-   {"t":"TLB （翻译外置缓冲区）","d":"MMU中的一个小，超快速的缓存：它保存了最新的翻译 （VPN → ）.通常是几万到几千条记录."},
-   {"t":"TLB 取得 / 错过","d":"在TLB中找到的Hit 翻译 （快速）. Miss 需要从内存中浏览页面表，然后 TLB将更新."},
-   {"t":"Page fault","d":"在 PTE 中，有效位0 页面在内存中不存在. 会发生断开，OT 将从磁盘上加载页面或分离图像."},
-   {"t":"有效访问时间 （EAT）","d":"平均有效的联系时间：按命中率计算，是成功和失败次数的平均值."}
+   {"t":"MMU（内存管理单元）","d":"处理器中的硬件单元：把每个虚拟地址翻译成物理地址，并检查访问权限。"},
+   {"t":"VPN 与偏移量","d":"虚拟地址的高位是虚拟页号（VPN），低位是页内偏移（offset）。4 KB 页面时偏移量为 12 位。"},
+   {"t":"帧（frame）","d":"物理内存中页面大小的一块。页表由 VPN 给出帧号（PFN）。"},
+   {"t":"PTE（Page Table Entry，页表项）","d":"页表项：帧号和若干标志位——valid（有效）、R/W、U/S、accessed（已访问）、dirty（已写入）。"},
+   {"t":"TLB（快表，Translation Lookaside Buffer）","d":"MMU 内部小而极快的缓存：保存最近的地址翻译结果（VPN → 帧）。通常有几十到几千个表项。"},
+   {"t":"TLB hit / miss","d":"Hit——在 TLB 中找到翻译结果（快）。Miss——需要在内存中遍历页表（page walk），然后更新 TLB。"},
+   {"t":"缺页异常（Page fault）","d":"PTE 中的 valid 位为 0——页面不在内存中。触发缺页中断，操作系统从磁盘装入页面或分配帧。"},
+   {"t":"EAT（Effective Access Time，有效访问时间）","d":"平均有效访问时间：按命中率对 hit 和 miss 时间加权平均。"}
   ]
   </script></div>
 </section>
@@ -734,10 +734,10 @@ code{color:var(--accent)}
     <figcaption><b>图 17.1</b> x86-64 的 4 级分页：9+9+9+9+12 位</figcaption>
   </figure>
   <div class="w-tf" data-title="热身：4个要点"><script type="application/json">
-  [{"s":"如果页面大小为 4 KB，虚拟地址的最低 12 位将会偏移.","a":true,"e":"2¹² = 4096."},
-   {"s":"TLB miss 总是表示页错.","a":false,"e":"TLB miss — faqat tarjima keshda yo‘q. Sahifa xotirada bo‘lishi mumkin: page walk bilan topiladi. Page fault — PTE da valid = 0."},
-   {"s":"在翻译过程中，对位不会改变.","a":true,"e":"只是把VPN换成一个号，而页面中的滑动就会保持原样."},
-   {"s":"多层表可以降低 TLB 的价格.","a":false,"e":"相反，需要更多的内存访问. 多级表可以节省内存中的表格容量."}]
+  [{"s":"页面大小为 4 KB 时，虚拟地址的低 12 位是偏移量。","a":true,"e":"2¹² = 4096."},
+   {"s":"TLB miss 总是意味着 page fault。","a":false,"e":"TLB miss 只表示缓存中没有该翻译。页面可能就在内存中，通过 page walk 即可找到。page fault 则是 PTE 中 valid = 0。"},
+   {"s":"偏移量在地址翻译过程中不变。","a":true,"e":"只有 VPN 被替换为帧号，页内偏移保持原样。"},
+   {"s":"多级页表可以降低 TLB miss 的代价。","a":false,"e":"恰恰相反，miss 时需要更多次内存访问。多级页表节省的是页表在内存中占用的空间。"}]
   </script></div>
 </section>
 
@@ -862,8 +862,8 @@ else:
       var c=['',''];
       for(i=0;i<16;i++){ var p=pt[i], cl=(m.pte===i?(m.fault?'flt':'look'):'')+(p.v?'':' inv');
         c[i<8?0:1]+='<tr class="'+cl+'"><td>'+i+'</td><td>'+p.v+'</td><td>'+(p.v?p.f:'—')+'</td></tr>'; }
-      w.querySelector('.a17-pt').innerHTML=c.map(function(x){ return '<table><thead><tr><th>VPN</th><th>V</th><th>Kadr</th></tr></thead><tbody>'+x+'</tbody></table>'; }).join('');
-      h=''; for(i=0;i<8;i++) h+='<div class="'+(fr[i]===null?'':(m.frame===i?'n':'u'))+'">K'+i+'<br>'+(fr[i]===null?'bo‘sh':'VPN '+fr[i])+'</div>';
+      w.querySelector('.a17-pt').innerHTML=c.map(function(x){ return '<table><thead><tr><th>VPN</th><th>V</th><th>页框</th></tr></thead><tbody>'+x+'</tbody></table>'; }).join('');
+      h=''; for(i=0;i<8;i++) h+='<div class="'+(fr[i]===null?'':(m.frame===i?'n':'u'))+'">K'+i+'<br>'+(fr[i]===null?'空':'VPN '+fr[i])+'</div>';
       w.querySelector('.a17-fr').innerHTML=h;
     }
     function stats(){
@@ -876,31 +876,31 @@ else:
       clk++; S.n++; bits(va);
       log.push('1) VA 0x'+hx(va,4)+' → VPN '+vpn+', offset 0x'+hx(off,3));
       for(i=0;i<tlb.length;i++) if(tlb[i].vpn===vpn) e=tlb[i];
-      if(e){ S.h++; e.t=clk; m.tlbHit=vpn; log.push('2） 在 TLB 上使用 VPN '+vpn+' topildi → HIT (vaqt: ε + m = 110 ns)'); }
+      if(e){ S.h++; e.t=clk; m.tlbHit=vpn; log.push('2) TLB 中 VPN '+vpn+' topildi → HIT (vaqt: ε + m = 110 ns)'); }
       else {
-        S.m++; log.push('2） 在 TLB 上使用 VPN '+vpn+' 没有 → MISS . 正在读取页表 （再次+100 ns）.');
+        S.m++; log.push('2) TLB 中 VPN '+vpn+' 不存在 → MISS。读取页表（再加 100 ns）。');
         m.pte=vpn;
         if(!pt[vpn].v){
           S.f++; m.fault=true; var f=fr.indexOf(null);
           if(f<0){ var vic=fifo.shift(); f=pt[vic].f; pt[vic]={v:0,f:null};
             tlb=tlb.filter(function(x){ return x.vpn!==vic; });
-            log.push('3) PTE['+vpn+'].valid = 0 → PAGE FAULT! Bo‘sh kadr yo‘q: FIFO bo‘yicha VPN '+vic+' chiqarildi (kadr '+f+'），他的TLB记录被取消.'); }
-          else log.push('3) PTE['+vpn+'].valid = 0 → PAGE FAULT! OT bo‘sh kadr '+f+' 在现实系统中， 是从磁盘上加载的毫秒.');
+            log.push('3) PTE['+vpn+'].valid = 0 → PAGE FAULT！没有空闲帧：按 FIFO，VPN '+vic+' 被换出（页框 '+f+')，其 TLB 表项已作废。'); }
+          else log.push('3) PTE['+vpn+'].valid = 0 → PAGE FAULT！操作系统分配了空闲帧 '+f+' （真实系统中需从磁盘装入，耗时数毫秒）。');
           pt[vpn]={v:1,f:f}; fr[f]=vpn; fifo.push(vpn);
         } else log.push('3) PTE['+vpn+']: valid = 1, kadr = '+pt[vpn].f);
-        if(tlb.length>=4){ var o=0; for(i=1;i<tlb.length;i++) if(tlb[i].t<tlb[o].t) o=i; log.push('4） 完整的TLB： VPN 在 LRU 上 '+tlb[o].vpn+' chiqarildi'); tlb.splice(o,1); }
-        else log.push('4） 已注册在TLB');
+        if(tlb.length>=4){ var o=0; for(i=1;i<tlb.length;i++) if(tlb[i].t<tlb[o].t) o=i; log.push('4) TLB 已满：按 LRU，VPN '+tlb[o].vpn+' 已取出'); tlb.splice(o,1); }
+        else log.push('4) 已写入 TLB');
         tlb.push({vpn:vpn,f:pt[vpn].f,t:clk}); m.tlbNew=vpn;
       }
       var pa=(pt[vpn].f<<12)|off; m.frame=pt[vpn].f;
       log.push('5) PA = (kadr '+pt[vpn].f+' << 12) | 0x'+hx(off,3)+' = 0x'+hx(pa,4));
       draw(m); stats(); w.querySelector('.a17-log').textContent=log.join('\n');
     }
-    function next(){ var t=TR[ti]; if(pos>=t.length){ w.querySelector('.a17-log').textContent+='\n— Trassa tugadi. Ikkinchi trassani ham sinab, hit ratio larni solishtiring.'; return; } access(t[pos]); pos++; trace(); }
+    function next(){ var t=TR[ti]; if(pos>=t.length){ w.querySelector('.a17-log').textContent+='\n——访问序列结束。再试第二个序列，比较两者的命中率。'; return; } access(t[pos]); pos++; trace(); }
     w.querySelector('.a17-nx').addEventListener('click',next);
     w.querySelector('.a17-all').addEventListener('click',function(){ while(pos<TR[ti].length){ access(TR[ti][pos]); pos++; } trace(); });
     w.querySelector('.a17-rs').addEventListener('click',reset);
-    w.querySelector('.a17-one').addEventListener('click',function(){ var v=parseInt(w.querySelector('.a17-in').value,16); if(isNaN(v)||v<0||v>0xFFFF){ w.querySelector('.a17-log').textContent='地址是一个在0x0000 ... 0xFFFF 之间的六进制数.'; return; } access(v); });
+    w.querySelector('.a17-one').addEventListener('click',function(){ var v=parseInt(w.querySelector('.a17-in').value,16); if(isNaN(v)||v<0||v>0xFFFF){ w.querySelector('.a17-log').textContent='地址必须是 0x0000 … 0xFFFF 范围内的十六进制数。'; return; } access(v); });
     w.querySelectorAll('[data-t]').forEach(function(b){ b.addEventListener('click',function(){ w.querySelectorAll('[data-t]').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); ti=+b.getAttribute('data-t'); reset(); }); });
     ti=0; reset();
   })();
@@ -975,10 +975,10 @@ print(f"Offset: 0x{offset:X}")
 
   <h3>测试：先预测，再验证</h3>
   <div class="w-trials" data-title="先说出结果"><script type="application/json">
-  [{"t":"页面大小和偏移","task":"<p>页面大小为 2 KB.虚拟地址是 32位的</p>","predict":{"q":"报销和VPN有多少位？","o":["offset 11, VPN 21","offset 12, VPN 20","offset 10, VPN 22","offset 2, VPN 30"],"a":0},"result":"偏移11位，VPN21位","why":"2 KB = 2¹¹ bayt → 11 bit offset, qolgan 32 − 11 = 21 bit — sahifa raqami."},
-   {"t":"击中率的影响","task":"<p>ε = 0 (TLB vaqtini hisobga olmaymiz), m = 100 ns, bir darajali jadval. h 0.90 dan 0.99 ga oshdi.</p>","predict":{"q":"如何降低EAT？","o":["110 → 101 ns","200 → 110 ns","110 → 100 ns","O‘zgarmaydi"],"a":0},"result":"110 ns → 101 ns","why":"0.9·100 + 0.1·200 = 110; 0.99·100 + 0.01·200 = 101."},
-   {"t":"语境交换和 TLB","task":"<p>OT从A进程转移到B进程. TLB记录中没有过程标识符 （ASID/PCID）.</p>","predict":{"q":"现在我们该怎么办呢？","o":["完全清洗 （冲刷）","没有任何记录共享","仅删除最后一个记录","增加两倍"],"a":0},"result":"清除TLB （流量）","why":"对于A的VPN5 → frame9来说，它对B是不正确的.如果ASID/PCID，则记录会被过程确定并且不需要清除.","more":"因此 ，在接下来的几微秒内 ，环境交换会增加 TLB 的次数 （第 3 讲）."},
-   {"t":"Jadval hajmi","task":"<p>32位的地址，4KB页面，PTE  4字节. 一个单层表格.</p>","predict":{"q":"每个过程需要多少表格空间？","o":["4 MB","4 KB","1 MB","16 MB"],"a":0},"result":"4 MB","why":"2²⁰ yozuv × 4 bayt = 4 MB. 100 ta jarayon — 400 MB faqat jadvallarga! Shuning uchun ko‘p darajali jadvallar ishlatiladi: ishlatilmagan qismlar uchun jadval yaratilmaydi."}]
+  [{"t":"页面大小与偏移量","task":"<p>页面大小为 2 KB。虚拟地址为 32 位。</p>","predict":{"q":"偏移量和 VPN 各占多少位？","o":["offset 11, VPN 21","offset 12, VPN 20","offset 10, VPN 22","offset 2, VPN 30"],"a":0},"result":"offset 11 位，VPN 21 位","why":"2 KB = 2¹¹ 字节 → 页内偏移 11 位，其余 32 − 11 = 21 位为页号。"},
+   {"t":"命中率的影响","task":"<p>ε = 0（忽略 TLB 时间），m = 100 ns，单级页表。h 从 0.90 提高到 0.99。</p>","predict":{"q":"EAT 减少多少？","o":["110 → 101 ns","200 → 110 ns","110 → 100 ns","保持不变"],"a":0},"result":"110 ns → 101 ns","why":"0.9·100 + 0.1·200 = 110; 0.99·100 + 0.01·200 = 101."},
+   {"t":"上下文切换与 TLB","task":"<p>操作系统从进程 A 切换到进程 B。TLB 表项中没有进程标识符（ASID/PCID）。</p>","predict":{"q":"应当如何处理 TLB？","o":["全部清空（flush）","什么也不做——表项是共用的","只删除最后一个表项","把容量扩大一倍"],"a":0},"result":"清空 TLB（flush）","why":"A 的翻译“VPN 5 → 帧 9”对 B 是错误的。若有 ASID/PCID，表项按进程标记，就无需清空。","more":"因此上下文切换后的几微秒内 TLB miss 会增多（第3讲）。"},
+   {"t":"表的大小","task":"<p>32 位地址，4 KB 页面，PTE 为 4 字节。单级页表。</p>","predict":{"q":"每个进程的页表占多少空间？","o":["4 MB","4 KB","1 MB","16 MB"],"a":0},"result":"4 MB","why":"2²⁰ 个表项 × 4 字节 = 4 MB。100 个进程光页表就要 400 MB！所以使用多级页表：未使用的部分不创建页表。"}]
   </script></div>
 </section>
 
@@ -991,7 +991,7 @@ print(f"Offset: 0x{offset:X}")
 sahifa = int(input())
 va = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"4096\n20000","out":"Offset bitlari: 12\nVPN: 4\nOffset: 3616"},{"in":"1024\n5000","out":"Offset bitlari: 10\nVPN: 4\nOffset: 904"},{"in":"256\n255","out":"Offset bitlari: 8\nVPN: 0\nOffset: 255","nom":"birinchi sahifa oxiri"},{"in":"65536\n1000000","out":"Offset bitlari: 16\nVPN: 15\nOffset: 16960","nom":"64 KB sahifa"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4096\n20000","out":"Offset bitlari: 12\nVPN: 4\nOffset: 3616"},{"in":"1024\n5000","out":"Offset bitlari: 10\nVPN: 4\nOffset: 904"},{"in":"256\n255","out":"Offset bitlari: 8\nVPN: 0\nOffset: 255","nom":"第一页末尾"},{"in":"65536\n1000000","out":"Offset bitlari: 16\nVPN: 15\nOffset: 16960","nom":"64 KB 页面"}]</script>
   <script type="text/plain" class="yechim">
 sahifa = int(input())
 va = int(input())
@@ -1010,7 +1010,7 @@ for _ in range(m):
     va = int(input(), 16)
     # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"4096\n2 7 - 5\n3\n0x1A3F\n0x2010\n0x3FFF","out":"0x1A3F -> 0x7A3F\n0x2010 -> PAGE FAULT\n0x3FFF -> 0x5FFF"},{"in":"4096\n2 7 - 5\n2\n0x0000\n0x4000","out":"0x0000 -> 0x2000\n0x4000 -> SEGFAULT","nom":"jadvaldan tashqari"},{"in":"1024\n3 - 0 12 1\n4\n0x0405\n0x0C00\n0x13FF\n0x0805","out":"0x0405 -> PAGE FAULT\n0x0C00 -> 0x3000\n0x13FF -> 0x07FF\n0x0805 -> 0x0005","nom":"1 KB sahifa"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4096\n2 7 - 5\n3\n0x1A3F\n0x2010\n0x3FFF","out":"0x1A3F -> 0x7A3F\n0x2010 -> PAGE FAULT\n0x3FFF -> 0x5FFF"},{"in":"4096\n2 7 - 5\n2\n0x0000\n0x4000","out":"0x0000 -> 0x2000\n0x4000 -> SEGFAULT","nom":"超出页表"},{"in":"1024\n3 - 0 12 1\n4\n0x0405\n0x0C00\n0x13FF\n0x0805","out":"0x0405 -> PAGE FAULT\n0x0C00 -> 0x3000\n0x13FF -> 0x07FF\n0x0805 -> 0x0005","nom":"1 KB 页面"}]</script>
   <script type="text/plain" class="yechim">
 sahifa = int(input())
 jadval = input().split()
@@ -1033,7 +1033,7 @@ for _ in range(m):
 kengliklar = list(map(int, input().split()))
 va = int(input(), 16)
   </script>
-  <script type="application/json" class="testlar">[{"in":"10 10 12\n0x00403004","out":"1-daraja: 1\n2-daraja: 3\nOffset: 0x004","nom":"32-bit x86"},{"in":"9 9 9 9 12\n0x7F3A12345678","out":"1-daraja: 254\n2-daraja: 232\n3-daraja: 145\n4-daraja: 325\nOffset: 0x678","nom":"x86-64"},{"in":"4 4 8\n0xABCD","out":"1-daraja: 10\n2-daraja: 11\nOffset: 0xCD","nom":"16 bitli o‘yinchoq"},{"in":"4 4 8\n0x1ABCD","out":"XATO: manzil juda katta"}]</script>
+  <script type="application/json" class="testlar">[{"in":"10 10 12\n0x00403004","out":"1-daraja: 1\n2-daraja: 3\nOffset: 0x004","nom":"32-bit x86"},{"in":"9 9 9 9 12\n0x7F3A12345678","out":"1-daraja: 254\n2-daraja: 232\n3-daraja: 145\n4-daraja: 325\nOffset: 0x678","nom":"x86-64"},{"in":"4 4 8\n0xABCD","out":"1-daraja: 10\n2-daraja: 11\nOffset: 0xCD","nom":"16 位玩具模型"},{"in":"4 4 8\n0x1ABCD","out":"XATO: manzil juda katta"}]</script>
   <script type="text/plain" class="yechim">
 kengliklar = list(map(int, input().split()))
 va = int(input(), 16)
@@ -1054,7 +1054,7 @@ else:
 h, eps, m, k = input().split()
 h, eps, m, k = float(h), float(eps), float(m), int(k)
   </script>
-  <script type="application/json" class="testlar">[{"in":"0.8 20 100 1","out":"EAT = 140.00 ns\nSekinlashuv: 40.0%"},{"in":"0.98 20 100 1","out":"EAT = 122.00 ns\nSekinlashuv: 22.0%"},{"in":"0.99 1 100 4","out":"EAT = 105.00 ns\nSekinlashuv: 5.0%","nom":"4 darajali"},{"in":"0 10 80 2","out":"EAT = 250.00 ns\nSekinlashuv: 212.5%","nom":"TLB yo‘qdek"}]</script>
+  <script type="application/json" class="testlar">[{"in":"0.8 20 100 1","out":"EAT = 140.00 ns\nSekinlashuv: 40.0%"},{"in":"0.98 20 100 1","out":"EAT = 122.00 ns\nSekinlashuv: 22.0%"},{"in":"0.99 1 100 4","out":"EAT = 105.00 ns\nSekinlashuv: 5.0%","nom":"4 级"},{"in":"0 10 80 2","out":"EAT = 250.00 ns\nSekinlashuv: 212.5%","nom":"TLB yo‘qdek"}]</script>
   <script type="text/plain" class="yechim">
 h, eps, m, k = input().split()
 h, eps, m, k = float(h), float(eps), float(m), int(k)
@@ -1068,7 +1068,7 @@ print(f"Sekinlashuv: {(eat / m - 1) * 100:.1f}%")
 hajm = int(input())
 vpnlar = input().split()
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 1 4 1 2 5 1","out":"MMMHMHMMH\nHit: 3 / 9\nHit ratio: 33.33%"},{"in":"2\n7 7 7 8 7 8 9 9","out":"MHHMHHMH\nHit: 5 / 8\nHit ratio: 62.50%","nom":"lokallik"},{"in":"4\n1 2 3 4 5 1 2 3 4 5","out":"MMMMMMMMMM\nHit: 0 / 10\nHit ratio: 0.00%","nom":"thrashing"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 1 4 1 2 5 1","out":"MMMHMHMMH\nHit: 3 / 9\nHit ratio: 33.33%"},{"in":"2\n7 7 7 8 7 8 9 9","out":"MHHMHHMH\nHit: 5 / 8\nHit ratio: 62.50%","nom":"局部性"},{"in":"4\n1 2 3 4 5 1 2 3 4 5","out":"MMMMMMMMMM\nHit: 0 / 10\nHit ratio: 0.00%","nom":"thrashing"}]</script>
   <script type="text/plain" class="yechim">
 from collections import OrderedDict
 hajm = int(input())
@@ -1095,7 +1095,7 @@ print(f"Hit ratio: {100 * h / len(vpnlar):.2f}%")
 hajm = int(input())
 vpnlar = input().split()
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 1 4 1 2 5 1","out":"FIFO: 2 hit\nLRU: 3 hit\nLRU yaxshiroq"},{"in":"2\n1 2 1 3 1 2","out":"FIFO: 1 hit\nLRU: 2 hit\nLRU yaxshiroq","nom":"tez-tez ishlatiladigan sahifa"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 3 hit\nLRU: 2 hit\nFIFO yaxshiroq","nom":"Belady ketma-ketligi"},{"in":"2\n5 6 5 6","out":"FIFO: 2 hit\nLRU: 2 hit\nTeng"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 1 4 1 2 5 1","out":"FIFO: 2 hit\nLRU: 3 hit\nLRU yaxshiroq"},{"in":"2\n1 2 1 3 1 2","out":"FIFO: 1 hit\nLRU: 2 hit\nLRU yaxshiroq","nom":"常用页面"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 3 hit\nLRU: 2 hit\nFIFO yaxshiroq","nom":"Belady 序列"},{"in":"2\n5 6 5 6","out":"FIFO: 2 hit\nLRU: 2 hit\nTeng"}]</script>
   <script type="text/plain" class="yechim">
 from collections import OrderedDict, deque
 hajm = int(input())
@@ -1135,7 +1135,7 @@ print("LRU yaxshiroq" if b > a else ("FIFO yaxshiroq" if a > b else "Teng"))
   <script type="text/plain" class="kod">
 va_bit, sahifa, pte = map(int, input().split())
   </script>
-  <script type="application/json" class="testlar">[{"in":"32 4096 4","out":"Yozuvlar: 1048576\nBir darajali jadval: 4096 KB\nBir sahifaga sig‘adigan PTE: 1024\nKerakli darajalar: 2","nom":"32-bit x86"},{"in":"48 4096 8","out":"Yozuvlar: 68719476736\nBir darajali jadval: 536870912 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 4","nom":"x86-64"},{"in":"57 4096 8","out":"Yozuvlar: 35184372088832\nBir darajali jadval: 274877906944 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 5","nom":"5 darajali (LA57)"},{"in":"39 4096 8","out":"Yozuvlar: 134217728\nBir darajali jadval: 1048576 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 3","nom":"RISC-V Sv39"}]</script>
+  <script type="application/json" class="testlar">[{"in":"32 4096 4","out":"Yozuvlar: 1048576\nBir darajali jadval: 4096 KB\nBir sahifaga sig‘adigan PTE: 1024\nKerakli darajalar: 2","nom":"32-bit x86"},{"in":"48 4096 8","out":"Yozuvlar: 68719476736\nBir darajali jadval: 536870912 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 4","nom":"x86-64"},{"in":"57 4096 8","out":"Yozuvlar: 35184372088832\nBir darajali jadval: 274877906944 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 5","nom":"5 级（LA57）"},{"in":"39 4096 8","out":"Yozuvlar: 134217728\nBir darajali jadval: 1048576 KB\nBir sahifaga sig‘adigan PTE: 512\nKerakli darajalar: 3","nom":"RISC-V Sv39"}]</script>
   <script type="text/plain" class="yechim">
 va_bit, sahifa, pte = map(int, input().split())
 k = sahifa.bit_length() - 1
@@ -1155,7 +1155,7 @@ print("Kerakli darajalar:", (vpn_bit + b - 1) // b)
   <div class="table-wrap"><table><thead><tr><th>错误</th><th>后果</th><th>正确答案</th></tr></thead><tbody>
     <tr><td><code>k = sahifa.bit_length()</code></td><td>对 4096 算出了 13——差了一位</td><td><code>sahifa.bit_length() - 1</code> 或根据 <code>math.log2</code></td></tr>
     <tr><td><code>offset = va &amp; sahifa</code></td><td>只取出了一个位</td><td><code>va &amp; (sahifa - 1)</code>——掩码（mask）</td></tr>
-    <tr><td><code>kadr &lt;&lt; k + off</code></td><td>在 Python 中 <code>+</code> 的优先级高于 <code>&lt;&lt;</code>：<code>kadr &lt;&lt; (k + off)</code></td><td><code>(kadr &lt;&lt; k) | off</code></td></tr>
+    <tr><td><code>页框 &lt;&lt; k + off</code></td><td>在 Python 中 <code>+</code> 的优先级高于 <code>&lt;&lt;</code>：<code>kadr &lt;&lt; (k + off)</code></td><td><code>(kadr &lt;&lt; k) | off</code></td></tr>
     <tr><td>把 TLB miss 当成 page fault</td><td>EAT 和统计结果出错</td><td>miss 只需 page walk；只有 valid = 0 时才是 fault</td></tr>
     <tr><td>页框被替换时不让 TLB 表项失效</td><td>旧的映射“指向”了别的页——数据被破坏</td><td>回收页框时，同时删除它的 TLB 表项（TLB shootdown）</td></tr>
     <tr><td>计算 EAT 时，miss 只多算一次访问</td><td>多级页表下时间被低估</td><td>k 级页表时，miss = ε + (k + 1)·m</td></tr>
@@ -1208,7 +1208,7 @@ for _ in range(n):
     va = int(s, 16)
     # davom ettiring
     </script>
-    <script type="application/json" class="testlar">[{"in":"4096 2 2\n6\nR 0x1A3F\nW 0x1A40\nR 0x2000\nR 0x3004\nR 0x1000\nR 0x2FFF","out":"R 0x1A3F -> FAULT 0x0A3F\nW 0x1A40 -> HIT 0x0A40\nR 0x2000 -> FAULT 0x1000\nR 0x3004 -> FAULT 0x0004\nR 0x1000 -> FAULT 0x1000\nR 0x2FFF -> FAULT 0x0FFF\nTLB hit: 1/6 (16.7%)\nPage fault: 5\nDiskka yozish: 1","nom":"kadrlar yetishmaydi"},{"in":"4096 2 4\n7\nR 0x0010\nR 0x1010\nR 0x2010\nR 0x0014\nW 0x1018\nR 0x2FF0\nR 0x0018","out":"R 0x0010 -> FAULT 0x0010\nR 0x1010 -> FAULT 0x1010\nR 0x2010 -> FAULT 0x2010\nR 0x0014 -> MISS 0x0014\nW 0x1018 -> MISS 0x1018\nR 0x2FF0 -> MISS 0x2FF0\nR 0x0018 -> MISS 0x0018\nTLB hit: 0/7 (0.0%)\nPage fault: 3\nDiskka yozish: 0","nom":"TLB kichik, kadr yetarli"},{"in":"1024 4 3\n8\nW 0x0400\nR 0x0404\nW 0x0800\nR 0x0C00\nR 0x1000\nR 0x0405\nW 0x1004\nR 0x0806","out":"W 0x0400 -> FAULT 0x0000\nR 0x0404 -> HIT 0x0004\nW 0x0800 -> FAULT 0x0400\nR 0x0C00 -> FAULT 0x0800\nR 0x1000 -> FAULT 0x0000\nR 0x0405 -> FAULT 0x0405\nW 0x1004 -> HIT 0x0004\nR 0x0806 -> FAULT 0x0806\nTLB hit: 2/8 (25.0%)\nPage fault: 6\nDiskka yozish: 2","nom":"dirty sahifalar chiqariladi"}]</script>
+    <script type="application/json" class="testlar">[{"in":"4096 2 2\n6\nR 0x1A3F\nW 0x1A40\nR 0x2000\nR 0x3004\nR 0x1000\nR 0x2FFF","out":"R 0x1A3F -> FAULT 0x0A3F\nW 0x1A40 -> HIT 0x0A40\nR 0x2000 -> FAULT 0x1000\nR 0x3004 -> FAULT 0x0004\nR 0x1000 -> FAULT 0x1000\nR 0x2FFF -> FAULT 0x0FFF\nTLB hit: 1/6 (16.7%)\nPage fault: 5\nDiskka yozish: 1","nom":"页框不足"},{"in":"4096 2 4\n7\nR 0x0010\nR 0x1010\nR 0x2010\nR 0x0014\nW 0x1018\nR 0x2FF0\nR 0x0018","out":"R 0x0010 -> FAULT 0x0010\nR 0x1010 -> FAULT 0x1010\nR 0x2010 -> FAULT 0x2010\nR 0x0014 -> MISS 0x0014\nW 0x1018 -> MISS 0x1018\nR 0x2FF0 -> MISS 0x2FF0\nR 0x0018 -> MISS 0x0018\nTLB hit: 0/7 (0.0%)\nPage fault: 3\nDiskka yozish: 0","nom":"TLB 小，页框充足"},{"in":"1024 4 3\n8\nW 0x0400\nR 0x0404\nW 0x0800\nR 0x0C00\nR 0x1000\nR 0x0405\nW 0x1004\nR 0x0806","out":"W 0x0400 -> FAULT 0x0000\nR 0x0404 -> HIT 0x0004\nW 0x0800 -> FAULT 0x0400\nR 0x0C00 -> FAULT 0x0800\nR 0x1000 -> FAULT 0x0000\nR 0x0405 -> FAULT 0x0405\nW 0x1004 -> HIT 0x0004\nR 0x0806 -> FAULT 0x0806\nTLB hit: 2/8 (25.0%)\nPage fault: 6\nDiskka yozish: 2","nom":"脏页被换出"}]</script>
     <script type="text/plain" class="yechim">
 from collections import OrderedDict, deque
 
@@ -1268,11 +1268,11 @@ print("Diskka yozish:", yozish)
 <section class="sec" data-toc="巩固" data-sub="练习">
   <h2>巩固</h2>
   <div class="w-quiz" data-title="5 个问题"><script type="application/json">
-  [{"q":"Sahifa 4 KB, VA = 0x5ABC, PTE[5] = kadr 2. Fizik manzil?","o":["0x2ABC","0x5ABC","0x2000","0x0ABC"],"a":0,"e":"VPN 5 →  2， 0xABC 的偏移没有变化."},
-   {"q":"h = 0.9, ε = 10 ns, m = 100 ns, bir darajali jadval. EAT?","o":["120 ns","110 ns","200 ns","101 ns"],"a":0,"e":"0.9·110 + 0.1·210 = 99 + 21 = 120 ns."},
-   {"q":"TLB miss bo‘ldi, PTE da valid = 1. Nima sodir bo‘ladi?","o":["通过Page walk查找图像并更新TLB","页面故障中断","Jarayon to‘xtatiladi","从磁盘上加载页面"],"a":0,"e":"页面在内存中只是没有翻译缓存."},
-   {"q":"为什么要使用多层页表？","o":["节省未使用地址空间的内存 ，而不需要创建表","加快TLB的时间","减小偏移位数","删除页面故障"],"a":0,"e":"稀有地址区只包含您需要的表."},
-   {"q":"在上下文交换中，使用什么机制来避免清除 TLB？","o":["用 ASID / PCID 进程标识的记录","Dirty bit","Huge pages","Swap"],"a":0,"e":"标记每个条目属于哪个地址字段."}]
+  [{"q":"页面 4 KB，VA = 0x5ABC，PTE[5] = 帧 2。物理地址是多少？","o":["0x2ABC","0x5ABC","0x2000","0x0ABC"],"a":0,"e":"VPN 5 → 帧 2，偏移 0xABC 不变。"},
+   {"q":"h = 0.9，ε = 10 ns，m = 100 ns，单级页表。EAT 是多少？","o":["120 ns","110 ns","200 ns","101 ns"],"a":0,"e":"0.9·110 + 0.1·210 = 99 + 21 = 120 ns."},
+   {"q":"发生 TLB miss，PTE 中 valid = 1。会发生什么？","o":["通过 page walk 找到帧并更新 TLB","触发缺页中断","终止进程","从磁盘装入页面"],"a":0,"e":"页面在内存中——只是缓存中没有翻译结果。"},
+   {"q":"为什么要使用多级页表？","o":["不为未用地址空间建页表，从而节省内存","加快 TLB miss 的处理","减少偏移量位数","消除 page fault"],"a":0,"e":"在稀疏地址空间中，只存在需要的那些页表。"},
+   {"q":"上下文切换时用什么机制避免清空 TLB？","o":["ASID / PCID——用进程标识符标记的表项","Dirty bit","Huge pages","Swap"],"a":0,"e":"每个表项都标明它属于哪个地址空间。"}]
   </script></div>
 </section>
 
@@ -1299,18 +1299,18 @@ print("Diskka yozish:", yozish)
     <li>结论：哪个参数对性能影响最大，为什么。</li>
   </ol>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["将TLB变为4，16，64，并图形地显示命中率与EAT的关系.",
-   "页面大小为 1 KB， 4 KB， 16 KB 的矩阵列转换中的 TLB 点击率.",
-   "在同一路线上比较LRU，FIFO和随机LBT替换政策.",
-   "Ikki darajali sahifa jadvali simulyatori: faqat ishlatilgan ichki jadvallar yaratilsin; jadvallar uchun sarflangan xotirani hisoblang.",
-   "测量两个进程顺序运行时的命中率差异.",
-   "页面转换：比较FIFO，LRU和Clock （第二种选择） 算法根据页错的数量.",
-   "贝拉迪异常：在FIFO中，当镜头增加时，发现并证明故障也会增加的轨道.",
-   "脏比特效应：当写入率为0%，30%，70%时，测量磁盘的写入次数.",
-   "Huge pages modeli: 4 KB va 2 MB sahifalar aralash bo‘lgan TLB ni modellashtiring; katta massivda foydani baholang.",
-   "Inverted page table: kadrlar bo‘yicha jadval va xesh-qidiruvni modellashtiring; oddiy jadval bilan xotira sarfini solishtiring.",
-   "工作集：根据路径计算和绘制 Δ 窗口的过程工作集大小.",
-   "在 Linux 上的实践：测量 getconf PAGESIZE， /proc/self/maps 和 perf stat -e dTLB-load-misses 的两个循环方式 （在 VM 中）."]
+  ["将 TLB 大小改为 4、16、64，用图表展示命中率和 EAT 的变化关系。",
+   "比较页面大小为 1 KB、4 KB、16 KB 时按列遍历矩阵的 TLB 命中率。",
+   "在相同的访问序列上比较 LRU、FIFO 和随机（random）TLB 替换策略。",
+   "两级页表模拟器：只创建用到的内层页表；计算页表占用的内存。",
+   "有 ASID 与无 ASID 的 TLB：测量两个进程交替运行时命中率的差异。",
+   "页面置换：按缺页次数比较 FIFO、LRU 和 Clock（第二次机会）算法。",
+   "Belady 异常：找出并证明一个访问序列，使 FIFO 在帧数增加时缺页次数反而增多。",
+   "dirty 位的影响：测量写操作比例为 0%、30%、70% 时写磁盘的次数。",
+   "大页（huge pages）模型：模拟 4 KB 与 2 MB 页面混合的 TLB；评估在大数组上的收益。",
+   "反置页表（inverted page table）：模拟按帧组织的页表和哈希查找；与普通页表比较内存开销。",
+   "工作集（working set）：根据访问序列计算进程在窗口 Δ 内的工作集大小并绘图。",
+   "Linux 实验：用 getconf PAGESIZE、/proc/self/maps 和 perf stat -e dTLB-load-misses 测量两种遍历方式（在虚拟机中）。"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1508,7 +1508,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1522,7 +1522,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1531,7 +1531,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1654,7 +1654,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

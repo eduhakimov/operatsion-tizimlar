@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/07_Xotira_boshqaruvi_fizik_va_virtual_xotira_segmentatsiya_pagin.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/1_Maruza_darslari/07_Xotira_boshqaruvi_fizik_va_virtual_xotira_segmentatsiya_pagin.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/1_Maruza_darslari/07_Xotira_boshqaruvi_fizik_va_virtual_xotira_segmentatsiya_pagin.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/1_Maruza_darslari/07_Xotira_boshqaruvi_fizik_va_virtual_xotira_segmentatsiya_pagin.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/1_Maruza_darslari/07_Xotira_boshqaruvi_fizik_va_virtual_xotira_segmentatsiya_pagin.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "M07", "kind": "maruza", "num": 7, "prog": "ot", "title": "内存管理：物理内存与虚拟内存、分段、分页", "lead": "你的笔记本有8 GB内存，却同时开着Chrome里的30个标签页、Telegram、VS Code和一个游戏——它们的“胃口”加起来远超8 GB。这一切是怎么装下的？为什么程序不会破坏彼此的内存？本课中你将学习操作系统最精细的服务之一——<b>内存管理</b>：物理内存与虚拟内存、分段、分页（paging）、TLB以及页面置换算法（FIFO、LRU、Optimal）。每种机制你都能在本页的模拟器中亲手“转一转”。", "duration": "2 个学时（80 分钟）", "goals": ["区分物理地址与虚拟（逻辑）地址、地址空间和 MMU 等概念", "解释存储层次结构以及连续分配中的内部碎片和外部碎片", "借助段表（base、limit）将逻辑地址转换为物理地址，并说出 segmentation fault 的原因", "分离出页号和页内偏移，并通过页表计算物理地址", "解释 TLB、缺页（page fault）、交换（swap）和请求分页（demand paging）的工作方式", "手工并用 Python 程序计算 FIFO、LRU 和 Optimal 算法的缺页次数", "举例阐述 Belady 异常和抖动（thrashing）现象"], "plan": ["物理内存与虚拟内存的概念", "内存分段", "分页及其工作原理"], "file": "07_Xotira_boshqaruvi_fizik_va_virtual_xotira_segmentatsiya_pagin.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "M07", "kind": "maruza", "num": 7, "prog": "ot", "title": "内存管理：物理内存与虚拟内存、分段、分页", "lead": "你的笔记本有8 GB内存，却同时开着Chrome里的30个标签页、Telegram、VS Code和一个游戏——它们的“胃口”加起来远超8 GB。这一切是怎么装下的？为什么程序不会破坏彼此的内存？本课中你将学习操作系统最精细的服务之一——<b>内存管理</b>：物理内存与虚拟内存、分段、分页（paging）、TLB以及页面置换算法（FIFO、LRU、Optimal）。每种机制你都能在本页的模拟器中亲手“转一转”。", "duration": "2课时（80分钟）", "goals": ["区分物理地址与虚拟（逻辑）地址、地址空间和 MMU 等概念", "解释存储层次结构以及连续分配中的内部碎片和外部碎片", "借助段表（base、limit）将逻辑地址转换为物理地址，并说出 segmentation fault 的原因", "分离出页号和页内偏移，并通过页表计算物理地址", "解释 TLB、缺页（page fault）、交换（swap）和请求分页（demand paging）的工作方式", "手工并用 Python 程序计算 FIFO、LRU 和 Optimal 算法的缺页次数", "举例阐述 Belady 异常和抖动（thrashing）现象"], "plan": ["物理内存与虚拟内存的概念", "内存分段", "分页及其工作原理"], "file": "07_Xotira_boshqaruvi_fizik_va_virtual_xotira_segmentatsiya_pagin.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -670,16 +670,16 @@ code{color:var(--accent)}
   <p class="lead-p">先自己回想这个术语的含义，再点击卡片核对。</p>
   <div class="w-flip" data-title="10个核心术语"><script type="application/json">
   [
-   {"t":"物理内存 （physical memory）","d":"实际操作内存 （RAM） 的微芯片. <b>物理地址</b> 有0到RAM."},
-   {"t":"虚拟存储器","d":"每个进程所分配的\"虚拟\"地址空间.由于RAM和磁盘上的交换，它可能比物理内存更大."},
-   {"t":"虚拟地址","d":"应用程序使用的地址： <code>0x00401A2C</code>处理器将其转换为物理地址."},
-   {"t":"存储管理单元 （MMU）","d":"处理器内的硬件将逻辑地址转换为物理地址，并检查权限."},
-   {"t":"Segment","d":"一个程序的逻辑部分：代码，数据，堆.每个段被其起始地址 （base） 和长度 （limit） 描述."},
-   {"t":"页面和框架","d":"虚拟内存等大小的片段 <b>页面</b>只有一个是相同尺寸的RAM. <b>没有框</b>通常是4KB."},
-   {"t":"页面表 （page table）","d":"Har bir jarayon uchun «sahifa raqami → ramka raqami» xaritasi; har bir yozuvda valid (present), dirty, ruxsat bitlari bor."},
-   {"t":"TLB （翻译外置缓冲区）","d":"它记住了你最近的翻译，这样你就不必每次查看页表."},
-   {"t":"Page fault（缺页错误）","d":"断开的消息是该页面没有存储在内存中. 操作系统将从磁盘上加载该页面，如果需要的话会删除另一个页面."},
-   {"t":"交换 （交易范围）","d":"Diskdagi maxsus joy (Linux’da swap bo‘limi yoki fayli, Windows’da <code>pagefile.sys</code>): RAM’dan chiqarilgan sahifalar shu yerda saqlanadi."}
+   {"t":"物理内存（physical memory）","d":"实际的内存（RAM）芯片。每个字节都有一个<b>物理地址</b>：从 0 到内存容量。"},
+   {"t":"虚拟内存（virtual memory）","d":"分给每个进程的“虚构”地址空间。借助内存和磁盘上的交换区，它可以大于物理内存。"},
+   {"t":"逻辑（虚拟）地址","d":"程序使用的地址：<code>0x00401A2C</code>。处理器通过 MMU 把它转换成物理地址。"},
+   {"t":"MMU（内存管理单元）","d":"处理器内部的硬件部件：每次访问内存时把逻辑地址转换为物理地址并检查权限。"},
+   {"t":"段","d":"程序的逻辑部分：代码、数据、栈、堆。每个段用起始地址（base）和长度（limit）来描述。"},
+   {"t":"页（page）与页框（frame）","d":"虚拟内存被划分为大小相等的块——<b>页</b>，内存则划分为同样大小的<b>页框</b>。通常为 4 KiB。"},
+   {"t":"页表（page table）","d":"每个进程的“页号 → 页框号”映射表；每个表项包含 valid（present）、dirty 和权限位。"},
+   {"t":"TLB（快表，Translation Lookaside Buffer）","d":"MMU 内部小而极快的缓存：记住最近的地址转换，避免每次都查页表。"},
+   {"t":"缺页异常（page fault）","d":"表示所需页面不在内存中的中断。操作系统从磁盘调入该页，必要时换出另一页。"},
+   {"t":"交换区（swap）","d":"磁盘上的专用区域（Linux 中的交换分区或交换文件，Windows 中的 <code>pagefile.sys</code>）：从内存换出的页面保存在这里。"}
   ]
   </script></div>
 </section>
@@ -769,10 +769,10 @@ NAME      TYPE  SIZE   USED PRIO
   <p>在 Windows 中，同样的信息可以在 <b>Task Manager → Performance → Memory</b> 窗口看到：“Committed”一行显示已占用的虚拟内存（RAM + <code>pagefile.sys</code>），“In use”显示占用的物理 RAM。</p>
 
   <div class="w-tf" data-title="快速检测：主题 7.1"><script type="application/json">
-  [{"s":"应用程序所使用的地址总是与内存芯片上的实际位置相同.","a":false,"e":"Dastur mantiqiy (virtual) manzil bilan ishlaydi; MMU uni fizik manzilga tarjima qiladi."},
-   {"s":"在外部碎片中，即使有足够的空间总量，也可能无法找到连续的碎片.","a":true,"e":"空间被散落在微小的隙中."},
-   {"s":"由于虚拟内存，进程的地址空间可能比物理RAM更大.","a":true,"e":"不使用的页面会被存储在磁盘上 （交换），并在需要时加载."},
-   {"s":"磁盘比RAM更快，因此增加交换将使计算机速度提高.","a":false,"e":"磁盘 （甚至是SSD） 的速度比RAM慢一千倍 . 过多的交换依赖会导致系统变慢 （）."}]
+  [{"s":"程序使用的地址总是与内存芯片中的实际地址相同。","a":false,"e":"程序使用逻辑（虚拟）地址；MMU 把它转换成物理地址。"},
+   {"s":"出现外部碎片时，即使空闲空间总量足够，也可能找不到连续的块。","a":true,"e":"空闲空间分散成许多小“空洞”。"},
+   {"s":"借助虚拟内存，进程可以拥有比物理内存更大的地址空间。","a":true,"e":"暂时不用的页面放在磁盘（交换区）上，需要时再调入。"},
+   {"s":"磁盘比内存快，所以增大交换区会让电脑变快。","a":false,"e":"磁盘（即使是 SSD）比内存慢成千上万倍。过度依赖交换区会拖慢系统（抖动，thrashing）。"}]
   </script></div>
 </section>
 
@@ -812,8 +812,8 @@ NAME      TYPE  SIZE   USED PRIO
       <div>
         <table><thead><tr><th>s</th><th>内容</th><th>base</th><th>limit</th></tr></thead><tbody class="m07s-tb"></tbody></table>
         <div class="row" style="margin-top:12px">
-          <label>s = 时间 <select class="m07s-s"></select></label>
-          <label>d = 时间 <input class="m07s-d" type="number" min="0" value="53"></label>
+          <label>s = <select class="m07s-s"></select></label>
+          <label>d = <input class="m07s-d" type="number" min="0" value="53"></label>
           <button class="btn sm primary m07s-go" type="button">翻译</button>
           <button class="btn sm m07s-rnd" type="button">随机</button>
         </div>
@@ -841,10 +841,10 @@ NAME      TYPE  SIZE   USED PRIO
     function go(){
       var s=parseInt(sel.value,10), d=parseInt(inp.value,10), seg=S[s];
       var rows=tb.querySelectorAll('tr'); for(var i=0;i<rows.length;i++) rows[i].className=(i===s?'on':'');
-      if(isNaN(d)||d<0){ out.className='m07s-out bad'; out.textContent='移动值d必须是一个非负数.'; ptr.style.display='none'; return; }
+      if(isNaN(d)||d<0){ out.className='m07s-out bad'; out.textContent='偏移量 d 必须是非负整数。'; ptr.style.display='none'; return; }
       if(d>=seg.l){
         nEr++; out.className='m07s-out bad';
-        out.textContent='1) Segment jadvali: s='+s+' → base='+seg.b+', limit='+seg.l+'\n2) Tekshiruv: d='+d+' < '+seg.l+' ?  YO‘Q\n3) MMU uzilish (trap) beradi → OT jarayonni to‘xtatadi:\n   Segmentation fault (core dumped)';
+        out.textContent='1) Segment jadvali: s='+s+' → base='+seg.b+', limit='+seg.l+'\n2) Tekshiruv: d='+d+' < '+seg.l+' ?  否\n3) MMU 发出陷阱（trap）→ 操作系统终止进程：\n   Segmentation fault (core dumped)';
         ptr.style.display='block'; ptr.style.borderTopColor='var(--bad)'; ptr.style.top=Math.min(99,y(seg.b+d))+'%';
       } else {
         nOk++; out.className='m07s-out ok';
@@ -882,9 +882,9 @@ NAME      TYPE  SIZE   USED PRIO
   <p>每一行都带有权限：<code>r-xp</code> 表示读和执行（代码），<code>rw-p</code> 表示读和写（堆、栈）。试图写入代码区同样会引发保护错误。</p>
 
   <div class="w-quiz" data-title="段地址转换：自己算一算"><script type="application/json">
-  [{"q":"7.2-jadval bo‘yicha <code>&lt;4, 999&gt;</code> manzilining fizik manzili qancha?","o":["5699","4700","Segmentation fault","5700"],"a":0,"e":"999 &lt; 1000 — ruxsat. 4700 + 999 = 5699."},
-   {"q":"<code>&lt;1, 400&gt;</code> manzili-chi?","o":["断开 （陷）： 400 ≥ limit","6700","6699","6300"],"a":0,"e":"极限为400，偏移可能是0...399."},
-   {"q":"细分不能完全解决哪个问题？","o":["Tashqi fragmentatsiya","保护进程之间","标记代码为只读","在进程之间共享代码"],"a":0,"e":"由于分段的长度不同，因此RAM仍会被分割成\"洞\"."}]
+  [{"q":"根据表 7.2，<code>&lt;4, 999&gt;</code> 对应的物理地址是多少？","o":["5699","4700","Segmentation fault","5700"],"a":0,"e":"999 &lt; 1000 — 允许访问。4700 + 999 = 5699。"},
+   {"q":"那么地址 <code>&lt;1, 400&gt;</code> 呢？","o":["陷阱（trap）：400 ≥ limit","6700","6699","6300"],"a":0,"e":"limit 为 400 时，偏移量可以是 0…399。400 已经越界。"},
+   {"q":"分段不能彻底解决哪个问题？","o":["外部碎片","保护进程之间互不干扰","把代码标记为只读","在进程之间共享代码"],"a":0,"e":"由于各段长度不同，内存仍会被分割出“空洞”。"}]
   </script></div>
 </section>
 
@@ -1017,7 +1017,7 @@ print(p, d, ramka, fizik)
       // boshlang'ich holat: 0->1, 2->3, 7->0 ; 2-ramka bo'sh
       load(0,1); load(2,3); load(7,0);
       q('.m07p-bits').textContent='—';
-      q('.m07p-log').textContent='起始状态： 0，2，7页在内存中，第2框是空的. 请输入地址';
+      q('.m07p-log').textContent='初始状态：第 0、2、7 页在内存中，第 2 号页框空闲。请输入地址。';
       render({}); stats();
     }
     function load(p,f){ st.frames[f]=p; st.pt[p].f=f; st.pt[p].v=true; st.pt[p].d=false; st.clock++; st.pt[p].used=st.clock; st.fifo.push(f); }
@@ -1025,22 +1025,22 @@ print(p, d, ramka, fizik)
     function snap(){ return JSON.parse(JSON.stringify({pt:st.pt, frames:st.frames, tlb:st.tlb})); }
     function render(h,D){
       D=D||st; var s='';
-      for(var i=0;i<2;i++){ var e=D.tlb[i]; s+= e? cell('p'+e.p+' → f'+e.f, h.tlb===i?h.tlbc:'') : cell('<small>bo‘sh</small>'); }
+      for(var i=0;i<2;i++){ var e=D.tlb[i]; s+= e? cell('p'+e.p+' → f'+e.f, h.tlb===i?h.tlbc:'') : cell('<small>空</small>'); }
       q('.m07p-tlb').innerHTML=s;
       s='';
       for(i=0;i<NP;i++){ var r=D.pt[i]; s+=cell(i+' <small>'+NAMES[i]+'</small>', '').replace('</div>', '<span>'+(r.v?('f'+r.f+(r.d?' <small>D</small>':'')):'<small>v=0</small>')+'</span></div>'); }
       q('.m07p-pt').innerHTML=s;
       var pts=q('.m07p-pt').children; for(i=0;i<NP;i++){ if(!D.pt[i].v) pts[i].className+=' inv'; if(h.pt===i) pts[i].className+=' '+(h.ptc||'hl'); }
       s='';
-      for(i=0;i<NF;i++){ var p=D.frames[i]; s+=cell('f'+i+' <span>'+(p===null?'<small>bo‘sh</small>':('p'+p+' <small>'+NAMES[p]+'</small>'))+'</span>', h.fr===i?(h.frc||'hl'):''); }
+      for(i=0;i<NF;i++){ var p=D.frames[i]; s+=cell('f'+i+' <span>'+(p===null?'<small>空</small>':('p'+p+' <small>'+NAMES[p]+'</small>'))+'</span>', h.fr===i?(h.frc||'hl'):''); }
       q('.m07p-ram').innerHTML=s;
       s='';
       for(i=0;i<NP;i++){ if(!D.pt[i].v) s+=cell('p'+i+' <small>'+NAMES[i]+'</small>', h.dk===i?'miss':''); }
-      q('.m07p-dsk').innerHTML=s||'<small>bo‘sh</small>';
+      q('.m07p-dsk').innerHTML=s||'<small>空</small>';
     }
     function stats(){
       q('.m07p-n').textContent=st.n; q('.m07p-th').textContent=st.th; q('.m07p-pf').textContent=st.pf; q('.m07p-wb').textContent=st.wb;
-      q('.m07p-hr').textContent= st.n? Math.round((st.n-st.pf)/st.n*100)+'% (RAM’da topildi)' : '—';
+      q('.m07p-hr').textContent= st.n? Math.round((st.n-st.pf)/st.n*100)+'%（在内存中找到）' : '—';
     }
     function bin(x,n){ var s=x.toString(2); while(s.length<n) s='0'+s; return s; }
     function access(va, wr, done){
@@ -1053,39 +1053,39 @@ print(p, d, ramka, fizik)
       if(ti>=0){
         st.th++; f=st.tlb[ti].f; st.clock++; st.pt[p].used=st.clock;
         if(wr) st.pt[p].d=true;
-        lines.push('2) TLB: p'+p+' 已找到 （TLB hit） → f'+f);
+        lines.push('2) TLB: p'+p+' 命中（TLB hit）→ f'+f);
         steps.push({s:snap(),h:{tlb:ti,tlbc:'hit'}});
         steps.push({s:snap(),h:{tlb:ti,tlbc:'hit',fr:f,frc:'hit'}});
       } else {
-        lines.push('2) TLB: p'+p+' 没有 （TLB miss） → 引用页表');
+        lines.push('2) TLB: p'+p+' 未命中（TLB miss）→ 查页表');
         steps.push({s:snap(),h:{pt:p,ptc:'hl'}});
         if(st.pt[p].v){
           f=st.pt[p].f; st.clock++; st.pt[p].used=st.clock; if(wr) st.pt[p].d=true;
-          lines.push('3) Jadval: valid=1 → p'+p+' RAM’da, f'+f);
+          lines.push('3) Jadval: valid=1 → p'+p+' 在内存中，f'+f);
           steps.push({s:snap(),h:{pt:p,ptc:'hit',fr:f,frc:'hit'}});
         } else {
           st.pf++;
-          lines.push('3) Jadval: valid=0 → PAGE FAULT! OT ishga tushadi');
+          lines.push('3) 页表：valid=0 → PAGE FAULT！操作系统介入');
           steps.push({s:snap(),h:{pt:p,ptc:'miss',dk:p}});
           var free=st.frames.indexOf(null);
-          if(free>=0){ f=free; lines.push('4） 有一个空框： f'+f); }
+          if(free>=0){ f=free; lines.push('4) 有空闲页框：f'+f); }
           else {
             if(alg==='fifo'){ f=st.fifo.shift(); }
             else { var best=-1,bu=1e18; for(i=0;i<NF;i++){ var u=st.pt[st.frames[i]].used; if(u<bu){bu=u;best=i;} } f=best; var k=st.fifo.indexOf(f); if(k>=0) st.fifo.splice(k,1); }
             var vp=st.frames[f], vr=st.pt[vp];
-            lines.push('4） 没有空框 → '+alg.toUpperCase()+' qurbonni tanladi: p'+vp+' (f'+f+')'+(vr.d?' dirty，首先写入磁盘':' 没有变化，只是丢弃'));
+            lines.push('4) 没有空闲页框 → '+alg.toUpperCase()+' 选出牺牲页：p'+vp+' (f'+f+')'+(vr.d?' ——脏页（dirty），先写回磁盘':' ——未修改，直接丢弃'));
             if(vr.d) st.wb++;
             vr.v=false; vr.f=-1; vr.d=false; st.frames[f]=null;
             for(i=st.tlb.length-1;i>=0;i--) if(st.tlb[i].p===vp) st.tlb.splice(i,1);
           }
           load(p,f); if(wr) st.pt[p].d=true;
-          lines.push('5) p'+p+' diskdan f'+f+' 已上传，表更新了，命令重新执行');
+          lines.push('5) p'+p+' 从磁盘装入 f'+f+' ，页表已更新，指令重新执行');
           steps.push({s:snap(),h:{pt:p,ptc:'hl',fr:f,frc:'miss'}});
         }
         st.tlb.push({p:p,f:f}); if(st.tlb.length>2) st.tlb.shift();
         steps.push({s:snap(),h:{tlb:st.tlb.length-1,tlbc:'hl',fr:f,frc:'hit'}});
       }
-      lines.push((lines.length+1)+') Fizik manzil = f × 1024 + d = '+f+' × 1024 + '+d+' = '+(f*PS+d)+(wr?'  [yozish → dirty]':''));
+      lines.push((lines.length+1)+') 物理地址 = f × 1024 + d = '+f+' × 1024 + '+d+' = '+(f*PS+d)+(wr?'  [yozish → dirty]':''));
       // animatsiya
       busy=true; var k2=0;
       (function next(){
@@ -1096,7 +1096,7 @@ print(p, d, ramka, fizik)
     function go(){
       if(busy) return;
       var va=parseInt(q('.m07p-va').value,10);
-      if(isNaN(va)||va<0||va>8191){ q('.m07p-log').textContent='地址必须在0到8191之间 （8页×1024字节）. 8192及以上的地址不属于进程 → Segmentation fault.'; return; }
+      if(isNaN(va)||va<0||va>8191){ q('.m07p-log').textContent='地址必须在 0 到 8191 之间（8 页 × 1024 字节）。8192 及以上的地址不属于该进程 → Segmentation fault。'; return; }
       access(va, q('.m07p-wr').checked);
     }
     q('.m07p-go').addEventListener('click',go);
@@ -1111,9 +1111,9 @@ print(p, d, ramka, fizik)
   })();
   </script>
   <div class="w-trials" data-title="在模拟器中先做预测"><script type="application/json">
-  [{"t":"Sahifa qayerda?","task":"<p>重启模拟器并使用 <code>2100</code> 请输入地址</p>","predict":{"q":"会发生什么？","o":["TLB hit","错过了TLB，但可以在表中找到页面","页错： 将第 2 页载入空的 f2","Segmentation fault"],"a":1},"result":"p = 2100 // 1024 = 2, d = 52. TLB’da 2-sahifa yo‘q, lekin jadvalda valid = 1 → f3. Fizik manzil = 3 × 1024 + 52 = <b>3124</b>.","why":"在初始状态下，页面0，2和7都在RAM中. 首先计算页面号码，然后查看TLB，然后查看表格. 这就是MMU的运作方式.","more":"现在再输入相同的地址，这次是TLB."},
-   {"t":"Lokallik tamoyili","task":"<p>顺序表示 <code>100</code>, <code>200</code>, <code>900</code> 输入他们的地址.</p>","predict":{"q":"有多少个TLB？","o":["0","1","2","3"],"a":2},"result":"第一个是\"TLB小姐\"，下两个是\"TLB热门\".","why":"这三个地址都在第0页 （0...1023）. 一页中的近距离链接使得 TLB 非常有效 <b>空间局部性</b>."},
-   {"t":"Dirty sahifa","task":"<p>重启 （FIFO）. 选择\"写入 \" <code>7500</code> 然后拿起标记，然后继续 <code>3500</code>, <code>4200</code>, <code>5300</code>, <code>6300</code> 输入一个</p>","predict":{"q":"在最后一次呼吁 （6300） 发生了什么？","o":["找到空框，没有任何内容","Qurbon — 7-sahifa; u dirty, shuning uchun avval diskka yoziladi","牺牲者是第0页，他只是被扔掉了.","Segmentation fault"],"a":1},"result":"3500占据空的f2，4200和5300在FIFO中输出p0和p2，而6300则是最古老的一页. <b>p7 没有</b>由于它是dirty的，所以它被写到磁盘上. 所以计时器增加了1.","why":"新的页面副本只存在于内存中. 如果不将其保存到磁盘上，则会丢失数据. 清洁 （未经修改） 的页面则可以直接丢弃，因为它已在磁盘上有副本."}]
+  [{"t":"页在哪里？","task":"<p>重新启动模拟器并输入地址 <code>2100</code>。</p>","predict":{"q":"会发生什么？","o":["TLB hit","TLB 未命中，但页表中找得到该页——没有缺页","缺页：第 2 页装入空闲的 f2","Segmentation fault"],"a":1},"result":"p = 2100 // 1024 = 2，d = 52。TLB 中没有第 2 页，但页表中 valid = 1 → f3。物理地址 = 3 × 1024 + 52 = <b>3124</b>。","why":"初始状态下第 0、2、7 页在内存中。先计算页号，再查 TLB，然后查页表——MMU 正是按这个顺序工作的。","more":"现在再次输入同一个地址——这次将会 TLB 命中。"},
+   {"t":"局部性原理","task":"<p>依次输入地址 <code>100</code>、<code>200</code>、<code>900</code>。</p>","predict":{"q":"会有几次 TLB 命中？","o":["0","1","2","3"],"a":2},"result":"第一次是 TLB 未命中（从页表中找到），后两次是 TLB 命中。","why":"三个地址都在第 0 页（0…1023）。同一页内的邻近访问使 TLB 非常高效——这就是<b>空间局部性</b>。"},
+   {"t":"脏页","task":"<p>重新启动（FIFO）。勾选“写入”并输入 <code>7500</code>。然后取消勾选，依次输入 <code>3500</code>、<code>4200</code>、<code>5300</code>、<code>6300</code>。</p>","predict":{"q":"最后一次访问（6300）时会发生什么？","o":["找到空闲页框，什么也不换出","牺牲页是第 7 页；它是脏页，所以要先写回磁盘","牺牲页是第 0 页，直接丢弃即可","Segmentation fault"],"a":1},"result":"3500 占用空闲的 f2，4200 和 5300 按 FIFO 换出 p0 和 p2，6300 换出的则是下一个最老的页面 <b>p7</b>。由于它是脏页，“写回磁盘”计数器加 1。","why":"被修改页面的新副本只存在于内存中。不写回磁盘就丢弃它会造成数据丢失。而干净（未修改）的页面可以直接丢弃——磁盘上有它的副本。"}]
   </script></div>
 
   <h3>页面置换算法</h3>
@@ -1215,14 +1215,14 @@ print(p, d, ramka, fizik)
       });
       q('.m07r-out').innerHTML=h;
       var msg=q('.m07r-msg');
-      if(!ref.length){ msg.textContent='输入一行地址 （用空格分隔的页面号码）.'; return; }
-      if(k===0){ msg.textContent='Murojaatlar: '+ref.length+' ta, ramkalar: '+n+' 按一下"步骤".'; return; }
+      if(!ref.length){ msg.textContent='请输入访问序列（页号之间用空格分隔）。'; return; }
+      if(k===0){ msg.textContent='访问次数： '+ref.length+' ，页框数： '+n+' 。请点击“单步”。'; return; }
       var p=ref[k-1], t=[];
       ALG.forEach(function(a){ var c=sims[a[0]][k-1]; t.push(a[1]+': '+(c.f?'F':'✓')); });
       if(k===ref.length){
         var cnt=ALG.map(function(a){ return sims[a[0]].filter(function(x){return x.f;}).length; });
-        msg.innerHTML='Yakun: FIFO = <b>'+cnt[0]+'</b>, LRU = <b>'+cnt[1]+'</b>, Optimal = <b>'+cnt[2]+'</b>. Optimal har doim eng kam — u kelajakni «biladi». LRU odatda unga eng yaqin real algoritm.';
-      } else msg.textContent=k+'-murojaat: sahifa '+p+' → '+t.join(' · ');
+        msg.innerHTML='Yakun: FIFO = <b>'+cnt[0]+'</b>, LRU = <b>'+cnt[1]+'</b>, Optimal = <b>'+cnt[2]+'</b>。Optimal 总是最少——它“知道”未来。LRU 通常是最接近它的实际算法。';
+      } else msg.textContent=k+'次访问：页 '+p+' → '+t.join(' · ');
     }
     function stop(){ if(timer){ clearInterval(timer); timer=null; q('.m07r-play').innerHTML=':ik-ijro: 自动'; } }
     q('.m07r-step').addEventListener('click',function(){ stop(); if(k<ref.length){ k++; draw(); } });
@@ -1231,11 +1231,11 @@ print(p, d, ramka, fizik)
     q('.m07r-play').addEventListener('click',function(){
       if(timer){ stop(); return; }
       if(k>=ref.length) k=0;
-      q('.m07r-play').innerHTML=':ik-pauza: To‘xtatish';
+      q('.m07r-play').innerHTML=':ik-pauza: 停止';
       timer=setInterval(function(){ if(k<ref.length){ k++; draw(); } else stop(); },650);
     });
     q('.m07r-cl').addEventListener('click',function(){ stop(); q('.m07r-ref').value='7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1'; q('.m07r-n').value='3'; build(); });
-    q('.m07r-bel').addEventListener('click',function(){ stop(); q('.m07r-ref').value='1 2 3 4 1 2 5 1 2 3 4 5'; build(); q('.m07r-msg').textContent='麻烦列.先用3个框来完成，然后再用4个框去FIFO结果！'; });
+    q('.m07r-bel').addEventListener('click',function(){ stop(); q('.m07r-ref').value='1 2 3 4 1 2 5 1 2 3 4 5'; build(); q('.m07r-msg').textContent='Belady 序列。先用 3 个页框运行到底，再用 4 个——注意 FIFO 的结果！'; });
     q('.m07r-ref').addEventListener('change',function(){ stop(); build(); });
     q('.m07r-n').addEventListener('change',function(){ stop(); build(); });
     build();
@@ -1246,7 +1246,7 @@ print(p, d, ramka, fizik)
   <p>按常理，页框增多，page fault 应当减少。但 1969 年 L. Belady 证明 FIFO 会出现相反的情况：对访问串 <code>1 2 3 4 1 2 5 1 2 3 4 5</code>，3 个页框时有 <b>9</b> 次 page fault，4 个页框时反而有 <b>10</b> 次。这叫做 <b>Belady 异常</b>。LRU 和 Optimal 没有这个缺陷（属于“栈式算法”）。</p>
   <div class="callout warn"><span class="ct">Thrashing（页面“风暴”，即抖动）</span><p>如果各进程正在频繁使用的页（<b>工作集</b>，working set）总和超过了 RAM，系统的大部分时间就耗在把页换出到磁盘再换回上：磁盘指示灯一直亮着，处理器几乎空闲，电脑“卡死”。解决办法是减少同时运行的程序或增加 RAM。在旧笔记本上打开 40 个 Chrome 标签页时，你感受到的正是这种状况。</p></div>
   <div class="w-match" data-title="概念及其含义"><script type="application/json">
-  [["TLB","存储最新翻译的快速缓冲"],["Page fault","页面在RAM中缺失的关闭"],["Dirty bit","在页面上写入，需要在删除之前保存"],["Belady anomaliyasi","在 FIFO 中添加框时是否会增加故障"],["Thrashing","系统主要在翻页"],["Optimal algoritm","打开最近需要的页面"]]
+  [["TLB","保存最近地址转换的高速缓存"],["缺页异常（Page fault）","表示页面不在内存中的中断"],["Dirty bit","页面已被写过，换出前必须保存"],["Belady 异常","FIFO 中增加页框反而使缺页增多"],["Thrashing","系统大部分时间忙于页面置换"],["最佳置换算法","换出将来最晚才会用到的页面"]]
   </script></div>
 </section>
 
@@ -1275,7 +1275,7 @@ for p in qator:
     fault += 1
 print("FIFO:", fault, "ta page fault")
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 9 ta page fault","nom":"Belady, 3 ramka"},{"in":"4\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 10 ta page fault","nom":"Belady, 4 ramka"},{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"FIFO: 15 ta page fault","nom":"klassik qator"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 9 ta page fault","nom":"Belady，3 个页框"},{"in":"4\n1 2 3 4 1 2 5 1 2 3 4 5","out":"FIFO: 10 ta page fault","nom":"Belady，4 个页框"},{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"FIFO: 15 ta page fault","nom":"经典访问序列"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 qator = [int(x) for x in input().split()]
@@ -1307,11 +1307,11 @@ print("FIFO:", fault, "ta page fault")
     <div><span class="e">:ik-globus:</span><b>浏览器</b>在Chrome中每个标签页都是独立进程，拥有独立的虚拟地址空间——一个网站“崩溃”，其他照常运行。</div>
   </div>
   <div class="w-tf" data-title="对还是错？"><script type="application/json">
-  [{"s":"如果页面大小为4KB，需要12位才能移动.","a":true,"e":"4096 = 2<sup>12</sup>."},
-   {"s":"每个分段的底线和极限都存储在分段表中.","a":true,"e":"Tarjima: d &lt; limit bo‘lsa, fizik = base + d."},
-   {"s":"如果页面有故障，进程将会被关闭.","a":false,"e":"在一个简单的page故障中，它会加载OT页面并重新执行命令.该进程只能在错误的位置停止."},
-   {"s":"在LRU算法中，没有Belady异常.","a":true,"e":"LRU 堆算法：越多的框架，故障数量不会增加."},
-   {"s":"保存完整的表格副本.","a":false,"e":"TLB非常小 （数以百计的记录） 只保存最新的翻译."}]
+  [{"s":"页面大小为 4 KiB 时，偏移量需要 12 位。","a":true,"e":"4096 = 2<sup>12</sup>."},
+   {"s":"段表为每个段保存 base 和 limit。","a":true,"e":"地址转换：若 d &lt; limit，则物理地址 = base + d。"},
+   {"s":"发生缺页时，进程一定会被终止。","a":false,"e":"普通缺页时，操作系统调入页面并重新执行指令。只有访问非法地址时进程才会被终止。"},
+   {"s":"LRU 算法不会出现 Belady 异常。","a":true,"e":"LRU 是栈式算法：页框增加时缺页次数不会增多。"},
+   {"s":"TLB 保存页表的完整副本。","a":false,"e":"TLB 很小（几十到几百项），只保存最近的地址转换。"}]
   </script></div>
 </section>
 
@@ -1324,7 +1324,7 @@ sahifa = int(input())
 manzil = int(input())
 # p va d ni hisoblang
   </script>
-  <script type="application/json" class="testlar">[{"in":"4096\n20000","out":"Sahifa: 4\nSiljish: 3616"},{"in":"1024\n5000","out":"Sahifa: 4\nSiljish: 904"},{"in":"4096\n4095","out":"Sahifa: 0\nSiljish: 4095","nom":"sahifa chegarasi"},{"in":"2048\n2048","out":"Sahifa: 1\nSiljish: 0","nom":"yangi sahifa boshi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4096\n20000","out":"Sahifa: 4\nSiljish: 3616"},{"in":"1024\n5000","out":"Sahifa: 4\nSiljish: 904"},{"in":"4096\n4095","out":"Sahifa: 0\nSiljish: 4095","nom":"页边界"},{"in":"2048\n2048","out":"Sahifa: 1\nSiljish: 0","nom":"新页起始处"}]</script>
   <script type="text/plain" class="yechim">
 sahifa = int(input())
 manzil = int(input())
@@ -1338,7 +1338,7 @@ sahifa = int(input())
 jadval = [int(x) for x in input().split()]
 manzil = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"1024\n5 2 -1 7\n1500","out":"Fizik manzil: 2524"},{"in":"1024\n5 2 -1 7\n2100","out":"Page fault: sahifa 2"},{"in":"1024\n5 2 -1 7\n5000","out":"Segmentation fault","nom":"jadvaldan tashqarida"},{"in":"4096\n3 9 0\n8200","out":"Fizik manzil: 8","nom":"0-ramka"},{"in":"1024\n5 2 -1 7\n4095","out":"Fizik manzil: 8191","nom":"oxirgi bayt"}]</script>
+  <script type="application/json" class="testlar">[{"in":"1024\n5 2 -1 7\n1500","out":"Fizik manzil: 2524"},{"in":"1024\n5 2 -1 7\n2100","out":"Page fault: sahifa 2"},{"in":"1024\n5 2 -1 7\n5000","out":"Segmentation fault","nom":"超出页表"},{"in":"4096\n3 9 0\n8200","out":"Fizik manzil: 8","nom":"0 号页框"},{"in":"1024\n5 2 -1 7\n4095","out":"Fizik manzil: 8191","nom":"最后一个字节"}]</script>
   <script type="text/plain" class="yechim">
 sahifa = int(input())
 jadval = [int(x) for x in input().split()]
@@ -1357,7 +1357,7 @@ else:
   <script type="text/plain" class="kod">
 k = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n2 53","out":"Fizik manzil: 4353"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n3 852","out":"Fizik manzil: 4052"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n0 1222","out":"Segmentation fault","nom":"limitdan katta"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n1 400","out":"Segmentation fault","nom":"aynan limit"},{"in":"2\n100 50\n900 10\n5 0","out":"Segmentation fault","nom":"segment yo‘q"}]</script>
+  <script type="application/json" class="testlar">[{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n2 53","out":"Fizik manzil: 4353"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n3 852","out":"Fizik manzil: 4052"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n0 1222","out":"Segmentation fault","nom":"超过界限值"},{"in":"5\n1400 1000\n6300 400\n4300 400\n3200 1100\n4700 1000\n1 400","out":"Segmentation fault","nom":"恰好等于上限"},{"in":"2\n100 50\n900 10\n5 0","out":"Segmentation fault","nom":"段不存在"}]</script>
   <script type="text/plain" class="yechim">
 k = int(input())
 jadval = []
@@ -1377,7 +1377,7 @@ n = int(input())
 qator = [int(x) for x in input().split()]
 # maslahat: ro‘yxat oxiri — eng yaqinda ishlatilgan sahifa
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"LRU: 12 ta page fault","nom":"klassik, 3 ramka"},{"in":"4\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"LRU: 8 ta page fault","nom":"klassik, 4 ramka"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"LRU: 10 ta page fault"},{"in":"2\n1 1 1 1","out":"LRU: 1 ta page fault","nom":"bir xil sahifa"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"LRU: 12 ta page fault","nom":"经典例题，3 个页框"},{"in":"4\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"LRU: 8 ta page fault","nom":"经典例题，4 个页框"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"LRU: 10 ta page fault"},{"in":"2\n1 1 1 1","out":"LRU: 1 ta page fault","nom":"同一页面"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 qator = [int(x) for x in input().split()]
@@ -1399,7 +1399,7 @@ print("LRU:", fault, "ta page fault")
 n = int(input())
 qator = [int(x) for x in input().split()]
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"OPT: 9 ta page fault","nom":"klassik"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"OPT: 7 ta page fault"},{"in":"4\n1 2 3 4 1 2 5 1 2 3 4 5","out":"OPT: 6 ta page fault"},{"in":"1\n1 2 1 2","out":"OPT: 4 ta page fault","nom":"1 ramka"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1","out":"OPT: 9 ta page fault","nom":"经典例题"},{"in":"3\n1 2 3 4 1 2 5 1 2 3 4 5","out":"OPT: 7 ta page fault"},{"in":"4\n1 2 3 4 1 2 5 1 2 3 4 5","out":"OPT: 6 ta page fault"},{"in":"1\n1 2 1 2","out":"OPT: 4 ta page fault","nom":"1 个页框"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 qator = [int(x) for x in input().split()]
@@ -1432,7 +1432,7 @@ print("OPT:", fault, "ta page fault")
 m = int(input())
 h = int(input()) / 100
   </script>
-  <script type="application/json" class="testlar">[{"in":"100\n80","out":"EAT = 120.0 ns"},{"in":"100\n99","out":"EAT = 101.0 ns"},{"in":"60\n95","out":"EAT = 63.0 ns"},{"in":"80\n0","out":"EAT = 160.0 ns","nom":"TLB yo‘q"}]</script>
+  <script type="application/json" class="testlar">[{"in":"100\n80","out":"EAT = 120.0 ns"},{"in":"100\n99","out":"EAT = 101.0 ns"},{"in":"60\n95","out":"EAT = 63.0 ns"},{"in":"80\n0","out":"EAT = 160.0 ns","nom":"无 TLB"}]</script>
   <script type="text/plain" class="yechim">
 m = int(input())
 h = int(input()) / 100
@@ -1454,7 +1454,7 @@ def fifo(n):
 
 # n = 1..M uchun natijalar va Belady holatlarini chiqaring
     </script>
-    <script type="application/json" class="testlar">[{"in":"1 2 3 4 1 2 5 1 2 3 4 5\n5","out":"n=1: 12\nn=2: 12\nn=3: 9\nn=4: 10\nn=5: 5\nBelady: 3->4","nom":"Belady qatori"},{"in":"7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1\n4","out":"n=1: 20\nn=2: 15\nn=3: 15\nn=4: 10\nBelady: yo‘q","nom":"klassik qator"},{"in":"1 2 3 1 2 3\n2","out":"n=1: 6\nn=2: 6\nBelady: yo‘q","nom":"teng — anomaliya emas"}]</script>
+    <script type="application/json" class="testlar">[{"in":"1 2 3 4 1 2 5 1 2 3 4 5\n5","out":"n=1: 12\nn=2: 12\nn=3: 9\nn=4: 10\nn=5: 5\nBelady: 3->4","nom":"Belady 访问串"},{"in":"7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1\n4","out":"n=1: 20\nn=2: 15\nn=3: 15\nn=4: 10\nBelady: yo‘q","nom":"经典访问序列"},{"in":"1 2 3 1 2 3\n2","out":"n=1: 6\nn=2: 6\nBelady: yo‘q","nom":"相等 — 不是异常现象"}]</script>
     <script type="text/plain" class="yechim">
 qator = [int(x) for x in input().split()]
 M = int(input())
@@ -1485,16 +1485,16 @@ else:
 <section class="sec" data-toc="总测验" data-sub="考核">
   <h2>总测验</h2>
   <div class="w-quiz" data-title="讲座 7 结业测试"><script type="application/json">
-  [{"q":"什么是将逻辑位置转换为物理位置的设备？","o":["MMU","ALU","DMA kontroller","BIOS"],"a":0,"e":"记忆管理单元 （Memory Management Unit） 是一个存储器."},
-   {"q":"外部碎片化是什么？","o":["有足够的空间，但没有连续的大块","区块中的未使用空间","磁盘空间耗尽","TLB 的满值"],"a":0,"e":"虚无的记忆会被碎片化."},
-   {"q":"Segment jadvalidagi base = 3200, limit = 1100. <code>d = 852</code> uchun fizik manzil?","o":["4052","2348","4300","Segmentation fault"],"a":0,"e":"852 &lt; 1100, 3200 + 852 = 4052."},
-   {"q":"页面是4KB，虚拟地址是12300.","o":["p = 3, d = 12","p = 3, d = 300","p = 12, d = 3","p = 2, d = 4108"],"a":0,"e":"12300 // 4096 = 3, 12300 − 12288 = 12."},
-   {"q":"如果页表中的valid （present） 位为0，那么该请求会发生什么？","o":["Page fault","TLB hit","总是分段错误","Hech narsa"],"a":0,"e":"页面没有存储在内存中 需要上传."},
-   {"q":"我们为什么要有TLB呢？","o":["为了加快地址翻译","用于加快磁盘读取速度","用于计划活动","用于加密文件"],"a":0,"e":"你不需要每次都访问最近翻译的缓存."},
-   {"q":"哪个算法需要知道未来的联系？","o":["Optimal (OPT)","FIFO","LRU","Clock"],"a":0,"e":"所以它只是作为一个参考."},
-   {"q":"<code>1 2 3 4 1 2 5 1 2 3 4 5</code> 这就是FIFO3的第9个框，以及第4个框中的10个.","o":["Belady anomaliyasi","Thrashing","Ichki fragmentatsiya","Lokallik tamoyili"],"a":0,"e":"添加框时会增加故障."},
-   {"q":"当 Dirty bit 1 页面从内存中取出时，我们会怎么做？","o":["首先写入磁盘","仅删除","TLB’ga ko‘chiriladi","Jarayon to‘xtatiladi"],"a":0,"e":"页面更改的新副本只存在于 RAM 中."},
-   {"q":"如果大部分的系统时间都花在了将页面上传到磁盘上，那么...","o":["thrashing","demand paging","swapping out","kompaksiya"],"a":0,"e":"当工作包没有足够的RAM时会发生."}]
+  [{"q":"哪个硬件部件把逻辑地址转换为物理地址？","o":["MMU","ALU","DMA 控制器","BIOS"],"a":0,"e":"Memory Management Unit——内存管理单元。"},
+   {"q":"什么是外部碎片？","o":["空闲空间足够，但没有连续的大块","已分配块内部未被使用的空间","磁盘空闲空间耗尽","TLB 被填满"],"a":0,"e":"空闲内存分散成许多小块。"},
+   {"q":"段表中 base = 3200、limit = 1100。<code>d = 852</code> 对应的物理地址是多少？","o":["4052","2348","4300","Segmentation fault"],"a":0,"e":"852 &lt; 1100, 3200 + 852 = 4052."},
+   {"q":"页面 4 KiB，虚拟地址 12 300。页号 p 和偏移量 d 分别是多少？","o":["p = 3, d = 12","p = 3, d = 300","p = 12, d = 3","p = 2, d = 4108"],"a":0,"e":"12300 // 4096 = 3, 12300 − 12288 = 12."},
+   {"q":"如果页表中的 valid（present）位为 0，访问时会发生什么？","o":["缺页异常（Page fault）","TLB hit","一定是段错误","什么都没有"],"a":0,"e":"页面不在内存中——操作系统需要把它调入。"},
+   {"q":"TLB 有什么作用？","o":["加快地址转换","加快磁盘读取","调度进程","加密文件"],"a":0,"e":"最近地址转换的缓存——不必每次都去查页表。"},
+   {"q":"哪种算法需要预知将来的访问？","o":["Optimal (OPT)","FIFO","LRU","Clock"],"a":0,"e":"因此它只用作衡量标准。"},
+   {"q":"对序列 <code>1 2 3 4 1 2 5 1 2 3 4 5</code>，FIFO 在 3 个页框时缺页 9 次，4 个页框时缺页 10 次。这一现象叫什么？","o":["Belady 异常","Thrashing","内部碎片","局部性原理"],"a":0,"e":"增加页框后缺页反而增多了。"},
+   {"q":"把 dirty 位为 1 的页面换出内存时要做什么？","o":["先写回磁盘","直接丢弃","移到 TLB 中","终止进程"],"a":0,"e":"页面已被修改——新副本只存在于内存中。"},
+   {"q":"如果系统大部分时间花在把页面换出到磁盘再换回上，这叫……","o":["thrashing","demand paging","swapping out","kompaksiya"],"a":0,"e":"当工作集装不进内存时就会发生。"}]
   </script></div>
 </section>
 
@@ -1523,18 +1523,18 @@ else:
     <li>在结论中用 4–5 句话论证哪种算法或方法更好以及原因。</li>
   </ol>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["找出FIFO，LRU，最佳故障数在框3和4中的1 2 3 4 2 1 5 6 2 1 2 3 7 6 3 2 1 2 3 6的方法列.",
-   "页面2KB，页表[6， 4， -1， 9， 1]. 在虚拟地址1000，4500，6200，9000中，确定物理地址或page fault/segmentation fault.",
-   "对于32位地址和8KB页面：计算移动比特，页数，PTE为4字节的单层表格大小.",
-   "分段表： （0： 219， 600）， （1： 2300， 14）， （2： 90， 100）， （3： 1327， 580）， （4： 1952， 96）. 地址 &lt;0,430&gt;, &lt;1,10&gt;, &lt;2,500&gt;, &lt;3,400&gt;, &lt;4,112&gt; 译者：张.",
-   "TLB hit ulushi 70%, 85%, 95%, 99% va m = 100 ns uchun EAT ni hisoblang va grafik chizing (Python yoki Excel).",
-   "找出你自己的联系列 （使用Boss level程序） 显示问题异常，并对其进行解释.",
-   "First fit, Best fit va Worst fit: bo‘sh bloklar 100, 500, 200, 300, 600 KB; so‘rovlar 212, 417, 112, 426 KB. Har bir strategiya natijasini jadvalda ko‘rsating.",
-   "绘制并比较FIFO和LRU错误图表，在1至6的框中为0 1 2 3 0 1 4 0 1 2 3 4 的处理列.",
-   "在Linux中，一个进程的 /proc/&lt;pid&gt;查看 /maps：在表中输入代码，堆，stec和库区域的权限.",
-   "学习第二选择 （Clock） 算法，并手动模拟 3 个框中的 7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1 行.",
-   "双层页表：一个32位的地址被分为10+10+12位. 为0x00403A7C地址找到每个级别的索引和移动.",
-   "Windows’da pagefile.sys sozlamalarini (System Properties → Advanced → Performance → Virtual memory) o‘rganing va avtomatik/qo‘lda rejimlar farqini tavsiflang."]
+  ["对访问序列 1 2 3 4 2 1 5 6 2 1 2 3 7 6 3 2 1 2 3 6，求 3 个和 4 个页框时 FIFO、LRU、Optimal 的缺页次数。",
+   "页面 2 KiB，页表 [6, 4, -1, 9, 1]。对虚拟地址 1000、4500、6200、9000，确定物理地址或判定 page fault/segmentation fault。",
+   "对 32 位地址和 8 KiB 页面，计算偏移位数、页面数量，以及 PTE 为 4 字节时一级页表的大小。",
+   "段表：(0: 219, 600)、(1: 2300, 14)、(2: 90, 100)、(3: 1327, 580)、(4: 1952, 96)。转换地址 &lt;0,430&gt;、&lt;1,10&gt;、&lt;2,500&gt;、&lt;3,400&gt;、&lt;4,112&gt;。",
+   "在 m = 100 ns 时，计算 TLB 命中率为 70%、85%、95%、99% 的 EAT 并绘图（用 Python 或 Excel）。",
+   "找出一个能体现 Belady 异常的自定义访问序列（使用 Boss level 程序）并加以解释。",
+   "First fit、Best fit 和 Worst fit：空闲块 100、500、200、300、600 KB；请求 212、417、112、426 KB。用表格给出每种策略的结果。",
+   "对访问序列 0 1 2 3 0 1 4 0 1 2 3 4，绘制 1 到 6 个页框时 FIFO 和 LRU 的缺页曲线并比较。",
+   "在 Linux 中研究某个进程的 /proc/&lt;pid&gt;/maps 文件：把代码、堆、栈和库区域及其权限列成表格。",
+   "学习第二次机会（Clock）算法，并用 3 个页框对序列 7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1 进行手工模拟。",
+   "二级页表：32 位地址划分为 10+10+12 位。求地址 0x00403A7C 在各级的索引和偏移量。",
+   "研究 Windows 中 pagefile.sys 的设置（System Properties → Advanced → Performance → Virtual memory），说明自动模式与手动模式的区别。"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1732,7 +1732,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1746,7 +1746,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1755,7 +1755,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1878,7 +1878,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

@@ -695,14 +695,14 @@ code{color:var(--accent)}
   <h2>Key terms</h2>
   <div class="w-flip" data-title="8 terms"><script type="application/json">
   [
-   {"t":"Sector and cluster (block)","d":"Sector The smallest hardware unit of a disk (512 or 4096 bytes). Cluster (in ext4's block) A file system-assigned unit: multiple sectors, such as 4 KB."},
-   {"t":"Boot Sector and BPB","d":"The first sector of the partition. BIOS Parameter Block (BPB) parameters such as sector size, sectors in a cluster, number of FATs and volume"},
-   {"t":"File allocation table (FAT)","d":"One entry for each cluster: the number of the next cluster in the file, 0 blank, 0x0FFFFFF8 and greater chain end (FAT32)."},
-   {"t":"Catalog record (FAT)","d":"32 baytlik yozuv: 8.3 nom, atributlar, vaqt, birinchi klaster, fayl hajmi. O‘chirilganda birinchi bayt 0xE5 bo‘ladi."},
-   {"t":"Superblok (ext4)","d":"The file system \"passport\" is the number of blocks and inodes, block size, blocks/inodes in a group, magic number 0xEF53."},
-   {"t":"Inode","d":"In ext4, the file's metadata includes type and permissions, owner, size, times, number of links, and a map of data blocks. The file NAME is in the directory rather than inode."},
-   {"t":"Ekstent (extent)","d":"The range of consecutive blocks: logical 0-block to 300 blocks physical 34816-block to . Compact describes large files."},
-   {"t":"MFT and attributes (NTFS)","d":"Master File Table — har bir fayl va katalog uchun odatda 1 KB yozuv. Yozuv atributlardan iborat: $STANDARD_INFORMATION, $FILE_NAME, $DATA… Kichik fayl ma’lumoti MFT ichida (rezident)."}
+   {"t":"Sector and cluster (block)","d":"A sector is the smallest hardware unit of a disk (512 or 4096 bytes). A cluster (a block in ext4) is the unit the file system allocates: several sectors, for example 4 KB."},
+   {"t":"Boot sector and BPB","d":"The first sector of a partition. The BIOS Parameter Block (BPB) holds parameters such as sector size, sectors per cluster, and the number and size of FATs."},
+   {"t":"FAT (File Allocation Table)","d":"One entry per cluster: the number of the file’s next cluster, 0 means free, 0x0FFFFFF8 and above means end of chain (FAT32)."},
+   {"t":"Directory entry (FAT)","d":"A 32-byte entry: 8.3 name, attributes, time, first cluster, file size. On deletion the first byte becomes 0xE5."},
+   {"t":"Superblock (ext4)","d":"The file system’s “passport”: the number of blocks and inodes, block size, blocks and inodes per group, magic number 0xEF53. At byte 1024 from the start of the partition."},
+   {"t":"Inode","d":"A file’s metadata in ext4: type and permissions, owner, size, timestamps, link count and the data block map. The file NAME is not in the inode but in the directory."},
+   {"t":"Extent","d":"A range of consecutive blocks: “300 blocks from logical block 0, starting at physical block 34816”. It describes large files compactly."},
+   {"t":"MFT and attributes (NTFS)","d":"Master File Table: a record, usually 1 KB, for each file and directory. A record consists of attributes: $STANDARD_INFORMATION, $FILE_NAME, $DATA… A small file’s data is inside the MFT (resident)."}
   ]
   </script></div>
 </section>
@@ -721,10 +721,10 @@ code{color:var(--accent)}
   </tbody></table></div>
   <p>The reason for the 4 GiB limit in FAT32 is simple: the directory entry has only <b>4 bytes</b> (32 bits) for the file size, so the maximum is 2<sup>32</sup> − 1 = 4,294,967,295 bytes. That is why a 5 GB film “does not fit” on the flash drive: there is free space, but the size does not fit in the size field. The solution is to format the drive as exFAT or NTFS.</p>
   <div class="w-tf" data-title="Warm-up: 4 ideas"><script type="application/json">
-  [{"s":"In ext4, the file name is stored in its inode.","a":false,"e":"The name is in the directory record (along with the inode number). Therefore, there can be multiple names (hard links) to a single inode."},
-   {"s":"When you delete a file in FAT32, its data is immediately overwritten with zero.","a":false,"e":"Faqat katalog yozuvi belgilanadi (0xE5) va FAT yozuvlari 0 qilinadi; ma’lumot ustiga yozilguncha qoladi."},
-   {"s":"In NTFS, very small file data can be stored inside a MFT record.","a":true,"e":"Bunday $DATA atributi rezident deyiladi — alohida klaster ajratilmaydi."},
-   {"s":"The ext4 superblock starts with the first byte of the partition.","a":false,"e":"Birinchi 1024 bayt yuklovchi uchun qoldiriladi; superblok 1024-baytdan boshlanadi."}]
+  [{"s":"In ext4, a file’s name is stored in its inode.","a":false,"e":"The name is in the directory entry (together with the inode number). That is why one inode can have several names (hard links)."},
+   {"s":"When a file is deleted in FAT32, its data is immediately overwritten with zeros.","a":false,"e":"Only the directory entry is marked (0xE5) and the FAT entries are set to 0; the data stays until it is overwritten."},
+   {"s":"In NTFS, the data of a very small file can be stored inside the MFT record.","a":true,"e":"Such a $DATA attribute is called resident: no separate cluster is allocated."},
+   {"s":"The ext4 superblock starts at the very first byte of the partition.","a":false,"e":"The first 1024 bytes are left for the boot loader; the superblock starts at byte 1024."}]
   </script></div>
 </section>
 
@@ -760,37 +760,37 @@ code{color:var(--accent)}
   (function(){
     var w=document.getElementById('a13-disk'); if(!w) return;
     var F={
-      fat:[['boot','Boot sector + backup area',8,'#FDBA74','Bo‘limning 0-sektori: o‘tish buyrug‘i, OEM nomi, <b>BPB</b> (sektor o‘lchami, klasterdagi sektorlar, zaxira sektorlar, FAT soni va hajmi, ildiz katalog klasteri). 1-sektorda FSInfo (bo‘sh klasterlar soni), 6-sektorda boot sektorning <b>zaxira nusxasi</b>. Odatda 32 sektor. Ko‘rish: <code>xxd -l 512 fat.img</code>, <code>fsck.fat -v</code>.'],
-           ['fat1','FAT #1',14,'#FDE68A','A 4 byte write (the top 4 bits are not used) for each cluster: the next cluster number, 0 blank, 0x0FFFFFF7 invalid, ≥ 0x0FFFFff8 end of chain. On an 8 GB disk with a 4 KB cluster ~7.5 MB. If corrupted files will be lost so...'],
-           ['fat2','FAT #2',14,'#FEF3C7','…FAT jadvalining <b>nusxasi</b>. chkdsk / fsck.fat ikkalasini solishtirib, xatolarni tuzatadi.'],
-           ['root','The root directory (cluster 2)',10,'#86EFAC','FAT32’da ildiz katalog — oddiy fayl kabi klasterlar zanjiri (FAT12/16’da qat’iy hudud edi). Har bir yozuv 32 bayt: 8.3 nom (11 bayt), atributlar, vaqtlar, birinchi klaster (yuqori va quyi 2 baytdan), hajm (4 bayt). Uzun nomlar (LFN) atributi 0x0F bo‘lgan qo‘shimcha yozuvlarda.'],
-           ['data','Area of data (clusters 3...N)',54,'#93C5FD','Fayllar va pastki kataloglar mazmuni. Klaster N ning sektori = zaxira + FAT_soni × FAT_hajmi + (N − 2) × klasterdagi_sektorlar. Klasterlar 2 dan boshlab raqamlanadi!']],
-      ext:[['boot','Boot (1 KB)',4,'#E5E7EB','The 1024 bytes in the header are reserved for the loader, not used by the file system.'],
-           ['sb','Superblok',6,'#FDBA74','1024 bytes: number of inodes and blocks, block size, blocks in the group (32768 per 4 KB block), and inodes <b>the magic number 0xEF53</b>, properties (extent, flex_bg, has_journal, metadata_csum). Backups are in some groups (sparse_super: levels 0, 1 and 3, 5, 7). View <code>dumpe2fs -h</code>.'],
-           ['gdt','Guruh deskriptorlari',8,'#FED7AA','For each group of blocks: the block bitmap, where is the inode bitmap and inode table, number of empty blocks and inodes.'],
-           ['bb','Blok bitmapi',6,'#FDE68A','Guruhdagi har bir blok uchun 1 bit: band (1) yoki bo‘sh (0). 4 KB blok = 32768 bit — shuning uchun guruhda 32768 blok.'],
-           ['ib','Inode bitmapi',6,'#FEF3C7','1 bit for each inode: Blank or blank.'],
-           ['it','Inode jadvali',18,'#86EFAC','Guruhdagi barcha inode’lar (odatda 256 bayt). Inode N joyi: guruh = (N − 1) div inode_guruhda, indeks = (N − 1) mod inode_guruhda. 2-inode — ildiz katalog, 11 — lost+found. Ko‘rish: <code>stat fayl</code>, <code>debugfs -R "stat &lt;12&gt;"</code>.'],
-           ['jr','Jurnal (8-inode)',10,'#C4B5FD','Metadata changes are logged first Recovery is fast in the event of a power outage (fsck doesn\'t scan the entire disk).'],
-           ['data','Data blocks (hereinafter referred to as groups)',42,'#93C5FD','Contents of files and directories. File blocks are found by extensions in the inode. Catalog list entries: inode number + name. View: <code>filefrag -v fayl</code>.']],
-      ntfs:[['vbr','Boot sector (BBS)',6,'#FDBA74','OEM nomi «NTFS    », BPB: sektor va klaster o‘lchami, jami sektorlar, <b>$MFT boshlanish klasteri</b> (0x30) va $MFTMirr klasteri (0x38), MFT yozuvi o‘lchami. Zaxira nusxasi — bo‘limning oxirgi sektorida.'],
-           ['mft','MFT (Master File Table) is',22,'#86EFAC','Har bir fayl va katalog uchun yozuv (odatda 1024 bayt, «FILE» imzosi bilan). Birinchi 16 tasi — tizim fayllari: 0 $MFT, 1 $MFTMirr, 2 $LogFile, 3 $Volume, 4 $AttrDef, 5 . (ildiz), 6 $Bitmap, 7 $Boot, 8 $BadClus, 9 $Secure, 10 $UpCase, 11 $Extend. MFT uchun alohida «MFT zonasi» zaxiralanadi. Ko‘rish: <code>fsutil fsinfo ntfsinfo C:</code>.'],
-           ['data1','Ma’lumot klasterlari',26,'#93C5FD','Rezident bo‘lmagan atributlar mazmuni. MFT yozuvidagi $DATA atributi «data runs» bilan qaysi klasterlar ekanini tavsiflaydi (uzunlik + siljish juftliklari).'],
-           ['mirr','$MFTMirr',5,'#FDE68A','MFT’ning birinchi 4 ta yozuvining nusxasi — $MFT buzilsa, tiklash uchun.'],
-           ['log','$LogFile',8,'#C4B5FD','NTFS log: transactions of metadata changes. chkdsk will restore based on this log in the event of a power outage.'],
-           ['data2','Ma’lumot klasterlari…',28,'#BFDBFE','Fayllar mazmuni. $Bitmap tizim fayli har bir klaster band yoki bo‘shligini bildiradi.'],
-           ['bak','Boot zaxirasi',5,'#FED7AA','The last sector of the partition is a copy of boot sector.']]
+      fat:[['boot','Boot sector + reserved area',8,'#FDBA74','Sector 0 of the partition: jump instruction, OEM name, <b>BPB</b> (sector size, sectors per cluster, reserved sectors, number and size of FATs, root directory cluster). Sector 1 holds FSInfo (free cluster count), sector 6 a <b>backup copy</b> of the boot sector. Usually 32 sectors. To view: <code>xxd -l 512 fat.img</code>, <code>fsck.fat -v</code>.'],
+           ['fat1','FAT #1',14,'#FDE68A','A 4-byte entry for each cluster (the top 4 bits are unused): next cluster number, 0 means free, 0x0FFFFFF7 bad, ≥ 0x0FFFFFF8 end of chain. About 7.5 MB on an 8 GB disk with 4 KB clusters. If it is damaged, files get “lost”, so…'],
+           ['fat2','FAT #2',14,'#FEF3C7','…a <b>copy</b> of the FAT. chkdsk / fsck.fat compare the two and fix errors.'],
+           ['root','Root directory (cluster 2)',10,'#86EFAC','In FAT32 the root directory is a cluster chain like an ordinary file (in FAT12/16 it was a fixed area). Each entry is 32 bytes: 8.3 name (11 bytes), attributes, timestamps, first cluster (2 high and 2 low bytes), size (4 bytes). Long names (LFN) are in extra entries with attribute 0x0F.'],
+           ['data','Data area (clusters 3…N)',54,'#93C5FD','The contents of files and subdirectories. Sector of cluster N = reserved + FAT_count × FAT_size + (N − 2) × sectors_per_cluster. Clusters are numbered from 2!']],
+      ext:[['boot','Boot (1 KB)',4,'#E5E7EB','The first 1024 bytes of the partition are left for the boot loader; the file system does not use them.'],
+           ['sb','Superblok',6,'#FDBA74','From byte 1024: inode and block counts, block size, blocks per group (32768 with 4 KB blocks) and inodes, <b>magic number 0xEF53</b>, features (extent, flex_bg, has_journal, metadata_csum). Backup copies are in some groups (sparse_super: 0, 1 and powers of 3, 5, 7). To view: <code>dumpe2fs -h</code>.'],
+           ['gdt','Group descriptors',8,'#FED7AA','For each block group: where the block bitmap, inode bitmap and inode table are, and the numbers of free blocks and inodes.'],
+           ['bb','Block bitmap',6,'#FDE68A','1 bit for each block in the group: used (1) or free (0). A 4 KB block = 32768 bits, hence 32768 blocks per group.'],
+           ['ib','Inode bitmap',6,'#FEF3C7','1 bit per inode: used or free.'],
+           ['it','Inode table',18,'#86EFAC','All the inodes of the group (usually 256 bytes each). Location of inode N: group = (N − 1) div inodes_per_group, index = (N − 1) mod inodes_per_group. Inode 2 is the root directory, 11 is lost+found. To view: <code>stat fayl</code>, <code>debugfs -R "stat &lt;12&gt;"</code>.'],
+           ['jr','Journal (inode 8)',10,'#C4B5FD','Metadata changes are written to the journal first, so after a power cut recovery is fast (fsck does not check the whole disk).'],
+           ['data','Data blocks (following groups…)',42,'#93C5FD','The contents of files and directories. A file’s blocks are found through the extents in its inode. A directory is a list of entries: inode number + name. To view: <code>filefrag -v fayl</code>.']],
+      ntfs:[['vbr','Boot sector (VBR)',6,'#FDBA74','OEM name “NTFS    ”, BPB: sector and cluster size, total sectors, <b>$MFT start cluster</b> (0x30) and $MFTMirr cluster (0x38), MFT record size. The backup copy is in the last sector of the partition.'],
+           ['mft','MFT (Master File Table)',22,'#86EFAC','A record for each file and directory (usually 1024 bytes, with the “FILE” signature). The first 16 are system files: 0 $MFT, 1 $MFTMirr, 2 $LogFile, 3 $Volume, 4 $AttrDef, 5 . (root), 6 $Bitmap, 7 $Boot, 8 $BadClus, 9 $Secure, 10 $UpCase, 11 $Extend. A separate “MFT zone” is reserved for the MFT. To view: <code>fsutil fsinfo ntfsinfo C:</code>.'],
+           ['data1','Data clusters',26,'#93C5FD','The contents of non-resident attributes. The $DATA attribute in an MFT record describes which clusters they are using “data runs” (length + offset pairs).'],
+           ['mirr','$MFTMirr',5,'#FDE68A','A copy of the first 4 MFT records, for recovery if $MFT is damaged.'],
+           ['log','$LogFile',8,'#C4B5FD','The NTFS journal: transactions of metadata changes. After a power cut, chkdsk recovers using this journal.'],
+           ['data2','Data clusters…',28,'#BFDBFE','File contents. The system file $Bitmap records whether each cluster is used or free.'],
+           ['bak','Boot reserve',5,'#FED7AA','The very last sector of the partition is a copy of the boot sector.']]
     };
-    var Q=[['fat','fat1','Where does FAT32 specify which cluster of the file comes after Cluster 7?'],['fat','root','FAT32: «RASM.JPG» faylining hajmi va birinchi klasteri qayerda?'],['fat','boot','FAT32: What is the number of sectors in a cluster?'],['ext','sb','ext4: where is the block size (4096) and magic number 0xEF53?'],['ext','it','ext4: where are the owner, permissions and extensions of the file?'],['ext','bb','ext4: where is the 5000-block item or space defined?'],['ntfs','mft','NTFS: 300 baytlik «readme.txt» faylining mazmuni qayerda bo‘lishi mumkin?'],['ntfs','vbr','NTFS: Which cluster of the MFT disk is written where it starts?']];
+    var Q=[['fat','fat1','FAT32: where is it recorded which cluster of the file comes after cluster 7?'],['fat','root','FAT32: where are the size and first cluster of the file “RASM.JPG”?'],['fat','boot','FAT32: where is it stored how many sectors one cluster has?'],['ext','sb','ext4: where are the block size (4096) and the magic number 0xEF53?'],['ext','it','ext4: where are a file’s owner, permissions and extents?'],['ext','bb','ext4: where is it marked whether block 5000 is used or free?'],['ntfs','mft','NTFS: where can the contents of a 300-byte file “readme.txt” be?'],['ntfs','vbr','NTFS: where is it recorded at which disk cluster the MFT starts?']];
     var fs='fat', qi=-1, ball=0, bar=w.querySelector('.a13d-bar'), inf=w.querySelector('.a13d-inf'), qb=w.querySelector('.a13d-q');
     function draw(){ bar.innerHTML=F[fs].map(function(r){ return '<div data-r="'+r[0]+'" style="flex:'+r[2]+';background:'+r[3]+'">'+r[1]+'</div>'; }).join('');
       bar.querySelectorAll('div').forEach(function(d){ d.addEventListener('click',function(){ bar.querySelectorAll('div').forEach(function(x){x.classList.remove('sel');}); d.classList.add('sel');
         var r=F[fs].filter(function(x){return x[0]===d.dataset.r;})[0];
-        if(qi>=0){ var q=Q[qi]; if(q[1]===r[0]){ ball++; inf.innerHTML=':ik-ok: To‘g‘ri! <b>'+r[1]+'.</b> '+r[4]; } else inf.innerHTML=':ik-xato: Yo‘q, bu — '+r[1]+'. To‘g‘ri javob: '+F[q[0]].filter(function(x){return x[0]===q[1];})[0][1]+'.'; qi++; setTimeout(nextQ,1600); }
+        if(qi>=0){ var q=Q[qi]; if(q[1]===r[0]){ ball++; inf.innerHTML=':ik-ok: Correct! <b>'+r[1]+'.</b> '+r[4]; } else inf.innerHTML=':ik-xato: No, this is '+r[1]+'. Correct answer: '+F[q[0]].filter(function(x){return x[0]===q[1];})[0][1]+'.'; qi++; setTimeout(nextQ,1600); }
         else inf.innerHTML='<b>'+r[1]+'.</b> '+r[4]; }); }); }
     function tab(f){ fs=f; w.querySelectorAll('[data-fs]').forEach(function(b){ b.classList.toggle('primary',b.dataset.fs===f); }); draw(); }
-    function nextQ(){ if(qi>=Q.length){ qb.style.display='block'; w.querySelector('.a13d-qt').textContent='Viktorina tugadi.'; w.querySelector('.a13d-sc').textContent='Natija: '+ball+' / 8'; qi=-1; return; }
-      qb.style.display='block'; w.querySelector('.a13d-n').textContent=qi+1; w.querySelector('.a13d-qt').textContent=Q[qi][2]; w.querySelector('.a13d-sc').textContent='(ball: '+ball+')'; tab(Q[qi][0]); inf.textContent='Click the answer area.'; }
+    function nextQ(){ if(qi>=Q.length){ qb.style.display='block'; w.querySelector('.a13d-qt').textContent='The quiz is over.'; w.querySelector('.a13d-sc').textContent='Result: '+ball+' / 8'; qi=-1; return; }
+      qb.style.display='block'; w.querySelector('.a13d-n').textContent=qi+1; w.querySelector('.a13d-qt').textContent=Q[qi][2]; w.querySelector('.a13d-sc').textContent='(ball: '+ball+')'; tab(Q[qi][0]); inf.textContent='Click an area to answer.'; }
     w.querySelectorAll('[data-fs]').forEach(function(b){ b.addEventListener('click',function(){ if(qi<0) tab(b.dataset.fs); }); });
     w.querySelector('[data-q]').addEventListener('click',function(){ qi=0; ball=0; nextQ(); });
     draw();
@@ -833,7 +833,7 @@ code{color:var(--accent)}
   (function(){
     var w=document.getElementById('a13-hex'); if(!w) return;
     var H='EB 58 90 4D 53 44 4F 53 35 2E 30 00 02 08 20 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 F0 00 00 3C 00 00 00 00 00 00 02 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 1A 2B 3C 4D 4C 41 42 31 33 20 20 20 20 20 20 46 41 54 33 32 20 20 20'.split(' ').map(function(x){return parseInt(x,16);});
-    var FL=[[0,3,'Jump (jump command)','#E5E7EB','x86 pass command: jump to the loader code.'],[3,8,'OEM nomi','#FDE68A','ASCII'],[11,2,'Baytlar/sektor','#FDBA74','le'],[13,1,'Sektorlar/klaster','#86EFAC','le'],[14,2,'Zaxira sektorlar','#93C5FD','le'],[16,1,'FAT soni','#C4B5FD','le'],[21,1,'Media turi','#E5E7EB','0xF8 Hard disk (which cannot be removed)'],[28,4,'Yashirin sektorlar','#FBCFE8','le'],[32,4,'Jami sektorlar','#FCA5A5','le'],[36,4,'FAT size (sector)','#A7F3D0','le'],[44,4,'Cluster of root directories','#BAE6FD','le'],[48,2,'FSInfo sektori','#FED7AA','le'],[50,2,'Backup boot sector','#FED7AA','le'],[67,4,'Serial number of volume','#DDD6FE','hex'],[71,11,'Tom belgisi','#FDE68A','ASCII'],[82,8,'FS turi','#FDE68A','ASCII']];
+    var FL=[[0,3,'Jump instruction','#E5E7EB','An x86 jump instruction: jumps to the boot loader code.'],[3,8,'OEM name','#FDE68A','ASCII'],[11,2,'Bytes/sector','#FDBA74','le'],[13,1,'Sectors/cluster','#86EFAC','le'],[14,2,'Reserved sectors','#93C5FD','le'],[16,1,'FAT soni','#C4B5FD','le'],[21,1,'Media type','#E5E7EB','0xF8 — hard (non-removable) disk'],[28,4,'Hidden sectors','#FBCFE8','le'],[32,4,'Total sectors','#FCA5A5','le'],[36,4,'FAT size (sectors)','#A7F3D0','le'],[44,4,'Root directory cluster','#BAE6FD','le'],[48,2,'FSInfo sector','#FED7AA','le'],[50,2,'Backup boot sector','#FED7AA','le'],[67,4,'Volume serial number','#DDD6FE','hex'],[71,11,'Volume label','#FDE68A','ASCII'],[82,8,'FS type','#FDE68A','ASCII']];
     var g=w.querySelector('.a13h-g'), out=w.querySelector('.a13h-out'), f=w.querySelector('.a13h-f');
     function fieldOf(i){ for(var k=0;k<FL.length;k++) if(i>=FL[k][0]&&i<FL[k][0]+FL[k][1]) return k; return -1; }
     var h=''; for(var r=0;r<H.length;r+=16){ h+='<span class="o">'+('0000'+r.toString(16)).slice(-4)+':</span>'; for(var c=0;c<16;c++){ var i=r+c; if(i>=H.length){h+='<span></span>';continue;} var k=fieldOf(i); h+='<span data-i="'+i+'" style="'+(k>=0?'background:'+FL[k][3]+';color:#111':'')+'">'+('0'+H[i].toString(16)).slice(-2)+'</span>'; } }
@@ -842,13 +842,13 @@ code{color:var(--accent)}
     function show(k){ var x=FL[k], b=H.slice(x[0],x[0]+x[1]), v;
       g.querySelectorAll('span[data-i]').forEach(function(s){ var i=+s.dataset.i; s.classList.toggle('on', i>=x[0]&&i<x[0]+x[1]); });
       var hx=b.map(function(y){return ('0'+y.toString(16).toUpperCase()).slice(-2);}).join(' ');
-      if(x[4]==='le'){ v=0; for(var j=b.length-1;j>=0;j--) v=v*256+b[j]; out.innerHTML='<b>'+x[2]+'</b> (ofset 0x'+x[0].toString(16).toUpperCase()+', '+x[1]+' bayt): baytlar <code>'+hx+'</code> → little-endian: before the small byte → 0x'+v.toString(16).toUpperCase()+' = <b>'+v.toLocaleString()+'</b>'; }
+      if(x[4]==='le'){ v=0; for(var j=b.length-1;j>=0;j--) v=v*256+b[j]; out.innerHTML='<b>'+x[2]+'</b> (ofset 0x'+x[0].toString(16).toUpperCase()+', '+x[1]+' bytes): bytes <code>'+hx+'</code> → little-endian: least significant byte first → 0x'+v.toString(16).toUpperCase()+' = <b>'+v.toLocaleString()+'</b>'; }
       else if(x[4]==='ASCII'){ out.innerHTML='<b>'+x[2]+'</b>: <code>'+hx+'</code> → «'+String.fromCharCode.apply(null,b)+'»'; }
-      else if(x[4]==='hex'){ out.innerHTML='<b>'+x[2]+'</b>: <code>'+hx+'</code> → '+b.slice().reverse().map(function(y){return ('0'+y.toString(16).toUpperCase()).slice(-2);}).join('').replace(/(....)(....)/,'$1-$2')+' (Windows’da tom seriya raqami shunday ko‘rinadi)'; }
+      else if(x[4]==='hex'){ out.innerHTML='<b>'+x[2]+'</b>: <code>'+hx+'</code> → '+b.slice().reverse().map(function(y){return ('0'+y.toString(16).toUpperCase()).slice(-2);}).join('').replace(/(....)(....)/,'$1-$2')+' (this is how Windows shows the volume serial number)'; }
       else out.innerHTML='<b>'+x[2]+'</b>: <code>'+hx+'</code> — '+x[4];
     }
     f.querySelectorAll('button').forEach(function(b){ b.addEventListener('click',function(){ show(+b.dataset.k); }); });
-    g.querySelectorAll('span[data-i]').forEach(function(s){ s.addEventListener('click',function(){ var k=fieldOf(+s.dataset.i); if(k>=0) show(k); else out.textContent='Bayt 0x'+(+s.dataset.i).toString(16).toUpperCase()+': bu dars uchun muhim bo‘lmagan maydon yoki zaxira.'; }); });
+    g.querySelectorAll('span[data-i]').forEach(function(s){ s.addEventListener('click',function(){ var k=fieldOf(+s.dataset.i); if(k>=0) show(k); else out.textContent='Byte 0x'+(+s.dataset.i).toString(16).toUpperCase()+': this field is not important for this lesson, or is reserved.'; }); });
   })();
   </script>
   <p>Calculation: 32 reserved sectors, 2 FATs, FAT size 15,360 sectors → the data area starts at sector <b>32 + 2 × 15 360 = 30 752</b>. The root directory is in cluster 2, that is, exactly at sector 30,752. Cluster = 8 × 512 = 4096 bytes.</p>
@@ -883,23 +883,23 @@ code{color:var(--accent)}
     var F0=[{n:'RASM    JPG',c:[5,6,7,8],sz:15000},{n:'REFERAT DOC',c:[9,10,14,15,16],sz:19800},{n:'MUSIQA  MP3',c:[11,12,13,20,21,22,23],sz:27000},{n:'README  TXT',c:[17],sz:300}];
     var fat, files, sel=-1, ghost={}, log=w.querySelector('.a13f-log');
     function reset(){ files=JSON.parse(JSON.stringify(F0)); fat={}; for(var k=2;k<34;k++) fat[k]=0; fat[2]='EOC'; fat[3]='EOC'; fat[4]='EOC';
-      files.forEach(function(f){ f.del=false; for(var i=0;i<f.c.length;i++) fat[f.c[i]] = i+1<f.c.length? f.c[i+1] : 'EOC'; }); ghost={}; sel=-1; draw([]); log.textContent='Select the file. (2nd cluster root directory, 34 other directories.)'; }
+      files.forEach(function(f){ f.del=false; for(var i=0;i<f.c.length;i++) fat[f.c[i]] = i+1<f.c.length? f.c[i+1] : 'EOC'; }); ghost={}; sel=-1; draw([]); log.textContent='Select a file. (Cluster 2 is the root directory, 3–4 are other directories.)'; }
     function draw(on){
       w.querySelector('.a13f-dir').innerHTML=files.map(function(f,i){ var nm=f.del?'σ'+f.n.slice(1):f.n; return '<div data-i="'+i+'" class="'+(i===sel?'sel ':'')+(f.del?'del':'')+'">'+(f.del?'E5':'')+' '+nm+' | 1-klaster '+f.c[0]+' | '+f.sz+' B</div>'; }).join('');
       var h=''; for(var k=2;k<34;k++){ var v=fat[k]; h+='<div class="'+(on.indexOf(k)>=0?'on ':'')+(ghost[k]?'ghost':'')+'"><b>'+k+'</b>'+(v===0?'0':v==='EOC'?'EOC':v)+'</div>'; }
       w.querySelector('.a13f-t').innerHTML=h;
       w.querySelectorAll('.a13f-dir div').forEach(function(d){ d.addEventListener('click',function(){ sel=+d.dataset.i; walk(); }); });
     }
-    function walk(){ var f=files[sel]; if(f.del){ draw([]); log.textContent='This file is deleted: name byte 1 0xE5, FAT records 0.'+f.c[0]+') va hajm ('+f.sz+' B) Known. Click Try to restore'; return; }
+    function walk(){ var f=files[sel]; if(f.del){ draw([]); log.textContent='This file is deleted: the 1st byte of the name is 0xE5, the FAT entries are 0. Only the 1st cluster ('+f.c[0]+') and the size ('+f.sz+' B) are known. Click “Try to recover”.'; return; }
       var path=[], k=f.c[0]; while(k!=='EOC' && path.length<40){ path.push(k); k=fat[k]; }
-      draw(path); var need=Math.ceil(f.sz/4096); log.textContent=f.n.replace(/ +/,'.')+': katalogda 1-klaster = '+f.c[0]+'\nFAT bo‘ylab: '+path.join(' -> ')+' -> EOC\n'+path.length+' cluster (cluster 4096 B, the size of '+f.sz+' B → '+need+' ta kerak). '+(isFrag(path)?'File FRAGMENTED: the clusters are not consecutive.':'Clusters are sequential there is no fragmentation.'); }
+      draw(path); var need=Math.ceil(f.sz/4096); log.textContent=f.n.replace(/ +/,'.')+': katalogda 1-klaster = '+f.c[0]+'\nFollowing the FAT: '+path.join(' -> ')+' -> EOC\n'+path.length+' clusters (cluster 4096 B, size '+f.sz+' B → '+need+' needed). '+(isFrag(path)?'The file is FRAGMENTED: the clusters are not consecutive.':'The clusters are consecutive: no fragmentation.'); }
     function isFrag(p){ for(var i=1;i<p.length;i++) if(p[i]!==p[i-1]+1) return true; return false; }
-    w.querySelector('.a13f-del').addEventListener('click',function(){ if(sel<0||files[sel].del){ log.textContent='Select a file that has not been deleted before.'; return; } var f=files[sel]; f.del=true; f.c.forEach(function(k){ fat[k]=0; ghost[k]=true; });
-      draw([]); log.textContent='Deleted: byte 1 of the directory entry → 0xE5 in FAT '+f.c.join(', ')+' yozuvlari → 0 (bo‘sh).\nChiziqli kataklar — ma’lumot hali diskda turibdi! Ustiga yangi fayl yozilmaguncha tiklash mumkin.'; });
-    w.querySelector('.a13f-rec').addEventListener('click',function(){ if(sel<0||!files[sel].del){ log.textContent='Select the previously deleted file.'; return; } var f=files[sel], need=Math.ceil(f.sz/4096), guess=[];
+    w.querySelector('.a13f-del').addEventListener('click',function(){ if(sel<0||files[sel].del){ log.textContent='First select a file that is not deleted.'; return; } var f=files[sel]; f.del=true; f.c.forEach(function(k){ fat[k]=0; ghost[k]=true; });
+      draw([]); log.textContent='Deleted: the 1st byte of the directory entry → 0xE5, the FAT '+f.c.join(', ')+' entries → 0 (free).\nHatched cells: the data is still on the disk! It can be recovered until a new file is written over it.'; });
+    w.querySelector('.a13f-rec').addEventListener('click',function(){ if(sel<0||!files[sel].del){ log.textContent='First select a deleted file.'; return; } var f=files[sel], need=Math.ceil(f.sz/4096), guess=[];
       for(var k=f.c[0]; guess.length<need && k<34; k++) guess.push(k);
       var ok = guess.join()===f.c.join();
-      draw(guess); log.textContent='Recovery program: there is no chain, so KETMA-KET starting from cluster 1 '+need+' klaster olinadi: '+guess.join(', ')+'\n'+(ok?'Natija: fayl TO‘LIQ tiklandi (fragmentlanmagan edi). Nom 1-harfi so‘raladi: «?ASM.JPG».':'Result: file is restored BUG! true chain '+f.c.join(', ')+' edi fragmented files cannot be recovered in this manner. Solution: carving or backing up file signatures.');
+      draw(guess); log.textContent='Recovery program: there is no chain, so starting from the 1st cluster, CONSECUTIVE '+need+' clusters are taken: '+guess.join(', ')+'\n'+(ok?'Result: the file was recovered COMPLETELY (it was not fragmented). The 1st letter of the name is asked for: “?ASM.JPG”.':'Result: the file was recovered CORRUPTED! The real chain was '+f.c.join(', ')+' — fragmented files cannot be recovered this way. Solution: search by file signatures (carving) or use a backup copy.');
       if(ok){ f.del=false; f.c.forEach(function(k,i){ fat[k]= i+1<f.c.length? f.c[i+1]:'EOC'; delete ghost[k]; }); draw(f.c); } });
     w.querySelector('.a13f-rst').addEventListener('click',reset);
     reset();
@@ -972,9 +972,9 @@ yashirin matn</pre></div>
   <p>A single MFT record can have several <code>$DATA</code> attributes: an unnamed one (the main content) and named ones (ADS). Windows browsers add a <code>Zone.Identifier</code> stream to downloaded files, which is where the warning “This file came from the Internet” comes from. Malware has also used ADS to hide.</p>
 
   <div class="w-trials" data-title="Predict, then check"><script type="application/json">
-  [{"t":"Cluster size and subfiles","task":"<p>FAT32 flash drive, cluster 32 KB. Uploaded 1000 text files of 1 KB each to it.</p>","predict":{"q":"Approximately how much disk space is occupied?","o":["~1 MB","~32 MB","~1 GB","~4 MB"],"a":1},"result":"≈ 32 MB","why":"Har bir fayl kamida bitta butun klaster oladi: 1000 × 32 KB ≈ 31,25 MiB; foydali ma’lumot esa atigi ~1 MB. Qolgani — «slack» (klaster ichidagi bo‘sh qism).","more":"This is the difference between Size in Explorer and Size on disk. In NTFS, very small files may be stored resident within MFTs and not clustered at all."},
-   {"t":"Rename in ext4","task":"<p>ext4’da 2 GB lik <code>film.mkv</code> faylini <code>mv film.mkv kino.mkv</code> bilan shu katalog ichida qayta nomladingiz.</p>","predict":{"q":"How much data can the disk hold?","o":["2 GB","1 GB","Almost nothing only the catalog entry changes","Changes the name on inode, moves 2 GB"],"a":2},"result":"Catalog entry only","why":"The name is linked to the inode number in the directory. The inode and data blocks stay in place so it's instantaneous.","more":"When you move to a different file system (another disk), the data is actually moved."},
-   {"t":"Format and Restore","task":"<p>The flash drive has been reformatted with Quick Format (FAT32).</p>","predict":{"q":"What happens to the data from old files?","o":["Rewrite all with zero","Only the boot sector, FAT and root directory are updated data clusters remain","Fleshka buziladi","Files will be saved and viewed"],"a":1},"result":"Clusters of data remain","why":"Quick formatting only rewrites the service architecture, so special programs can partially recover files based on their signatures.","more":"Ma’lumotni haqiqatan yo‘q qilish uchun to‘liq formatlash yoki maxsus o‘chirish vositalari kerak; SSD’da esa TRIM buyrug‘i bloklarni tez orada tozalaydi."}]
+  [{"t":"Cluster size and small files","task":"<p>A FAT32 flash drive with 32 KB clusters. 1000 text files of 1 KB each were copied to it.</p>","predict":{"q":"About how much disk space will be used?","o":["~1 MB","~32 MB","~1 GB","~4 MB"],"a":1},"result":"≈ 32 MB","why":"Each file takes at least one whole cluster: 1000 × 32 KB ≈ 31.25 MiB, while the useful data is only about 1 MB. The rest is “slack” (the unused part inside clusters).","more":"This is exactly the difference between “Size” and “Size on disk” in Explorer. In NTFS, very small files can stay resident inside the MFT and take no cluster at all."},
+   {"t":"Renaming in ext4","task":"<p>In ext4 you renamed a 2 GB file <code>film.mkv</code> with <code>mv film.mkv kino.mkv</code> within the same directory.</p>","predict":{"q":"How much data is moved on the disk?","o":["2 GB","1 GB","Almost nothing: only the directory entry changes","The name in the inode changes and 2 GB is moved"],"a":2},"result":"Only the directory entry","why":"The name is in the directory, linked to the inode number. The inode and data blocks stay where they are, so it happens instantly.","more":"When moving to another file system (another disk), however, the data really is copied."},
+   {"t":"Formatting and recovery","task":"<p>A flash drive was reformatted with “Quick Format” (FAT32).</p>","predict":{"q":"What happens to the data of the old files?","o":["All of it is overwritten with zeros","Only the boot sector, FAT and root directory are renewed; data clusters remain","The USB stick gets damaged","The files are kept and remain visible"],"a":1},"result":"Data clusters remain","why":"Quick format rewrites only the service structures. That is why special programs can partly recover files by their signatures.","more":"To really destroy data you need a full format or special wiping tools; on an SSD the TRIM command soon clears the blocks."}]
   </script></div>
 </section>
 
@@ -992,7 +992,7 @@ def u(ofset, n):
 print("Baytlar/sektor:", u(0x0B, 2))
 # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"EB 58 90 4D 53 44 4F 53 35 2E 30 00 02 08 20 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 F0 00 00 3C 00 00 00 00 00 00 02 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 1A 2B 3C 4D 4C 41 42 31 33 20 20 20 20 20 20 46 41 54 33 32 20 20 20","out":"Baytlar/sektor: 512\nSektorlar/klaster: 8\nKlaster hajmi: 4096\nZaxira sektorlar: 32\nFAT nusxalari: 2\nFAT hajmi (sektor): 15360\nIldiz katalog klasteri: 2\nMa’lumotlar hududi boshi: 30752\nTom belgisi: LAB13","nom":"8 GB fleshka"},{"in":"EB 58 90 6D 6B 66 73 2E 66 61 74 00 02 01 20 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 02 00 F1 03 00 00 00 00 00 00 02 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 78 56 34 12 46 4C 45 53 48 4B 41 20 20 20 20 46 41 54 33 32 20 20 20","out":"Baytlar/sektor: 512\nSektorlar/klaster: 1\nKlaster hajmi: 512\nZaxira sektorlar: 32\nFAT nusxalari: 2\nFAT hajmi (sektor): 1009\nIldiz katalog klasteri: 2\nMa’lumotlar hududi boshi: 2050\nTom belgisi: FLESHKA","nom":"64 MB tasvir (mkfs.fat)"},{"in":"EB 58 90 4D 53 44 4F 53 35 2E 30 00 10 08 08 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 78 00 80 07 00 00 00 00 00 00 05 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 0D F0 AD 0B 4B 41 54 54 41 20 20 20 20 20 20 46 41 54 33 32 20 20 20","out":"Baytlar/sektor: 4096\nSektorlar/klaster: 8\nKlaster hajmi: 32768\nZaxira sektorlar: 8\nFAT nusxalari: 2\nFAT hajmi (sektor): 1920\nIldiz katalog klasteri: 5\nMa’lumotlar hududi boshi: 3848\nTom belgisi: KATTA","nom":"4K sektorli disk"}]</script>
+  <script type="application/json" class="testlar">[{"in":"EB 58 90 4D 53 44 4F 53 35 2E 30 00 02 08 20 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 F0 00 00 3C 00 00 00 00 00 00 02 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 1A 2B 3C 4D 4C 41 42 31 33 20 20 20 20 20 20 46 41 54 33 32 20 20 20","out":"Baytlar/sektor: 512\nSektorlar/klaster: 8\nKlaster hajmi: 4096\nZaxira sektorlar: 32\nFAT nusxalari: 2\nFAT hajmi (sektor): 15360\nIldiz katalog klasteri: 2\nMa’lumotlar hududi boshi: 30752\nTom belgisi: LAB13","nom":"8 GB flash drive"},{"in":"EB 58 90 6D 6B 66 73 2E 66 61 74 00 02 01 20 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 02 00 F1 03 00 00 00 00 00 00 02 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 78 56 34 12 46 4C 45 53 48 4B 41 20 20 20 20 46 41 54 33 32 20 20 20","out":"Baytlar/sektor: 512\nSektorlar/klaster: 1\nKlaster hajmi: 512\nZaxira sektorlar: 32\nFAT nusxalari: 2\nFAT hajmi (sektor): 1009\nIldiz katalog klasteri: 2\nMa’lumotlar hududi boshi: 2050\nTom belgisi: FLESHKA","nom":"64 MB image (mkfs.fat)"},{"in":"EB 58 90 4D 53 44 4F 53 35 2E 30 00 10 08 08 00 02 00 00 00 00 F8 00 00 3F 00 FF 00 00 08 00 00 00 00 78 00 80 07 00 00 00 00 00 00 05 00 00 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 29 0D F0 AD 0B 4B 41 54 54 41 20 20 20 20 20 20 46 41 54 33 32 20 20 20","out":"Baytlar/sektor: 4096\nSektorlar/klaster: 8\nKlaster hajmi: 32768\nZaxira sektorlar: 8\nFAT nusxalari: 2\nFAT hajmi (sektor): 1920\nIldiz katalog klasteri: 5\nMa’lumotlar hududi boshi: 3848\nTom belgisi: KATTA","nom":"disk with 4K sectors"}]</script>
   <script type="text/plain" class="yechim">
 b = bytes.fromhex(input().replace(" ", ""))
 
@@ -1017,7 +1017,7 @@ print("Tom belgisi:", b[0x47:0x52].decode().rstrip())
 bps, spc, rsv, nf, fatsz = map(int, input().split())
 klasterlar = list(map(int, input().split()))
   </script>
-  <script type="application/json" class="testlar">[{"in":"512 8 32 2 15360\n2 5 100","out":"2: sektor 30752, bayt 15745024\n5: sektor 30776, bayt 15757312\n100: sektor 31536, bayt 16146432"},{"in":"512 1 32 2 1009\n0 3 2","out":"0: XATO (klasterlar 2 dan boshlanadi)\n3: sektor 2051, bayt 1050112\n2: sektor 2050, bayt 1049600","nom":"0-klaster"},{"in":"4096 8 8 2 1920\n7","out":"7: sektor 3888, bayt 15925248","nom":"4K sektor"}]</script>
+  <script type="application/json" class="testlar">[{"in":"512 8 32 2 15360\n2 5 100","out":"2: sektor 30752, bayt 15745024\n5: sektor 30776, bayt 15757312\n100: sektor 31536, bayt 16146432"},{"in":"512 1 32 2 1009\n0 3 2","out":"0: XATO (klasterlar 2 dan boshlanadi)\n3: sektor 2051, bayt 1050112\n2: sektor 2050, bayt 1049600","nom":"cluster 0"},{"in":"4096 8 8 2 1920\n7","out":"7: sektor 3888, bayt 15925248","nom":"4K sector"}]</script>
   <script type="text/plain" class="yechim">
 bps, spc, rsv, nf, fatsz = map(int, input().split())
 klasterlar = list(map(int, input().split()))
@@ -1036,7 +1036,7 @@ fat = [int(x, 16) & 0x0FFFFFFF for x in input().split()]
 boshi = int(input())
 zanjir = []
   </script>
-  <script type="application/json" class="testlar">[{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 0FFFFFFF 00000006 00000009 00000000 00000000 0000000A 0FFFFFFF\n5","out":"Zanjir: 5 -> 6 -> 9 -> 10\nKlasterlar: 4","nom":"fragmentlangan fayl"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 0FFFFFFF 00000006 00000009 00000000 00000000 0000000A 0FFFFFFF\n3","out":"Zanjir: 3 -> 4\nKlasterlar: 2"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF F0000004 00000005 00000003\n3","out":"Zanjir: 3 -> 4 -> 5\nXATO: halqa 3","nom":"halqa + yuqori bitlar"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 00000000 0FFFFFFF\n3","out":"Zanjir: 3 -> 4\nXATO: bo‘sh klaster 4","nom":"bo‘sh klaster"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 0FFFFFF7\n3","out":"Zanjir: 3\nXATO: yaroqsiz klaster 3"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000007\n3","out":"Zanjir: 3\nXATO: chegaradan tashqari 7"}]</script>
+  <script type="application/json" class="testlar">[{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 0FFFFFFF 00000006 00000009 00000000 00000000 0000000A 0FFFFFFF\n5","out":"Zanjir: 5 -> 6 -> 9 -> 10\nKlasterlar: 4","nom":"fragmented file"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 0FFFFFFF 00000006 00000009 00000000 00000000 0000000A 0FFFFFFF\n3","out":"Zanjir: 3 -> 4\nKlasterlar: 2"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF F0000004 00000005 00000003\n3","out":"Zanjir: 3 -> 4 -> 5\nXATO: halqa 3","nom":"loop + high bits"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000004 00000000 0FFFFFFF\n3","out":"Zanjir: 3 -> 4\nXATO: bo‘sh klaster 4","nom":"empty cluster"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 0FFFFFF7\n3","out":"Zanjir: 3\nXATO: yaroqsiz klaster 3"},{"in":"0FFFFFF8 0FFFFFFF 0FFFFFFF 00000007\n3","out":"Zanjir: 3\nXATO: chegaradan tashqari 7"}]</script>
   <script type="text/plain" class="yechim">
 fat = [int(x, 16) & 0x0FFFFFFF for x in input().split()]
 boshi = int(input())
@@ -1070,7 +1070,7 @@ print(xato if xato else f"Klasterlar: {len(zanjir)}")
 kl = int(input())
 hajmlar = list(map(int, input().split()))
   </script>
-  <script type="application/json" class="testlar">[{"in":"4096\n1 4096 4097 0 10000","out":"1: 1 klaster, bo‘sh qism 4095 bayt\n4096: 1 klaster, bo‘sh qism 0 bayt\n4097: 2 klaster, bo‘sh qism 4095 bayt\n0: 0 klaster, bo‘sh qism 0 bayt\n10000: 3 klaster, bo‘sh qism 2288 bayt\nJami: 7 klaster, isrof 10478 bayt"},{"in":"32768\n1024 1024 1024","out":"1024: 1 klaster, bo‘sh qism 31744 bayt\n1024: 1 klaster, bo‘sh qism 31744 bayt\n1024: 1 klaster, bo‘sh qism 31744 bayt\nJami: 3 klaster, isrof 95232 bayt","nom":"katta klaster, kichik fayllar"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4096\n1 4096 4097 0 10000","out":"1: 1 klaster, bo‘sh qism 4095 bayt\n4096: 1 klaster, bo‘sh qism 0 bayt\n4097: 2 klaster, bo‘sh qism 4095 bayt\n0: 0 klaster, bo‘sh qism 0 bayt\n10000: 3 klaster, bo‘sh qism 2288 bayt\nJami: 7 klaster, isrof 10478 bayt"},{"in":"32768\n1024 1024 1024","out":"1024: 1 klaster, bo‘sh qism 31744 bayt\n1024: 1 klaster, bo‘sh qism 31744 bayt\n1024: 1 klaster, bo‘sh qism 31744 bayt\nJami: 3 klaster, isrof 95232 bayt","nom":"large cluster, small files"}]</script>
   <script type="text/plain" class="yechim">
 kl = int(input())
 hajmlar = list(map(int, input().split()))
@@ -1090,7 +1090,7 @@ ipg, isz, bsz = map(int, input().split())
 for n in map(int, input().split()):
     pass  # hisoblang
   </script>
-  <script type="application/json" class="testlar">[{"in":"8192 256 4096\n2 12 8193 100000","out":"2: guruh 0, indeks 1, blok 0, ofset 256\n12: guruh 0, indeks 11, blok 0, ofset 2816\n8193: guruh 1, indeks 0, blok 0, ofset 0\n100000: guruh 12, indeks 1695, blok 105, ofset 3840"},{"in":"2048 128 1024\n1 0 2049 5000","out":"1: guruh 0, indeks 0, blok 0, ofset 0\n0: XATO\n2049: guruh 1, indeks 0, blok 0, ofset 0\n5000: guruh 2, indeks 903, blok 112, ofset 896","nom":"1 KB blok, 128 B inode"}]</script>
+  <script type="application/json" class="testlar">[{"in":"8192 256 4096\n2 12 8193 100000","out":"2: guruh 0, indeks 1, blok 0, ofset 256\n12: guruh 0, indeks 11, blok 0, ofset 2816\n8193: guruh 1, indeks 0, blok 0, ofset 0\n100000: guruh 12, indeks 1695, blok 105, ofset 3840"},{"in":"2048 128 1024\n1 0 2049 5000","out":"1: guruh 0, indeks 0, blok 0, ofset 0\n0: XATO\n2049: guruh 1, indeks 0, blok 0, ofset 0\n5000: guruh 2, indeks 903, blok 112, ofset 896","nom":"1 KB block, 128 B inode"}]</script>
   <script type="text/plain" class="yechim">
 ipg, isz, bsz = map(int, input().split())
 for n in map(int, input().split()):
@@ -1110,7 +1110,7 @@ for ofset in map(int, input().split()):
     L = ofset // B
     # darajani aniqlang
   </script>
-  <script type="application/json" class="testlar">[{"in":"4096\n10000 49152 5000000 5368709120","out":"10000: to‘g‘ridan-to‘g‘ri: i_block[2]\n49152: bir darajali: i_block[12] -> [0]\n5000000: ikki darajali: i_block[13] -> [0] -> [184]\n5368709120: uch darajali: i_block[14] -> [0] -> [254] -> [1012]"},{"in":"1024\n0 12287 12288 274431 274432 20000000000","out":"0: to‘g‘ridan-to‘g‘ri: i_block[0]\n12287: to‘g‘ridan-to‘g‘ri: i_block[11]\n12288: bir darajali: i_block[12] -> [0]\n274431: bir darajali: i_block[12] -> [255]\n274432: ikki darajali: i_block[13] -> [0] -> [0]\n20000000000: chegaradan tashqari","nom":"1 KB blok, chegaralar"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4096\n10000 49152 5000000 5368709120","out":"10000: to‘g‘ridan-to‘g‘ri: i_block[2]\n49152: bir darajali: i_block[12] -> [0]\n5000000: ikki darajali: i_block[13] -> [0] -> [184]\n5368709120: uch darajali: i_block[14] -> [0] -> [254] -> [1012]"},{"in":"1024\n0 12287 12288 274431 274432 20000000000","out":"0: to‘g‘ridan-to‘g‘ri: i_block[0]\n12287: to‘g‘ridan-to‘g‘ri: i_block[11]\n12288: bir darajali: i_block[12] -> [0]\n274431: bir darajali: i_block[12] -> [255]\n274432: ikki darajali: i_block[13] -> [0] -> [0]\n20000000000: chegaradan tashqari","nom":"1 KB block, boundaries"}]</script>
   <script type="text/plain" class="yechim">
 B = int(input())
 p = B // 4
@@ -1141,7 +1141,7 @@ n = int(input())
 ekst = [tuple(map(int, input().split())) for _ in range(n)]
 sorovlar = list(map(int, input().split()))
   </script>
-  <script type="application/json" class="testlar">[{"in":"2\n0 512 34816\n512 256 36864\n0 511 512 700 800","out":"Jami bloklar: 768\n0 -> 34816\n511 -> 35327\n512 -> 36864\n700 -> 37052\n800 -> teshik"},{"in":"3\n0 10 1000\n100 5 2000\n50 1 3000\n9 10 50 104 105","out":"Jami bloklar: 16\n9 -> 1009\n10 -> teshik\n50 -> 3000\n104 -> 2004\n105 -> teshik","nom":"sparse fayl, tartibsiz ekstentlar"}]</script>
+  <script type="application/json" class="testlar">[{"in":"2\n0 512 34816\n512 256 36864\n0 511 512 700 800","out":"Jami bloklar: 768\n0 -> 34816\n511 -> 35327\n512 -> 36864\n700 -> 37052\n800 -> teshik"},{"in":"3\n0 10 1000\n100 5 2000\n50 1 3000\n9 10 50 104 105","out":"Jami bloklar: 16\n9 -> 1009\n10 -> teshik\n50 -> 3000\n104 -> 2004\n105 -> teshik","nom":"sparse file, unordered extents"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 ekst = [tuple(map(int, input().split())) for _ in range(n)]
@@ -1197,7 +1197,7 @@ print("Imzo:", b[0:4].decode())
 o = u(0x14, 2)          # birinchi atribut
 # atributlarni 0xFFFFFFFF gacha aylanib chiqing
     </script>
-    <script type="application/json" class="testlar">[{"in":"46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 01 00 38 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F1 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 70 00 00 00 00 00 18 00 00 00 00 00 54 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 10 00 00 00 00 00 00 0F 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 03 73 00 61 00 6C 00 6F 00 6D 00 2E 00 74 00 78 00 74 00 00 00 00 00 80 00 00 00 28 00 00 00 00 00 18 00 00 00 00 00 0F 00 00 00 18 00 00 00 53 61 6C 6F 6D 2C 20 41 6E 64 69 6A 6F 6E 21 00 FF FF FF FF 00 00 00 00","out":"Imzo: FILE\nHolat: ishlatilmoqda, fayl\nAtributlar: $STANDARD_INFORMATION, $FILE_NAME, $DATA\nNom: salom.txt\n$DATA: rezident, 15 bayt: Salom, Andijon!","nom":"kichik fayl (rezident)"},{"in":"46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 00 00 58 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F2 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 70 00 00 00 00 00 18 00 00 00 00 00 54 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 30 00 00 00 00 00 00 00 25 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 03 65 00 73 00 6B 00 69 00 2E 00 64 00 6F 00 63 00 78 00 00 00 00 00 80 00 00 00 48 00 00 00 01 00 40 00 00 00 02 00 00 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 00 30 00 00 00 00 00 00 00 25 00 00 00 00 00 00 00 25 00 00 00 00 00 00 21 03 34 12 00 00 00 00 FF FF FF FF 00 00 00 00","out":"Imzo: FILE\nHolat: o‘chirilgan, fayl\nAtributlar: $STANDARD_INFORMATION, $FILE_NAME, $DATA\nNom: eski.docx\n$DATA: rezident emas, hajmi 9472 bayt","nom":"o‘chirilgan fayl"},{"in":"46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 03 00 40 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F3 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 68 00 00 00 00 00 18 00 00 00 00 00 50 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 10 00 00 00 00 07 03 52 00 61 00 73 00 6D 00 6C 00 61 00 72 00 90 00 00 00 38 00 00 00 00 00 18 00 00 00 00 00 20 00 00 00 18 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 FF FF FF FF 00 00 00 00","out":"Imzo: FILE\nHolat: ishlatilmoqda, katalog\nAtributlar: $STANDARD_INFORMATION, $FILE_NAME, $INDEX_ROOT\nNom: Rasmlar\n$DATA: yo‘q","nom":"katalog"}]</script>
+    <script type="application/json" class="testlar">[{"in":"46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 01 00 38 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F1 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 70 00 00 00 00 00 18 00 00 00 00 00 54 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 10 00 00 00 00 00 00 0F 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 03 73 00 61 00 6C 00 6F 00 6D 00 2E 00 74 00 78 00 74 00 00 00 00 00 80 00 00 00 28 00 00 00 00 00 18 00 00 00 00 00 0F 00 00 00 18 00 00 00 53 61 6C 6F 6D 2C 20 41 6E 64 69 6A 6F 6E 21 00 FF FF FF FF 00 00 00 00","out":"Imzo: FILE\nHolat: ishlatilmoqda, fayl\nAtributlar: $STANDARD_INFORMATION, $FILE_NAME, $DATA\nNom: salom.txt\n$DATA: rezident, 15 bayt: Salom, Andijon!","nom":"small file (resident)"},{"in":"46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 00 00 58 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F2 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 70 00 00 00 00 00 18 00 00 00 00 00 54 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 30 00 00 00 00 00 00 00 25 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 03 65 00 73 00 6B 00 69 00 2E 00 64 00 6F 00 63 00 78 00 00 00 00 00 80 00 00 00 48 00 00 00 01 00 40 00 00 00 02 00 00 00 00 00 00 00 00 00 02 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 00 30 00 00 00 00 00 00 00 25 00 00 00 00 00 00 00 25 00 00 00 00 00 00 21 03 34 12 00 00 00 00 FF FF FF FF 00 00 00 00","out":"Imzo: FILE\nHolat: o‘chirilgan, fayl\nAtributlar: $STANDARD_INFORMATION, $FILE_NAME, $DATA\nNom: eski.docx\n$DATA: rezident emas, hajmi 9472 bayt","nom":"a deleted file"},{"in":"46 49 4C 45 30 00 03 00 78 56 34 12 00 00 00 00 05 00 01 00 38 00 03 00 40 01 00 00 00 04 00 00 00 00 00 00 00 00 00 00 04 00 00 00 F3 A3 00 00 01 00 00 00 00 00 00 00 10 00 00 00 60 00 00 00 00 00 18 00 00 00 00 00 48 00 00 00 18 00 00 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 68 00 00 00 00 00 18 00 00 00 00 00 50 00 00 00 18 00 01 00 05 00 00 00 00 00 05 00 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 60 5A 4B 3C 2A 5F DD 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 10 00 00 00 00 07 03 52 00 61 00 73 00 6D 00 6C 00 61 00 72 00 90 00 00 00 38 00 00 00 00 00 18 00 00 00 00 00 20 00 00 00 18 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 FF FF FF FF 00 00 00 00","out":"Imzo: FILE\nHolat: ishlatilmoqda, katalog\nAtributlar: $STANDARD_INFORMATION, $FILE_NAME, $INDEX_ROOT\nNom: Rasmlar\n$DATA: yo‘q","nom":"directory"}]</script>
     <script type="text/plain" class="yechim">
 b = bytes.fromhex(input().replace(" ", ""))
 
@@ -1235,11 +1235,11 @@ print("$DATA:", data)
 <section class="sec" data-toc="Reinforcement" data-sub="Exercises">
   <h2>Reinforcement</h2>
   <div class="w-quiz" data-title="5 questions"><script type="application/json">
-  [{"q":"Why is the maximum size of a single file in FAT32 4 GB − 1 byte?","o":["The volume space in the catalog record is 32 bits","Since the cluster is 4 KB","FAT table is too small","Windows cheklovi"],"a":0,"e":"2^32 − 1 = 4 294 967 295 bayt."},
-   {"q":"Bytes/sector area in GPA <code>00 02</code>What's the price?","o":["512","2","2 000","0x0002"],"a":0,"e":"Little-endian: 0x0200 = 512."},
-   {"q":"The cache is 32, the FAT number is 2, the FAT volume is 1000, and there are 4 sectors in a cluster.","o":["2064","2032","2072","2040"],"a":0,"e":"32 + 2·1000 + (10 − 2)·4 = 2032 + 32 = 2064."},
-   {"q":"ext4’da inode’lar/guruh = 8192. 8192-inode qaysi guruhda?","o":["Group 0 (the last index)","1-guruh","2-guruh","8192-guruh"],"a":0,"e":"(8192 − 1) div 8192 = 0, indeks 8191."},
-   {"q":"NTFS’da rezident $DATA atributi nimani bildiradi?","o":["The contents of the file are stored inside an MFT record","Fayl o‘chirilgan","Fayl shifrlangan","Fayl tarmoqda"],"a":0,"e":"Clusters are not allocated for small files."}]
+  [{"q":"Why is the maximum size of a single file in FAT32 4 GiB − 1 byte?","o":["The size field in a directory entry is 32 bits","Because the cluster is 4 KB","Because the FAT table is small","Windows limitation"],"a":0,"e":"2^32 − 1 = 4 294 967 295 bytes."},
+   {"q":"The bytes/sector field in the BPB is <code>00 02</code>. What is its value?","o":["512","2","2 000","0x0002"],"a":0,"e":"Little-endian: 0x0200 = 512."},
+   {"q":"32 reserved, 2 FATs, FAT size 1000, 4 sectors per cluster. At which sector does cluster 10 start?","o":["2064","2032","2072","2040"],"a":0,"e":"32 + 2·1000 + (10 − 2)·4 = 2032 + 32 = 2064."},
+   {"q":"In ext4, inodes per group = 8192. Which group is inode 8192 in?","o":["Group 0 (last index)","group 1","group 2","group 8192"],"a":0,"e":"(8192 − 1) div 8192 = 0, index 8191."},
+   {"q":"What does a resident $DATA attribute mean in NTFS?","o":["The file contents are stored inside the MFT record","The file is deleted","The file is encrypted","The file is on the network"],"a":0,"e":"No cluster is allocated for small files."}]
   </script></div>
 </section>
 
@@ -1263,18 +1263,18 @@ print("$DATA:", data)
   <h2>Independent work</h2>
   <p>Independent work topics from the course syllabus: <b>“File systems”</b> and <b>“Disk management”</b> (6 hours each). Carry out the experiment of your variant on a disk image, include the results (commands, screenshots, calculations) in your report and explain what you observed through the structure of the file system.</p>
   <div class="w-variant" data-title="Individual assignment"><script type="application/json">
-  ["Delete the file in a FAT32 image and compare back-and-forth between xxd/Python's 0xE5 and FAT transformation on the directory entry.",
-   "Create a file with a long name (LFN) in the FAT32 image and parse entries with 0x0F attributes in the directory.",
-   "Write 1000 small files with different cluster sizes (512 B, 4 KB, 32 KB), measure slack and table it.",
-   "ext4 tasvirida qattiq havola (ln) va ramziy havola (ln -s) yarating; inode raqamlari va Links maydonini tushuntiring.",
-   "ext4’da katta fayl yarating, filefrag -v bilan ekstentlarini tahlil qiling; fragmentatsiyani sun’iy hosil qilib, natijani solishtiring.",
-   "Find the groups that contain superblock backups with dumpe2fs and explain the sparse_super rule.",
-   "find the inode (lsdel) of the deleted file with debugfs and discuss its recovery.",
-   "Create ext4 with different bytes-per-inode (i) values and compare the number of inodes and subfile capacity.",
-   "Calculate the MFT size, start location and number of records from the result fsutil fsinfo ntfsinfo in NTFS.",
-   "NTFS ADS: Zone.Identifier oqimini o‘qing, o‘z oqimingizni yarating va PowerShell Get-Item -Stream bilan ko‘ring.",
-   "Attempt to write a single 5 GB file to FAT32, exFAT, and NTFS flash drives, with explanation of the results (with disk images).",
-   "Measure and compare the time and space occupied by writing to the same 10,000 files in FAT32, NTFS, and ext4."]
+  ["Delete a file in a FAT32 image and use xxd/Python to compare the 0xE5 in the directory entry and the FAT changes before and after.",
+   "Create a file with a long name (LFN) in a FAT32 image and analyse the entries with attribute 0x0F in the directory.",
+   "Write 1000 small files with different cluster sizes (512 B, 4 KB, 32 KB), measure the “slack” and put it in a table.",
+   "In an ext4 image, create a hard link (ln) and a symbolic link (ln -s); explain the inode numbers and the Links field.",
+   "Create a large file in ext4 and analyse its extents with filefrag -v; produce fragmentation artificially and compare the results.",
+   "Use dumpe2fs to find the groups that hold backup superblocks and explain the sparse_super rule.",
+   "Use debugfs (lsdel) to find the inode of a deleted file and discuss whether it can be recovered.",
+   "Create ext4 with different bytes-per-inode (-i) values and compare the number of inodes and the capacity for small files.",
+   "In NTFS, calculate the MFT size, start location and number of records from the fsutil fsinfo ntfsinfo output.",
+   "NTFS ADS: read the Zone.Identifier stream, create your own stream and view it with PowerShell Get-Item -Stream.",
+   "Try to write a single 5 GB file to FAT32, exFAT and NTFS flash drives and explain the results (using disk images).",
+   "Measure and compare the time to write the same 10,000 files and the space used on FAT32, NTFS and ext4."]
   </script></div>
   <div class="table-wrap"><div class="cap">Assessment criteria (individual assignment)</div>
   <table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
@@ -1494,7 +1494,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Key terms','Click a card to see its definition');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>click — definition</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' opened';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Expand all'), b=el('button','btn sm','Collapse all'), s=el('button','btn sm','↻ Shuffle'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1617,7 +1617,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Experiments</span><span class="w-title">'+esc(w.dataset.title||'Try it and explain')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Run each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All your marks are saved in this browser.';
+  desc.innerHTML=w.dataset.desc||'Carry out each experiment in the program: first <b>predict</b> the result, then <b>observe</b>, then open the <b>explanation</b> and write your own conclusion. All marks are saved in this browser.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Expand all</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

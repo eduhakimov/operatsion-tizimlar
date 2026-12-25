@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A18", "kind": "laboratoriya", "num": 18, "prog": "ot", "title": "Linux ACL、root/regular user 角色、sudo、chmod", "lead": "大学服务器上有一个项目目录：开发人员要能写入，审计员只能读取，其他人则完全不能看到。用<code>chmod 777</code>来“解决”，等于敞着大门离开。今天你将全面掌握Linux权限系统：用户和组、root与普通用户的区别、<code>chmod</code>（八进制和符号形式）、特殊权限位、<b>ACL</b>（<code>setfacl</code>/<code>getfacl</code>）以及<b>sudo</b>规则。你将在类似真实bash的终端练习器中完成任务关卡，并亲自编写检查权限的程序。", "duration": "2 个学时（80 分钟）", "goals": ["创建和管理用户与组（useradd、groupadd、usermod -aG、id），并解释/etc/passwd、/etc/shadow、/etc/group的结构", "说明root与普通用户的区别、su和sudo的工作原理以及最小权限原则", "以八进制和符号形式使用chmod，并正确使用umask和特殊权限位（setuid、setgid、sticky）", "掌握文件和目录的r、w、x权限区别，并能编程实现访问检查算法", "用setfacl/getfacl设置ACL条目和mask，并对ACL检查顺序建模", "阅读、编写和检查sudoers规则，并自动发现系统中的危险权限"], "plan": ["Linux ACL、root/regular user 角色、sudo、chmod"], "file": "18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A18", "kind": "laboratoriya", "num": 18, "prog": "ot", "title": "Linux ACL、root/regular user 角色、sudo、chmod", "lead": "大学服务器上有一个项目目录：开发人员要能写入，审计员只能读取，其他人则完全不能看到。用<code>chmod 777</code>来“解决”，等于敞着大门离开。今天你将全面掌握Linux权限系统：用户和组、root与普通用户的区别、<code>chmod</code>（八进制和符号形式）、特殊权限位、<b>ACL</b>（<code>setfacl</code>/<code>getfacl</code>）以及<b>sudo</b>规则。你将在类似真实bash的终端练习器中完成任务关卡，并亲自编写检查权限的程序。", "duration": "2课时（80分钟）", "goals": ["创建和管理用户与组（useradd、groupadd、usermod -aG、id），并解释/etc/passwd、/etc/shadow、/etc/group的结构", "说明root与普通用户的区别、su和sudo的工作原理以及最小权限原则", "以八进制和符号形式使用chmod，并正确使用umask和特殊权限位（setuid、setgid、sticky）", "掌握文件和目录的r、w、x权限区别，并能编程实现访问检查算法", "用setfacl/getfacl设置ACL条目和mask，并对ACL检查顺序建模", "阅读、编写和检查sudoers规则，并自动发现系统中的危险权限"], "plan": ["Linux ACL、root/regular user 角色、sudo、chmod"], "file": "18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -669,14 +669,14 @@ code{color:var(--accent)}
   <h2>关键术语</h2>
   <div class="w-flip" data-title="8 个术语"><script type="application/json">
   [
-   {"t":"UID va GID","d":"Foydalanuvchi (User ID) va guruh (Group ID) raqamlari. Yadro nomlar bilan emas, aynan shu raqamlar bilan ishlaydi. root — UID 0."},
-   {"t":"root (superuser)","d":"UID 0 bo‘lgan foydalanuvchi: yadro unga deyarli barcha huquq tekshiruvlarini chetlab o‘tishga ruxsat beradi."},
-   {"t":"sudo","d":"Ruxsat berilgan foydalanuvchiga bitta buyruqni boshqa foydalanuvchi (odatda root) nomidan bajarish imkonini beradi; qoidalar /etc/sudoers da, har bir amal jurnalga yoziladi."},
-   {"t":"Ruxsat bitlari (rwx)","d":"Egasi (u), guruh (g) va boshqalar (o) uchun o‘qish (r = 4), yozish (w = 2), bajarish (x = 1). 754 = rwxr-xr--."},
-   {"t":"特殊位","d":"setuid (4000) — fayl egasi nomidan bajarish; setgid (2000) — guruh nomidan bajarish yoki katalogda guruh merosi; sticky (1000) — katalogda faqat egasi o‘chira oladi."},
-   {"t":"umask","d":"Yangi fayl va kataloglardan olib tashlanadigan huquqlar niqobi. umask 022: fayl 644, katalog 755."},
-   {"t":"ACL (Access Control List)","d":"Asosiy egasi/guruh/boshqalar sxemasiga qo‘shimcha: alohida foydalanuvchi va guruhlar uchun huquqlar (setfacl, getfacl)."},
-   {"t":"mask (ACL)","d":"Nomli foydalanuvchi, nomli guruh va egasi-guruh yozuvlari uchun maksimal huquq chegarasi. Samarali huquq = yozuv ∧ mask."}
+   {"t":"UID 与 GID","d":"用户编号（User ID）和组编号（Group ID）。内核使用的正是这些编号而不是名称。root 的 UID 为 0。"},
+   {"t":"root（超级用户）","d":"UID 为 0 的用户：内核允许其绕过几乎所有权限检查。"},
+   {"t":"sudo","d":"允许获授权的用户以另一用户（通常是 root）身份执行单条命令；规则在 /etc/sudoers 中，每次操作都会记入日志。"},
+   {"t":"权限位（rwx）","d":"针对属主（u）、组（g）和其他人（o）的读（r = 4）、写（w = 2）、执行（x = 1）权限。754 = rwxr-xr--。"},
+   {"t":"特殊位","d":"setuid（4000）——以文件属主身份执行；setgid（2000）——以组身份执行，或在目录中继承组；sticky（1000）——目录中只有属主能删除。"},
+   {"t":"umask","d":"从新建文件和目录中去除权限的掩码。umask 022：文件 644，目录 755。"},
+   {"t":"ACL（访问控制列表）","d":"对基本的属主/组/其他人模型的补充：为单个用户和组设置权限（setfacl、getfacl）。"},
+   {"t":"掩码（ACL mask）","d":"指定用户、指定组和属组条目的权限上限。有效权限 = 条目 ∧ mask。"}
   ]
   </script></div>
 </section>
@@ -729,9 +729,9 @@ dev:x:1002:aziz,bobur</pre></div>
   <h3>r、w、x：对文件和目录含义不同</h3>
   <div class="table-wrap"><div class="cap">表 18.2 权限的语义</div>
   <table><thead><tr><th>位</th><th>对文件</th><th>对目录</th></tr></thead><tbody>
-    <tr><td><b>时间：</b> (4)</td><td>读取内容</td><td>查看其中的名称列表（<code>ls</code>）</td></tr>
-    <tr><td><b>在</b> (2)</td><td>修改内容</td><td>在其中创建、删除、重命名文件（须同时有 x！）</td></tr>
-    <tr><td><b>在</b> (1)</td><td>作为程序执行</td><td>进入目录（<code>cd</code>），并通过路径访问其中的对象</td></tr>
+    <tr><td><b>r</b> (4)</td><td>读取内容</td><td>查看其中的名称列表（<code>ls</code>）</td></tr>
+    <tr><td><b>w</b> (2)</td><td>修改内容</td><td>在其中创建、删除、重命名文件（须同时有 x！）</td></tr>
+    <tr><td><b>x</b> (1)</td><td>作为程序执行</td><td>进入目录（<code>cd</code>），并通过路径访问其中的对象</td></tr>
   </tbody></table></div>
   <p><b>检查顺序</b>（不含 ACL）：如果你是<b>属主</b>，就只看属主权限位（即使组权限位给得更多也一样！）；否则，如果你是文件所属组的成员，看组权限位；否则看其他人权限位。root（UID 0）可以绕过读和写的检查；但要执行文件，至少要有一个 <code>x</code> 位。此外，路径上的<b>所有</b>目录都必须有 <code>x</code> 权限。</p>
 
@@ -755,7 +755,7 @@ dev:x:1002:aziz,bobur</pre></div>
 
   <h3>su 与 sudo</h3>
   <div class="table-wrap"><div class="cap">表 18.4 提升权限的方式</div>
-  <table><thead><tr><th></th><th><code>su - foydalanuvchi</code></th><th><code>sudo buyruq</code></th></tr></thead><tbody>
+  <table><thead><tr><th></th><th><code>su - 用户</code></th><th><code>sudo 命令</code></th></tr></thead><tbody>
     <tr><td>使用谁的密码</td><td>目标用户的密码（对 root 则为 root 密码）</td><td>你自己的密码</td></tr>
     <tr><td>覆盖范围</td><td>完整会话</td><td>单条命令（受规则限制）</td></tr>
     <tr><td>日志</td><td>仅记录登录这一事实</td><td>每一条命令：谁、何时、在哪个目录、执行了什么</td></tr>
@@ -768,10 +768,10 @@ deploy   ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx
   <p>重要：如果有多条规则匹配，以<b>最后一条</b>为准；不带参数书写的命令允许使用任意参数，带参数书写的命令则只允许使用这些参数。</p>
 
   <div class="w-tf" data-title="热身：4个要点"><script type="application/json">
-  [{"s":"Katalogda r bor, lekin x yo‘q bo‘lsa, undagi faylni cat bilan o‘qib bo‘ladi.","a":false,"e":"Yo‘l orqali murojaat uchun katalogda x kerak. r faqat nomlarni ko‘rsatadi."},
-   {"s":"Faylni o‘chirish uchun faylning o‘zida w huquqi bo‘lishi shart.","a":false,"e":"O‘chirish — katalogni o‘zgartirish: katalogda w va x kerak (sticky bo‘lsa — egalik ham)."},
-   {"s":"Egasi uchun --- , guruh uchun rwx bo‘lsa, guruhga a’zo egasi faylni o‘qiy olmaydi.","a":true,"e":"Egasi bo‘lsangiz, faqat egasi bitlari tekshiriladi."},
-   {"s":"sudo da foydalanuvchi root parolini kiritadi.","a":false,"e":"O‘z parolini kiritadi (agar NOPASSWD bo‘lmasa)."}]
+  [{"s":"目录有 r 但没有 x 时，可以用 cat 读取其中的文件。","a":false,"e":"通过路径访问需要目录的 x 权限。r 只能列出名称。"},
+   {"s":"要删除文件，必须对文件本身有 w 权限。","a":false,"e":"删除是对目录的修改：需要目录的 w 和 x 权限（若设有 sticky，还需是属主）。"},
+   {"s":"若属主权限为 ---、组权限为 rwx，属于该组的属主无法读取文件。","a":true,"e":"如果你是属主，只检查属主权限位。"},
+   {"s":"使用 sudo 时用户输入的是 root 密码。","a":false,"e":"输入自己的密码（除非设置了 NOPASSWD）。"}]
   </script></div>
 </section>
 
@@ -824,9 +824,9 @@ bobur@ot-lab:~$ touch /srv/loyiha/reja.md &amp;&amp; ls -l /srv/loyiha
     </style>
     <div class="grid c2">
       <div><table><thead><tr><th></th><th>r</th><th>w</th><th>x</th></tr></thead><tbody>
-        <tr><th>属主 (u)</th><td><input type="checkbox" data-b="256" aria-label="u r 在"></td><td><input type="checkbox" data-b="128" aria-label="u w 在"></td><td><input type="checkbox" data-b="64" aria-label="u 在 x"></td></tr>
-        <tr><th>组 (g)</th><td><input type="checkbox" data-b="32" aria-label="时间"></td><td><input type="checkbox" data-b="16" aria-label="在"></td><td><input type="checkbox" data-b="8" aria-label="时间"></td></tr>
-        <tr><th>其他人 (o)</th><td><input type="checkbox" data-b="4" aria-label="其他"></td><td><input type="checkbox" data-b="2" aria-label="这里"></td><td><input type="checkbox" data-b="1" aria-label="时间"></td></tr>
+        <tr><th>属主 (u)</th><td><input type="checkbox" data-b="256" aria-label="u r"></td><td><input type="checkbox" data-b="128" aria-label="u w"></td><td><input type="checkbox" data-b="64" aria-label="u x"></td></tr>
+        <tr><th>组 (g)</th><td><input type="checkbox" data-b="32" aria-label="g r"></td><td><input type="checkbox" data-b="16" aria-label="g w"></td><td><input type="checkbox" data-b="8" aria-label="g x"></td></tr>
+        <tr><th>其他人 (o)</th><td><input type="checkbox" data-b="4" aria-label="o r"></td><td><input type="checkbox" data-b="2" aria-label="o w"></td><td><input type="checkbox" data-b="1" aria-label="o x"></td></tr>
       </tbody></table>
       <label><input type="checkbox" data-b="2048"> setuid</label> &nbsp; <label><input type="checkbox" data-b="1024"> setgid</label> &nbsp; <label><input type="checkbox" data-b="512"> sticky</label></div>
       <div>
@@ -848,7 +848,7 @@ bobur@ot-lab:~$ touch /srv/loyiha/reja.md &amp;&amp; ls -l /srv/loyiha
       var o=m.toString(8); while(o.length<4) o='0'+o; var k=(m>>9)?o:o.slice(1);
       w.querySelector('.a18-oct').textContent=o; w.querySelector('.a18-sym').textContent=sym(m);
       w.querySelector('.a18-cmd').textContent='chmod '+k+' fayl';
-      var wr=[]; if(m&2) wr.push('boshqalar YOZA oladi — odatda xavfli'); if((m&2048)&&!(m&64)) wr.push('setuid bor, lekin egasida x yo‘q (S)'); if((m&511)===511) wr.push('777 — deyarli hech qachon kerak emas');
+      var wr=[]; if(m&2) wr.push('其他人可写——通常很危险'); if((m&2048)&&!(m&64)) wr.push('设置了 setuid，但属主没有 x（S）'); if((m&511)===511) wr.push('777 几乎从来都不需要');
       w.querySelector('.a18-war').textContent=wr.join('; ');
     }
     function fromCb(){ var m=0; cb.forEach(function(c){ if(c.checked) m|=+c.getAttribute('data-b'); }); inp.value=(m>>9?m.toString(8):('00'+m.toString(8)).slice(-3)); show(m); }
@@ -937,13 +937,13 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
       G={root:{gid:0,m:[]},adm:{gid:4,m:['aziz']},shadow:{gid:42,m:[]},sudo:{gid:27,m:['aziz']},'www-data':{gid:33,m:[]},aziz:{gid:1000,m:[]},malika:{gid:1001,m:[]}};
       FS={};
       mk('/','d','root','root',493); mk('/home','d','root','root',493); mk('/root','d','root','root',448);
-      mk('/home/aziz','d','aziz','aziz',488); mk('/home/aziz/eslatma.txt','f','aziz','aziz',420,'Bugun: OT laboratoriyasi, 18-ish. Missiyalarni bajarish!\n');
-      mk('/home/malika','d','malika','malika',488); mk('/home/malika/audit.txt','f','malika','malika',384,'Audit rejasi: /srv/loyiha/hisobot.txt ni tekshirish\n');
+      mk('/home/aziz','d','aziz','aziz',488); mk('/home/aziz/eslatma.txt','f','aziz','aziz',420,'今天：操作系统实验课，实验 18。完成任务！\n');
+      mk('/home/malika','d','malika','malika',488); mk('/home/malika/audit.txt','f','malika','malika',384,'审计计划：检查 /srv/loyiha/hisobot.txt\n');
       mk('/etc','d','root','root',493); mk('/etc/passwd','f','root','root',420); mk('/etc/group','f','root','root',420); mk('/etc/shadow','f','root','shadow',416);
-      mk('/srv','d','root','root',493); mk('/srv/loyiha','d','root','root',493); mk('/srv/loyiha/hisobot.txt','f','root','root',420,'Choraklik hisobot: server yuklamasi 63%, xatolar 0.2%\n');
+      mk('/srv','d','root','root',493); mk('/srv/loyiha','d','root','root',493); mk('/srv/loyiha/hisobot.txt','f','root','root',420,'季度报告：服务器负载 63%，错误率 0.2%\n');
       mk('/tmp','d','root','root',1023);
       ST=[{u:'aziz',g:grDb('aziz')}]; cwd='/home/aziz'; F={id:false,mr:false,sudo1:false};
-      out.innerHTML=''; p('<span class="k">Ubuntu 24.04 LTS (ot-lab) — OT laboratoriyasi simulyatori</span>\n«help» — buyruqlar ro‘yxati. Siz aziz sifatida kirdingiz.\n');
+      out.innerHTML=''; p('<span class="k">Ubuntu 24.04 LTS (ot-lab) — 操作系统实验模拟器</span>\n“help”——命令列表。你以 aziz 身份登录。\n');
       prm(); ms();
     }
     function me(){ return ST[ST.length-1]; }
@@ -1006,7 +1006,7 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
         else { if(!FS[par(x)]){ e('bash: '+em[3]+': No such file or directory'); return; } if(!can(s,par(x),3)){ e('bash: '+em[3]+': Permission denied'); return; } mk(x,'f',s.u,(FS[par(x)].mode&1024)?FS[par(x)].g:s.g[0],s.u==='root'?420:436,txt); }
         return; }
       switch(c){
-      case 'help': o('Buyruqlar: whoami, id [user], pwd, cd, ls [-l] [-a] [-d] [yo‘l], cat, echo matn > fayl, touch, mkdir, rm, umask,\n  chmod MODE yo‘l (755, u+x,g-w, 2770, g+s, +t), chown user[:group] yo‘l, chgrp group yo‘l,\n  groupadd nom, useradd [-m] [-G g1,g2] [-s qobiq] nom, usermod -aG guruh user, getent group|passwd [nom],\n  getfacl yo‘l, setfacl -m u:nom:rwx|g:nom:rx yo‘l, setfacl -x u:nom yo‘l, setfacl -b yo‘l,\n  su [-] [user], sudo buyruq, sudo -l, sudo -i, exit, history, clear, hostname'); break;
+      case 'help': o('命令：whoami, id [user], pwd, cd, ls [-l] [-a] [-d] [路径], cat, echo 文本 > 文件, touch, mkdir, rm, umask,\n  chmod MODE 路径 (755, u+x,g-w, 2770, g+s, +t), chown user[:group] 路径, chgrp group 路径,\n  groupadd 名称, useradd [-m] [-G g1,g2] [-s shell] 名称, usermod -aG 组 user, getent group|passwd [名称],\n  getfacl 路径, setfacl -m u:名称:rwx|g:名称:rx 路径, setfacl -x u:名称 路径, setfacl -b 路径,\n  su [-] [user], sudo 命令, sudo -l, sudo -i, exit, history, clear, hostname'); break;
       case 'clear': out.innerHTML=''; break;
       case 'hostname': o('ot-lab'); break;
       case 'whoami': o(s.u); break;
@@ -1031,7 +1031,7 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
         else p(ks.map(function(k){ return FS[k].t==='d'?'<span class="d">'+esc(bn(k))+'</span>':esc(bn(k)); }).join('  ')+(ks.length?'\n':''));
         break;
       case 'cat':
-        if(!a[1]){ e('cat: fayl nomini yozing'); break; } x=res(a[1]); n=FS[x];
+        if(!a[1]){ e('cat：请输入文件名'); break; } x=res(a[1]); n=FS[x];
         if(walk(s,x)){ e('cat: '+a[1]+': Permission denied'); break; }
         if(!n){ e('cat: '+a[1]+': No such file or directory'); break; } if(n.t==='d'){ e('cat: '+a[1]+': Is a directory'); break; }
         if(!can(s,x,4)){ e('cat: '+a[1]+': Permission denied'); break; }
@@ -1082,9 +1082,9 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
         var lst=gg.split(','), nb=null; lst.forEach(function(g){ if(!G[g]) nb=g; }); if(nb){ e('usermod: group \''+nb+'\' does not exist'); break; }
         if(!ap) for(var g3 in G){ var ix=G[g3].m.indexOf(x); if(ix>=0) G[g3].m.splice(ix,1); }
         lst.forEach(function(g){ if(G[g].m.indexOf(x)<0) G[g].m.push(x); });
-        if(!ap) p('<span class="c">Diqqat: -a siz -G qo‘shimcha guruhlar ro‘yxatini ALMASHTIRDI. Endi: '+esc(grDb(x).join(','))+'</span>\n'); break;
+        if(!ap) p('<span class="c">注意：不带 -a 的 -G 替换了附加组列表。现在是： '+esc(grDb(x).join(','))+'</span>\n'); break;
       case 'getent':
-        var db=a[1]==='group'?G:(a[1]==='passwd'?U:null); if(!db){ e('getent: group yoki passwd'); break; }
+        var db=a[1]==='group'?G:(a[1]==='passwd'?U:null); if(!db){ e('getent: group 或 passwd'); break; }
         content('/etc/'+a[1]).trim().split('\n').forEach(function(l){ if(!a[2]||l.split(':')[0]===a[2]) o(l); }); break;
       case 'getfacl':
         x=res(a[1]); n=FS[x]; if(!n){ e('getfacl: '+a[1]+': No such file or directory'); break; } if(walk(s,x)){ e('getfacl: '+a[1]+': Permission denied'); break; }
@@ -1098,7 +1098,7 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
         x=res(a[a.length-1]); n=FS[x]; if(!n){ e('setfacl: '+a[a.length-1]+': No such file or directory'); break; }
         if(s.u!=='root'&&s.u!==n.o){ e('setfacl: '+a[a.length-1]+': Operation not permitted'); break; }
         if(a[1]==='-b'){ n.acl=[]; n.mask=null; break; }
-        if(a[1]!=='-m'&&a[1]!=='-x'){ e('setfacl: faqat -m, -x, -b qo‘llab-quvvatlanadi'); break; }
+        if(a[1]!=='-m'&&a[1]!=='-x'){ e('setfacl：仅支持 -m、-x、-b'); break; }
         var bad2=false;
         a[2].split(',').forEach(function(sp){ var q=sp.split(':'), t=q[0]==='user'?'u':(q[0]==='group'?'g':q[0]);
           if(['u','g','o','m','other','mask'].indexOf(t)<0){ bad2=true; return; }
@@ -1112,14 +1112,14 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
       case 'su':
         var tgt=a.filter(function(z,k){ return k>0&&z!=='-'&&z!=='-l'; })[0]||'root';
         if(!U[tgt]){ e('su: user '+tgt+' does not exist or the user entry does not contain all the required fields'); break; }
-        if(s.u!=='root'){ if(tgt==='root'){ o('Password:'); e('su: Authentication failure'); p('<span class="c">(Ubuntu’da root paroli o‘rnatilmagan — sudo dan foydalaning: sudo -i yoki sudo su -)</span>\n'); break; }
-          o('Password: (simulyatsiya: '+tgt+' paroli to‘g‘ri kiritildi)'); }
+        if(s.u!=='root'){ if(tgt==='root'){ o('Password:'); e('su: Authentication failure'); p('<span class="c">（Ubuntu 未设置 root 密码——请使用 sudo：sudo -i 或 sudo su -）</span>\n'); break; }
+          o('Password:（模拟： '+tgt+' 的密码输入正确）'); }
         ST.push({u:tgt,g:grDb(tgt),pc:cwd}); if(a.indexOf('-')>=0||a.indexOf('-l')>=0) cwd=U[tgt].home; break;
       case 'exit': case 'logout':
-        if(ST.length>1){ var pe=ST.pop(); cwd=pe.pc||home(); if(!FS[cwd]) cwd=home(); o('logout'); } else p('<span class="c">Bu — asosiy sessiya, yopilmaydi. («↺ Qaytadan» trenajyorni boshlaydi.)</span>\n'); break;
+        if(ST.length>1){ var pe=ST.pop(); cwd=pe.pc||home(); if(!FS[cwd]) cwd=home(); o('logout'); } else p('<span class="c">这是主会话，不能关闭。（“↺ 重新开始”会重启模拟器。）</span>\n'); break;
       case 'sudo':
-        if(s.u!=='root'&&s.g.indexOf('sudo')<0){ e(s.u+' is not in the sudoers file.'); p('<span class="c">(Bu urinish /var/log/auth.log ga yozildi.)</span>\n'); break; }
-        if(s.u!=='root'&&!F.sudo1){ o('[sudo] password for '+s.u+': (simulyatsiya: parol to‘g‘ri)'); F.sudo1=true; }
+        if(s.u!=='root'&&s.g.indexOf('sudo')<0){ e(s.u+' is not in the sudoers file.'); p('<span class="c">（本次尝试已写入 /var/log/auth.log。）</span>\n'); break; }
+        if(s.u!=='root'&&!F.sudo1){ o('[sudo] password for '+s.u+'：（模拟：密码正确）'); F.sudo1=true; }
         if(a[1]==='-l'){ o('User '+s.u+' may run the following commands on ot-lab:\n    (ALL : ALL) ALL'); break; }
         if(a[1]==='-i'||(a[1]==='su'&&(a.length===2||(a.length===3&&a[2]==='-')))){ ST.push({u:'root',g:['root'],pc:cwd}); cwd='/root'; break; }
         if(a[1]==='su'){ var t2=a.filter(function(z,k){ return k>1&&z!=='-'; })[0]; if(!U[t2]){ e('su: user '+t2+' does not exist'); break; } ST.push({u:t2,g:grDb(t2),pc:cwd}); cwd=U[t2].home; break; }
@@ -1129,25 +1129,25 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
       }
     }
     var M=[
-      ['id bilan o‘z UID va guruhlaringizni ko‘ring','id',function(){ return F.id; }],
-      ['dev guruhini yarating','sudo groupadd dev',function(){ return !!G.dev; }],
-      ['bobur foydalanuvchisini uy katalogi bilan yarating va dev guruhiga qo‘shing','sudo useradd -m -G dev bobur',function(){ return !!U.bobur&&!!G.dev&&G.dev.m.indexOf('bobur')>=0&&!!FS['/home/bobur']; }],
-      ['/srv/loyiha katalogining guruhini dev qiling','sudo chgrp dev /srv/loyiha',function(){ return FS['/srv/loyiha']&&FS['/srv/loyiha'].g==='dev'; }],
-      ['/srv/loyiha ni drwxrws--- (2770) qiling','sudo chmod 2770 /srv/loyiha',function(){ return FS['/srv/loyiha']&&ps(FS['/srv/loyiha']).indexOf('drwxrws---')===0; }],
-      ['hisobot.txt ni -rw-r----- (640) qiling','sudo chmod 640 /srv/loyiha/hisobot.txt',function(){ var n=FS['/srv/loyiha/hisobot.txt']; return n&&ps(n).indexOf('-rw-r-----')===0; }],
-      ['malika ga faqat o‘qish huquqini ACL bilan bering (dev ga qo‘shmasdan, yozish huquqisiz)','sudo setfacl -m u:malika:x /srv/loyiha   va   sudo setfacl -m u:malika:r /srv/loyiha/hisobot.txt',function(){ var s={u:'malika',g:grDb('malika')}, x='/srv/loyiha/hisobot.txt'; return !!FS[x]&&FS[x].acl.some(function(q){ return q.t==='u'&&q.n==='malika'; })&&(FS[x].mode&7)===0&&G.dev&&G.dev.m.indexOf('malika')<0&&!walk(s,x)&&can(s,x,4)&&!can(s,x,2); }],
-      ['malika nomidan hisobotni cat bilan o‘qing','sudo su - malika   so‘ng   cat /srv/loyiha/hisobot.txt',function(){ return F.mr; }]
+      ['用 id 查看自己的 UID 和所属组','id',function(){ return F.id; }],
+      ['创建 dev 组','sudo groupadd dev',function(){ return !!G.dev; }],
+      ['创建带主目录的用户 bobur，并将其加入 dev 组','sudo useradd -m -G dev bobur',function(){ return !!U.bobur&&!!G.dev&&G.dev.m.indexOf('bobur')>=0&&!!FS['/home/bobur']; }],
+      ['将 /srv/loyiha 目录的属组设为 dev','sudo chgrp dev /srv/loyiha',function(){ return FS['/srv/loyiha']&&FS['/srv/loyiha'].g==='dev'; }],
+      ['将 /srv/loyiha 设为 drwxrws---（2770）','sudo chmod 2770 /srv/loyiha',function(){ return FS['/srv/loyiha']&&ps(FS['/srv/loyiha']).indexOf('drwxrws---')===0; }],
+      ['将 hisobot.txt 设为 -rw-r-----（640）','sudo chmod 640 /srv/loyiha/hisobot.txt',function(){ var n=FS['/srv/loyiha/hisobot.txt']; return n&&ps(n).indexOf('-rw-r-----')===0; }],
+      ['用 ACL 仅授予 malika 读权限（不加入 dev，不给写权限）','sudo setfacl -m u:malika:x /srv/loyiha   和   sudo setfacl -m u:malika:r /srv/loyiha/hisobot.txt',function(){ var s={u:'malika',g:grDb('malika')}, x='/srv/loyiha/hisobot.txt'; return !!FS[x]&&FS[x].acl.some(function(q){ return q.t==='u'&&q.n==='malika'; })&&(FS[x].mode&7)===0&&G.dev&&G.dev.m.indexOf('malika')<0&&!walk(s,x)&&can(s,x,4)&&!can(s,x,2); }],
+      ['以 malika 身份用 cat 读取报告','sudo su - malika   然后   cat /srv/loyiha/hisobot.txt',function(){ return F.mr; }]
     ];
     function ms(){ var n=0; ml.innerHTML=M.map(function(m){ var ok=m[2](); if(ok) n++; return '<li class="'+(ok?'ok':'')+'">'+m[0]+'</li>'; }).join('');
-      w.querySelector('.a18-pg').textContent='Bajarildi: '+n+' / '+M.length+(n===M.length?' — barcha missiyalar bajarildi!':''); }
+      w.querySelector('.a18-pg').textContent='已完成： '+n+' / '+M.length+(n===M.length?' ——所有任务已完成！':''); }
     inp.addEventListener('keydown',function(ev){
       if(ev.key==='Enter'){ var l=inp.value; p('<span class="'+pr.className.replace('a18-pr','').trim()+'" style="color:'+(me().u==='root'?'#FCA5A5':'#7DD3FC')+'">'+esc(pr.textContent)+'</span> '+esc(l)+'\n'); if(l.trim()){ hist.push(l); } hp=hist.length; inp.value='';
-        try{ run(l,me()); }catch(er){ e('xato: '+er.message); } prm(); ms(); scr.scrollTop=scr.scrollHeight; }
+        try{ run(l,me()); }catch(er){ e('错误： '+er.message); } prm(); ms(); scr.scrollTop=scr.scrollHeight; }
       else if(ev.key==='ArrowUp'){ if(hp>0){ hp--; inp.value=hist[hp]; } ev.preventDefault(); }
       else if(ev.key==='ArrowDown'){ if(hp<hist.length-1){ hp++; inp.value=hist[hp]; } else { hp=hist.length; inp.value=''; } ev.preventDefault(); }
     });
     scr.addEventListener('click',function(){ inp.focus(); });
-    w.querySelector('.a18-hint').addEventListener('click',function(){ for(var i=0;i<M.length;i++) if(!M[i][2]()){ p('<span class="c"># Maslahat ('+(i+1)+'-missiya): '+esc(M[i][1])+'</span>\n'); return; } p('<span class="c"># Hamma missiya bajarilgan. Endi o‘zingiz tajriba qiling: masalan, bobur nomidan /srv/loyiha ga fayl yarating va uning guruhini tekshiring.</span>\n'); });
+    w.querySelector('.a18-hint').addEventListener('click',function(){ for(var i=0;i<M.length;i++) if(!M[i][2]()){ p('<span class="c"># 提示（'+(i+1)+'-missiya): '+esc(M[i][1])+'</span>\n'); return; } p('<span class="c"># 所有任务已完成。现在自己做实验吧：例如以 bobur 身份在 /srv/loyiha 中创建文件并检查其属组。</span>\n'); });
     w.querySelector('.a18-rs').addEventListener('click',function(){ hist=[]; hp=0; init(); });
     init();
   })();
@@ -1155,10 +1155,10 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
 
   <h3>测试：先预测，再验证</h3>
   <div class="w-trials" data-title="先说出结果"><script type="application/json">
-  [{"t":"Egasi va guruh bitlari","task":"<p>Fayl: <code>----rw---- aziz dev</code>. aziz dev guruhida. U <code>cat</code> qiladi.</p>","predict":{"q":"Nima bo‘ladi?","o":["O‘qiydi — guruh orqali","Permission denied","Faqat root o‘qiy oladi","Fayl bo‘sh chiqadi"],"a":1},"result":"<b>Permission denied</b>","why":"Egasi bo‘lgani uchun faqat egasi bitlari (---) tekshiriladi — guruh bitlariga o‘tilmaydi.","more":"Egasi o‘z faylining huquqini <code>chmod u+r</code> bilan istalgan payt qaytarib olishi mumkin."},
-   {"t":"Sticky /tmp","task":"<p>malika <code>/tmp/a.txt</code> faylini yaratdi (664). bobur <code>rm /tmp/a.txt</code> buyrug‘ini beradi. /tmp — <code>drwxrwxrwt</code>.</p>","predict":{"q":"Natija?","o":["O‘chiriladi","Operation not permitted","Permission denied faqat yozishda","Fayl bo‘shatiladi"],"a":1},"result":"<b>rm: cannot remove '/tmp/a.txt': Operation not permitted</b>","why":"Sticky bit: katalogda yozish huquqi bo‘lsa ham, boshqaning faylini o‘chirib bo‘lmaydi."},
-   {"t":"usermod -G","task":"<p>aziz: <code>groups=aziz,sudo</code>. Admin <code>sudo usermod -G dev aziz</code> buyrug‘ini berdi (-a siz).</p>","predict":{"q":"aziz qayta kirgandan keyin qaysi guruhlarda?","o":["aziz, sudo, dev","aziz, dev","faqat dev","o‘zgarmaydi"],"a":1},"result":"<code>aziz, dev</code> — sudo yo‘qoldi!","why":"-G qo‘shimcha guruhlar ro‘yxatini to‘liq almashtiradi. Agar bu yagona admin bo‘lsa — tizimda sudo huquqli hech kim qolmaydi.","more":"Har doim <code>usermod -aG</code>. Trenajyorda ham sinab ko‘ring — ogohlantirish chiqadi."},
-   {"t":"ACL mask","task":"<p>Faylda <code>user:malika:rw-</code>, keyin egasi <code>chmod 640 fayl</code> qildi.</p>","predict":{"q":"Malikaning samarali huquqi?","o":["rw-","r--","---","rwx"],"a":1},"result":"<code>user:malika:rw-   #effective:r--</code>","why":"ACL bor faylda chmod ning guruh qismi mask ni o‘zgartiradi: mask = r--, samarali huquq = rw- ∧ r-- = r--."}]
+  [{"t":"属主位与组位","task":"<p>文件：<code>----rw---- aziz dev</code>。aziz 在 dev 组中。他执行 <code>cat</code>。</p>","predict":{"q":"会发生什么？","o":["通过组权限读取","Permission denied","只有 root 能读取","读出的内容为空"],"a":1},"result":"<b>Permission denied</b>","why":"因为他是属主，只检查属主位（---）——不会再检查组位。","more":"属主随时可以用 <code>chmod u+r</code> 恢复对自己文件的权限。"},
+   {"t":"Sticky /tmp","task":"<p>malika 创建了文件 <code>/tmp/a.txt</code>（664）。bobur 执行 <code>rm /tmp/a.txt</code>。/tmp 为 <code>drwxrwxrwt</code>。</p>","predict":{"q":"结果是什么？","o":["删除","Operation not permitted","仅在写入时 Permission denied","文件被清空"],"a":1},"result":"<b>rm: cannot remove '/tmp/a.txt': Operation not permitted</b>","why":"Sticky 位：即使对目录有写权限，也不能删除他人的文件。"},
+   {"t":"usermod -G","task":"<p>aziz：<code>groups=aziz,sudo</code>。管理员执行了 <code>sudo usermod -G dev aziz</code>（没有 -a）。</p>","predict":{"q":"aziz 重新登录后属于哪些组？","o":["aziz, sudo, dev","aziz, dev","只有 dev","保持不变"],"a":1},"result":"<code>aziz、dev</code>——sudo 没了！","why":"-G 会整体替换附加组列表。如果他是唯一的管理员，系统中将没有任何人拥有 sudo 权限。","more":"务必使用 <code>usermod -aG</code>。也在模拟器中试试——会出现警告。"},
+   {"t":"ACL mask","task":"<p>某文件设有 <code>user:malika:rw-</code>，之后所有者执行了 <code>chmod 640 fayl</code>。</p>","predict":{"q":"Malika 的有效权限是什么？","o":["rw-","r--","---","rwx"],"a":1},"result":"<code>user:malika:rw-   #effective:r--</code>","why":"在带 ACL 的文件上，chmod 的组权限部分修改的是 mask：mask = r--，有效权限 = rw- ∧ r-- = r--。"}]
   </script></div>
 </section>
 
@@ -1170,7 +1170,7 @@ Nov 28 10:31:09 ot-lab sudo:   deploy : command not allowed ; TTY=pts/1 ; PWD=/h
   <script type="text/plain" class="kod">
 m = int(input(), 8)
   </script>
-  <script type="application/json" class="testlar">[{"in":"754","out":"rwxr-xr--"},{"in":"640","out":"rw-r-----"},{"in":"4755","out":"rwsr-xr-x","nom":"setuid (passwd)"},{"in":"1777","out":"rwxrwxrwt","nom":"sticky (/tmp)"},{"in":"2750","out":"rwxr-s---","nom":"setgid"},{"in":"4644","out":"rwSr--r--","nom":"S — x siz setuid"},{"in":"1770","out":"rwxrwx--T","nom":"T"}]</script>
+  <script type="application/json" class="testlar">[{"in":"754","out":"rwxr-xr--"},{"in":"640","out":"rw-r-----"},{"in":"4755","out":"rwsr-xr-x","nom":"setuid (passwd)"},{"in":"1777","out":"rwxrwxrwt","nom":"sticky (/tmp)"},{"in":"2750","out":"rwxr-s---","nom":"setgid"},{"in":"4644","out":"rwSr--r--","nom":"S — 有 setuid 但无 x"},{"in":"1770","out":"rwxrwx--T","nom":"T"}]</script>
   <script type="text/plain" class="yechim">
 m = int(input(), 8)
 s = ""
@@ -1189,7 +1189,7 @@ print(s)
   <script type="text/plain" class="kod">
 s = input()
   </script>
-  <script type="application/json" class="testlar">[{"in":"rwsr-xr-x","out":"4755"},{"in":"rw-r-----","out":"640"},{"in":"rwxrwxrwt","out":"1777"},{"in":"rwxr-s---","out":"2750"},{"in":"rw-------","out":"600"},{"in":"rwSr-Sr-T","out":"7644","nom":"hammasi katta harf"},{"in":"---------","out":"000"}]</script>
+  <script type="application/json" class="testlar">[{"in":"rwsr-xr-x","out":"4755"},{"in":"rw-r-----","out":"640"},{"in":"rwxrwxrwt","out":"1777"},{"in":"rwxr-s---","out":"2750"},{"in":"rw-------","out":"600"},{"in":"rwSr-Sr-T","out":"7644","nom":"全部大写"},{"in":"---------","out":"000"}]</script>
   <script type="text/plain" class="yechim">
 s = input()
 m = 0
@@ -1215,7 +1215,7 @@ print(f"{m:04o}" if m >> 9 else f"{m:03o}")
 m = int(input(), 8)
 ifoda = input()
   </script>
-  <script type="application/json" class="testlar">[{"in":"644\nu+x,g-r,o=r","out":"704 rwx---r--"},{"in":"755\ngo-rx","out":"700 rwx------"},{"in":"600\n+r","out":"644 rw-r--r--","nom":"kim ko‘rsatilmagan"},{"in":"777\no=,g-w","out":"750 rwxr-x---","nom":"o= — tozalash"},{"in":"640\na+x,u-w","out":"551 r-xr-x--x"}]</script>
+  <script type="application/json" class="testlar">[{"in":"644\nu+x,g-r,o=r","out":"704 rwx---r--"},{"in":"755\ngo-rx","out":"700 rwx------"},{"in":"600\n+r","out":"644 rw-r--r--","nom":"未指定对象"},{"in":"777\no=,g-w","out":"750 rwxr-x---","nom":"o= — tozalash"},{"in":"640\na+x,u-w","out":"551 r-xr-x--x"}]</script>
   <script type="text/plain" class="yechim">
 m = int(input(), 8)
 ifoda = input()
@@ -1249,7 +1249,7 @@ print(f"{m:03o} {belgi}")
   <script type="text/plain" class="kod">
 umask = int(input(), 8)
   </script>
-  <script type="application/json" class="testlar">[{"in":"022","out":"Fayl: 644 rw-r--r--\nKatalog: 755 rwxr-xr-x","nom":"root (odatiy)"},{"in":"002","out":"Fayl: 664 rw-rw-r--\nKatalog: 775 rwxrwxr-x","nom":"Ubuntu foydalanuvchisi"},{"in":"077","out":"Fayl: 600 rw-------\nKatalog: 700 rwx------","nom":"maxfiy"},{"in":"027","out":"Fayl: 640 rw-r-----\nKatalog: 750 rwxr-x---"}]</script>
+  <script type="application/json" class="testlar">[{"in":"022","out":"Fayl: 644 rw-r--r--\nKatalog: 755 rwxr-xr-x","nom":"root（普通情况）"},{"in":"002","out":"Fayl: 664 rw-rw-r--\nKatalog: 775 rwxrwxr-x","nom":"Ubuntu 用户"},{"in":"077","out":"Fayl: 600 rw-------\nKatalog: 700 rwx------","nom":"机密"},{"in":"027","out":"Fayl: 640 rw-r-----\nKatalog: 750 rwxr-x---"}]</script>
   <script type="text/plain" class="yechim">
 umask = int(input(), 8)
 
@@ -1272,7 +1272,7 @@ egasi, guruh, huquq = input().split()
 foyd, guruhlar = input().split()
 amal = input()
   </script>
-  <script type="application/json" class="testlar">[{"in":"aziz dev 750\naziz aziz,dev\nw","out":"RUXSAT (egasi)"},{"in":"aziz dev 750\nmalika dev,talaba\nr","out":"RUXSAT (guruh)"},{"in":"aziz dev 750\nmalika dev\nw","out":"RAD (guruh)"},{"in":"aziz dev 750\nolim talaba\nr","out":"RAD (boshqalar)"},{"in":"aziz dev 070\naziz dev\nr","out":"RAD (egasi)","nom":"egasi guruh bitlarini olmaydi"},{"in":"aziz dev 000\nroot -\nw","out":"RUXSAT (root)"},{"in":"aziz dev 604\nvali -\nr","out":"RUXSAT (boshqalar)"}]</script>
+  <script type="application/json" class="testlar">[{"in":"aziz dev 750\naziz aziz,dev\nw","out":"RUXSAT (egasi)"},{"in":"aziz dev 750\nmalika dev,talaba\nr","out":"RUXSAT (guruh)"},{"in":"aziz dev 750\nmalika dev\nw","out":"RAD (guruh)"},{"in":"aziz dev 750\nolim talaba\nr","out":"RAD (boshqalar)"},{"in":"aziz dev 070\naziz dev\nr","out":"RAD (egasi)","nom":"所有者不获得组权限位"},{"in":"aziz dev 000\nroot -\nw","out":"RUXSAT (root)"},{"in":"aziz dev 604\nvali -\nr","out":"RUXSAT (boshqalar)"}]</script>
   <script type="text/plain" class="yechim">
 egasi, guruh, huquq = input().split()
 foyd, guruhlar = input().split()
@@ -1302,7 +1302,7 @@ for _ in range(q):
     foyd, gr, amal = input().split()
     # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"aziz talaba\n6\nuser::rw-\nuser:malika:rwx\ngroup::r--\ngroup:dev:rw-\nmask::r--\nother::---\n10\naziz aziz r\naziz aziz x\nmalika malika w\nmalika malika r\nbobur dev w\nbobur dev r\nolim talaba r\nolim talaba w\nroot root w\nsardor - r","out":"aziz r: RUXSAT (egasi)\naziz x: RAD (egasi)\nmalika w: RAD (user:malika, mask)\nmalika r: RUXSAT (user:malika)\nbobur w: RAD (guruh, mask)\nbobur r: RUXSAT (guruh)\nolim r: RUXSAT (guruh)\nolim w: RAD (guruh)\nroot w: RUXSAT (root)\nsardor r: RAD (boshqalar)","nom":"to‘liq ACL"},{"in":"root adm\n3\nuser::rwx\ngroup::r-x\nother::r--\n3\nvali adm,sudo x\nvali sudo x\nvali - w","out":"vali x: RUXSAT (guruh)\nvali x: RAD (boshqalar)\nvali w: RAD (boshqalar)","nom":"faqat asosiy yozuvlar"},{"in":"root root\n5\nuser::rw-\ngroup::---\ngroup:audit:r--\nmask::rw-\nother::---\n2\nnodir audit,root r\nnodir root r","out":"nodir r: RUXSAT (guruh)\nnodir r: RAD (guruh)","nom":"bir nechta guruh mos"}]</script>
+  <script type="application/json" class="testlar">[{"in":"aziz talaba\n6\nuser::rw-\nuser:malika:rwx\ngroup::r--\ngroup:dev:rw-\nmask::r--\nother::---\n10\naziz aziz r\naziz aziz x\nmalika malika w\nmalika malika r\nbobur dev w\nbobur dev r\nolim talaba r\nolim talaba w\nroot root w\nsardor - r","out":"aziz r: RUXSAT (egasi)\naziz x: RAD (egasi)\nmalika w: RAD (user:malika, mask)\nmalika r: RUXSAT (user:malika)\nbobur w: RAD (guruh, mask)\nbobur r: RUXSAT (guruh)\nolim r: RUXSAT (guruh)\nolim w: RAD (guruh)\nroot w: RUXSAT (root)\nsardor r: RAD (boshqalar)","nom":"完整 ACL"},{"in":"root adm\n3\nuser::rwx\ngroup::r-x\nother::r--\n3\nvali adm,sudo x\nvali sudo x\nvali - w","out":"vali x: RUXSAT (guruh)\nvali x: RAD (boshqalar)\nvali w: RAD (boshqalar)","nom":"仅基本条目"},{"in":"root root\n5\nuser::rw-\ngroup::---\ngroup:audit:r--\nmask::rw-\nother::---\n2\nnodir audit,root r\nnodir root r","out":"nodir r: RUXSAT (guruh)\nnodir r: RAD (guruh)","nom":"多个组匹配"}]</script>
   <script type="text/plain" class="yechim">
 egasi, fguruh = input().split()
 n = int(input())
@@ -1363,7 +1363,7 @@ for _ in range(m):
     foyd, guruhlar, buyruq = input().split(" ", 2)
     # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"5\nroot ALL=(ALL:ALL) ALL\n%sudo ALL=(ALL:ALL) ALL\ndeploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx, /usr/bin/systemctl status nginx\n%admin ALL=(ALL) ALL, !/usr/bin/su\nvali ot-lab=(root) /usr/bin/apt\n7\naziz sudo /usr/bin/apt update\ndeploy deploy /usr/bin/systemctl restart nginx\ndeploy deploy /usr/bin/systemctl stop nginx\nolim admin /usr/bin/su\nolim admin /usr/bin/vim /etc/hosts\nvali vali /usr/bin/apt install htop\nmalika malika /usr/bin/ls","out":"aziz: ALLOW (parol)\ndeploy: ALLOW (NOPASSWD)\ndeploy: DENY\nolim: DENY\nolim: ALLOW (parol)\nvali: ALLOW (parol)\nmalika: DENY","nom":"asosiy qoidalar"},{"in":"2\n%dev ALL=(ALL) NOPASSWD: /usr/bin/docker\nbobur ALL=(ALL) /usr/bin/docker, /usr/bin/journalctl\n4\nbobur dev /usr/bin/docker ps\nsardor dev /usr/bin/docker ps\nbobur dev /usr/bin/journalctl -u nginx\nbobur dev /usr/bin/systemctl restart nginx","out":"bobur: ALLOW (parol)\nsardor: ALLOW (NOPASSWD)\nbobur: ALLOW (parol)\nbobur: DENY","nom":"oxirgi mos qoida"},{"in":"2\nali server2=(ALL) ALL\n%ops ALL=(ALL) /usr/bin/systemctl restart nginx\n3\nali ali /usr/bin/id\nx ops /usr/bin/systemctl restart nginx --force\nx ops /usr/bin/systemctl restart nginx","out":"ali: DENY\nx: DENY\nx: ALLOW (parol)","nom":"host va aniq argumentlar"}]</script>
+  <script type="application/json" class="testlar">[{"in":"5\nroot ALL=(ALL:ALL) ALL\n%sudo ALL=(ALL:ALL) ALL\ndeploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx, /usr/bin/systemctl status nginx\n%admin ALL=(ALL) ALL, !/usr/bin/su\nvali ot-lab=(root) /usr/bin/apt\n7\naziz sudo /usr/bin/apt update\ndeploy deploy /usr/bin/systemctl restart nginx\ndeploy deploy /usr/bin/systemctl stop nginx\nolim admin /usr/bin/su\nolim admin /usr/bin/vim /etc/hosts\nvali vali /usr/bin/apt install htop\nmalika malika /usr/bin/ls","out":"aziz: ALLOW (parol)\ndeploy: ALLOW (NOPASSWD)\ndeploy: DENY\nolim: DENY\nolim: ALLOW (parol)\nvali: ALLOW (parol)\nmalika: DENY","nom":"基本规则"},{"in":"2\n%dev ALL=(ALL) NOPASSWD: /usr/bin/docker\nbobur ALL=(ALL) /usr/bin/docker, /usr/bin/journalctl\n4\nbobur dev /usr/bin/docker ps\nsardor dev /usr/bin/docker ps\nbobur dev /usr/bin/journalctl -u nginx\nbobur dev /usr/bin/systemctl restart nginx","out":"bobur: ALLOW (parol)\nsardor: ALLOW (NOPASSWD)\nbobur: ALLOW (parol)\nbobur: DENY","nom":"最后匹配的规则"},{"in":"2\nali server2=(ALL) ALL\n%ops ALL=(ALL) /usr/bin/systemctl restart nginx\n3\nali ali /usr/bin/id\nx ops /usr/bin/systemctl restart nginx --force\nx ops /usr/bin/systemctl restart nginx","out":"ali: DENY\nx: DENY\nx: ALLOW (parol)","nom":"host 与精确参数"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 qoidalar = []
@@ -1430,7 +1430,7 @@ for _ in range(m):
     <ol>
       <li>其他人有写权限（第 9 个字符为 <code>w</code>）：若是没有 sticky 位（<code>t</code>/<code>T</code>）的目录，输出 <code>XAVFLI: yo‘l — sticky bitsiz umumiy katalog</code>；若是文件，输出 <code>XAVFLI: yo‘l — hamma yoza oladi</code>。</li>
       <li>权限恰好为 <code>rwxrwxrwx</code>：输出 <code>OGOH: yo‘l — 777 huquq</code>。</li>
-      <li>时间 （<code>s</code>/<code>S</code> 没有root和路由权限 （<code>/usr/bin/passwd</code>, <code>/usr/bin/sudo</code>, <code>/usr/bin/su</code>, <code>/usr/bin/mount</code>, <code>/usr/bin/umount</code>, <code>/usr/bin/chsh</code>, <code>/usr/bin/newgrp</code>, <code>/usr/bin/gpasswd</code>) — <code>XAVFLI: yo‘l — ruxsatsiz SUID root</code>.</li>
+      <li>setuid（第 4 个字符为 <code>s</code>/<code>S</code>），所有者是 root，且路径不在允许列表中 (<code>/usr/bin/passwd</code>, <code>/usr/bin/sudo</code>, <code>/usr/bin/su</code>, <code>/usr/bin/mount</code>, <code>/usr/bin/umount</code>, <code>/usr/bin/chsh</code>, <code>/usr/bin/newgrp</code>, <code>/usr/bin/gpasswd</code>)——<code>XAVFLI: yo‘l — ruxsatsiz SUID root</code>。</li>
       <li>机密文件（<code>/etc/shadow</code>、<code>/etc/gshadow</code>、<code>/etc/sudoers</code>）对其他人开放读取（第 8 个字符为 <code>r</code>）：输出 <code>XAVFLI: yo‘l — maxfiy fayl boshqalarga ochiq</code>。</li>
       <li>属主以数字形式给出（该用户已被删除）：输出 <code>OGOH: yo‘l — yetim fayl (egasi yo‘q)</code>。</li>
     </ol>
@@ -1446,7 +1446,7 @@ for _ in range(n):
     h, egasi, guruh, yol = input().split()
     # davom ettiring
     </script>
-    <script type="application/json" class="testlar">[{"in":"8\n-rwsr-xr-x root root /usr/bin/passwd\n-rwsr-xr-x root root /opt/eski/backup\n-rw-r--r-- root shadow /etc/shadow\ndrwxrwxrwt root root /tmp\ndrwxrwxrwx root root /srv/umumiy\n-rwxrwxrwx aziz aziz /home/aziz/run.sh\n-rw-r----- 1005 1005 /var/log/eski.log\n-rw-r--r-- root root /etc/hosts","out":"XAVFLI: /opt/eski/backup — ruxsatsiz SUID root\nXAVFLI: /etc/shadow — maxfiy fayl boshqalarga ochiq\nXAVFLI: /srv/umumiy — sticky bitsiz umumiy katalog\nOGOH: /srv/umumiy — 777 huquq\nXAVFLI: /home/aziz/run.sh — hamma yoza oladi\nOGOH: /home/aziz/run.sh — 777 huquq\nOGOH: /var/log/eski.log — yetim fayl (egasi yo‘q)\nJami: 4 xavfli, 3 ogohlantirish","nom":"aralash tizim"},{"in":"3\n-rwsr-xr-x root root /usr/bin/sudo\n-rw-r----- root shadow /etc/shadow\ndrwxrwxrwt root root /var/tmp","out":"Muammo topilmadi","nom":"toza tizim"},{"in":"3\n-rwSr--r-- root root /usr/local/bin/tool\n-rwsr-xr-x aziz aziz /home/aziz/a.out\n-r--r--r-- root root /etc/sudoers","out":"XAVFLI: /usr/local/bin/tool — ruxsatsiz SUID root\nXAVFLI: /etc/sudoers — maxfiy fayl boshqalarga ochiq\nJami: 2 xavfli, 0 ogohlantirish","nom":"S va root bo‘lmagan SUID"}]</script>
+    <script type="application/json" class="testlar">[{"in":"8\n-rwsr-xr-x root root /usr/bin/passwd\n-rwsr-xr-x root root /opt/eski/backup\n-rw-r--r-- root shadow /etc/shadow\ndrwxrwxrwt root root /tmp\ndrwxrwxrwx root root /srv/umumiy\n-rwxrwxrwx aziz aziz /home/aziz/run.sh\n-rw-r----- 1005 1005 /var/log/eski.log\n-rw-r--r-- root root /etc/hosts","out":"XAVFLI: /opt/eski/backup — ruxsatsiz SUID root\nXAVFLI: /etc/shadow — maxfiy fayl boshqalarga ochiq\nXAVFLI: /srv/umumiy — sticky bitsiz umumiy katalog\nOGOH: /srv/umumiy — 777 huquq\nXAVFLI: /home/aziz/run.sh — hamma yoza oladi\nOGOH: /home/aziz/run.sh — 777 huquq\nOGOH: /var/log/eski.log — yetim fayl (egasi yo‘q)\nJami: 4 xavfli, 3 ogohlantirish","nom":"混合系统"},{"in":"3\n-rwsr-xr-x root root /usr/bin/sudo\n-rw-r----- root shadow /etc/shadow\ndrwxrwxrwt root root /var/tmp","out":"Muammo topilmadi","nom":"干净的系统"},{"in":"3\n-rwSr--r-- root root /usr/local/bin/tool\n-rwsr-xr-x aziz aziz /home/aziz/a.out\n-r--r--r-- root root /etc/sudoers","out":"XAVFLI: /usr/local/bin/tool — ruxsatsiz SUID root\nXAVFLI: /etc/sudoers — maxfiy fayl boshqalarga ochiq\nJami: 2 xavfli, 0 ogohlantirish","nom":"S 与非 root 的 SUID"}]</script>
     <script type="text/plain" class="yechim">
 RUXSAT = {"/usr/bin/passwd", "/usr/bin/sudo", "/usr/bin/su", "/usr/bin/mount",
           "/usr/bin/umount", "/usr/bin/chsh", "/usr/bin/newgrp", "/usr/bin/gpasswd"}
@@ -1488,11 +1488,11 @@ else:
 <section class="sec" data-toc="巩固" data-sub="练习">
   <h2>巩固</h2>
   <div class="w-quiz" data-title="5 个问题"><script type="application/json">
-  [{"q":"Jamoaviy katalog uchun qaysi huquq to‘g‘ri: guruh a’zolari o‘qib-yozadi, yangi fayllar guruhni meros oladi, boshqalar hech narsa qila olmaydi?","o":["2770","0777","1755","4750"],"a":0,"e":"2 — setgid (guruh merosi), 770 — egasi va guruh rwx, boshqalar ---."},
-   {"q":"umask 027 bo‘lsa, yangi faylning huquqi?","o":["640","750","644","600"],"a":0,"e":"666 & ~027 = 640."},
-   {"q":"ACL da user:malika:rwx va mask::r-x. Malikaning samarali huquqi?","o":["r-x","rwx","r--","---"],"a":0,"e":"rwx ∧ r-x = r-x."},
-   {"q":"Qaysi buyruq aziz ni boshqa guruhlaridan chiqarmasdan dev ga qo‘shadi?","o":["sudo usermod -aG dev aziz","sudo usermod -G dev aziz","sudo groupadd dev aziz","sudo chgrp dev aziz"],"a":0,"e":"-a (append) muhim."},
-   {"q":"Nima uchun /usr/bin/passwd da setuid bit bor?","o":["Oddiy foydalanuvchi faqat root yoza oladigan /etc/shadow dagi o‘z parolini o‘zgartira olishi uchun","Parolni tezroq tekshirish uchun","Barcha foydalanuvchilar root bo‘lishi uchun","Faylni o‘chirishdan himoya qilish uchun"],"a":0,"e":"Dastur egasi (root) huquqi bilan ishlaydi, lekin faqat o‘z mantiqi doirasida."}]
+  [{"q":"团队目录应设什么权限：组员可读写、新文件继承属组、其他人什么都不能做？","o":["2770","0777","1755","4750"],"a":0,"e":"2 表示 setgid（组继承），770 表示属主和组为 rwx，其他人为 ---。"},
+   {"q":"umask 027 时，新文件的权限是什么？","o":["640","750","644","600"],"a":0,"e":"666 & ~027 = 640."},
+   {"q":"ACL 中有 user:malika:rwx 和 mask::r-x。Malika 的有效权限是什么？","o":["r-x","rwx","r--","---"],"a":0,"e":"rwx ∧ r-x = r-x。"},
+   {"q":"哪条命令能把 aziz 加入 dev 而不将其移出其他组？","o":["sudo usermod -aG dev aziz","sudo usermod -G dev aziz","sudo groupadd dev aziz","sudo chgrp dev aziz"],"a":0,"e":"-a（append）很重要。"},
+   {"q":"/usr/bin/passwd 为什么带有 setuid 位？","o":["让普通用户能修改只有 root 可写的 /etc/shadow 中自己的密码","为了更快地校验密码","让所有用户都成为 root","为了防止文件被删除"],"a":0,"e":"程序以属主（root）权限运行，但只在其自身逻辑范围内。"}]
   </script></div>
 </section>
 
@@ -1520,18 +1520,18 @@ else:
     <li>测试：每个角色各做一个允许的操作和一个被禁止的操作（附 Permission denied / not allowed 结果）。</li>
   </ol>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["Universitet kafedrasi: o‘qituvchilar (baholar katalogiga yozadi), talabalar (faqat topshiriqlar katalogiga yuklaydi, boshqalarnikini ko‘rmaydi), kotib (faqat o‘qiydi).",
-   "Veb-studiya: frontend va backend guruhlari, umumiy /var/www/sayt, deploy xizmati faqat nginx ni qayta yuklaydi.",
-   "Bank filiali: operatorlar hujjat yaratadi, nazoratchi tasdiqlaydi (o‘zgartirmaydi), auditor faqat o‘qiydi; SoD tamoyili.",
-   "Kasalxona: shifokorlar bemor kartalarini o‘qib-yozadi, hamshiralar faqat o‘qiydi, IT xodimi kartalarni ko‘rmaydi, lekin zaxira nusxa oladi.",
-   "Maktab kompyuter sinfi: o‘quvchilar /tmp va o‘z uy katalogidan tashqari hech narsaga yoza olmaydi, o‘qituvchi barcha ishlarni o‘qiydi (ACL).",
-   "Ma’lumotlar bazasi serveri: postgres xizmat hisobi, dba guruhi, zaxira katalogi faqat backup foydalanuvchisiga.",
-   "Startap: uchta dasturchi, bitta dizayner; har biri o‘z katalogida, umumiy assets katalogida setgid va default ACL.",
-   "Buxgalteriya: hisobotlar katalogi 2770, bosh buxgalter sudo orqali faqat zaxira skriptini ishga tushiradi.",
-   "Laboratoriya serveri: talabalar Docker’ni faqat docker guruhi orqali ishlatadi; xavflarini tahlil qiling va sudoers bilan cheklang.",
-   "Media agentlik: video montajchilar katta fayllar katalogi, faqat o‘qish huquqli mijoz-ko‘ruvchi foydalanuvchi (ACL).",
-   "Do‘kon kassasi serveri: kassir faqat kassa dasturini ishga tushiradi (sudoers aniq buyruq), menejer hisobotlarni o‘qiydi.",
-   "Tizim auditi: tayyor VM da find / -perm -4000, find / -perm -o+w va yetim fayllarni toping, Boss auditor bilan solishtiring va tuzating."]
+  ["大学教研室：教师（写入成绩目录）、学生（只能上传到作业目录，看不到他人的）、秘书（只读）。",
+   "网页工作室：frontend 和 backend 组、共享的 /var/www/sayt、deploy 服务只能重新加载 nginx。",
+   "银行分行：柜员创建单据，复核员审批（不修改），审计员只读；职责分离（SoD）原则。",
+   "医院：医生读写病历，护士只读，IT 人员看不到病历但负责备份。",
+   "学校机房：学生除 /tmp 和自己的主目录外无处可写，教师可读取所有作业（ACL）。",
+   "数据库服务器：postgres 服务账户、dba 组、仅 backup 用户可访问的备份目录。",
+   "初创公司：三名开发人员、一名设计师；各有自己的目录，共享的 assets 目录设置 setgid 和默认 ACL。",
+   "会计室：报表目录为 2770，总会计师只能通过 sudo 运行备份脚本。",
+   "实验室服务器：学生仅通过 docker 组使用 Docker；分析风险并用 sudoers 限制。",
+   "传媒公司：视频剪辑师的大文件目录，以及只有读权限的客户查看账户（ACL）。",
+   "商店收银服务器：收银员只能运行收银程序（sudoers 中指定确切命令），经理阅读报表。",
+   "系统审计：在现成虚拟机中用 find / -perm -4000、find / -perm -o+w 查找文件及无主文件，与 Boss 审计器对照并修复。"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1729,7 +1729,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1743,7 +1743,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1752,7 +1752,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1875,7 +1875,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

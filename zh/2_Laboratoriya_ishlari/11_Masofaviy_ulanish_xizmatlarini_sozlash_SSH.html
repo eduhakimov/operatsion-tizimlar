@@ -631,7 +631,7 @@ code{color:var(--accent)}
 <link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/11_Masofaviy_ulanish_xizmatlarini_sozlash_SSH.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/11_Masofaviy_ulanish_xizmatlarini_sozlash_SSH.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/11_Masofaviy_ulanish_xizmatlarini_sozlash_SSH.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/11_Masofaviy_ulanish_xizmatlarini_sozlash_SSH.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/11_Masofaviy_ulanish_xizmatlarini_sozlash_SSH.html">
 </head>
 <body data-prog="ot">
-<script type="application/json" id="lesson-meta">{"id": "A11", "kind": "laboratoriya", "num": 11, "prog": "ot", "title": "配置远程连接服务（SSH）", "lead": "大学服务器不在你房间里，而在另一栋楼。你部署在VPS上的Telegram机器人更是在另一个国家的数据中心。怎么管理它们？答案是<b>SSH</b>：一个加密的“远程终端”。今天你将在Ubuntu虚拟机上安装SSH服务器，从Windows连接过去，用<b>密钥</b>代替密码，并通过<b>sshd_config</b>加固服务器。", "duration": "2 个学时（80 分钟）", "goals": ["解释 SSH 协议的作用、客户端-服务器结构以及与 Telnet/RDP 的区别", "在 Ubuntu 中安装 openssh-server、在 Windows 中安装 OpenSSH Server 组件，启动服务并设为开机自启", "用ssh、scp、sftp命令连接服务器并传输文件；理解known_hosts和主机密钥指纹的含义", "用 ssh-keygen 生成 Ed25519 密钥对，将公钥放入 authorized_keys 并配置免密登录", "修改 sshd_config 中的 PermitRootLogin、PasswordAuthentication、AllowUsers、MaxAuthTries 等设置，并用 sshd -t 检查", "使用~/.ssh/config别名、端口转发（-L）、PuTTY/PuTTYgen和auth.log日志"], "plan": ["配置远程连接服务（SSH）"], "file": "11_Masofaviy_ulanish_xizmatlarini_sozlash_SSH.html"}</script>
+<script type="application/json" id="lesson-meta">{"id": "A11", "kind": "laboratoriya", "num": 11, "prog": "ot", "title": "配置远程连接服务（SSH）", "lead": "大学服务器不在你房间里，而在另一栋楼。你部署在VPS上的Telegram机器人更是在另一个国家的数据中心。怎么管理它们？答案是<b>SSH</b>：一个加密的“远程终端”。今天你将在Ubuntu虚拟机上安装SSH服务器，从Windows连接过去，用<b>密钥</b>代替密码，并通过<b>sshd_config</b>加固服务器。", "duration": "2课时（80分钟）", "goals": ["解释 SSH 协议的作用、客户端-服务器结构以及与 Telnet/RDP 的区别", "在 Ubuntu 中安装 openssh-server、在 Windows 中安装 OpenSSH Server 组件，启动服务并设为开机自启", "用ssh、scp、sftp命令连接服务器并传输文件；理解known_hosts和主机密钥指纹的含义", "用 ssh-keygen 生成 Ed25519 密钥对，将公钥放入 authorized_keys 并配置免密登录", "修改 sshd_config 中的 PermitRootLogin、PasswordAuthentication、AllowUsers、MaxAuthTries 等设置，并用 sshd -t 检查", "使用~/.ssh/config别名、端口转发（-L）、PuTTY/PuTTYgen和auth.log日志"], "plan": ["配置远程连接服务（SSH）"], "file": "11_Masofaviy_ulanish_xizmatlarini_sozlash_SSH.html"}</script>
 <header class="topbar">
   <button class="icon-btn toc-toggle" id="tocBtn" type="button" aria-label="目录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <a class="brand" href="../index.html"><span class="logo">⚙</span><span>操作系统</span></a>
@@ -670,14 +670,14 @@ code{color:var(--accent)}
   <p class="lead-p">点击卡片之前，先试着回忆它的含义。</p>
   <div class="w-flip" data-title="8 个术语"><script type="application/json">
   [
-   {"t":"这是一个SSH （Secure Shell）","d":"一个协议，可以通过网络连接到另一个计算机以安全 （加密） 方式执行命令和传输文件. 标准端口是 <b>在TCP22</b>."},
-   {"t":"sshd","d":"这是一个 SSH 服务器程序 （daemon）. 在 Ubuntu 上的服务名称是 <code>ssh</code>， 配置为 <code>/etc/ssh/sshd_config</code>."},
-   {"t":"主机密钥","d":"服务器的\"护照\". 客户端在第一次连接时会使用它的指纹 <code>~/.ssh/known_hosts</code>然后每次都会对比."},
-   {"t":"关键对","d":"Shaxsiy kalit (<code>id_ed25519</code>) — faqat sizda, sir. Ochiq kalit (<code>id_ed25519.pub</code>) — serverga beriladi, uni hamma ko‘rsa ham xavfsiz."},
-   {"t":"authorized_keys","d":"在服务器上 <code>~/.ssh/authorized_keys</code> 文件： 由此用户名访问的公钥列表 （每行一个）."},
-   {"t":"known_hosts","d":"客户端文件：之前连接的服务器的主机密钥. 如果密码发生变化，SSH 会发出警告说REMOTE HOST IDENTIFICATION HAS CHANGED！."},
-   {"t":"Passphrase","d":"这是一个密码，可以在磁盘上对私钥进行加密.即使密钥文件被盗，也无法使用它."},
-   {"t":"端口导航 （道）","d":"SSH ichidan boshqa TCP ulanishni o‘tkazish: <code>ssh -L 8080:localhost:80 user@server</code> — serverdagi 80-portni sizning 8080-portingizga «olib keladi»."}
+   {"t":"SSH（Secure Shell）","d":"通过网络安全（加密）连接另一台计算机、执行命令和传输文件的协议。标准端口为 <b>TCP 22</b>。"},
+   {"t":"sshd","d":"SSH 服务器程序（daemon）。在 Ubuntu 中服务名为 <code>ssh</code>，配置文件为 <code>/etc/ssh/sshd_config</code>。"},
+   {"t":"主机密钥（host key）","d":"服务器的“身份证”。客户端首次连接时把它的指纹（fingerprint）记入 <code>~/.ssh/known_hosts</code>，以后每次都进行比对。"},
+   {"t":"密钥对（key pair）","d":"私钥（<code>id_ed25519</code>）只有你持有，须保密。公钥（<code>id_ed25519.pub</code>）交给服务器，即使人人可见也安全。"},
+   {"t":"authorized_keys","d":"服务器上的 <code>~/.ssh/authorized_keys</code> 文件：允许以该用户身份登录的公钥列表（每行一个）。"},
+   {"t":"known_hosts","d":"客户端上的文件：保存连接过的服务器的主机密钥。密钥一旦改变，SSH 会警告“REMOTE HOST IDENTIFICATION HAS CHANGED!”。"},
+   {"t":"密钥口令（Passphrase）","d":"用于在磁盘上加密保护私钥的口令。即使密钥文件被盗，没有 passphrase 也无法使用。"},
+   {"t":"端口转发（隧道）","d":"在 SSH 内部传输另一条 TCP 连接：<code>ssh -L 8080:localhost:80 user@server</code> 把服务器的 80 端口“引到”你的 8080 端口。"}
   ]
   </script></div>
 </section>
@@ -754,10 +754,10 @@ code{color:var(--accent)}
   </div>
   <div class="callout info"><span class="ct">你知道吗？</span><p>SSH 由芬兰研究员 Tatu Ylönen 于 1995 年开发，起因是大学网络中有密码被“监听”窃取。如今使用最广泛的实现是 OpenBSD 团队的 <b>OpenSSH</b>，Linux、macOS 和 Windows 10/11 都自带它。</p></div>
   <div class="w-tf" data-title="热身：4个要点"><script type="application/json">
-  [{"s":"通过telnet输入的密码可以被监听网络的人看到.","a":true,"e":"Telnet 没有加密，而 Wireshark 是字母对字母的."},
-   {"s":"在SSH中，会话密钥由客户端发送到服务器是加密的.","a":false,"e":"由于DefieHellman （ECDH） 的存在，关键根本不会被传递：每个人都会从自己的秘密部分和对方的公开部分计算出相同的结果."},
-   {"s":"打开一个公钥 （<code>.pub</code>） 可以安全地向他人展示.","a":true,"e":"公钥仅用于验证签名. 先生，私钥永远不会离开您的计算机."},
-   {"s":"在 Ubuntu 上的 SSH 服务器名称 <code>sshd</code>因此 ， <code>systemctl restart sshd</code> 这样就好了.","a":false,"e":"Ubuntu/Debian’da xizmat nomi <code>ssh</code> (<code>ssh.service</code>); <code>sshd</code> nomi u yerda faqat taxallus sifatida bo‘lishi mumkin. RHEL/Fedora va Windows’da esa xizmat — <code>sshd</code>."}]
+  [{"s":"监听网络的人能看到通过 Telnet 输入的密码。","a":true,"e":"Telnet 什么都不加密。在 Wireshark 中可以逐个字母看到密码。"},
+   {"s":"在 SSH 中，会话密钥由客户端加密后发送给服务器。","a":false,"e":"借助 Diffie–Hellman（ECDH），密钥根本不会被传输：双方各自用自己的秘密部分和对方的公开部分算出相同的结果。"},
+   {"s":"把公钥（<code>.pub</code>）给别人看是安全的。","a":true,"e":"公钥只用于验证签名。需要保密的是私钥，它绝不能离开你的计算机。"},
+   {"s":"在 Ubuntu 中，SSH 服务器服务名为 <code>sshd</code>，因此要写 <code>systemctl restart sshd</code>。","a":false,"e":"在 Ubuntu/Debian 中，服务名为 <code>ssh</code>（<code>ssh.service</code>）；<code>sshd</code> 这个名称在那里只可能作为别名存在。而在 RHEL/Fedora 和 Windows 中，服务名是 <code>sshd</code>。"}]
   </script></div>
 </section>
 
@@ -824,47 +824,47 @@ code{color:var(--accent)}
     function build(s){
       var A=[], enc=false;
       function a(f,m,d,ph,t,x){A.push({f:f,m:m,d:d,ph:ph,t:t||'',x:x||'',e:enc});}
-      a('c','SYN','Mijoz 192.168.56.10 manzilining 22-portiga TCP ulanish so‘rovini yuboradi.','TCP ulanish','PS C:\\Users\\aziz> ssh aziz@192.168.56.10');
-      a('s','SYN-ACK','服务器表示同意. 如果sshd失败了，那么这里会是Connection refused，如果网络屏幕被锁定的话就会是Connections timed out.','TCP ulanish');
-      a('c','ACK','三级TCP握手结束了. 现在开始SSH协议.','TCP ulanish');
-      a('s','SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13','服务器将发送协议版本和应用程序名称. 这一行尚未加密，所以扫描仪可以了解服务器的版本.','Versiya almashinuvi');
-      a('c','SSH-2.0-OpenSSH_for_Windows_9.5','Mijoz ham versiyasini aytadi. Ikkalasi SSH-2.0 bo‘yicha gaplashadi (SSH-1 eskirgan va xavfli, zamonaviy OpenSSH uni umuman qo‘llamaydi).','Versiya almashinuvi');
-      a('c','KEXINIT','客户端知道的算法列表：密钥交换 （例如，curve25519-sha256），主机密钥类型 （ssh-ed25519），密码 （chacha20-poly1305，aes256-gcm），MAC和压缩.','Algoritm kelishuvi');
-      a('s','KEXINIT','服务器也会发送自己的列表.每个类别的客户端都会从服务器上找到的第一个算法.如果没有共享算法，连接将以"不匹配...发现"错误结束.','Algoritm kelishuvi');
-      a('c','KEX_ECDH_INIT （Q_C） 是一个','客户端创建一个临时密钥对，只发送开放的部分.隐藏的部分保留在客户端中.','Kalit almashinuvi');
-      a('s','KEX_ECDH_REPLY （K_S，Q_S，签名） 没有','服务器将发送其短暂的开放部分 （Q_S），主机密钥 （K_S） 和与主机密钥签名的交换区块链. 这样，双方都能计算出相同的共享密码它永远不会在网络中出现.','Kalit almashinuvi');
+      a('c','SYN','客户端向 192.168.56.10 的 22 端口发送 TCP 连接请求。','TCP连接','PS C:\\Users\\aziz> ssh aziz@192.168.56.10');
+      a('s','SYN-ACK','服务器表示同意。如果 sshd 没有运行，这里会显示“Connection refused”；如果被防火墙拦截，则会显示“Connection timed out”。','TCP连接');
+      a('c','ACK','TCP 三次握手完成。现在开始 SSH 协议。','TCP连接');
+      a('s','SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13','服务器发送协议版本和软件名称。这一行尚未加密——所以扫描器能够得知服务器版本。','版本交换');
+      a('c','SSH-2.0-OpenSSH_for_Windows_9.5','客户端也报出自己的版本。双方使用 SSH-2.0 通信（SSH-1 已过时且不安全，现代 OpenSSH 完全不支持它）。','版本交换');
+      a('c','KEXINIT','客户端支持的算法列表：密钥交换（如 curve25519-sha256）、主机密钥类型（ssh-ed25519）、加密算法（chacha20-poly1305、aes256-gcm）、MAC 和压缩。','算法协商');
+      a('s','KEXINIT','服务器也发送自己的列表。在每个类别中，选用客户端列表里第一个服务器也支持的算法。如果找不到共同的算法，连接会以“no matching ... found”错误结束。','算法协商');
+      a('c','KEX_ECDH_INIT (Q_C)','客户端生成一次性（临时）密钥对，只发送公开部分。秘密部分留在客户端。','密钥交换');
+      a('s','KEX_ECDH_REPLY (K_S, Q_S, 签名)','服务器发送自己的临时公开部分（Q_S）、主机密钥（K_S），以及用主机密钥对交换哈希所做的签名。现在双方算出相同的共享密钥——它从不在网络上出现。','密钥交换');
       if(s==='first'){
-        a('cn','这个服务器在known_hosts中不存在','Bu serverga birinchi ulanish: mijoz barmoq izini ko‘rsatib, tasdiq so‘raydi. To‘g‘ri odat — «yes» deyishdan oldin barmoq izini server konsolida <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> natijasi bilan solishtirish. Tasdiqlangach, kalit known_hosts’ga yoziladi.','Host tekshiruvi',"The authenticity of host '192.168.56.10 (192.168.56.10)' can't be established.\nED25519 key fingerprint is "+FP+".\nThis key is not known by any other names.\nAre you sure you want to continue connecting (yes/no/[fingerprint])? yes\nWarning: Permanently added '192.168.56.10' (ED25519) to the list of known hosts.");
+        a('cn','known_hosts 中没有这台服务器','首次连接这台服务器：客户端显示指纹并请求确认。正确的习惯是：在回答“yes”之前，把指纹与服务器控制台上 <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> 的结果进行比对。确认后，密钥会写入 known_hosts。','主机验证',"The authenticity of host '192.168.56.10 (192.168.56.10)' can't be established.\nED25519 key fingerprint is "+FP+".\nThis key is not known by any other names.\nAre you sure you want to continue connecting (yes/no/[fingerprint])? yes\nWarning: Permanently added '192.168.56.10' (ED25519) to the list of known hosts.");
       } else if(s==='mitm'){
-        a('cn','没有主机质量','Serverning host kaliti known_hosts’dagidan farq qiladi. Bu o‘rtadagi odam hujumi (MITM) bo‘lishi mumkin — yoki server qayta o‘rnatilgan. SSH ulanishni darhol to‘xtatadi va parol/kalitni yubormaydi. Server qayta o‘rnatilgani aniq bo‘lsa: <code>ssh-keygen -R 192.168.56.10</code> bilan eski yozuvni o‘chirib, barmoq izini qayta tekshiring.','Host tekshiruvi',"@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\n@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\nIT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!\nSomeone could be eavesdropping on you right now (man-in-the-middle attack)!\nIt is also possible that a host key has just been changed.\nHost key for 192.168.56.10 has changed and you have requested strict checking.\nHost key verification failed.",'fail');
+        a('cn','主机密钥不匹配','服务器的主机密钥与 known_hosts 中的不一致。这可能是中间人攻击（MITM），也可能是服务器被重装过。SSH 会立即中止连接，不发送密码或密钥。如果确定服务器重装过，用 <code>ssh-keygen -R 192.168.56.10</code> 删除旧记录，然后重新核对指纹。','主机验证',"@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\n@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\nIT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!\nSomeone could be eavesdropping on you right now (man-in-the-middle attack)!\nIt is also possible that a host key has just been changed.\nHost key for 192.168.56.10 has changed and you have requested strict checking.\nHost key verification failed.",'fail');
         return A;
       } else {
-        a('cn','与 K_ S 已知主机兼容','客户端将主机密码与known_hosts的记录进行比较，并检查签名. 匹配了，这意味着它是同一台服务器，没有陌生人参与其中.','Host tekshiruvi');
+        a('cn','K_S 与 known_hosts 一致','客户端将主机密钥与 known_hosts 中的记录比对，并验证签名。一致——说明这正是那台服务器，中间没有外人。','主机验证');
       }
-      a('c','NEWKEYS','客户：，现在我会用新的密码来加密.','Kalit almashinuvi');
+      a('c','NEWKEYS','客户端：“从现在起我用新密钥加密”。','密钥交换');
       enc=true;
-      a('s','NEWKEYS','服务器也会验证.此时，所有的数据包都被加密了并用MAC保护了它们.所以任何监听网络的人现在只能看到"随机字节".','加密通道');
-      a('c','SERVICE_REQUEST ssh-userauth','已加密的通道已经准备好了.现在用户验证服务将会请求它.','Autentifikatsiya');
-      a('s','SERVICE_ACCEPT','服务器已准备好用于用户身份验证.','Autentifikatsiya');
+      a('s','NEWKEYS','服务器也予以确认。从这一刻起，所有数据包都经过加密并受 MAC 保护。监听网络的人现在只能看到“随机字节”。','加密通道');
+      a('c','SERVICE_REQUEST ssh-userauth','加密通道已建立。现在请求用户身份验证服务。','Autentifikatsiya');
+      a('s','SERVICE_ACCEPT','服务器已准备好对用户进行身份验证。','Autentifikatsiya');
       if(s==='pass'){
-        a('c','USERAUTH_REQUEST password','Parol shifrlangan kanal ichida yuboriladi; server uni PAM orqali /etc/shadow’dagi xesh bilan solishtiradi. Zaif joyi: hujumchi parolni minglab marta taxmin qilib ko‘rishi (brute force) mumkin.','Autentifikatsiya',"aziz@192.168.56.10's password: ");
-        a('sn','PAM： 密码是正确的','Parol mos keldi. Har bir urinish /var/log/auth.log’ga yoziladi: «Accepted password for aziz from 192.168.56.1 ...».','Autentifikatsiya');
+        a('c','USERAUTH_REQUEST password','密码在加密通道内发送；服务器通过 PAM 将其与 /etc/shadow 中的哈希比对。弱点：攻击者可以成千上万次地尝试猜测密码（暴力破解）。','Autentifikatsiya',"aziz@192.168.56.10's password: ");
+        a('sn','PAM：密码正确','密码匹配。每次尝试都会写入 /var/log/auth.log：“Accepted password for aziz from 192.168.56.1 ...”。','Autentifikatsiya');
       } else {
-        a('c','USERAUTH_REQUEST 公钥 （没有签名）','客户会问："我有这样的钥匙，你能接受吗？"','Autentifikatsiya');
+        a('c','USERAUTH_REQUEST publickey（无签名）','客户端询问：“我有这样一个公钥，你接受吗？”此时还没有签名。','Autentifikatsiya');
         if(s==='wrong'){
-          a('s','USERAUTH_FAILURE： 公钥','服务器的 ~/.ssh/authorized_keys 中没有这个公钥. 因为服务器没有 PasswordAuthentication，所以不会提供其他方法连接将被终止','Autentifikatsiya',"aziz@192.168.56.10: Permission denied (publickey).",'fail');
+          a('s','USERAUTH_FAILURE: publickey','服务器的 ~/.ssh/authorized_keys 中没有这个公钥。由于服务器设置了 PasswordAuthentication no，也不会提供其他方式——连接结束。','Autentifikatsiya',"aziz@192.168.56.10: Permission denied (publickey).",'fail');
           return A;
         }
-        a('sn','包含在 authorized_keys 中','服务器在~/.ssh/authorized_keys文件中发现了这个公钥.','Autentifikatsiya');
-        a('s','USERAUTH_PK_OK','这把钥匙我很喜欢现在证明你真的有它','Autentifikatsiya');
-        a('c','USERAUTH_REQUEST 公钥 + 签名','客户使用私钥签署会话ID （密码交换缓存） 和请求字段. 这是一个SSH中的呼叫 （挑战）：每次连接时，会话ID都是新的，因此无法重复使用旧的签名. 私钥本身永远不会被发送！','Autentifikatsiya');
-        a('sn','签名已被公钥验证','服务器将使用 authorized_keys 中的公钥来验证签名. 如果是正确的话，那么客户端有相应的私钥.','Autentifikatsiya');
+        a('sn','在 authorized_keys 中','服务器在 ~/.ssh/authorized_keys 文件中找到了这个公钥。','Autentifikatsiya');
+        a('s','USERAUTH_PK_OK','“这个密钥我认可——现在请证明它确实在你手里”。','Autentifikatsiya');
+        a('c','USERAUTH_REQUEST publickey + 签名','客户端用私钥对会话标识符（密钥交换哈希）和请求字段进行签名。这就是 SSH 中的“挑战”（challenge）：会话标识符每次连接都是新的，所以旧签名无法重复使用。私钥本身从不发送！','Autentifikatsiya');
+        a('sn','已用公钥验证签名','服务器用 authorized_keys 中的公钥验证签名。验证通过——说明客户端持有对应的私钥。','Autentifikatsiya');
       }
-      a('s','USERAUTH_SUCCESS','Foydalanuvchi tasdiqlandi.','Autentifikatsiya');
-      a('c','CHANNEL_OPEN session','一个SSH连接可以包含多个道：终端，文件传输 （sftp），tunnel.','Kanal');
-      a('s','CHANNEL_OPEN_CONFIRMATION','服务器打开了一个通道.','Kanal');
-      a('c','CHANNEL_REQUEST pty-req， 没有一个','客户要求使用伪端子和交互式外.','Kanal');
-      a('s','CHANNEL_DATA： bash 的提议','现在，每一个你输入的字符都被加密到服务器上去，然后又被加密回来.','Kanal',"Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-45-generic x86_64)\naziz@ubuntu-srv:~$ ",'ok');
+      a('s','USERAUTH_SUCCESS','用户已通过验证。','Autentifikatsiya');
+      a('c','CHANNEL_OPEN session','一个 SSH 连接中可以有多个“通道”：终端、文件传输（sftp）、隧道。','通道');
+      a('s','CHANNEL_OPEN_CONFIRMATION','服务器已打开通道。','通道');
+      a('c','CHANNEL_REQUEST pty-req, shell','客户端请求伪终端（pty）和交互式 shell（bash）。','通道');
+      a('s','CHANNEL_DATA：bash 提示符','准备就绪！现在你输入的每个字符都会加密发往服务器，回应也以加密形式返回。','通道',"Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-45-generic x86_64)\naziz@ubuntu-srv:~$ ",'ok');
       return A;
     }
     function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
@@ -881,16 +881,16 @@ code{color:var(--accent)}
         if(st.t) term+=(st.x==='fail'?'<span class="w">'+esc(st.t)+'</span>':esc(st.t))+'\n';
       }
       rowsEl.innerHTML=h; rowsEl.scrollTop=rowsEl.scrollHeight;
-      tm.innerHTML=term||'<span style="color:#7A84A8">(terminal hali bo‘sh)</span>'; tm.scrollTop=tm.scrollHeight;
+      tm.innerHTML=term||'<span style="color:#7A84A8">（终端暂时为空）</span>'; tm.scrollTop=tm.scrollHeight;
       w.querySelector('.a11-n').textContent=(cur+1)+' / '+S.length;
       var lk=w.querySelector('.a11-lk');
       if(cur>=0){
-        var c=S[cur]; ex.innerHTML='<b>'+(cur+1)+'. '+esc(c.m)+'</b><br>'+c.d+(c.x==='fail'?'<br><b style="color:var(--bad)">这就是我的失联点.</b>':'')+(c.x==='ok'?'<br><b style="color:var(--ok)">连接成功.</b>':'');
-        w.querySelector('.a11-ph').textContent='Bosqich: '+c.ph;
-        lk.className='a11-lk '+(c.e?'on':'off'); lk.textContent=c.e?'Kanal shifrlangan':'频道尚未加密';
-      } else { ex.textContent='请选择一个场景，然后点击“下一步”。'; w.querySelector('.a11-ph').textContent='Bosqich: —'; lk.className='a11-lk off'; lk.textContent='频道尚未加密'; }
+        var c=S[cur]; ex.innerHTML='<b>'+(cur+1)+'. '+esc(c.m)+'</b><br>'+c.d+(c.x==='fail'?'<br><b style="color:var(--bad)">连接在此中断。</b>':'')+(c.x==='ok'?'<br><b style="color:var(--ok)">连接已成功建立。</b>':'');
+        w.querySelector('.a11-ph').textContent='阶段： '+c.ph;
+        lk.className='a11-lk '+(c.e?'on':'off'); lk.textContent=c.e?'通道已加密':'通道尚未加密';
+      } else { ex.textContent='请选择一个场景，然后点击“下一步”。'; w.querySelector('.a11-ph').textContent='阶段：—'; lk.className='a11-lk off'; lk.textContent='通道尚未加密'; }
     }
-    function stop(){ if(tmr){clearInterval(tmr);tmr=null;} w.querySelector('.a11-pl').textContent='Avtomatik'; }
+    function stop(){ if(tmr){clearInterval(tmr);tmr=null;} w.querySelector('.a11-pl').textContent='自动化'; }
     function next(){ if(cur<S.length-1){cur++;draw();} else stop(); }
     function setSc(s){ stop(); sc=s; S=build(s); cur=-1; draw();
       [].forEach.call(w.querySelectorAll('.a11-sc button'),function(b){b.className=(b.getAttribute('data-s')===s?'on':'');}); }
@@ -1104,18 +1104,18 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
   (function(){
     var W=document.getElementById('a11-tr'); if(!W) return;
     var IP='192.168.56.10', FP='SHA256:Vq3pK8f1yXc0QhZ2mR7tL5wN9sE4aB6dJ0uG1oP3iYk';
-    var PUB='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVZXWFlaW1xdXl9g aziz@noutbuk @ info： 查看更多相关信息';
-    var CFG0=['# This is the sshd server system-wide configuration file.  See','# sshd_config(5) for more information.','','Include /etc/ssh/sshd_config.d/*.conf','','#Port 22','#AddressFamily any','#ListenAddress 0.0.0.0','','#LoginGraceTime 2m','#PermitRootLogin prohibit-password','#StrictModes yes','#MaxAuthTries 6','#MaxSessions 10','','#PubkeyAuthentication yes','','#AuthorizedKeysFile\t.ssh/authorized_keys .ssh/authorized_keys2','','# To disable tunneled clear text passwords, change to no here!','#PasswordAuthentication yes','#PermitEmptyPasswords no','','KbdInteractiveAuthentication no','','UsePAM yes','','X11Forwarding yes','PrintMotd no','','接受LANG LC_*','','Subsystem\tsftp\t/usr/lib/openssh/sftp-server',''].join('\n');
-    var MS=[['inst','Server','安装 openssh-server 软件包'],['st','Server','检查服务是否在 systemctl 上运行'],['fw','Server','在 ufw 中允许 SSH ，然后打开ufw'],['kg','Mijoz','创建 ed25519 的关键对'],['cp','Mijoz','将公钥复制到服务器'],['cn','Mijoz','使用密钥连接到服务器'],['ed','Server','在 sshd_ config 中禁用密码认证'],['tt','Server','使用 sshd -t 检查语法'],['rs','Server','重新启动 ssh 服务'],['vf','Mijoz','Parol bilan kirish rad etilishini isbotlang (-o PubkeyAuthentication=no)']];
-    var KW='包含端口地址家庭听话地址登录时间rootlogin允许严格的模式maxsessions pubkeyauthentication authorizedkeysfile密码身份验证许可免除密码kbdinteractiveauthentication挑战者响应身份验证usepam x11forwardingprintmotd接受子系统 allowusers允许组 denyusers否认组客户端liveinterval客户端livecountmax logle hostlevelkey使用旗 allowtcp转发 permittunnel maxstartups'.split(' ');
-    var YN='pubkeyauthentication 密码身份验证允许的密码 kbdinteractiveauthentication 挑战者回复身份验证 usepam x11 前送 printmotd 使用严格模式'.split(' ');
+    var PUB='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g aziz@noutbuk';
+    var CFG0=['# This is the sshd server system-wide configuration file.  See','# sshd_config(5) for more information.','','Include /etc/ssh/sshd_config.d/*.conf','','#Port 22','#AddressFamily any','#ListenAddress 0.0.0.0','','#LoginGraceTime 2m','#PermitRootLogin prohibit-password','#StrictModes yes','#MaxAuthTries 6','#MaxSessions 10','','#PubkeyAuthentication yes','','#AuthorizedKeysFile\t.ssh/authorized_keys .ssh/authorized_keys2','','# To disable tunneled clear text passwords, change to no here!','#PasswordAuthentication yes','#PermitEmptyPasswords no','','KbdInteractiveAuthentication no','','UsePAM yes','','X11Forwarding yes','PrintMotd no','','AcceptEnv LANG LC_*','','Subsystem\tsftp\t/usr/lib/openssh/sftp-server',''].join('\n');
+    var MS=[['inst','Server','安装 openssh-server 软件包'],['st','Server','用 systemctl 检查服务是否正在运行'],['fw','Server','在 ufw 中放行 SSH，然后启用 ufw'],['kg','Mijoz','创建 Ed25519 密钥对'],['cp','Mijoz','将公钥复制到服务器'],['cn','Mijoz','用密钥连接服务器（无需服务器密码）'],['ed','Server','在 sshd_config 中设置 PasswordAuthentication no'],['tt','Server','用 sshd -t 检查语法'],['rs','Server','重启 ssh 服务'],['vf','Mijoz','证明密码登录会被拒绝（-o PubkeyAuthentication=no）']];
+    var KW='include port addressfamily listenaddress logingracetime permitrootlogin strictmodes maxauthtries maxsessions pubkeyauthentication authorizedkeysfile passwordauthentication permitemptypasswords kbdinteractiveauthentication challengeresponseauthentication usepam x11forwarding printmotd acceptenv subsystem allowusers allowgroups denyusers denygroups clientaliveinterval clientalivecountmax loglevel hostkey banner usedns allowtcpforwarding permittunnel maxstartups'.split(' ');
+    var YN='pubkeyauthentication passwordauthentication permitemptypasswords kbdinteractiveauthentication challengeresponseauthentication usepam x11forwarding printmotd strictmodes usedns'.split(' ');
     var S, done, P={};
     function reset(){
       S={inst:false,active:false,ufwOn:false,ufwSSH:false,key:false,pp:false,agent:false,copied:false,known:false,cfg:CFG0,edited:false,app:eff(CFG0),remote:false,log:[]};
       done={};
       ['srv','cli'].forEach(function(k){ var p=P[k]; p.out.textContent=''; p.pend=null; p.hid=false; p.hist=[]; p.hi=0; });
-      P.srv.out.textContent='Ubuntu 24.04.1 LTS ubuntu-srv tty1\n(VM konsoli. «help» — buyruqlar ro‘yxati)\n\n';
-      P.cli.out.textContent='aziz@noutbuk terminali. «help» — buyruqlar ro‘yxati.\n\n';
+      P.srv.out.textContent='Ubuntu 24.04.1 LTS ubuntu-srv tty1\n（虚拟机控制台。“help”——命令列表）\n\n';
+      P.cli.out.textContent='aziz@noutbuk 终端。“help”——命令列表。\n\n';
       W.querySelector('.a11-ed').className='a11-ed';
       prompts(); drawMs();
     }
@@ -1133,14 +1133,14 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
         else if(YN.indexOf(k)>=0 && ['yes','no'].indexOf(p[1].toLowerCase())<0) e.push('/etc/ssh/sshd_config line '+(i+1)+': unsupported option "'+p[1]+'".');
         else if(k==='permitrootlogin' && ['yes','no','prohibit-password','without-password','forced-commands-only'].indexOf(p[1].toLowerCase())<0) e.push('/etc/ssh/sshd_config line '+(i+1)+': unsupported option "'+p[1]+'".');
       });
-      if(e.length) e.push('/etc/ssh/sshd_config: terminating, '+e.length+' 不良配置选项');
+      if(e.length) e.push('/etc/ssh/sshd_config: terminating, '+e.length+' bad configuration options');
       return e;
     }
     function mark(id){ if(!done[id]){ done[id]=1; drawMs(); } }
     function drawMs(){
       var h='', n=0; MS.forEach(function(m,i){ var ok=!!done[m[0]]; if(ok)n++; h+='<li class="'+(ok?'ok':'')+'"><b>'+(ok?'✓ ':(i+1)+'. ')+m[1]+'</b><br>'+m[2]+'</li>'; });
       W.querySelector('.a11-ms').innerHTML=h; W.querySelector('.a11-cnt').textContent=n;
-      W.querySelector('.a11-dn').textContent=(n===10?' — stend tayyor!':'');
+      W.querySelector('.a11-dn').textContent=(n===10?' ——实验环境准备就绪！':'');
     }
     function pr(k,t){ var o=P[k].out; o.textContent+=t; o.scrollTop=o.scrollHeight; }
     function ln(k,t){ pr(k,t+'\n'); }
@@ -1156,10 +1156,10 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
     }
     function hostKey(k,then){
       if(S.known){ then(); return; }
-      ln(k,"主机的真实性"+IP+" ("+IP+")' can't be established.\nED25519 key fingerprint is "+FP+".\nThis key is not known by any other names.");
-      ask(k,'您确定要继续连接 （是/否/[指纹]）？ ',false,function(a){
-        if(a==='yes'||a===FP){ S.known=true; ln(k,"警告： 永久添加"+IP+"' （ED25519） 到已知主机列表."); then(); }
-        else if(a==='no'){ ln(k,'主机密钥验证失败'); }
+      ln(k,"The authenticity of host '"+IP+" ("+IP+")' can't be established.\nED25519 key fingerprint is "+FP+".\nThis key is not known by any other names.");
+      ask(k,'Are you sure you want to continue connecting (yes/no/[fingerprint])? ',false,function(a){
+        if(a==='yes'||a===FP){ S.known=true; ln(k,"Warning: Permanently added '"+IP+"' (ED25519) to the list of known hosts."); then(); }
+        else if(a==='no'){ ln(k,'Host key verification failed.'); }
         else { ln(k,'Please type \'yes\', \'no\' or the fingerprint.'); hostKey(k,then); }
       });
     }
@@ -1173,21 +1173,21 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
       var pm=a.match(/-p\s*(\d+)/); if(pm) port=pm[1];
       if(/-o\s*PubkeyAuthentication=no/i.test(a)) nopk=true;
       var tm=a.match(/(?:^|\s)([A-Za-z0-9_.-]+)@([A-Za-z0-9_.-]+)\s*$/);
-      if(!tm){ if(/^\S+$/.test(a)&&a.indexOf('-')!==0){ ln(k,'ssh： 无法解决主机名 '+a+': Name or service not known'); } else ln(k,'使用： ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-p端口] [-o选项] 目的地[命令]'); return; }
+      if(!tm){ if(/^\S+$/.test(a)&&a.indexOf('-')!==0){ ln(k,'ssh: Could not resolve hostname '+a+': Name or service not known'); } else ln(k,'usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-p port] [-o option] destination [command]'); return; }
       var user=tm[1], host=tm[2];
-      if(host!==IP){ if(/^[\d.]+$/.test(host)) ln(k,'ssh: connect to host '+host+' port '+port+': Connection timed out'); else ln(k,'ssh： 无法解决主机名 '+host+': Name or service not known'); return; }
+      if(host!==IP){ if(/^[\d.]+$/.test(host)) ln(k,'ssh: connect to host '+host+' port '+port+': Connection timed out'); else ln(k,'ssh: Could not resolve hostname '+host+': Name or service not known'); return; }
       if(!reach(k,port)) return;
       hostKey(k,function(){
         var A=S.app;
         if(user==='talaba' && S.key && S.copied && !nopk && A.pk!=='no'){
-          if(S.pp && !S.agent){ ask(k,"输入密码短语为 '/home/azz/.ssh/id_ed25519'： ",true,function(){ login(k,'publickey'); }); }
+          if(S.pp && !S.agent){ ask(k,"Enter passphrase for key '/home/aziz/.ssh/id_ed25519': ",true,function(){ login(k,'publickey'); }); }
           else login(k,'publickey');
           return;
         }
-        if(A.pa==='no'){ lg('连接已关闭 '+user+' 192.168.56.1 port 50190 [preauth]'); ln(k,user+'@'+IP+': Permission denied (publickey).'); if(nopk && user==='talaba') mark('vf'); return; }
+        if(A.pa==='no'){ lg('Connection closed by authenticating user '+user+' 192.168.56.1 port 50190 [preauth]'); ln(k,user+'@'+IP+': Permission denied (publickey).'); if(nopk && user==='talaba') mark('vf'); return; }
         ask(k,user+'@'+IP+"'s password: ",true,function(pw){
           if(user==='talaba' && pw){ login(k,'password'); }
-          else { lg('没有成功的密码 '+((user==='talaba'||user==='root')?'':'invalid user ')+user+' from 192.168.56.1 port 50177 ssh2'); ln(k,'Permission denied, please try again.\n'+user+'@'+IP+': Permission denied (publickey,password).'); }
+          else { lg('Failed password for '+((user==='talaba'||user==='root')?'':'invalid user ')+user+' from 192.168.56.1 port 50177 ssh2'); ln(k,'Permission denied, please try again.\n'+user+'@'+IP+': Permission denied (publickey,password).'); }
         });
       });
     }
@@ -1210,12 +1210,12 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
       });
     }
     function keygen(k,c){
-      if(/-t\s+(?!ed25519)\S+/.test(c) && !/-t\s+rsa/.test(c)){ ln(k,'不知名的键类型 '+c.match(/-t\s+(\S+)/)[1]); return; }
-      if(/-t\s+rsa/.test(c)){ ln(k,'(Trenajorda Ed25519 kalitidan foydalaning: ssh-keygen -t ed25519 -C "aziz@noutbuk")'); return; }
+      if(/-t\s+(?!ed25519)\S+/.test(c) && !/-t\s+rsa/.test(c)){ ln(k,'unknown key type '+c.match(/-t\s+(\S+)/)[1]); return; }
+      if(/-t\s+rsa/.test(c)){ ln(k,'（在模拟器中请使用 Ed25519 密钥：ssh-keygen -t ed25519 -C "aziz@noutbuk"）'); return; }
       function gen(){
-        ask(k,'输入"/home/aziz/.ssh/id_ed25519"的密码 （如果没有密码则为空）： ',true,function(p1){
-          ask(k,'再输入相同的密码 ',true,function(p2){
-            if(p1!==p2){ ln(k,'密码短语不匹配. 再试一次.'); gen(); return; }
+        ask(k,'Enter passphrase for "/home/aziz/.ssh/id_ed25519" (empty for no passphrase): ',true,function(p1){
+          ask(k,'Enter same passphrase again: ',true,function(p2){
+            if(p1!==p2){ ln(k,'Passphrases do not match.  Try again.'); gen(); return; }
             S.key=true; S.pp=!!p1; S.copied=false; S.agent=false; mark('kg');
             var cm=(c.match(/-C\s+"?([^"]+)"?/)||[0,'aziz@noutbuk'])[1];
             PUB='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g '+cm;
@@ -1223,8 +1223,8 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
           });
         });
       }
-      ln(k,'生成公开/私人 ed25519 的密钥对.');
-      ask(k,'输入保存密钥的文件 （/home/default/.ssh/id_ed25519）： ',false,function(){
+      ln(k,'Generating public/private ed25519 key pair.');
+      ask(k,'Enter file in which to save the key (/home/aziz/.ssh/id_ed25519): ',false,function(){
         if(S.key){ ask(k,'/home/aziz/.ssh/id_ed25519 already exists.\nOverwrite (y/n)? ',false,function(a){ if(a==='y') gen(); }); }
         else { ln(k,'Created directory \'/home/aziz/.ssh\'.'); gen(); }
       });
@@ -1248,7 +1248,7 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
       if(sm){
         if(!S.inst){ ln(k,sm[1]==='status'?'Unit ssh.service could not be found.':'Failed to '+sm[1].split(' ')[0]+' ssh.service: Unit ssh.service not found.'); return; }
         if(sm[1]==='status'){
-          ln(k,'● ssh.service - OpenBSD Secure Shell server\n     Loaded: loaded (/usr/lib/systemd/system/ssh.service; enabled; preset: enabled)\n     Active: '+(S.active?'active (running) since Sat 2026-11-28 09:41:12 +05; 3min ago':'失败了 （结果： exit-code）')+'\nTriggeredBy: ● ssh.socket\n       Docs: man:sshd(8)\n             man:sshd_config(5)\n   Main PID: 1342 (sshd)\n     CGroup: /system.slice/ssh.service\n             └─1342 "sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups"');
+          ln(k,'● ssh.service - OpenBSD Secure Shell server\n     Loaded: loaded (/usr/lib/systemd/system/ssh.service; enabled; preset: enabled)\n     Active: '+(S.active?'active (running) since Sat 2026-11-28 09:41:12 +05; 3min ago':'failed (Result: exit-code)')+'\nTriggeredBy: ● ssh.socket\n       Docs: man:sshd(8)\n             man:sshd_config(5)\n   Main PID: 1342 (sshd)\n     CGroup: /system.slice/ssh.service\n             └─1342 "sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups"');
           if(S.active) mark('st'); return;
         }
         if(!sudo){ ln(k,'Failed to '+sm[1].split(' ')[0]+' ssh.service: Interactive authentication required.\nSee system logs and \'systemctl status ssh.service\' for details.'); return; }
@@ -1272,7 +1272,7 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
         ln(k,'Status: active\n\nTo                         Action      From\n--                         ------      ----'+(S.ufwSSH?'\nOpenSSH                    ALLOW       Anywhere\nOpenSSH (v6)               ALLOW       Anywhere (v6)':'')); return;
       }
       if(/^(nano|vim|vi) \/etc\/ssh\/sshd_config$/.test(b)){
-        if(!S.inst){ ln(k,'(fayl hali yo‘q: avval openssh-server o‘rnating)'); return; }
+        if(!S.inst){ ln(k,'（文件尚不存在：请先安装 openssh-server）'); return; }
         if(!sudo){ ln(k,"[ File '/etc/ssh/sshd_config' is unwritable ]  (sudo bilan oching)"); return; }
         var ed=W.querySelector('.a11-ed'); ed.className='a11-ed on'; var ta=ed.querySelector('textarea'); ta.value=S.cfg; ta.focus(); ed.setAttribute('data-k',k); return;
       }
@@ -1285,17 +1285,17 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
       var gm=b.match(/^(?:cat \/etc\/ssh\/sshd_config(?:\s*\|\s*grep (-i )?(\S+))?|grep (-i )?(\S+) \/etc\/ssh\/sshd_config)$/);
       if(gm){ var pat=gm[2]||gm[4], ci=!!(gm[1]||gm[3]); var L=S.cfg.split('\n'); if(pat){ pat=pat.replace(/^["']|["']$/g,''); L=L.filter(function(l){ return ci?l.toLowerCase().indexOf(pat.toLowerCase())>=0:l.indexOf(pat)>=0; }); } ln(k,L.join('\n')); return; }
       if(b==='sshd -t' || b==='/usr/sbin/sshd -t'){
-        if(!sudo){ ln(k,'sshd：没有主机密钥可用 -- 退出'); return; }
+        if(!sudo){ ln(k,'sshd: no hostkeys available -- exiting.'); return; }
         var er=check(S.cfg); if(er.length){ ln(k,er.join('\n')); return; }
         if(eff(S.cfg).pa==='no') mark('tt'); return;
       }
-      if(b==='ls-la ~/.sh 在'||b==='ls -l/.sh 在'||b==='ls ~/.ssh'){ if(!S.copied){ ln(k,'ls: cannot access \'/home/talaba/.ssh\': No such file or directory'); return; } ln(k,b==='ls ~/.ssh'?'authorized_keys':'total 12\ndrwx------ 2 talaba talaba 4096 Nov 28 09:52 .\ndrwxr-x--- 5 talaba talaba 4096 Nov 28 09:52 ..\n-rw------- 1 talaba talaba  94 Nov 28 09:52 authorized_keys'); return; }
-      if(b==='cat ~/.ssh/authorized_keys （使用的密钥）'){ ln(k,S.copied?PUB:'cat： /home/student/.ssh/authorized_keys： 没有这样的文件或目录'); return; }
+      if(b==='ls -la ~/.ssh'||b==='ls -l ~/.ssh'||b==='ls ~/.ssh'){ if(!S.copied){ ln(k,'ls: cannot access \'/home/talaba/.ssh\': No such file or directory'); return; } ln(k,b==='ls ~/.ssh'?'authorized_keys':'total 12\ndrwx------ 2 talaba talaba 4096 Nov 28 09:52 .\ndrwxr-x--- 5 talaba talaba 4096 Nov 28 09:52 ..\n-rw------- 1 talaba talaba  94 Nov 28 09:52 authorized_keys'); return; }
+      if(b==='cat ~/.ssh/authorized_keys'){ ln(k,S.copied?PUB:'cat: /home/talaba/.ssh/authorized_keys: No such file or directory'); return; }
       if(/^tail( -n \d+)? \/var\/log\/auth\.log$/.test(b) || /^journalctl -u ssh/.test(b)){
         if(/^tail/.test(b) && !sudo){ ln(k,'tail: cannot open \'/var/log/auth.log\' for reading: Permission denied'); return; }
-        ln(k,S.log.length?S.log.slice(-10).join('\n'):'(hali SSH yozuvlari yo‘q)'); return;
+        ln(k,S.log.length?S.log.slice(-10).join('\n'):'（暂无 SSH 日志记录）'); return;
       }
-      if(b==='exit'||b==='logout'){ ln(k,'(Bu VM konsoli — undan chiqmang. Mijoz yorlig‘ida ishlang.)'); return; }
+      if(b==='exit'||b==='logout'){ ln(k,'（这是虚拟机控制台——不要退出。请在客户端标签页中操作。）'); return; }
       if(b==='clear'){ P[k].out.textContent=''; return; }
       if(sudo && b===''){ ln(k,'usage: sudo -h | -K | -k | -V'); return; }
       ln(k,b.split(' ')[0]+': command not found');
@@ -1303,7 +1303,7 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
     function cli(k,c){
       if(S.remote){
         if(c==='exit'||c==='logout'){ S.remote=false; ln(k,'logout\nConnection to '+IP+' closed.'); return; }
-        if(c==='help'){ ln(k,'(Siz serverdasiz: server buyruqlari ishlaydi. «exit» — mijozga qaytish)'); return; }
+        if(c==='help'){ ln(k,'（你在服务器上：服务器命令可用。“exit”——返回客户端）'); return; }
         if(c==='clear'){ P[k].out.textContent=''; return; }
         srv(k,c); return;
       }
@@ -1311,23 +1311,23 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
       if(c==='clear'){ P[k].out.textContent=''; return; }
       if(c==='whoami'){ ln(k,'aziz'); return; }
       if(c==='hostname'){ ln(k,'noutbuk'); return; }
-      if(c==='exit'){ ln(k,'(Bu mahalliy terminal. Masofaviy sessiya ochiq emas.)'); return; }
-      if(/^ssh-keygen\s+-lf\s/.test(c)){ ln(k,S.key?'256 SHA256:Xh2Lk9cQe3VbT7nP0aR5sW8yZ1mD4fG6jH2kL9qU0oE aziz@noutbuk (ED25519)':'ssh-keygen： 没有这样的文件或目录'); return; }
+      if(c==='exit'){ ln(k,'（这是本地终端。当前没有打开的远程会话。）'); return; }
+      if(/^ssh-keygen\s+-lf\s/.test(c)){ ln(k,S.key?'256 SHA256:Xh2Lk9cQe3VbT7nP0aR5sW8yZ1mD4fG6jH2kL9qU0oE aziz@noutbuk (ED25519)':'ssh-keygen: No such file or directory'); return; }
       if(/^ssh-keygen\s+-R\s/.test(c)){ S.known=false; ln(k,'# Host '+IP+' found: line 1\n/home/aziz/.ssh/known_hosts updated.\nOriginal contents retained as /home/aziz/.ssh/known_hosts.old'); return; }
       if(/^ssh-keygen(\s|$)/.test(c)){ keygen(k,c); return; }
       if(/^ssh-copy-id(\s|$)/.test(c)){ copyId(k,c); return; }
-      if(c==='ssh-add'||/^ssh-add\s+~\/\.ssh\/id_ed25519$/.test(c)){ if(!S.key){ ln(k,'无法打开与您的身份验证代理的连接'); return; } if(!S.pp){ S.agent=true; ln(k,'添加了身份： /home/aziz/.ssh/id_ed25519 （阿兹@noutbuk）'); return; } ask(k,'输入 /home/aziz/.ssh/id_ed25519 的密码短语： ',true,function(){ S.agent=true; ln(k,'添加了身份： /home/aziz/.ssh/id_ed25519 （阿兹@noutbuk）'); }); return; }
+      if(c==='ssh-add'||/^ssh-add\s+~\/\.ssh\/id_ed25519$/.test(c)){ if(!S.key){ ln(k,'Could not open a connection to your authentication agent.'); return; } if(!S.pp){ S.agent=true; ln(k,'Identity added: /home/aziz/.ssh/id_ed25519 (aziz@noutbuk)'); return; } ask(k,'Enter passphrase for /home/aziz/.ssh/id_ed25519: ',true,function(){ S.agent=true; ln(k,'Identity added: /home/aziz/.ssh/id_ed25519 (aziz@noutbuk)'); }); return; }
       if(/^ssh\s+/.test(c)){ sshCmd(k,c); return; }
-      if(c==='ssh'){ ln(k,'使用： ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-p端口] [-o选项] 目的地[命令]'); return; }
-      if(c==='ls-la ~/.sh 在'||c==='ls ~/.ssh'||c==='ls -l/.sh 在'){
+      if(c==='ssh'){ ln(k,'usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-p port] [-o option] destination [command]'); return; }
+      if(c==='ls -la ~/.ssh'||c==='ls ~/.ssh'||c==='ls -l ~/.ssh'){
         if(!S.key&&!S.known){ ln(k,'ls: cannot access \'/home/aziz/.ssh\': No such file or directory'); return; }
         var f=[]; if(S.key){ f.push('-rw------- 1 aziz aziz  464 Nov 28 09:50 id_ed25519'); f.push('-rw-r--r-- 1 aziz aziz  94 Nov 28 09:50 id_ed25519.pub'); } if(S.known) f.push('-rw-r--r-- 1 aziz aziz  142 Nov 28 09:51 known_hosts');
         ln(k,c==='ls ~/.ssh'?f.map(function(x){return x.split(' ').pop();}).join('  '):'total '+(f.length*4)+'\ndrwx------ 2 aziz aziz 4096 Nov 28 09:50 .\n'+f.join('\n')); return;
       }
       if(c==='cat ~/.ssh/id_ed25519.pub'){ ln(k,S.key?PUB:'cat: /home/aziz/.ssh/id_ed25519.pub: No such file or directory'); return; }
-      if(c==='cat ~/.ssh/id_ed25519 没有'){ ln(k,S.key?'-----BEGIN OPENSSH PRIVATE KEY-----\n(sir! Bu faylni hech kimga ko‘rsatmang va yubormang)\n-----END OPENSSH PRIVATE KEY-----':'cat： /home/aziz/.ssh/id_ed25519： 没有这样的文件或目录'); return; }
+      if(c==='cat ~/.ssh/id_ed25519'){ ln(k,S.key?'-----BEGIN OPENSSH PRIVATE KEY-----\n（机密！不要把此文件给任何人看或发送给任何人）\n-----END OPENSSH PRIVATE KEY-----':'cat: /home/aziz/.ssh/id_ed25519: No such file or directory'); return; }
       if(/^ping( -c \d+)? /.test(c)){ var h=c.split(' ').pop(); if(h!==IP){ ln(k,'ping: '+h+': Name or service not known'); return; } ln(k,'PING '+IP+' ('+IP+') 56(84) bytes of data.\n64 bytes from '+IP+': icmp_seq=1 ttl=64 time=0.412 ms\n64 bytes from '+IP+': icmp_seq=2 ttl=64 time=0.388 ms\n\n--- '+IP+' ping statistics ---\n2 packets transmitted, 2 received, 0% packet loss, time 1002ms'); return; }
-      if(/^(sudo |apt|systemctl|ufw|nano)/.test(c)){ ln(k,'(Bu buyruq serverda bajarilishi kerak: «Server» yorlig‘iga o‘ting yoki avval ssh bilan ulaning.)'); return; }
+      if(/^(sudo |apt|systemctl|ufw|nano)/.test(c)){ ln(k,'（此命令需在服务器上执行：请切换到“服务器”标签页，或先用 ssh 连接。）'); return; }
       ln(k,c.split(' ')[0]+': command not found');
     }
     ['srv','cli'].forEach(function(k){
@@ -1370,10 +1370,10 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
 
   <h3>测试：先预测，再验证</h3>
   <div class="w-trials" data-title="先说出结果"><script type="application/json">
-  [{"t":"屏幕已经打开","task":"<p>Serverda <code>sudo ufw enable</code> bajarildi, lekin <code>sudo ufw allow OpenSSH</code> unutildi. Mijozdan <code>ssh talaba@192.168.56.10</code> yozildi (trenajorda ham sinang).</p>","predict":{"q":"会出现什么提示？","o":["Connection refused","Connection timed out","拒绝授权 （公钥）","主机密钥验证失败"],"a":1},"result":"<code>ssh: connect to host 192.168.56.10 port 22: Connection timed out</code>","why":"客户端等待回复，时间过去了. 当主机回应说\"没有人在这个端口上听话时\"，它会发出\"被拒绝\".","more":"Xulosa: refused — xizmat ishlamayapti yoki port noto‘g‘ri; timed out — yo‘lda filtr (ekran) yoki xost umuman yetib bo‘lmaydi."},
-   {"t":"权限宽的 authorized_keys","task":"<p>在服务器上 <code>chmod 777 ~/.ssh</code> 关键是正确复制的.</p>","predict":{"q":"什么是钥匙的入口？","o":["运行越多的权限，就越好","被拒绝： sshd 请求密码或 Permission denied","服务器服务停止","返回已知_主机"],"a":1},"result":"Kalit qabul qilinmaydi; auth.log’da: <code>Authentication refused: bad ownership or modes for directory /home/talaba/.ssh</code>","why":"<code>StrictModes yes</code> 在 （静） 状态下 sshd 的用户目录， <code>~/.ssh</code> 和第 <code>authorized_keys</code> 他不相信钥匙，因为陌生人可能会把自己的钥匙放进去.","more":"正确时间： <code>chmod 700 ~/.ssh &amp;&amp; chmod 600 ~/.ssh/authorized_keys</code>."},
-   {"t":"第一次遇到的值","task":"<pre class=\"code\">PasswordAuthentication yes\n...\nPasswordAuthentication no</pre><p>Fayl oxiriga yangi qator qo‘shildi, yuqoridagisi o‘chirilmadi. <code>sudo systemctl restart ssh</code> bajarildi.</p>","predict":{"q":"用密码登录成功了吗？","o":["是的，最后一行列","没有，第一行列","sshd -t 返回一个错误","服务无法启动"],"a":1},"result":"使用密码登录 <b>继续使用</b>.","why":"sshd_config’da (Match bloklaridan tashqari) har bir kalit so‘z uchun <b>birinchi</b> uchragan qiymat olinadi. Shuning uchun Ubuntu fayl boshida <code>Include /etc/ssh/sshd_config.d/*.conf</code> qo‘yadi — u yerdagi sozlamalar ustun bo‘ladi.","more":"Haqiqiy qo‘llanilayotgan qiymatni ko‘rish: <code>sudo sshd -T | grep -i passwordauthentication</code>."},
-   {"t":"scp 和 端口","task":"<p>Server 2222-portda. Talaba yozdi: <code>scp -p 2222 hisobot.pdf talaba@127.0.0.1:~/</code></p>","predict":{"q":"Nima bo‘ladi?","o":["将文件发送到端口 2222","scp 认为文件名是2222 ，并连接到端口22","scp 不接受端口","文件权限为 2222"],"a":1},"result":"<code>2222: No such file or directory</code> 和 22 号端口的连接","why":"在scp中小写 <code>-p</code> 保存文件时间和权限的旗，不支持参数. <code>-P</code> 需要.","more":"记忆：sh-p，scp-P，sftp-P. 这就是我们所说的\"S\"."}]
+  [{"t":"先启用了防火墙","task":"<p>服务器上执行了 <code>sudo ufw enable</code>，但忘了执行 <code>sudo ufw allow OpenSSH</code>。在客户端输入 <code>ssh talaba@192.168.56.10</code>（也在模拟器中试一试）。</p>","predict":{"q":"会出现什么提示信息？","o":["Connection refused","Connection timed out","Permission denied (publickey)","Host key verification failed"],"a":1},"result":"<code>ssh: connect to host 192.168.56.10 port 22: Connection timed out</code>","why":"默认情况下 ufw 会悄悄丢弃传入的数据包（deny）。客户端等待回应直至超时。而“Refused”出现在主机作出回应、表示“该端口无人监听”时。","more":"小结：refused 表示服务未运行或端口错误；timed out 表示途中有过滤（防火墙）或主机根本无法到达。"},
+   {"t":"权限过宽的 authorized_keys","task":"<p>某学生在服务器上执行了 <code>chmod 777 ~/.ssh</code>（“什么权限都给，就不会有问题”）。密钥复制无误。</p>","predict":{"q":"密钥登录会怎样？","o":["能用——权限越多越好","被拒绝：sshd 要求输入密码或提示 Permission denied","服务器服务停止运行","出现 known_hosts 错误"],"a":1},"result":"密钥不被接受；auth.log 中显示：<code>Authentication refused: bad ownership or modes for directory /home/talaba/.ssh</code>","why":"当 <code>StrictModes yes</code>（默认）时，如果用户主目录、<code>~/.ssh</code> 或 <code>authorized_keys</code> 可被他人写入，sshd 就不信任密钥：外人可能把自己的密钥添加进去。","more":"正确时间： <code>chmod 700 ~/.ssh &amp;&amp; chmod 600 ~/.ssh/authorized_keys</code>."},
+   {"t":"首次出现的值","task":"<pre class=\"code\">PasswordAuthentication yes\n...\nPasswordAuthentication no</pre><p>在文件末尾添加了新行，上面那行没有删除。已执行 <code>sudo systemctl restart ssh</code>。</p>","predict":{"q":"密码登录关闭了吗？","o":["是的，以最后一行为准","没有，以第一行为准","sshd -t 会报错","服务无法启动"],"a":1},"result":"密码登录<b>仍然有效</b>。","why":"在 sshd_config 中（Match 块之外），每个关键字取<b>首次</b>出现的值。因此 Ubuntu 在文件开头放置 <code>Include /etc/ssh/sshd_config.d/*.conf</code>——那里的设置优先。","more":"查看实际生效的值：<code>sudo sshd -T | grep -i passwordauthentication</code>。"},
+   {"t":"scp 与端口","task":"<p>服务器在 2222 端口。一名学生写道：<code>scp -p 2222 hisobot.pdf talaba@127.0.0.1:~/</code></p>","predict":{"q":"会发生什么？","o":["文件通过 2222 端口发送","scp 把“2222”当作文件名，并连接 22 端口","scp 不接受端口参数","文件权限变为 2222"],"a":1},"result":"出现 <code>2222: No such file or directory</code>，并尝试连接 22 端口","why":"在 scp 中，小写 <code>-p</code> 是“保留文件时间和权限”标志，不带参数。指定端口要用大写 <code>-P</code>。","more":"记住：ssh -p，scp -P，sftp -P。"}]
   </script></div>
 </section>
 
@@ -1382,11 +1382,11 @@ talaba@ubuntu-srv:~$ journalctl -u ssh --since "10 min ago"</pre></div>
   <p class="lead-p">系统管理员的一部分工作是自动检查配置和日志。在下面的任务中，你将用Python编写这类小型“审计”脚本。<code>input()</code>不要带提示文字；输出必须与示例一致。:ik-tekshir: 检查按钮会用多个测试检验你的解答。</p>
 
   <div class="w-order" data-title="1. 配置密钥登录的步骤顺序" data-desc="请将步骤按正确顺序排列。"><script type="application/json">
-  ["Mijozda <code>ssh-keygen -t ed25519 -C \"aziz@noutbuk\"</code> bilan kalit jufti yaratish","输入密码和密钥 <code>~/.ssh/id_ed25519</code> 存储到","将公钥复制到服务器 （<code>ssh-copy-id</code> 或管道）","在服务器上 <code>~/.ssh</code> → 700, <code>authorized_keys</code> → 检查为 600","在新窗口中尝试键入","在第二个会话开启时 <code>PasswordAuthentication no</code> 这样， <code>sshd -t</code> 和第 <code>systemctl restart ssh</code>"]
+  ["在客户端用 <code>ssh-keygen -t ed25519 -C \"aziz@noutbuk\"</code> 创建密钥对","输入 passphrase 并将密钥保存到 <code>~/.ssh/id_ed25519</code>","将公钥复制到服务器（<code>ssh-copy-id</code> 或管道）","在服务器上确认 <code>~/.ssh</code> → 700、<code>authorized_keys</code> → 600","在新窗口中测试密钥登录","在第二个会话保持打开时，设置 <code>PasswordAuthentication no</code>，执行 <code>sshd -t</code> 和 <code>systemctl restart ssh</code>"]
   </script></div>
 
   <div class="w-match" data-title="2. 提示信息及其原因"><script type="application/json">
-  [["<code>Connection refused</code>","sshd 无法工作或端口错误"],["<code>Connection timed out</code>","网络屏幕丢弃了数据包或无法访问主机"],["<code>Permission denied (publickey)</code>","没有 authorized_keys 中的密钥，并且禁用密码"],["<code>REMOTE HOST IDENTIFICATION HAS CHANGED!</code>","服务器的主机密钥与known_hosts的不同"],["<code>UNPROTECTED PRIVATE KEY FILE!</code>","其他人也可以访问个人密钥文件 （权限扩大）"],["<code>Could not resolve hostname</code>","通过DNS无法找到主机名"]]
+  [["<code>Connection refused</code>","sshd 未运行或端口错误"],["<code>Connection timed out</code>","防火墙丢弃了数据包或主机无法到达"],["<code>Permission denied (publickey)</code>","密钥不在 authorized_keys 中，且密码登录已禁用"],["<code>REMOTE HOST IDENTIFICATION HAS CHANGED!</code>","服务器的主机密钥与 known_hosts 中的不一致"],["<code>UNPROTECTED PRIVATE KEY FILE!</code>","其他人也能访问私钥文件（权限过宽）"],["<code>Could not resolve hostname</code>","无法通过 DNS 找到主机名"]]
   </script></div>
 
   <div class="w-py" id="py-1" data-title="3. sshd_config 审计器" data-desc="第一行是 n，接着是 sshd_config 的 n 行内容。跳过注释（#）和空行；比较关键字时不区分大小写。危险设置包括：PermitRootLogin yes、PasswordAuthentication yes、PermitEmptyPasswords yes（值同样不区分大小写）以及大于 3 的 MaxAuthTries。按出现顺序将每一项输出为“XAVF: KalitSo‘z qiymat”（关键字和值保持文件中的写法），最后输出“Jami: k”。如果没有危险项，输出“Xavfsiz konfiguratsiya”。" data-stdin="5\n# komment\nPort 22\nPermitRootLogin yes\nPasswordAuthentication yes\nMaxAuthTries 6">
@@ -1396,7 +1396,7 @@ for _ in range(n):
     qator = input().strip()
     # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"5\n# komment\nPort 22\nPermitRootLogin yes\nPasswordAuthentication yes\nMaxAuthTries 6","out":"XAVF: PermitRootLogin yes\nXAVF: PasswordAuthentication yes\nXAVF: MaxAuthTries 6\nJami: 3","nom":"uchta xavf"},{"in":"3\nPermitRootLogin no\nPasswordAuthentication no\nMaxAuthTries 3","out":"Xavfsiz konfiguratsiya","nom":"mustahkamlangan"},{"in":"2\npermitemptypasswords yes\nPermitRootLogin prohibit-password","out":"XAVF: permitemptypasswords yes\nJami: 1","nom":"kichik harflar"},{"in":"3\n\nPort 2222\nPasswordAuthentication YES","out":"XAVF: PasswordAuthentication YES\nJami: 1","nom":"bo‘sh qator, YES"},{"in":"2\n#PasswordAuthentication yes\nMaxAuthTries 4","out":"XAVF: MaxAuthTries 4\nJami: 1","nom":"izohdagi qator hisoblanmaydi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"5\n# komment\nPort 22\nPermitRootLogin yes\nPasswordAuthentication yes\nMaxAuthTries 6","out":"XAVF: PermitRootLogin yes\nXAVF: PasswordAuthentication yes\nXAVF: MaxAuthTries 6\nJami: 3","nom":"三项风险"},{"in":"3\nPermitRootLogin no\nPasswordAuthentication no\nMaxAuthTries 3","out":"Xavfsiz konfiguratsiya","nom":"mustahkamlangan"},{"in":"2\npermitemptypasswords yes\nPermitRootLogin prohibit-password","out":"XAVF: permitemptypasswords yes\nJami: 1","nom":"小写字母"},{"in":"3\n\nPort 2222\nPasswordAuthentication YES","out":"XAVF: PasswordAuthentication YES\nJami: 1","nom":"空行，YES"},{"in":"2\n#PasswordAuthentication yes\nMaxAuthTries 4","out":"XAVF: MaxAuthTries 4\nJami: 1","nom":"注释行不计入"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 xavf = []
@@ -1424,7 +1424,7 @@ else:
 alias = input().strip()
 n = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"labvm\n8\nHost vps-bot\n    HostName 203.0.113.25\n    User bot\n\nHost labvm\n    HostName 127.0.0.1\n    Port 2222\n    User talaba","out":"ssh -p 2222 talaba@127.0.0.1","nom":"labvm"},{"in":"vps-bot\n8\nHost vps-bot\n    HostName 203.0.113.25\n    User bot\n\nHost labvm\n    HostName 127.0.0.1\n    Port 2222\n    User talaba","out":"ssh -p 22 bot@203.0.113.25","nom":"port sukut bo‘yicha"},{"in":"github\n3\nHost github.com\n  User git\n  IdentityFile ~/.ssh/id_ed25519","out":"Host topilmadi","nom":"topilmadi"},{"in":"server1\n2\nhost server1\n  port 2200","out":"ssh -p 2200 server1","nom":"User va HostName yo‘q"}]</script>
+  <script type="application/json" class="testlar">[{"in":"labvm\n8\nHost vps-bot\n    HostName 203.0.113.25\n    User bot\n\nHost labvm\n    HostName 127.0.0.1\n    Port 2222\n    User talaba","out":"ssh -p 2222 talaba@127.0.0.1","nom":"labvm"},{"in":"vps-bot\n8\nHost vps-bot\n    HostName 203.0.113.25\n    User bot\n\nHost labvm\n    HostName 127.0.0.1\n    Port 2222\n    User talaba","out":"ssh -p 22 bot@203.0.113.25","nom":"默认端口"},{"in":"github\n3\nHost github.com\n  User git\n  IdentityFile ~/.ssh/id_ed25519","out":"Host topilmadi","nom":"未找到"},{"in":"server1\n2\nhost server1\n  port 2200","out":"ssh -p 2200 server1","nom":"没有 User 和 HostName"}]</script>
   <script type="text/plain" class="yechim">
 alias = input().strip()
 n = int(input())
@@ -1459,7 +1459,7 @@ n = int(input())
 for _ in range(n):
     yol, huquq = input().split()
   </script>
-  <script type="application/json" class="testlar">[{"in":"4\n~/.ssh 755\n~/.ssh/id_ed25519 644\n~/.ssh/id_ed25519.pub 644\n~/.ssh/authorized_keys 664","out":"~/.ssh: XATO (tavsiya 700)\n~/.ssh/id_ed25519: XATO (tavsiya 600)\n~/.ssh/id_ed25519.pub: OK\n~/.ssh/authorized_keys: XATO (tavsiya 644)","nom":"aralash"},{"in":"4\n/home/talaba/.ssh 700\n/home/talaba/.ssh/authorized_keys 600\n/home/talaba/.ssh/id_rsa 400\n/home/talaba/.ssh/config 644","out":"/home/talaba/.ssh: OK\n/home/talaba/.ssh/authorized_keys: OK\n/home/talaba/.ssh/id_rsa: OK\n/home/talaba/.ssh/config: OK","nom":"hammasi to‘g‘ri"},{"in":"3\n~/.ssh/id_ed25519 640\n~/.ssh/known_hosts 646\n~/.ssh 777","out":"~/.ssh/id_ed25519: XATO (tavsiya 600)\n~/.ssh/known_hosts: XATO (tavsiya 644)\n~/.ssh: XATO (tavsiya 700)","nom":"guruh o‘qiy oladi, boshqalar yoza oladi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"4\n~/.ssh 755\n~/.ssh/id_ed25519 644\n~/.ssh/id_ed25519.pub 644\n~/.ssh/authorized_keys 664","out":"~/.ssh: XATO (tavsiya 700)\n~/.ssh/id_ed25519: XATO (tavsiya 600)\n~/.ssh/id_ed25519.pub: OK\n~/.ssh/authorized_keys: XATO (tavsiya 644)","nom":"混合"},{"in":"4\n/home/talaba/.ssh 700\n/home/talaba/.ssh/authorized_keys 600\n/home/talaba/.ssh/id_rsa 400\n/home/talaba/.ssh/config 644","out":"/home/talaba/.ssh: OK\n/home/talaba/.ssh/authorized_keys: OK\n/home/talaba/.ssh/id_rsa: OK\n/home/talaba/.ssh/config: OK","nom":"全部正确"},{"in":"3\n~/.ssh/id_ed25519 640\n~/.ssh/known_hosts 646\n~/.ssh 777","out":"~/.ssh/id_ed25519: XATO (tavsiya 600)\n~/.ssh/known_hosts: XATO (tavsiya 644)\n~/.ssh: XATO (tavsiya 700)","nom":"组可读，其他用户可写"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 for _ in range(n):
@@ -1480,7 +1480,7 @@ for _ in range(n):
 t = int(input())
 n = int(input())
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n6\nsshd[901]: Failed password for root from 203.0.113.5 port 52211 ssh2\nsshd[902]: Failed password for invalid user admin from 198.51.100.7 port 4000 ssh2\nsshd[903]: Failed password for root from 203.0.113.5 port 52212 ssh2\nsshd[904]: Accepted publickey for talaba from 192.168.56.1 port 50122 ssh2\nsshd[905]: Failed password for root from 203.0.113.5 port 52213 ssh2\nsshd[906]: Failed password for invalid user test from 198.51.100.7 port 4001 ssh2","out":"203.0.113.5 3","nom":"bitta hujumchi"},{"in":"2\n5\nFailed password for root from 10.0.0.9 port 1 ssh2\nFailed password for root from 10.0.0.2 port 2 ssh2\nFailed password for aziz from 10.0.0.9 port 3 ssh2\nFailed password for root from 10.0.0.2 port 4 ssh2\nAccepted password for aziz from 10.0.0.9 port 5 ssh2","out":"10.0.0.2 2\n10.0.0.9 2","nom":"teng soni — IP tartibida"},{"in":"5\n2\nFailed password for root from 10.1.1.1 port 1 ssh2\nAccepted publickey for bot from 10.1.1.2 port 2 ssh2","out":"Bloklanadigan IP yo‘q","nom":"chegaradan past"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n6\nsshd[901]: Failed password for root from 203.0.113.5 port 52211 ssh2\nsshd[902]: Failed password for invalid user admin from 198.51.100.7 port 4000 ssh2\nsshd[903]: Failed password for root from 203.0.113.5 port 52212 ssh2\nsshd[904]: Accepted publickey for talaba from 192.168.56.1 port 50122 ssh2\nsshd[905]: Failed password for root from 203.0.113.5 port 52213 ssh2\nsshd[906]: Failed password for invalid user test from 198.51.100.7 port 4001 ssh2","out":"203.0.113.5 3","nom":"单个攻击者"},{"in":"2\n5\nFailed password for root from 10.0.0.9 port 1 ssh2\nFailed password for root from 10.0.0.2 port 2 ssh2\nFailed password for aziz from 10.0.0.9 port 3 ssh2\nFailed password for root from 10.0.0.2 port 4 ssh2\nAccepted password for aziz from 10.0.0.9 port 5 ssh2","out":"10.0.0.2 2\n10.0.0.9 2","nom":"数量相等 — 按 IP 排序"},{"in":"5\n2\nFailed password for root from 10.1.1.1 port 1 ssh2\nAccepted publickey for bot from 10.1.1.2 port 2 ssh2","out":"Bloklanadigan IP yo‘q","nom":"低于阈值"}]</script>
   <script type="text/plain" class="yechim">
 t = int(input())
 n = int(input())
@@ -1506,7 +1506,7 @@ n = int(input())
 for i in range(1, n + 1):
     p = input().split()
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g aziz@noutbuk\nssh-dss AAAAB3NzaC1kc3MAAACBAP1 eski\nssh-ed25519","out":"1: OK (izoh: aziz@noutbuk)\n2: XATO: noma’lum tur\n3: XATO: maydon yetarli emas","nom":"uch xil holat"},{"in":"3\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g\nssh-rsa AAAA$$$invalid!!key= talaba pc\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI talaba","out":"1: OK (izohsiz)\n2: XATO: base64 noto‘g‘ri\n3: XATO: base64 noto‘g‘ri","nom":"izohsiz va buzilgan base64"},{"in":"1\necdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAI GitHub Actions kaliti","out":"1: OK (izoh: GitHub Actions kaliti)","nom":"ko‘p so‘zli izoh"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g aziz@noutbuk\nssh-dss AAAAB3NzaC1kc3MAAACBAP1 eski\nssh-ed25519","out":"1: OK (izoh: aziz@noutbuk)\n2: XATO: noma’lum tur\n3: XATO: maydon yetarli emas","nom":"三种不同状态"},{"in":"3\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9g\nssh-rsa AAAA$$$invalid!!key= talaba pc\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI talaba","out":"1: OK (izohsiz)\n2: XATO: base64 noto‘g‘ri\n3: XATO: base64 noto‘g‘ri","nom":"无注释且 base64 损坏"},{"in":"1\necdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAI GitHub Actions kaliti","out":"1: OK (izoh: GitHub Actions kaliti)","nom":"多个单词的注释"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 turlar = ("ssh-ed25519", "ssh-rsa", "ecdsa-sha2-nistp256")
@@ -1534,7 +1534,7 @@ host = input()
 port = input()
 uzoq = input()
   </script>
-  <script type="application/json" class="testlar">[{"in":"yukla\n./sayt/\ntalaba\n127.0.0.1\n2222\n/var/www/","out":"scp -P 2222 -r ./sayt/ talaba@127.0.0.1:/var/www/","nom":"katalogni yuklash"},{"in":"ol\n.\nbot\n203.0.113.25\n22\n/home/bot/bot.log","out":"scp bot@203.0.113.25:/home/bot/bot.log .","nom":"jurnalni olish"},{"in":"yukla\nhisobot.pdf\naziz\n192.168.56.10\n22\n~/","out":"scp hisobot.pdf aziz@192.168.56.10:~/","nom":"oddiy fayl"},{"in":"ol\n./zaxira\nadmin\n10.0.0.5\n2200\n/etc/nginx/","out":"scp -P 2200 -r admin@10.0.0.5:/etc/nginx/ ./zaxira","nom":"serverdan katalog"}]</script>
+  <script type="application/json" class="testlar">[{"in":"yukla\n./sayt/\ntalaba\n127.0.0.1\n2222\n/var/www/","out":"scp -P 2222 -r ./sayt/ talaba@127.0.0.1:/var/www/","nom":"上传目录"},{"in":"ol\n.\nbot\n203.0.113.25\n22\n/home/bot/bot.log","out":"scp bot@203.0.113.25:/home/bot/bot.log .","nom":"获取日志"},{"in":"yukla\nhisobot.pdf\naziz\n192.168.56.10\n22\n~/","out":"scp hisobot.pdf aziz@192.168.56.10:~/","nom":"普通文件"},{"in":"ol\n./zaxira\nadmin\n10.0.0.5\n2200\n/etc/nginx/","out":"scp -P 2200 -r admin@10.0.0.5:/etc/nginx/ ./zaxira","nom":"从服务器取目录"}]</script>
   <script type="text/plain" class="yechim">
 yonalish = input()
 mahalliy = input()
@@ -1579,7 +1579,7 @@ if port != 22:
 else:
     print("ssh " + user + "@" + host)
   </script>
-  <script type="application/json" class="testlar">[{"in":"aziz\n192.168.56.10\n2222","out":"ssh -p 2222 aziz@192.168.56.10","nom":"2222-port"},{"in":"bot\n203.0.113.25\n22","out":"ssh bot@203.0.113.25","nom":"standart port"},{"in":"talaba\nlab.adu.uz\n2200","out":"ssh -p 2200 talaba@lab.adu.uz","nom":"domen nomi"}]</script>
+  <script type="application/json" class="testlar">[{"in":"aziz\n192.168.56.10\n2222","out":"ssh -p 2222 aziz@192.168.56.10","nom":"2222-port"},{"in":"bot\n203.0.113.25\n22","out":"ssh bot@203.0.113.25","nom":"默认端口"},{"in":"talaba\nlab.adu.uz\n2200","out":"ssh -p 2200 talaba@lab.adu.uz","nom":"域名"}]</script>
   <script type="text/plain" class="yechim">
 user = input()
 host = input()
@@ -1619,7 +1619,7 @@ for _ in range(m):
     user, usul, port = input().split()
     # hakam qarorini chiqaring
     </script>
-    <script type="application/json" class="testlar">[{"in":"6\n# mustahkamlangan server\nPort 2222\nPermitRootLogin no\nPasswordAuthentication no\nAllowUsers talaba bot\nPasswordAuthentication yes\n5\ntalaba publickey 2222\ntalaba password 2222\nroot publickey 2222\naziz publickey 2222\nbot publickey 22","out":"talaba: RUXSAT\ntalaba: RAD: parol bilan kirish o‘chirilgan\nroot: RAD: AllowUsers ro‘yxatida yo‘q\naziz: RAD: AllowUsers ro‘yxatida yo‘q\nbot: RAD: port yopiq","nom":"mustahkamlangan server"},{"in":"0\n4\nroot password 22\nroot publickey 22\naziz password 22\naziz publickey 2222","out":"root: RAD: root uchun parol taqiqlangan\nroot: RUXSAT\naziz: RUXSAT\naziz: RAD: port yopiq","nom":"sukut sozlamalar"},{"in":"3\npermitrootlogin NO\nPUBKEYAUTHENTICATION no\n\n3\nroot password 22\nali publickey 22\nali password 22","out":"root: RAD: root kirishi taqiqlangan\nali: RAD: kalit bilan kirish o‘chirilgan\nali: RUXSAT","nom":"katta harflar"},{"in":"2\nPermitRootLogin yes\nAllowUsers root\n2\nroot password 22\nadmin password 22","out":"root: RUXSAT\nadmin: RAD: AllowUsers ro‘yxatida yo‘q","nom":"root ruxsat etilgan"}]</script>
+    <script type="application/json" class="testlar">[{"in":"6\n# mustahkamlangan server\nPort 2222\nPermitRootLogin no\nPasswordAuthentication no\nAllowUsers talaba bot\nPasswordAuthentication yes\n5\ntalaba publickey 2222\ntalaba password 2222\nroot publickey 2222\naziz publickey 2222\nbot publickey 22","out":"talaba: RUXSAT\ntalaba: RAD: parol bilan kirish o‘chirilgan\nroot: RAD: AllowUsers ro‘yxatida yo‘q\naziz: RAD: AllowUsers ro‘yxatida yo‘q\nbot: RAD: port yopiq","nom":"mustahkamlangan server"},{"in":"0\n4\nroot password 22\nroot publickey 22\naziz password 22\naziz publickey 2222","out":"root: RAD: root uchun parol taqiqlangan\nroot: RUXSAT\naziz: RUXSAT\naziz: RAD: port yopiq","nom":"默认设置"},{"in":"3\npermitrootlogin NO\nPUBKEYAUTHENTICATION no\n\n3\nroot password 22\nali publickey 22\nali password 22","out":"root: RAD: root kirishi taqiqlangan\nali: RAD: kalit bilan kirish o‘chirilgan\nali: RUXSAT","nom":"大写字母"},{"in":"2\nPermitRootLogin yes\nAllowUsers root\n2\nroot password 22\nadmin password 22","out":"root: RUXSAT\nadmin: RAD: AllowUsers ro‘yxatida yo‘q","nom":"允许 root"}]</script>
     <script type="text/plain" class="yechim">
 n = int(input())
 sozlama = {}
@@ -1664,11 +1664,11 @@ for _ in range(m):
 <section class="sec" data-toc="巩固" data-sub="练习">
   <h2>巩固</h2>
   <div class="w-quiz" data-title="5 个问题"><script type="application/json">
-  [{"q":"通过网络传输的东西是什么？","o":["公钥和会话ID的签名","个人密钥 （加密）","Passphrase","authorized_keys文件"],"a":0,"e":"私钥和密码从未离开计算机. 服务器只能使用公钥验证签名."},
-   {"q":"在Ubuntu服务器上更改sshd_config后，最正确的顺序是什么？","o":["sudo sshd -t → sudo systemctl重启ssh → 在新窗口中尝试","sudo reboot","sudo systemctl重启ssh → 然后 sshd -t","sudo systemctl stop ssh → 删除配置"],"a":0,"e":"Avval sintaksis tekshiriladi, keyin qayta ishga tushiriladi; eski sessiya yopilmaydi, yangi sessiya bilan sinaladi."},
-   {"q":"客户说\"警告：远程主机身份已改变！\"第一步是什么？","o":["与服务器管理员进行指纹检查 （是否重新安装了服务器？）","立即删除known_hosts，并说 yes","没有StrictHostKeyChecking","Parolni o‘zgartirish"],"a":0,"e":"这可能是MITM攻击的标志.只要找出原因，旧记录就会被sh-keygen -R删除."},
-   {"q":"在 Windows PowerShell 中，使用何种命令将文件发送到服务器的端口 2222？","o":["scp -P 2222 hisobot.pdf talaba@192.168.56.10:~/","scp -p 2222 hisobot.pdf talaba@192.168.56.10:~/","ssh -P 2222 hisobot.pdf talaba@192.168.56.10","scp hisobot.pdf talaba@192.168.56.10:2222"],"a":0,"e":"scp’da port — katta -P. Kichik -p fayl vaqtlarini saqlaydi; «host:2222» esa 2222 nomli yo‘l bo‘lib qoladi."},
-   {"q":"在 PuTTYgen 中创建的密钥是以什么格式存储的，并且将公共密钥放在服务器上的哪个文件中？","o":[".ppk; ~/.ssh/authorized_keys","OpenSSH; ~/.ssh/known_hosts",".pem; /etc/ssh/sshd_config",".ppk; /etc/passwd"],"a":0,"e":"PuTTY shaxsiy kalitni .ppk formatida saqlaydi; «Public key for pasting into OpenSSH authorized_keys file» maydonidagi qator serverdagi authorized_keys’ga qo‘yiladi."}]
+  [{"q":"用密钥登录时，网络上传输的是什么？","o":["公钥以及对会话标识符的签名","私钥（以加密形式）","密钥口令（Passphrase）","authorized_keys 文件"],"a":0,"e":"私钥和 passphrase 永远不离开计算机。服务器只用公钥验证签名。"},
+   {"q":"在 Ubuntu 服务器上修改 sshd_config 后，最正确的操作顺序是哪一个？","o":["sudo sshd -t → sudo systemctl restart ssh → 在新窗口中测试","sudo reboot","sudo systemctl restart ssh → 然后 sshd -t","sudo systemctl stop ssh → 删除配置"],"a":0,"e":"先检查语法，再重启服务；不关闭旧会话，用新会话进行测试。"},
+   {"q":"客户端提示“WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!”。第一步该做什么？","o":["与服务器管理员核对指纹（服务器是否重装过？）","立即删除 known_hosts 文件并回答 yes","设置 StrictHostKeyChecking no","修改密码"],"a":0,"e":"这可能是 MITM 攻击的迹象。只有在查明原因后，才用 ssh-keygen -R 删除旧记录。"},
+   {"q":"在 Windows PowerShell 中，向服务器 2222 端口发送文件的命令是哪一个？","o":["scp -P 2222 hisobot.pdf talaba@192.168.56.10:~/","scp -p 2222 hisobot.pdf talaba@192.168.56.10:~/","ssh -P 2222 hisobot.pdf talaba@192.168.56.10","scp hisobot.pdf talaba@192.168.56.10:2222"],"a":0,"e":"scp 中端口用大写 -P。小写 -p 保留文件时间；而“host:2222”只会表示名为 2222 的路径。"},
+   {"q":"PuTTYgen 生成的密钥以什么格式保存？公钥要放到服务器的哪个文件中？","o":[".ppk; ~/.ssh/authorized_keys","OpenSSH; ~/.ssh/known_hosts",".pem; /etc/ssh/sshd_config",".ppk; /etc/passwd"],"a":0,"e":"PuTTY 以 .ppk 格式保存私钥；“Public key for pasting into OpenSSH authorized_keys file”框中的那一行要放入服务器的 authorized_keys。"}]
   </script></div>
 </section>
 
@@ -1692,18 +1692,18 @@ for _ in range(m):
   <h2>自主学习</h2>
   <p>课程大纲中的自主学习主题：<b>“安全与权限”</b>（6 学时）。按照你的方案号搭建 SSH 实验环境，用屏幕截图记录每一步，并撰写一份简短的安全报告：存在什么风险、用哪项设置、经过怎样的验证予以消除。</p>
   <div class="w-variant" data-title="个人任务"><script type="application/json">
-  ["在 Ubuntu VM：将SSH切换为2222端口 （考虑ufw和socket的激活），并通过~/.ssh/config号从Windows连接.",
-   "Ikki foydalanuvchi (admin, talaba) yarating; AllowUsers bilan faqat admin kira oladigan qiling va talaba rad etilganini auth.log’dan isbotlang.",
-   "PuTTYgen’da Ed25519 kalit yarating, Pageant orqali parolsiz kiring; .ppk va OpenSSH formatlari farqini tushuntiring.",
-   "Windows 11’da OpenSSH Server’ni yoqing, Ubuntu VM’dan Windows’ga ulaning; Windows’dagi administrators_authorized_keys faylining vazifasini aniqlang.",
-   "fail2ban o‘rnating, sshd jail’i uchun maxretry = 3, bantime = 10m qiling; boshqa VM’dan noto‘g‘ri parol bilan urinib, bloklanishni ko‘rsating.",
-   "禁用密码登录，但只允许一个服务用户 （备份） 从特定的IP地址登录，并使用匹配用户块.",
-   "scp va sftp bilan 3 ta fayl va bitta katalogni ikki tomonga uzating; rsync -e ssh bilan farqini solishtiring.",
-   "在虚拟机中安装 nginx，在浏览器内通过sh-L道打开 port 80，而不是向外打开.",
-   "Ikki kalit (ish va shaxsiy) yarating; ~/.ssh/config’da har bir host uchun alohida IdentityFile ko‘rsating va GitHub’ga SSH orqali ulanishni sinang (ssh -T git@github.com).",
-   "重建服务器主机密钥，获取客户端的警告并记录安全修复程序 （指纹检查，ssh-keygen -R）.",
-   "auth.log’dan oxirgi 100 qatorni olib, mustaqil topshiriq 6 dagi skript bilan tahlil qiling; eng faol 3 ta IP va urinilgan foydalanuvchi nomlarini jadvalga yozing.",
-   "ssh-agent’ni ishga tushirib, passphrase’li kalitni qo‘shing; ssh -A (agent forwarding) qachon xavfli ekanini misol bilan tushuntiring."]
+  ["Ubuntu 虚拟机：将 SSH 改到 2222 端口（注意 ufw 和套接字激活），并从 Windows 通过 ~/.ssh/config 中的别名连接。",
+   "创建两个用户（admin、talaba）；用 AllowUsers 设置仅允许 admin 登录，并用 auth.log 证明 talaba 被拒绝。",
+   "在 PuTTYgen 中创建 Ed25519 密钥，通过 Pageant 免密登录；说明 .ppk 与 OpenSSH 格式的区别。",
+   "在 Windows 11 上启用 OpenSSH Server，从 Ubuntu 虚拟机连接到 Windows；弄清 Windows 中 administrators_authorized_keys 文件的作用。",
+   "安装 fail2ban，为 sshd jail 设置 maxretry = 3、bantime = 10m；从另一台虚拟机用错误密码尝试，并展示被封禁的结果。",
+   "关闭密码登录，但用“Match User”块仅允许一个服务用户（backup）从指定 IP 登录。",
+   "用 scp 和 sftp 双向传输 3 个文件和一个目录；比较与 rsync -e ssh 的区别。",
+   "在虚拟机上安装 nginx，不对外开放 80 端口，通过 ssh -L 隧道在浏览器中打开。",
+   "创建两个密钥（工作用和个人用）；在 ~/.ssh/config 中为每个主机指定单独的 IdentityFile，并测试通过 SSH 连接 GitHub（ssh -T git@github.com）。",
+   "重新生成服务器的主机密钥，在客户端触发警告，并记录安全的处理步骤（核对 fingerprint、ssh-keygen -R）。",
+   "取 auth.log 的最后 100 行，用自主学习任务 6 中的脚本分析；把最活跃的 3 个 IP 和被尝试的用户名填入表格。",
+   "启动 ssh-agent 并添加带 passphrase 的密钥；举例说明 ssh -A（agent forwarding）何时有风险。"]
   </script></div>
   <div class="table-wrap"><div class="cap">评分标准（个人任务）</div>
   <table><thead><tr><th>评分标准</th><th>分数</th></tr></thead><tbody>
@@ -1901,7 +1901,7 @@ $$('.w-match').forEach(function(w){
 
 /* ---- ORDER ---- */
 $$('.w-order').forEach(function(w){
-  var data=readJSON(w); if(!data) return; var id=shell(w,'排序','排成正确顺序');
+  var data=readJSON(w); if(!data) return; var id=shell(w,'序列','排成正确顺序');
   if(!w.dataset.desc) w.querySelector('.w-head').insertAdjacentElement('afterend',el('p','w-desc','拖动各项或使用 ↑ ↓ 按钮将其排成正确顺序，然后点击“检查”。'));
   var ul=el('ul','ord-list'); w.appendChild(ul);
   var row=el('div','row'); row.style.marginTop='14px'; var chk=el('button','btn primary sm','检查'), rs=el('button','btn sm','↻ 打乱'); chk.type=rs.type='button'; row.appendChild(chk); row.appendChild(rs); w.appendChild(row);
@@ -1915,7 +1915,7 @@ $$('.w-order').forEach(function(w){
   function clr(){ $$('li',ul).forEach(function(l){l.classList.remove('ok','no');}); fb.className='fb'; }
   chk.addEventListener('click',function(){ var got=0; $$('li',ul).forEach(function(l,i){ var ok=+l.dataset.i===i; if(ok)got++; l.classList.toggle('ok',ok); l.classList.toggle('no',!ok); });
     fb.className='fb show '+(got===data.length?'ok':'no'); fb.innerHTML=got===data.length?'<b>顺序正确！</b> 太棒了。':'<b>'+got+' / '+data.length+'</b> 项位置正确。请重新排列标红的项。';
-    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'排序'); });
+    $('.w-score',w).textContent=got+' / '+data.length; setScore(id,got,data.length,w.dataset.title||'序列'); });
   rs.addEventListener('click',build); build();
 });
 
@@ -1924,7 +1924,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'关键术语','点击卡片查看定义');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>点击查看定义</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' 已打开';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','全部展开'), b=el('button','btn sm','全部收起'), s=el('button','btn sm','↻ 打乱'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -2047,7 +2047,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">实验</span><span class="w-title">'+esc(w.dataset.title||'动手试试并解释')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下你自己的结论。所有标记都保存在此浏览器中。';
+  desc.innerHTML=w.dataset.desc||'在程序中完成每个实验：先<b>预测</b>结果，再<b>观察</b>，然后打开<b>解释</b>并写下自己的结论。所有标记都保存在本浏览器中。';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">全部展开</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

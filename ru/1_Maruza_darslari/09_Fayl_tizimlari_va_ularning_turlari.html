@@ -670,16 +670,16 @@ code{color:var(--accent)}
   <p class="lead-p">Сначала попробуйте сами вспомнить значение термина, а затем нажмите на карточку и проверьте себя.</p>
   <div class="w-flip" data-title="10 основных терминов"><script type="application/json">
   [
-   {"t":"Файловая система (file system)","d":"Набор правил, который организует, хранит и находит данные на диске в виде файлов и каталогов, а также часть ОТ, которая их реализует."},
-   {"t":"Sektor (sector)","d":"Самый маленький физический блок, который читает и записывает дисковое устройство: традиционный 512 байт, 4096 байтов на современных дисках (4 КиБ)."},
-   {"t":"Блок / кластер (block / cluster)","d":"Самая маленькая единица пространства, которую выделяет файловая система несколько последовательных секторов. Обычно это 4 КиБ. Файл в 1 байт занимает целый блок."},
-   {"t":"Metama’lumot (metadata)","d":"Сведения о данных: размер файла, владелец, разрешения, время и местоположение блоков."},
-   {"t":"Superblok (superblock)","d":"Паспорт всей файловой системы: размер блока, количество блоков и инодов, расчет пространства, флаг состояния. В Windows ему соответствует сектор загрузки (boot sector)."},
-   {"t":"Таблица распределения файлов (FAT)","d":"Таблица расположения файлов: таблица, в которой для каждого кластера записывается номер следующего кластера файла. Существует семейство файловых систем с таким же названием."},
-   {"t":"inode (конец индекса)","d":"В файловых системах Unix/Linux это запись, в которой хранятся метаданные одного файла и указатели к блокам. Имя файла сохраняется в каталоге, а не в inode."},
-   {"t":"Extent (ekstent)","d":"Группа последовательных блоков записывается в виде начальный блок + длина. ext4, NTFS, XFS, APFS таким образом компактно представляют большие файлы."},
-   {"t":"Jurnallash (journaling)","d":"Запишите изменения в специальном журнале, а затем нанесите их на основное местоположение. В случае отключения электричества файловая система быстро и корректно восстанавливается."},
-   {"t":"Copy-on-write (CoW)","d":"Копирование при записи: старые данные не перезаписываются, а измененный блок записывается в новое место. Btrfs, ZFS, APFS получают snapshots по этому принципу."}
+   {"t":"Файловая система (file system)","d":"Набор правил, по которым данные на диске организуются, хранятся и находятся в виде файлов и каталогов, а также часть ОС, которая это реализует."},
+   {"t":"Сектор (sector)","d":"Наименьшая физическая порция, которую читает и пишет диск: традиционно 512 байт, в современных дисках 4096 байт (4 KiB)."},
+   {"t":"Блок / кластер (block / cluster)","d":"Наименьшая единица, которой файловая система выделяет место, — несколько соседних секторов. Часто 4 KiB. Даже файл в 1 байт занимает целый блок."},
+   {"t":"Метаданные (metadata)","d":"«Данные о данных»: размер файла, владелец, права, метки времени и расположение блоков."},
+   {"t":"Суперблок (superblock)","d":"«Паспорт» всей файловой системы: размер блока, число блоков и inode, учёт свободного места, флаг состояния. В Windows ему соответствует загрузочный сектор (boot sector)."},
+   {"t":"FAT (File Allocation Table)","d":"Таблица размещения файлов: для каждого кластера в ней записан номер следующего кластера файла. Есть и одноимённое семейство файловых систем."},
+   {"t":"inode (индексный узел)","d":"В файловых системах Unix/Linux — запись с метаданными одного файла и указателями на блоки. Имя файла хранится не в inode, а в каталоге."},
+   {"t":"Экстент (extent)","d":"Группа идущих подряд блоков записывается как «начальный блок + длина». Так ext4, NTFS, XFS, APFS компактно описывают большие файлы."},
+   {"t":"Журналирование (journaling)","d":"Изменения сначала записываются в специальный журнал, а затем применяются на основном месте. При отключении электричества файловая система восстанавливается быстро и правильно."},
+   {"t":"Копирование при записи (Copy-on-write, CoW)","d":"«Копирование при записи»: старые данные не перезаписываются, изменённый блок пишется на новое место. Так Btrfs, ZFS, APFS делают снимки (snapshot)."}
   ]
   </script></div>
 </section>
@@ -826,11 +826,11 @@ code{color:var(--accent)}
     function linkChain(f){for(var k=0;k<f.blocks.length;k++){nxt[f.blocks[k]]=(k+1<f.blocks.length)?f.blocks[k+1]:'EOF';}}
     function create(n,silent){
       var fr=freeList(), need=(met==='i')?n+1:n;
-      if(fr.length<need){ if(!silent) msg('Не хватает места на диске: требуется '+need+' blok, bo‘sh '+fr.length+' blok.',false); return null; }
+      if(fr.length<need){ if(!silent) msg('Не хватает места на диске: нужно блоков: '+need+' , свободно: '+fr.length+' бл.',false); return null; }
       var id=NAMES.charAt(cnt%26)+(cnt>=26?Math.floor(cnt/26):''), f={id:id,col:COL[cnt%COL.length],blocks:[],ix:null};
       if(met==='c'){
         var s=firstFit(n);
-        if(s<0){ if(!silent) msg('Внешняя фрагментация! '+fr.length+' есть блок, но последовательно '+n+' нет пустых блоков (максимальный промежуток: '+maxRun()+'Это главный недостаток непрерывного метода.',false); return null; }
+        if(s<0){ if(!silent) msg('Внешняя фрагментация! Всего свободных блоков: '+fr.length+' , но подряд '+n+' свободных блоков нет (самый длинный свободный участок: '+maxRun()+'). Это главный недостаток непрерывного метода.',false); return null; }
         for(var i=0;i<n;i++){f.blocks.push(s+i);take(id,s+i);}
       } else if(met==='f'){
         for(var j=0;j<n;j++){f.blocks.push(fr[j]);take(id,fr[j]);}
@@ -840,38 +840,38 @@ code{color:var(--accent)}
         for(var k=1;k<=n;k++){f.blocks.push(fr[k]);take(id,fr[k]);}
       }
       cnt++; files[id]=f; order.push(id);
-      if(!silent){sel=id; msg('«'+id+'» fayli yaratildi ('+n+' blok'+(met==='i'?' + 1 indeks bloki':'')+').',true);}
+      if(!silent){sel=id; msg('«'+id+'» создан ('+n+' blok'+(met==='i'?' + 1 индексный блок':'')+').',true);}
       return id;
     }
     function del(id,silent){
       var f=files[id]; if(!f) return;
       f.blocks.forEach(function(b){disk[b]=null;nxt[b]=null;}); if(f.ix!==null){disk[f.ix]=null;}
       delete files[id]; order.splice(order.indexOf(id),1); if(sel===id) sel=null;
-      if(!silent) msg('«'+id+'удалено. Обратите внимание: байты остаются на диске, файловая система отмечает только блоки как пустые.',true);
+      if(!silent) msg('«'+id+'» удалён. Обратите внимание: байты остаются на диске, файловая система лишь пометила блоки «свободными».',true);
     }
     function grow(id,k){
-      var f=files[id]; if(!f){msg('Сначала выберите файл',false);return;}
+      var f=files[id]; if(!f){msg('Сначала выберите файл.',false);return;}
       if(met==='c'){
         var end=f.blocks[f.blocks.length-1], ok=true;
         for(var i=1;i<=k;i++){ if(end+i>=N||disk[end+i]!==null){ok=false;break;} }
-        if(ok){ for(var j=1;j<=k;j++){f.blocks.push(end+j);take(id,end+j);} msg('Блоки после конца файла пустые, и вам повезло, что они увеличились.',true); return; }
+        if(ok){ for(var j=1;j<=k;j++){f.blocks.push(end+j);take(id,end+j);} msg('Блоки после конца файла оказались свободны — вам повезло, файл вырос на месте.',true); return; }
         var n=f.blocks.length+k; f.blocks.forEach(function(b){disk[b]=null;});
         var s=firstFit(n);
-        if(s<0){ f.blocks.forEach(function(b){disk[b]=id;}); msg('Не удалось увеличить: пункт следующего блока, '+n+' Нет ни одного блока в серии, который не был бы пустым.',false); return; }
+        if(s<0){ f.blocks.forEach(function(b){disk[b]=id;}); msg('Увеличить не удалось: следующий блок занят, и подряд '+n+' свободных блоков тоже не нашлось. Рост файла — большая проблема непрерывного метода.',false); return; }
         var old=f.blocks[0]; f.blocks=[]; for(var q=0;q<n;q++){f.blocks.push(s+q);take(id,s+q);}
-        msg('Следующий блок был занят, поэтому ВСЕ файлы '+old+'-blokdan '+s+'-blokka ko‘chirildi ('+n+' Это медленно!',true); return;
+        msg('Следующий блок был занят, поэтому ВЕСЬ файл перемещён с блока '+old+'на блок '+s+'(переписано блоков:'+n+' ). Это медленно!',true); return;
       }
       var fr=freeList(); if(fr.length<k){msg('Не хватает места на диске.',false);return;}
       for(var t=0;t<k;t++){f.blocks.push(fr[t]);take(id,fr[t]);}
-      if(met==='f'){linkChain(f); msg('В FAT новые блоки присоединились к концу цепочки: новый номер блока был записан вместо предыдущего EOF.',true);}
-      else msg('Новые индексы добавлены в блок индекса. Файл не перемещен с места',true);
+      if(met==='f'){linkChain(f); msg('В FAT новые блоки присоединены к концу цепочки: на место прежнего EOF записан номер нового блока.',true);}
+      else msg('В индексный блок добавлены новые указатели. Файл с места не сдвинулся.',true);
     }
     function reset(){
       disk=[];nxt=[];for(var i=0;i<N;i++){disk.push(null);nxt.push(null);} files={};order=[];cnt=0;sel=null;
       var sz=[5,3,6,4,5,3,6,5,3], ids=[], dd=(met==='i')?1:0;
       for(var s=0;s<sz.length;s++) ids.push(create(sz[s]-dd,true));
       del(ids[1],true); del(ids[3],true); del(ids[5],true); del(ids[8],true);
-      msg('Диск готов: 9 файлов созданы, 4 удалены. '+freeList().length+' блок, но самый длинный пустой интервал '+maxRun()+' Теперь попробуйте создать файл из 7 блоков.',true);
+      msg('Диск готов: создано 9 файлов, 4 удалены. Всего свободных блоков: '+freeList().length+' , но самый длинный свободный участок в блоках — '+maxRun()+' . Теперь попробуйте создать файл из 7 блоков.',true);
     }
     function contig(f){for(var i=1;i<f.blocks.length;i++) if(f.blocks[i]!==f.blocks[i-1]+1) return false; return true;}
     function render(){
@@ -879,35 +879,35 @@ code{color:var(--accent)}
       for(var i=0;i<N;i++){
         var id=disk[i], f=id?files[id]:null, cls='m09-c', inner='<span class="n">'+i+'</span>', st='';
         if(f){ cls+=' f'; st=' style="background:'+f.col+'"'; if(sel===id) cls+=' sel';
-          if(f.ix===i){cls+=' ix'; inner+='<b>'+id+'</b><small>indeks</small>';}
+          if(f.ix===i){cls+=' ix'; inner+='<b>'+id+'</b><small>индекс</small>';}
           else { inner+='<b>'+id+'</b>'; if(met==='f') inner+='<small>→ '+nxt[i]+'</small>'; else if(met==='i') inner+='<small>#'+(f.blocks.indexOf(i)+1)+'</small>'; }
-        } else inner+='<small style="opacity:.45">bo‘sh</small>';
+        } else inner+='<small style="opacity:.45">пусто</small>';
         h+='<div class="'+cls+'" data-id="'+(id||'')+'"'+st+'>'+inner+'</div>';
       }
       g.innerHTML=h;
       var fl=$('.m09-files'), fh='';
-      order.forEach(function(id){var f=files[id]; fh+='<span class="m09-chip'+(sel===id?' sel':'')+'" data-id="'+id+'" style="background:'+f.col+'">'+id+' · '+f.blocks.length+' blok</span>';});
-      fl.innerHTML=fh||'<i>Нет файлов на диске</i>';
+      order.forEach(function(id){var f=files[id]; fh+='<span class="m09-chip'+(sel===id?' sel':'')+'" data-id="'+id+'" style="background:'+f.col+'">'+id+' · '+f.blocks.length+' бл.</span>';});
+      fl.innerHTML=fh||'<i>На диске нет файлов</i>';
       var fr=freeList().length, frag=0; order.forEach(function(id){ if(!contig(files[id])) frag++; });
       var ixc=0; order.forEach(function(id){ if(files[id].ix!==null) ixc++; });
-      $('.m09-st').innerHTML='<span>Band: '+(N-fr)+' / '+N+'</span><span>Bo‘sh: '+fr+'</span><span>Максимальный промежуток времени: '+maxRun()+'</span><span>Bo‘laklangan fayllar: '+frag+'</span>'+(met==='i'?'<span>Indeks bloklari: '+ixc+'</span>':'');
+      $('.m09-st').innerHTML='<span>Занят: '+(N-fr)+' / '+N+'</span><span>Свободно: '+fr+'</span><span>Самый длинный свободный участок: '+maxRun()+'</span><span>Фрагментированные файлы: '+frag+'</span>'+(met==='i'?'<span>Индексные блоки: '+ixc+'</span>':'');
       var inf=$('.m09-info'), t='';
-      if(met==='c') t='USUL: uzluksiz. Katalog yozuvi: (nom, boshlang‘ich blok, uzunlik).\n';
+      if(met==='c') t='МЕТОД: непрерывный. Запись каталога: (имя, начальный блок, длина).\n';
       else if(met==='f') t='USUL: FAT. Katalogda faqat boshlang‘ich klaster; qolgani FAT jadvalida: FAT[blok] = keyingi blok yoki EOF.\n';
-      else t='USUL: indeksli. Katalog → inode/indeks bloki → ma’lumot bloklari ro‘yxati.\n';
+      else t='МЕТОД: индексный. Каталог → inode/индексный блок → список блоков данных.\n';
       if(sel&&files[sel]){
         var f=files[sel];
-        if(met==='c') t+='\nKatalogda: «'+f.id+'»  start='+f.blocks[0]+'  uzunlik='+f.blocks.length;
-        else if(met==='f'){ t+='\nKatalogda: «'+f.id+'»  boshlang‘ich klaster='+f.blocks[0]+'\nZanjir: '+f.blocks.join(' → ')+' → EOF\nFAT jadvali qismi:'; f.blocks.forEach(function(b){t+='\n  FAT['+b+'] = '+nxt[b];}); t+='\n'+f.blocks.length+'-прочитать блок по цепочке '+(f.blocks.length-1)+' Мы должны двигаться дальше.'; }
-        else t+='\nKatalogda: «'+f.id+'» → indeks bloki #'+f.ix+'\nIndeks bloki ichida: ['+f.blocks.join(', ')+']\nIstalgan blok bitta murojaatda topiladi: k-blok = indeks['+'k'+'].';
-      } else t+='\nFayl tanlanmagan.';
+        if(met==='c') t+='\nKatalogda: «'+f.id+'»  start='+f.blocks[0]+'  длина='+f.blocks.length;
+        else if(met==='f'){ t+='\nKatalogda: «'+f.id+'»  начальный кластер='+f.blocks[0]+'\nZanjir: '+f.blocks.join(' → ')+' → EOF\nФрагмент таблицы FAT:'; f.blocks.forEach(function(b){t+='\n  FAT['+b+'] = '+nxt[b];}); t+='\n'+f.blocks.length+': чтобы прочитать этот блок, по цепочке нужно пройти шагов: '+(f.blocks.length-1)+' .'; }
+        else t+='\nKatalogda: «'+f.id+'» → индексный блок #'+f.ix+'\nВнутри индексного блока: ['+f.blocks.join(', ')+']\nЛюбой блок находится за одно обращение: k-й блок = индекс['+'k'+'].';
+      } else t+='\nФайл не выбран.';
       inf.textContent=t;
     }
     w.addEventListener('click',function(e){
       var c=e.target.closest('[data-id]'); if(c&&c.getAttribute('data-id')){ sel=c.getAttribute('data-id'); render(); return; }
-      if(e.target.closest('.m09-new')){ var n=parseInt($('.m09-n').value,10); if(!(n>=1&&n<=12)){msg('Объем должен быть от 1 до 12.',false);return;} create(n,false); render(); }
+      if(e.target.closest('.m09-new')){ var n=parseInt($('.m09-n').value,10); if(!(n>=1&&n<=12)){msg('Размер должен быть от 1 до 12.',false);return;} create(n,false); render(); }
       else if(e.target.closest('.m09-grow')){ grow(sel,2); render(); }
-      else if(e.target.closest('.m09-del')){ if(!sel){msg('Сначала выберите файл',false);return;} del(sel,false); render(); }
+      else if(e.target.closest('.m09-del')){ if(!sel){msg('Сначала выберите файл.',false);return;} del(sel,false); render(); }
       else if(e.target.closest('.m09-reset')){ reset(); render(); }
     });
     $('.m09-met').addEventListener('change',function(){ met=this.value; reset(); render(); });
@@ -975,10 +975,10 @@ print("Fayl ofseti:", k * BLOK, "bayt")
   </script></div>
 
   <div class="w-tf" data-title="Быстрая проверка: тема 9.1"><script type="application/json">
-  [{"s":"Если кластер составляет 4 КиБ, то 1-байтовый файл занимает 4 КиБ дискового пространства.","a":true,"e":"Пространство выделяется только целыми кластерами остальное - внутренней фрагментацией (slack)."},
-   {"s":"inode сохраняет имя файла.","a":false,"e":"Название - в каталоге, а inode - метаданные и индексы блоков. Поэтому на одном иноде может быть несколько названий (hard links)."},
-   {"s":"При непрерывном выделении пространства файл может быть перегружен, хотя в общем его хватает.","a":true,"e":"Это внешняя фрагментация: пустые блоки разбиты на маленькие отверстия."},
-   {"s":"В режиме FAT достаточно одного обращения, чтобы получить доступ к 1000-му блоку файла.","a":false,"e":"Вам нужно пройти 999 шагов по цепочке (ФАТ-таблица все равно будет идти последовательно , даже если она в памяти)."}]
+  [{"s":"Если кластер 4 KiB, файл в 1 байт занимает на диске 4 KiB.","a":true,"e":"Место выделяется только целыми кластерами — остаток составляет внутреннюю фрагментацию (slack)."},
+   {"s":"Имя файла хранится в inode.","a":false,"e":"Имя — в записи каталога, а в inode — метаданные и указатели на блоки. Поэтому у одного inode может быть несколько имён (hard link)."},
+   {"s":"При непрерывном выделении файл может не поместиться, даже если свободного места в сумме достаточно.","a":true,"e":"Это внешняя фрагментация: свободные блоки разбиты на мелкие дыры."},
+   {"s":"В методе FAT, чтобы попасть в 1000-й блок файла, достаточно одного обращения.","a":false,"e":"Нужно пройти 999 шагов от начала цепочки (даже если таблица FAT в памяти, всё равно идут последовательно)."}]
   </script></div>
 </section>
 
@@ -1023,9 +1023,9 @@ print("Fayl ofseti:", k * BLOK, "bayt")
 
   <h3>4. Для больших серверов: XFS, Btrfs, ZFS</h3>
   <div class="grid c3">
-    <div class="feature"><div class="ic">X (показать)</div><h4>XFS</h4><p>1993 год, компания SGI. Сильна в параллельной работе с очень большими файлами и дисками. С Red Hat Enterprise Linux 7 — файловая система по умолчанию.</p></div>
-    <div class="feature"><div class="ic">Б . В</div><h4>Btrfs</h4><p>«B-tree FS». Copy-on-write, <b>снимки (snapshot)</b>, контрольные суммы (checksum) данных и метаданных, объединение нескольких дисков. По умолчанию с Fedora 33, основная и в openSUSE.</p></div>
-    <div class="feature"><div class="ic">Z (всего)</div><h4>ZFS</h4><p>2005 год, Sun Microsystems. Файловая система и менеджер дисков в одном: RAID-Z, снимки, контрольные суммы, сжатие. Популярна на серверах хранения данных (NAS), в FreeBSD и TrueNAS.</p></div>
+    <div class="feature"><div class="ic">X</div><h4>XFS</h4><p>1993 год, компания SGI. Сильна в параллельной работе с очень большими файлами и дисками. С Red Hat Enterprise Linux 7 — файловая система по умолчанию.</p></div>
+    <div class="feature"><div class="ic">B</div><h4>Btrfs</h4><p>«B-tree FS». Copy-on-write, <b>снимки (snapshot)</b>, контрольные суммы (checksum) данных и метаданных, объединение нескольких дисков. По умолчанию с Fedora 33, основная и в openSUSE.</p></div>
+    <div class="feature"><div class="ic">Z</div><h4>ZFS</h4><p>2005 год, Sun Microsystems. Файловая система и менеджер дисков в одном: RAID-Z, снимки, контрольные суммы, сжатие. Популярна на серверах хранения данных (NAS), в FreeBSD и TrueNAS.</p></div>
   </div>
 
   <h3>5. Apple и мобильные устройства: APFS, HFS+, F2FS</h3>
@@ -1080,8 +1080,8 @@ print("Fayl ofseti:", k * BLOK, "bayt")
   (function(){
     var w=document.getElementById('m09-jur'); if(!w) return;
     var S=[
-      ['Отобразить блок 517 как band на карте пространства','Запись данных в блок 517','записывать в иноде 517-блок, размер 12 КиБ'],
-      ['Запись данных в блок 517 (режим ext4 ordered: предыдущие данные)','JURNAL: транзакция началась (изменения битампа и инода были зарегистрированы в журнале)','JURNAL: COMMIT транзакция подтверждена','Отображение блока 517 как band на карте пространства (на основное место)','запись в иноде как 517-блок, размер 12 КиБ (в основном месте)','JURNAL: транзакция завершена, запись освобождена']
+      ['Отметить в карте свободного места блок 517 как «занятый»','Записать данные в блок 517','Записать в inode «блок 517, размер 12 KiB»'],
+      ['Записать данные в блок 517 (режим ext4 «ordered»: сначала данные)','ЖУРНАЛ: транзакция начата (изменения bitmap и inode записаны в журнал)','ЖУРНАЛ: COMMIT — транзакция подтверждена','Отметить в карте свободного места блок 517 как «занятый» (на основном месте)','Записать в inode «блок 517, размер 12 KiB» (на основном месте)','ЖУРНАЛ: транзакция завершена, запись освобождена']
     ];
     var m=0,k=0,cut=false;
     var ol=w.querySelector('.m09-steps'), out=w.querySelector('.m09-out');
@@ -1090,25 +1090,25 @@ print("Fayl ofseti:", k * BLOK, "bayt")
     function reset(){ k=0; cut=false; draw(); say('Пока ничего не записано.',''); }
     function verdict(){
       if(m===0){
-        if(k===0) return ['Ничего не было записано Файловая система устарела и в хорошем состоянии.','ok'];
-        if(k===S[0].length) return ['Все шаги были закончены.','ok'];
-        if(k===1) return ['Название: 517-блок band, но ни один файл не указывает на него место отсутствует . При загрузке fsck должен проверить весь диск и найти его. На большом диске это может занять минуты или даже часы.','bad'];
-        return ['НОМУФИКЛИКА: блок записан, но inode об этом не знает файл остался в старом размере, новая информация не отображается, и блок просто занят.','bad'];
+        if(k===0) return ['Ничего не было записано — файловая система в старом правильном состоянии. Лишь новые данные остались незаписанными.','ok'];
+        if(k===S[0].length) return ['Все шаги были завершены — состояние правильное.','ok'];
+        if(k===1) return ['НЕСООТВЕТСТВИЕ: блок 517 «занят», но ни один файл на него не ссылается — место «потерялось». При загрузке fsck должен проверить ВЕСЬ диск, чтобы это найти. На большом диске это длится минуты, а то и часы.','bad'];
+        return ['НЕСООТВЕТСТВИЕ: блок занят и данные записаны, но inode об этом не знает — файл остался прежнего размера, новых данных не видно, а блок занят зря. Снова нужна долгая проверка fsck.','bad'];
       }
-      if(k<3) return ['Jurnalda COMMIT yo‘q — tranzaksiya tugallanmagan deb hisoblanadi va tashlab yuboriladi. Fayl tizimi eski, to‘g‘ri holatda; tiklanish bir zumda (faqat jurnal o‘qildi). 517-blokka yozilgan bo‘lishi mumkin bo‘lgan ma’lumot hech bir faylga tegishli emas va blok bo‘sh hisoblanadi — yangi ma’lumot yo‘qoldi, lekin hech narsa buzilmadi.','ok'];
-      if(k<S[1].length) return ['COMMIT находится в журнале! Во время загрузки журнал будет воспроизведен (реплей): изменения битмапа и инода будут повторно применены. Результат новый, нормальный, восстановление занимает несколько секунд. Не нужно проверять весь диск.','ok'];
-      return ['Сделка завершена правильный.','ok'];
+      if(k<3) return ['В журнале нет COMMIT — транзакция считается незавершённой и отбрасывается. Файловая система в старом правильном состоянии; восстановление мгновенно (прочитан только журнал). Данные, возможно записанные в блок 517, не принадлежат ни одному файлу, и блок считается свободным — новые данные потеряны, но ничего не испорчено.','ok'];
+      if(k<S[1].length) return ['COMMIT есть в журнале! При загрузке журнал проигрывается заново (replay): изменения bitmap и inode применяются повторно. Итог — новое правильное состояние, восстановление за несколько секунд. Проверять весь диск не нужно.','ok'];
+      return ['Транзакция полностью завершена — состояние правильное.','ok'];
     }
     w.addEventListener('click',function(e){
       var b=e.target.closest('button'); if(!b) return;
       if(b.hasAttribute('data-m')){ m=+b.getAttribute('data-m'); [].forEach.call(w.querySelectorAll('.m09-tog button'),function(x){x.className=(x===b?'on':'');}); reset(); return; }
       if(b.classList.contains('m09-step')){
-        if(cut){say('Сбой в питании! Нажмите "Перезагрузка".','bad');return;}
-        if(k<S[m].length){ k++; draw(); say(k===S[m].length?'Файл был успешно записан. Теперь попробуйте переключить режим или отключить потоки в середине процесса.':'Bajarilmoqda: '+k+' / '+S[m].length+' qadam.',''); }
+        if(cut){say('Электричество отключилось! Сначала нажмите «Перезагрузить».','bad');return;}
+        if(k<S[m].length){ k++; draw(); say(k===S[m].length?'Файл успешно записан. Теперь смените режим или отключите питание посреди процесса.':'Выполняется: '+k+' / '+S[m].length+' шаг(ов).',''); }
       }
-      else if(b.classList.contains('m09-cut')){ if(cut) return; cut=true; draw(); say('Tok o‘chdi! '+k+' Теперь нажмите "Перезагрузить".','bad'); }
+      else if(b.classList.contains('m09-cut')){ if(cut) return; cut=true; draw(); say('Электричество отключилось! Выполнено шагов: '+k+' . Теперь нажмите «Перезагрузить».','bad'); }
       else if(b.classList.contains('m09-boot')){
-        if(!cut){ say('Сначала нажмите кнопку Ток выключен!.',''); return; }
+        if(!cut){ say('Сначала нажмите кнопку «Отключить питание!».',''); return; }
         var v=verdict(); k=0; cut=false; draw(); say(v[0],v[1]);
       }
     });
@@ -1119,7 +1119,7 @@ print("Fayl ofseti:", k * BLOK, "bayt")
   <div class="callout note"><span class="ct">Что защищает журнал?</span><p>Большинство систем по умолчанию журналируют только <b>метаданные</b> (а режим <code>ordered</code> в ext4 гарантирует, что блоки данных записываются раньше метаданных). То есть журнал сохраняет целой <b>структуру</b> файловой системы, но текст, записывавшийся в последние секунды, всё равно может пропасть. Поэтому важные данные программы принудительно записывают на диск вызовом <code>fsync()</code>.</p></div>
 
   <div class="w-match" data-title="Файловая система и её особенность"><script type="application/json">
-  [["FAT32","Простой, без журнала, файл ≤ 4 Гбайт"],["exFAT","Флешка и SDXC-карты, без ограничения на 4 ГБ"],["NTFS","MFT, ACL, журнал Системный диск Windows"],["ext4","inode, extent, журнал Стандарт Linux"],["APFS","Copy-on-write, snapshot для iPhone и Mac"],["ZFS","Файловая система и дисковый менеджер в одном, RAID-Z"],["procfs","Нет на диске, данные ядра в файловом режиме"]]
+  [["FAT32","Простая, без журнала, файл ≤ 4 GiB"],["exFAT","Флешки и карты SDXC, без ограничения в 4 ГБ"],["NTFS","MFT, ACL, журнал — системный диск Windows"],["ext4","inode, extent, журнал — стандарт Linux"],["APFS","Copy-on-write, snapshot — iPhone и Mac"],["ZFS","Файловая система и менеджер дисков в одном, RAID-Z"],["procfs","На диске её нет: данные ядра в виде файлов"]]
   </script></div>
 </section>
 
@@ -1142,7 +1142,7 @@ print("Fayl ofseti:", k * BLOK, "bayt")
   <div class="table-wrap"><div class="cap">Таблица 9.6. Самые распространённые файловые системы</div>
   <table><thead><tr><th>Характеристика</th><th>FAT32</th><th>exFAT</th><th>NTFS</th><th>ext4</th><th>APFS</th><th>Btrfs / ZFS</th></tr></thead><tbody>
     <tr><td>Макс. размер файла</td><td>4 ГиБ − 1 Б</td><td>16 ЭиБ (теоретически)</td><td>От 16 ТиБ до петабайт (зависит от кластера и версии Windows)</td><td>16 ТиБ</td><td>8 ЭиБ</td><td>16 ЭиБ</td></tr>
-    <tr><td>Журнал / CoW</td><td>нет</td><td>нет</td><td>jurnal</td><td>jurnal</td><td>CoW (полностью)</td><td>CoW (полностью)</td></tr>
+    <tr><td>Журнал / CoW</td><td>нет</td><td>нет</td><td>журнал</td><td>журнал</td><td>CoW</td><td>CoW</td></tr>
     <tr><td>Права доступа</td><td>нет</td><td>нет</td><td>ACL</td><td>POSIX + ACL</td><td>POSIX + ACL</td><td>POSIX + ACL</td></tr>
     <tr><td>Snapshot</td><td>нет</td><td>нет</td><td>через теневые копии (VSS)</td><td>нет (через LVM)</td><td>bor</td><td>bor</td></tr>
     <tr><td>Контрольные суммы (для данных)</td><td>нет</td><td>нет</td><td>нет</td><td>только метаданные</td><td>только метаданные</td><td>bor</td></tr>
@@ -1222,35 +1222,35 @@ The type of the file system is FAT32.
     var w=document.getElementById('m09-tanla'); if(!w) return;
     var OP=['FAT32','exFAT','NTFS','ext4','APFS','Btrfs / ZFS','UDF','SMB / NFS','tmpfs'];
     var Q=[
-      {s:'32 ГБ флеш-карты: 6 ГБ видео для просмотра на ноутбуке с Windows, MacBook вашего друга и современном телевизоре.',a:[1],e:'exFAT: не имеет ограничения в 4 ГБ и поддерживается Windows, macOS и большинством современных телевизоров. FAT32 не может хранить файлы объемом 6 ГБ, а NTFS обычно не записывается на Mac, некоторые телевизоры его не читают.'},
-      {s:'Раздел SSD для установки Windows 11 на ноутбук.',a:[2],e:'NTFS: Windows устанавливается только на раздел NTFS. ACL-доступ, журнал, шифрование BitLocker необходимы для системного диска.'},
-      {s:'Диск Ubuntu Server, на котором находится университетский сайт.',a:[3,5],e:'ext4 Стандартный, проверенный и надежный вариант Ubuntu. Если вам нужны снимки и контрольная сумма, Btrfs или ZFS также являются правильным ответом (XFS тоже хорош для сервера).'},
-      {s:'MP3-песни на 8 ГБ флешку для автомагнитола 2010 года.',a:[0],e:'FAT32: старые устройства часто понимают только FAT32. MP3-файлы намного меньше 4 ГБ, ограничение не мешает.'},
-      {s:'Семейный файловый сервер (NAS) с контрольной суммой для обнаружения ошибок диска, где каждый вечер делается снимок.',a:[5],e:'Btrfs или ZFS: copy-on-write snapshots дешевы, а checksum обнаруживает и исправляет только сломанные блоки (если есть RAID).'},
-      {s:'Внутренняя память нового iPhone.',a:[4],e:'APFS: стандартная файловая система для iOS и macOS с 2017 года настроена на SSD, встроенная в шифрование и snapshot.'},
-      {s:'Запись видео выпускной вечера на Blu-ray диск.',a:[6],e:'UDF: стандартная файловая система для DVD и Blu-ray дисков (CD используют ISO 9660).'},
-      {s:'Компьютеры деканта используют папку Commands на одном сервере через сеть.',a:[7],e:'SMB (Windows Common Folders) или NFS (Linux): это сетевые файловые системы файлы находятся на сервере, компьютеры рассматривают их как диски через сеть.'},
-      {s:'Dastur oraliq fayllarni juda tez yozib-o‘qishi kerak; kompyuter o‘chganda ular yo‘qolsa ham mayli.',a:[8],e:'tmpfs: файлы хранятся в оперативной памяти в несколько раз быстрее, чем на диске, но удаляются при перезагрузке.'}
+      {s:'Флешка на 32 ГБ: фильм на 6 ГБ нужно смотреть на ноутбуке с Windows, на MacBook друга и на современном телевизоре.',a:[1],e:'exFAT: ограничения в 4 ГБ нет, её понимают Windows, macOS и большинство современных телевизоров. На FAT32 файл в 6 ГБ не поместится, на NTFS Mac обычно не может писать, а некоторые телевизоры её не читают.'},
+      {s:'Раздел SSD нового ноутбука, на который будет устанавливаться Windows 11.',a:[2],e:'NTFS: Windows устанавливается только на раздел NTFS. Права ACL, журнал, шифрование BitLocker нужны для системного диска.'},
+      {s:'Диск сервера Ubuntu, на котором работает сайт университета.',a:[3,5],e:'ext4 — стандартный, проверенный и надёжный выбор Ubuntu. Если нужны snapshot и checksum, верным ответом будут и Btrfs или ZFS (XFS тоже хороша для сервера).'},
+      {s:'Флешка на 8 ГБ с песнями MP3 для автомагнитолы 2010 года.',a:[0],e:'FAT32: старые устройства часто понимают только FAT32. Файлы MP3 намного меньше 4 ГБ, ограничение не мешает.'},
+      {s:'Семейный файловый сервер (NAS), который каждую ночь делает snapshot и находит ошибки диска по checksum.',a:[5],e:'Btrfs или ZFS: снимки copy-on-write дёшевы, а checksum находит «тихо повреждённые» блоки и (при RAID) исправляет их.'},
+      {s:'Внутренняя память нового iPhone.',a:[4],e:'APFS: стандартная файловая система iOS и macOS с 2017 года — приспособлена для SSD, шифрование и snapshot встроены.'},
+      {s:'Запись видео с выпускного вечера на диск Blu-ray.',a:[6],e:'UDF: стандартная файловая система для дисков DVD и Blu-ray (на CD использовалась ISO 9660).'},
+      {s:'Компьютеры деканата совместно используют по сети папку «Buyruqlar» на одном сервере.',a:[7],e:'SMB (общие папки Windows) или NFS (Linux): это сетевые файловые системы — файлы лежат на сервере, а компьютеры видят их по сети как диск.'},
+      {s:'Программе нужно очень быстро писать и читать промежуточные файлы; ничего страшного, если при выключении они пропадут.',a:[8],e:'tmpfs: файлы хранятся в оперативной памяти — в несколько раз быстрее диска, но при перезагрузке исчезают.'}
     ];
     var i=0, score=0, answered=false;
     var $=function(s){return w.querySelector(s);};
     function show(){
       var q=Q[i]; answered=false;
-      $('.m09-num').textContent='Vaziyat '+(i+1)+' / '+Q.length;
-      $('.m09-score').textContent='To‘g‘ri: '+score;
+      $('.m09-num').textContent='Ситуация '+(i+1)+' / '+Q.length;
+      $('.m09-score').textContent='Верно: '+score;
       $('.m09-prog i').style.width=(i/Q.length*100)+'%';
       $('.m09-sc').textContent=q.s;
       var h=''; OP.forEach(function(o,k){ h+='<button type="button" data-k="'+k+'">'+o+'</button>'; });
       $('.m09-op').innerHTML=h; $('.m09-ex').style.display='none';
-      $('.m09-next').textContent=(i===Q.length-1)?'Natija →':'Следующая ситуация →';
+      $('.m09-next').textContent=(i===Q.length-1)?'Результат →':'Следующая ситуация →';
     }
     $('.m09-op').addEventListener('click',function(e){
       var b=e.target.closest('button'); if(!b||answered) return; answered=true;
       var k=+b.getAttribute('data-k'), q=Q[i], ok=q.a.indexOf(k)>=0;
       if(ok) score++;
       [].forEach.call(w.querySelectorAll('.m09-op button'),function(x){ var kk=+x.getAttribute('data-k'); if(q.a.indexOf(kk)>=0) x.className='ok'; else if(x===b) x.className='bad'; });
-      var ex=$('.m09-ex'); ex.style.display='block'; ex.innerHTML=(ok?':ik-ok: <b>To‘g‘ri!</b> ':':ik-yoq: <b>Unchalik emas.</b> ')+q.e;
-      $('.m09-score').textContent='To‘g‘ri: '+score;
+      var ex=$('.m09-ex'); ex.style.display='block'; ex.innerHTML=(ok?':ik-ok: <b>Верно!</b> ':':ik-yoq: <b>Не совсем так.</b> ')+q.e;
+      $('.m09-score').textContent='Верно: '+score;
     });
     var done=false;
     $('.m09-next').addEventListener('click',function(){
@@ -1260,18 +1260,18 @@ The type of the file system is FAT32.
       done=true;
       $('.m09-prog i').style.width='100%';
       $('.m09-num').textContent='Завершение';
-      $('.m09-sc').textContent=Q.length+' ta vaziyatdan '+score+' Вы правильно ответили на один. '+(score>=8?'Вы хорошо разбираетесь в файловых системах!':(score>=5?'Yaxshi natija, 9.6-jadvalni yana bir ko‘rib chiqing.':'9.6-jadvalni qayta o‘qib, yana urinib ko‘ring.'));
+      $('.m09-sc').textContent=Q.length+' сит.; вы ответили правильно на '+score+' из них. '+(score>=8?'Вы отлично различаете файловые системы!':(score>=5?'Хороший результат, просмотрите таблицу 9.6 ещё раз.':'Перечитайте таблицу 9.6 и попробуйте снова.'));
       $('.m09-op').innerHTML=''; $('.m09-ex').style.display='none';
-      $('.m09-next').textContent='Qaytadan boshlash';
+      $('.m09-next').textContent='Начать заново';
     });
     show();
   })();
   </script>
 
   <div class="w-quiz" data-title="Быстрая проверка: тема 9.3"><script type="application/json">
-  [{"q":"Раздел загрузки EFI в Linux <code>lsblk -f</code> с какой файловой системой будет отображаться на выходе?","o":["vfat (FAT32)","ext4","NTFS","tmpfs"],"a":0,"e":"UEFI standarti yuklash bo‘limi uchun FAT fayl tizimini talab qiladi; Linux uni vfat deb ataydi."},
-   {"q":"Флешка должна быть читаемой и записываемой на Windows, macOS и Linux и хранить файлы размером более 4 ГБ. Какая FS?","o":["exFAT","FAT32","NTFS","ext4"],"a":0,"e":"FAT32 — 4 GB cheklovi; NTFS — macOS yozmaydi; ext4 — Windows o‘qimaydi."},
-   {"q":"Какие файловые системы также вычисляют контрольные суммы для блоков данных?","o":["Btrfs и ZFS","FAT32 и exFAT","NTFS и FAT32","ext2 и ext3"],"a":0,"e":"Btrfs и ZFS сохраняют контрольную сумму для каждого блока, обнаруживая только \"нарушение\"."}]
+  [{"q":"С какой файловой системой раздел загрузки EFI в Linux виден в выводе <code>lsblk -f</code>?","o":["vfat (FAT32)","ext4","NTFS","tmpfs"],"a":0,"e":"Стандарт UEFI требует для загрузочного раздела файловую систему FAT; Linux называет её vfat."},
+   {"q":"Флешка должна одинаково читаться и записываться в Windows, macOS и Linux и хранить файлы больше 4 ГБ. Какая ФС?","o":["exFAT","FAT32","NTFS","ext4"],"a":0,"e":"У FAT32 ограничение 4 ГБ; на NTFS macOS не пишет; ext4 Windows не читает."},
+   {"q":"Какие файловые системы вычисляют checksum и для блоков данных?","o":["Btrfs и ZFS","FAT32 и exFAT","NTFS и FAT32","ext2 и ext3"],"a":0,"e":"Btrfs и ZFS хранят контрольную сумму каждого блока и выявляют «тихое повреждение»."}]
   </script></div>
 </section>
 
@@ -1293,7 +1293,7 @@ bosh = b.count(1)
 foiz = bosh / len(b) * 10
 print(f"Bo‘sh: {bosh} blok ({foiz:.1f})%")
   </script>
-  <script type="application/json" class="testlar">[{"in":"0011010000","out":"Bo‘sh: 7 blok (70.0%)"},{"in":"111","out":"Bo‘sh: 0 blok (0.0%)","nom":"to‘la disk"},{"in":"000","out":"Bo‘sh: 3 blok (100.0%)","nom":"bo‘sh disk"},{"in":"10","out":"Bo‘sh: 1 blok (50.0%)"}]</script>
+  <script type="application/json" class="testlar">[{"in":"0011010000","out":"Bo‘sh: 7 blok (70.0%)"},{"in":"111","out":"Bo‘sh: 0 blok (0.0%)","nom":"заполненный диск"},{"in":"000","out":"Bo‘sh: 3 blok (100.0%)","nom":"пустой диск"},{"in":"10","out":"Bo‘sh: 1 blok (50.0%)"}]</script>
   <script type="text/plain" class="yechim">
 b = input().strip()
 bosh = b.count("0")
@@ -1317,12 +1317,12 @@ print(f"Bo‘sh: {bosh} blok ({foiz:.1f}%)")
     <div><span class="e">:ik-server:</span><b>Сервер университета</b>На серверах HEMIS или сайта встречается ext4/XFS, а на резервных серверах — ZFS/Btrfs со снапшотами.</div>
   </div>
   <div class="w-tf" data-title="Верно или неверно?"><script type="application/json">
-  [{"s":"В exFAT можно хранить файлы размером более 4 ГБ.","a":true,"e":"exFAT был создан для того, чтобы снять это ограничение."},
-   {"s":"NTFS’da bo‘sh joy xaritasi ham MFT’da qayd etilgan maxsus fayl ($Bitmap).","a":true,"e":"NTFS’da barcha xizmat tuzilmalari ($MFT, $Bitmap, $LogFile…) fayl ko‘rinishida saqlanadi."},
-   {"s":"/proc katalogidagi fayllar diskda joy egallaydi.","a":false,"e":"procfs виртуальная файловая система: ядро создает \"файлы\" сразу после их чтения."},
-   {"s":"Журнализация гарантирует сохранение всей записываемой информации в случае отключения электричества.","a":false,"e":"Standart rejimda jurnal tuzilmaning butunligini kafolatlaydi; oxirgi soniyalardagi ma’lumot yo‘qolishi mumkin."},
-   {"s":"В файловой системе copy-on-write снижение стоимости snapshots значительно ниже, поскольку старые блоки не перезаписываются.","a":true,"e":"Snapshot просто сохраняет старый звездочный индекс, блоки не копируются."},
-   {"s":"Windows открывает раздел ext4 с помощью дополнительного инструмента Explorer.","a":false,"e":"Windows ext4’ni o‘zi o‘qimaydi; WSL yoki uchinchi tomon dasturi kerak."}]
+  [{"s":"На exFAT можно хранить файл больше 4 ГБ.","a":true,"e":"exFAT создавали именно для того, чтобы снять это ограничение."},
+   {"s":"В NTFS карта свободного места — тоже особый файл ($Bitmap), учтённый в MFT.","a":true,"e":"В NTFS все служебные структуры ($MFT, $Bitmap, $LogFile…) хранятся в виде файлов."},
+   {"s":"Файлы в каталоге /proc занимают место на диске.","a":false,"e":"procfs — виртуальная файловая система: ядро создаёт «файлы» в момент их чтения."},
+   {"s":"Журналирование гарантирует сохранность всех записываемых данных при отключении электричества.","a":false,"e":"В стандартном режиме журнал гарантирует целостность структуры; данные последних секунд могут пропасть."},
+   {"s":"В файловой системе copy-on-write сделать snapshot дёшево, потому что старые блоки не перезаписываются.","a":true,"e":"Snapshot — это просто сохранение старого «корневого» указателя, блоки не копируются."},
+   {"s":"Windows открывает раздел ext4 в Explorer без дополнительных средств.","a":false,"e":"Сама Windows ext4 не читает; нужен WSL или сторонняя программа."}]
   </script></div>
 </section>
 
@@ -1337,7 +1337,7 @@ klaster = int(input())
 # Klasterlar: ...
 # Isrof: ... bayt
   </script>
-  <script type="application/json" class="testlar">[{"in":"10000\n4096","out":"Klasterlar: 3\nIsrof: 2288 bayt"},{"in":"4096\n4096","out":"Klasterlar: 1\nIsrof: 0 bayt","nom":"aynan 1 klaster"},{"in":"0\n4096","out":"Klasterlar: 0\nIsrof: 0 bayt","nom":"bo‘sh fayl"},{"in":"1\n32768","out":"Klasterlar: 1\nIsrof: 32767 bayt","nom":"1 bayt, katta klaster"},{"in":"5000000\n65536","out":"Klasterlar: 77\nIsrof: 46272 bayt"}]</script>
+  <script type="application/json" class="testlar">[{"in":"10000\n4096","out":"Klasterlar: 3\nIsrof: 2288 bayt"},{"in":"4096\n4096","out":"Klasterlar: 1\nIsrof: 0 bayt","nom":"ровно 1 кластер"},{"in":"0\n4096","out":"Klasterlar: 0\nIsrof: 0 bayt","nom":"пустой файл"},{"in":"1\n32768","out":"Klasterlar: 1\nIsrof: 32767 bayt","nom":"1 байт, большой кластер"},{"in":"5000000\n65536","out":"Klasterlar: 77\nIsrof: 46272 bayt"}]</script>
   <script type="text/plain" class="yechim">
 hajm = int(input())
 klaster = int(input())
@@ -1352,7 +1352,7 @@ fat = list(map(int, input().split()))
 start = int(input())
 # zanjir bo‘ylab yuring
   </script>
-  <script type="application/json" class="testlar">[{"in":"0 0 5 -1 0 3\n2","out":"2 -> 5 -> 3 -> EOF"},{"in":"0 0 3 4 2\n2","out":"2 -> 3 -> 4 -> HALQA","nom":"halqa"},{"in":"0 0 4 -1 0\n2","out":"2 -> 4 -> XATO","nom":"bo‘sh klasterga ishora"},{"in":"-1\n0","out":"0 -> EOF","nom":"bitta klaster"},{"in":"0 0 7 -1 3 0 0 9 0 4\n2","out":"2 -> 7 -> 9 -> 4 -> 3 -> EOF"}]</script>
+  <script type="application/json" class="testlar">[{"in":"0 0 5 -1 0 3\n2","out":"2 -> 5 -> 3 -> EOF"},{"in":"0 0 3 4 2\n2","out":"2 -> 3 -> 4 -> HALQA","nom":"кольцо"},{"in":"0 0 4 -1 0\n2","out":"2 -> 4 -> XATO","nom":"ссылка на свободный кластер"},{"in":"-1\n0","out":"0 -> EOF","nom":"один кластер"},{"in":"0 0 7 -1 3 0 0 9 0 4\n2","out":"2 -> 7 -> 9 -> 4 -> 3 -> EOF"}]</script>
   <script type="text/plain" class="yechim">
 fat = list(map(int, input().split()))
 start = int(input())
@@ -1381,7 +1381,7 @@ print(" -> ".join(qism))
 n = int(input())
 CHEGARA = 4 * 1024**3 - 1
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\nkino.mkv 6442450944\nrasm.jpg 2048000\nubuntu.iso 4294967295","out":"kino.mkv: sig‘maydi\nrasm.jpg: sig‘adi\nubuntu.iso: sig‘adi\nSig‘maydigan: 1"},{"in":"2\na.bin 4294967296\nb.txt 0","out":"a.bin: sig‘maydi\nb.txt: sig‘adi\nSig‘maydigan: 1","nom":"chegaradan 1 bayt ortiq"},{"in":"1\nqoshiq.mp3 7340032","out":"qoshiq.mp3: sig‘adi\nSig‘maydigan: 0"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\nkino.mkv 6442450944\nrasm.jpg 2048000\nubuntu.iso 4294967295","out":"kino.mkv: sig‘maydi\nrasm.jpg: sig‘adi\nubuntu.iso: sig‘adi\nSig‘maydigan: 1"},{"in":"2\na.bin 4294967296\nb.txt 0","out":"a.bin: sig‘maydi\nb.txt: sig‘adi\nSig‘maydigan: 1","nom":"на 1 байт выше границы"},{"in":"1\nqoshiq.mp3 7340032","out":"qoshiq.mp3: sig‘adi\nSig‘maydigan: 0"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 CHEGARA = 4 * 1024**3 - 1
@@ -1403,7 +1403,7 @@ p = int(input())
 d = int(input())
 # k = blokdagi ko‘rsatkichlar soni
   </script>
-  <script type="application/json" class="testlar">[{"in":"1024\n4\n12","out":"Bloklar: 16843020\nHajm: 17247252480 bayt"},{"in":"4096\n4\n12","out":"Bloklar: 1074791436\nHajm: 4402345721856 bayt"},{"in":"512\n4\n10","out":"Bloklar: 2113674\nHajm: 1082201088 bayt"},{"in":"4096\n8\n12","out":"Bloklar: 134480396\nHajm: 550831702016 bayt","nom":"64 bitli ko‘rsatkich"}]</script>
+  <script type="application/json" class="testlar">[{"in":"1024\n4\n12","out":"Bloklar: 16843020\nHajm: 17247252480 bayt"},{"in":"4096\n4\n12","out":"Bloklar: 1074791436\nHajm: 4402345721856 bayt"},{"in":"512\n4\n10","out":"Bloklar: 2113674\nHajm: 1082201088 bayt"},{"in":"4096\n8\n12","out":"Bloklar: 134480396\nHajm: 550831702016 bayt","nom":"64-битный указатель"}]</script>
   <script type="text/plain" class="yechim">
 blok = int(input())
 p = int(input())
@@ -1424,7 +1424,7 @@ k = int(input())
 # 1) bo‘sh oraliqlarni (boshi, uzunligi) ro‘yxatiga yig‘ing
 # 2) First-fit va Best-fit ni toping
     </script>
-    <script type="application/json" class="testlar">[{"in":"0001000000100\n2","out":"First-fit: 0\nBest-fit: 11","nom":"strategiyalar farq qiladi"},{"in":"0001000000100\n4","out":"First-fit: 4\nBest-fit: 4"},{"in":"0001000000100\n7","out":"First-fit: -1\nBest-fit: -1","nom":"joy yo‘q"},{"in":"1100011100000110001\n3","out":"First-fit: 2\nBest-fit: 2","nom":"teng uzunlik — oldingisi"},{"in":"1111\n1","out":"First-fit: -1\nBest-fit: -1","nom":"to‘la disk"},{"in":"0000\n4","out":"First-fit: 0\nBest-fit: 0"}]</script>
+    <script type="application/json" class="testlar">[{"in":"0001000000100\n2","out":"First-fit: 0\nBest-fit: 11","nom":"стратегии различаются"},{"in":"0001000000100\n4","out":"First-fit: 4\nBest-fit: 4"},{"in":"0001000000100\n7","out":"First-fit: -1\nBest-fit: -1","nom":"места нет"},{"in":"1100011100000110001\n3","out":"First-fit: 2\nBest-fit: 2","nom":"равная длина — предыдущий"},{"in":"1111\n1","out":"First-fit: -1\nBest-fit: -1","nom":"заполненный диск"},{"in":"0000\n4","out":"First-fit: 0\nBest-fit: 0"}]</script>
     <script type="text/plain" class="yechim">
 b = input().strip()
 k = int(input())
@@ -1459,16 +1459,16 @@ print(f"Best-fit: {best}")
 <section class="sec" data-toc="Итоговый тест" data-sub="Контроль">
   <h2>Итоговый тест</h2>
   <div class="w-quiz" data-title="Итоговый тест по лекции 9"><script type="application/json">
-  [{"q":"Как называется самая маленькая единица пространства в файловой системе?","o":["Blok (klaster)","Bayt","Sektor","Bo‘lim (partition)"],"a":0,"e":"Сектор единица устройства, блок/кластер единица файловой системы."},
-   {"q":"Сколько места занимает файл кластера 4 КБ. 9 КБ на диске?","o":["12 KiB","9 KiB","8 KiB","16 KiB"],"a":0,"e":"9/4 = 2,25 → 3 klaster = 12 KiB; 3 KiB — ichki fragmentatsiya."},
-   {"q":"Каков максимальный размер одного файла в FAT32?","o":["4 GiB − 1 bayt","2 GiB","32 GiB","Cheklov yo‘q"],"a":0,"e":"Fayl hajmi 32 bitli maydonda saqlanadi: 2³² − 1 = 4 294 967 295 bayt."},
-   {"q":"Что НЕ может храниться в inode на файловых системах Unix?","o":["Fayl nomi","Fayl hajmi","Права доступа","Blok ko‘rsatkichlari"],"a":0,"e":"Имя сохраняется в каталоге и указывает на номер inode."},
-   {"q":"В чем главный недостаток непрерывного размещения?","o":["Внешняя фрагментация и сложность увеличения файла","Случайная скорость чтения","Нужен ли блок индекса для каждого файла","Разрыв цепи"],"a":0,"e":"Пространство делится на мелкие дырки, а файлы требуют последовательного пространства."},
-   {"q":"Основная таблица, в которой хранятся записи о каждом файле в NTFS?","o":["Таблица мастер- файлов","FAT","Superblok","inode bitmap"],"a":0,"e":"MFT — NTFS’ning yuragi; har bir fayl uchun odatda 1 KiB lik yozuv."},
-   {"q":"Что позволит быстро восстановить файловую систему после отключения электричества без проверки всего диска?","o":["Jurnallash (journaling)","Defragmentatsiya","Katta klaster","Tezkor formatlash"],"a":0,"e":"При перезагрузке читается только журнал: подтвержденные транзакции повторяются."},
-   {"q":"Пара файловых систем, поддерживающих копирование-написание и контрольную сумму для данных?","o":["Btrfs и ZFS","FAT32 и exFAT","ext3 и NTFS","ISO 9660 и UDF"],"a":0,"e":"Btrfs и ZFS CoW, известные своим snapshot и checksum."},
-   {"q":"Слой в Linux, обеспечивающий единый интерфейс open/read/write для различных файловых систем?","o":["Виртуальная файловая система","MFT","FUSE","BIOS"],"a":0,"e":"VFS объединяет все ФС через суперблок, инод, дентри и филе."},
-   {"q":"<code>/proc</code> qanday fayl tizimi?","o":["Виртуальный (псевдо) отображает данные ядра в виде файла","Сетевая файловая система","ФС с журналом на диске","Оптический диск FS"],"a":0,"e":"procfs diskda joy egallamaydi; masalan, /proc/cpuinfo protsessor haqida ma’lumot beradi."}]
+  [{"q":"Как называется наименьшая единица выделения места в файловой системе?","o":["Блок (кластер)","Байт","Сектор","Раздел (partition)"],"a":0,"e":"Сектор — единица устройства, блок/кластер — единица файловой системы."},
+   {"q":"Кластер 4 KiB. Сколько места на диске займёт файл в 9 KiB?","o":["12 KiB","9 KiB","8 KiB","16 KiB"],"a":0,"e":"9/4 = 2,25 → 3 кластера = 12 KiB; 3 KiB — внутренняя фрагментация."},
+   {"q":"Каков максимальный размер одного файла в FAT32?","o":["4 ГиБ − 1 байт","2 GiB","32 GiB","Ограничений нет"],"a":0,"e":"Размер файла хранится в 32-битном поле: 2³² − 1 = 4 294 967 295 байт."},
+   {"q":"Что НЕ хранится в inode в файловых системах Unix?","o":["Имя файла","Размер файла","Права доступа","Указатели на блоки"],"a":0,"e":"Имя хранится в записи каталога и ссылается на номер inode."},
+   {"q":"Каков главный недостаток непрерывного выделения места?","o":["Внешняя фрагментация и трудность увеличения файла","Медленное произвольное чтение","Каждому файлу нужен индексный блок","Цепочка может оборваться"],"a":0,"e":"Свободное место дробится на мелкие дыры, а файлу нужно место подряд."},
+   {"q":"Основная таблица NTFS, в которой хранятся записи о каждом файле?","o":["MFT (Master File Table)","FAT","Суперблок","inode bitmap"],"a":0,"e":"MFT — сердце NTFS; для каждого файла обычно запись в 1 KiB."},
+   {"q":"Что позволяет быстро восстановить файловую систему после отключения электричества, не проверяя весь диск?","o":["Журналирование (journaling)","Дефрагментация","Большой кластер","Быстрое форматирование"],"a":0,"e":"При перезагрузке читается только журнал: подтверждённые транзакции повторяются."},
+   {"q":"Какая пара файловых систем применяет copy-on-write и checksum для данных?","o":["Btrfs и ZFS","FAT32 и exFAT","ext3 и NTFS","ISO 9660 и UDF"],"a":0,"e":"Btrfs и ZFS известны CoW, snapshot и checksum."},
+   {"q":"Какой слой в Linux даёт разным файловым системам единый интерфейс open/read/write?","o":["VFS (Virtual File System)","MFT","FUSE","BIOS"],"a":0,"e":"VFS объединяет все ФС через объекты superblock, inode, dentry и file."},
+   {"q":"Что за файловая система <code>/proc</code>?","o":["Виртуальная (псевдо) — показывает данные ядра в виде файлов","Сетевая файловая система","Журналируемая ФС на диске","ФС оптических дисков"],"a":0,"e":"procfs не занимает места на диске; например, /proc/cpuinfo даёт сведения о процессоре."}]
   </script></div>
 </section>
 
@@ -1497,18 +1497,18 @@ print(f"Best-fit: {best}")
     <li>Выполните задание своего варианта (анализ + при необходимости программа на Python).</li>
   </ol>
   <div class="w-variant" data-title="Индивидуальное задание"><script type="application/json">
-  ["FAT32 va exFAT: tuzilishi, cheklovlari va qo‘llanish sohalarini solishtiring; 5 GB faylni fleshkaga yozish bo‘yicha amaliy tavsiya yozing.",
-   "NTFS ning MFT tuzilmasi va $MFT, $Bitmap, $LogFile xizmat fayllari vazifasini tavsiflang; ACL bilan papka ruxsatlarini sozlash namunasini keltiring.",
-   "Иноды и экстенты в ext4: сравните, как будет представлен файл объемом 1 ГБ на блоке 4 Кб.",
-   "Напишите симулятор таблицы FAT в Python с функциями создания, увеличения, удаления и вывода цепочки файлов.",
-   "Python’da bitli xarita asosida First-fit, Best-fit va Worst-fit strategiyalarini taqqoslovchi dastur yozing; 20 ta tasodifiy so‘rovda fragmentatsiyani o‘lchang.",
-   "Режимы журнала (journal, ordered, writeback): в примере ext4 анализируйте различия и влияние на надежность и скорость.",
-   "Btrfs yoki ZFS: copy-on-write, snapshot va checksum qanday ishlashini sxema bilan tushuntiring; snapshot’dan faylni tiklash bosqichlarini yozing.",
-   "APFS va F2FS: SSD va flesh xotira uchun fayl tizimlarining o‘ziga xosliklari; nega flesh xotiraga «joyida ustidan yozish» zararli?",
-   "Сетевые файловые системы NFS и SMB: принцип работы, вопросы безопасности и план применения в университетском компьютерном классе.",
-   "Виртуальные файловые системы: изучите 10 полезных файлов из /proc и /sys и запишите в таблицу, что означает каждая.",
-   "Исследование выбора размера кластера в Python: для данного списка файлов (100 различных размеров) рассчитайте потерянное место в 512 B, 4 KiB, 32 KiB и 64 KiB кластерах.",
-   "Fayl tizimini tiklash vositalari: chkdsk va fsck qanday tekshiruvlar qiladi, qachon ishlatiladi; virtual mashinada fsck ni sinab, natijani tahlil qiling."]
+  ["FAT32 и exFAT: сравните устройство, ограничения и области применения; напишите практическую рекомендацию о записи файла в 5 ГБ на флешку.",
+   "Опишите структуру MFT в NTFS и назначение служебных файлов $MFT, $Bitmap, $LogFile; приведите пример настройки прав на папку с помощью ACL.",
+   "inode и extent в ext4: рассчитайте и сравните, как файл в 1 ГБ с блоками 4 KiB описывают ext2 (список блоков) и ext4 (extent).",
+   "Напишите на Python симулятор таблицы FAT с функциями создания, увеличения, удаления файла и вывода цепочки.",
+   "Напишите на Python программу, сравнивающую стратегии First-fit, Best-fit и Worst-fit на битовой карте; измерьте фрагментацию на 20 случайных запросах.",
+   "Режимы журналирования (journal, ordered, writeback): на примере ext4 проанализируйте различия и влияние на надёжность и скорость.",
+   "Btrfs или ZFS: объясните со схемой, как работают copy-on-write, snapshot и checksum; опишите этапы восстановления файла из snapshot.",
+   "APFS и F2FS: особенности файловых систем для SSD и флеш-памяти; почему флеш-памяти вредна «перезапись на месте»?",
+   "Сетевые файловые системы NFS и SMB: принцип работы, вопросы безопасности и план применения в компьютерном классе университета.",
+   "Виртуальные файловые системы: изучите 10 полезных файлов из /proc и /sys и запишите в таблицу, что показывает каждый.",
+   "Исследование выбора размера кластера на Python: для заданного списка файлов (100 разных размеров) рассчитайте потери места при кластерах 512 B, 4 KiB, 32 KiB и 64 KiB.",
+   "Средства восстановления файловой системы: какие проверки выполняют chkdsk и fsck и когда их применяют; испытайте fsck в виртуальной машине и проанализируйте результат."]
   </script></div>
   <div class="table-wrap"><div class="cap">Критерии оценивания (индивидуальное задание)</div>
   <table><thead><tr><th>Критерий</th><th>Баллы</th></tr></thead><tbody>
@@ -1729,7 +1729,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Ключевые понятия','Нажмите на карточку, чтобы увидеть определение');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>нажмите — определение</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' открыто';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Развернуть все'), b=el('button','btn sm','Свернуть все'), s=el('button','btn sm','↻ Перемешать'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1852,7 +1852,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Опыты</span><span class="w-title">'+esc(w.dataset.title||'Попробуйте и объясните')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Выполните каждый опыт в программе: сначала <b>предскажите</b> результат, затем <b>понаблюдайте</b>, потом откройте <b>пояснение</b> и запишите свой вывод. Все отметки сохраняются в этом браузере.';
+  desc.innerHTML=w.dataset.desc||'Выполните каждый опыт в программе: сначала <b>предскажите</b> результат, затем <b>понаблюдайте</b>, после этого откройте <b>объяснение</b> и запишите свой вывод. Все отметки сохраняются в этом браузере.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Развернуть все</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);

@@ -669,14 +669,14 @@ code{color:var(--accent)}
   <h2>Ключевые понятия</h2>
   <div class="w-flip" data-title="8 терминов"><script type="application/json">
   [
-   {"t":"Socket","d":"уч (endpoint), который предоставляет ОТ для связи по сети. Для приложения это объект, похожий на файловый дескриптор: в него пишут и с него читают."},
-   {"t":"IP-адрес и порт","d":"IP определяет компьютер, порт (065535) - процесс (сервис) в нем. 22 SSH, 80 HTTP, 443 HTTPS."},
-   {"t":"TCP","d":"Устойчивый, надежный и упорядоченный <b>поток байтов</b> Пропавший пакет будет перенаправлен."},
-   {"t":"UDP","d":"Протокол датграммы без подключения, без гарантий: быстрый, но может потерять пакеты или нарушить порядок."},
-   {"t":"Сервер и клиент","d":"Процесс listen/accept, который ожидает соединения с сервером на определенном порту. Процесс connect, который инициирует соединение с клиентом."},
-   {"t":"Трехстороннее рукопожатие","d":"Установка TCP-соединения: SYN → SYN+ACK → ACK. После этого обе стороны находятся в состоянии ESTABLISHED."},
-   {"t":"Freyming (framing)","d":"Bayt oqimida xabar chegaralarini belgilash usuli: ajratuvchi belgi (\\n), uzunlik prefiksi (5:salom) yoki qat’iy uzunlik."},
-   {"t":"Protokol","d":"Формат и правила сообщения, согласованные сторонами: как отправляется запрос, как приходит ответ, что делать в случае ошибки."}
+   {"t":"Сокет (Socket)","d":"«Конечная точка» (endpoint), которую даёт ОС для связи по сети. Для программы это объект, похожий на файловый дескриптор: в него пишут и из него читают."},
+   {"t":"IP-адрес и порт","d":"IP определяет компьютер, порт (0–65535) — процесс (службу) на нём. 22 — SSH, 80 — HTTP, 443 — HTTPS."},
+   {"t":"TCP","d":"Протокол с установлением соединения, надёжный, сохраняющий порядок <b>поток байтов</b>. Потерянный пакет отправляется повторно."},
+   {"t":"UDP","d":"Протокол датаграмм без соединения и гарантий: быстрый, но пакеты могут теряться или приходить не по порядку. Границы сообщений сохраняются."},
+   {"t":"Сервер и клиент","d":"Сервер — процесс, ожидающий на известном порту (listen/accept). Клиент — процесс, инициирующий соединение (connect)."},
+   {"t":"3-этапное рукопожатие","d":"Установление TCP-соединения: SYN → SYN+ACK → ACK. После этого обе стороны в состоянии ESTABLISHED."},
+   {"t":"Формирование кадров (framing)","d":"Способ задать границы сообщений в потоке байтов: разделитель (\\n), префикс длины (5:salom) или фиксированная длина."},
+   {"t":"Протокол","d":"Согласованные сторонами формат сообщений и правила: какой запрос отправляется, какой приходит ответ, что делать при ошибке."}
   ]
   </script></div>
 </section>
@@ -754,10 +754,10 @@ code{color:var(--accent)}
   </tbody></table></div>
   <p><b>Порты:</b> 0–1023 — общеизвестные (well-known) порты, для их привязки в Linux обычно нужны права root; 1024–49151 — зарегистрированные; 49152–65535 — динамические (временные). Порт клиента обычно <b>временный порт</b>, который ОС выбирает автоматически. Соединение определяется четвёркой: (IP клиента, порт клиента, IP сервера, порт сервера), поэтому один порт сервера может обслуживать тысячи клиентов.</p>
   <div class="w-tf" data-title="Разминка: 4 мысли"><script type="application/json">
-  [{"s":"accept() tinglayotgan socketning o‘zini emas, mijoz bilan aloqa uchun yangi socketni qaytaradi.","a":true,"e":"Слушающий сокет продолжает ждать новых подключений, каждый клиент имеет свой собственный."},
-   {"s":"TCP orqali ikki marta send() qilingan ikkita xabar har doim ikkita alohida recv() bilan keladi.","a":false,"e":"TCP байт-поток: сообщения могут объединяться или разделяться."},
-   {"s":"recv() bo‘sh bayt (b'') qaytarsa, qarshi tomon ulanishni yopgan.","a":true,"e":"Это - конец потока (EOF)."},
-   {"s":"Mijoz ham albatta bind() chaqirishi shart.","a":false,"e":"Mijoz odatda bind qilmaydi: connect() paytida OT vaqtinchalik port tanlaydi."}]
+  [{"s":"accept() возвращает не сам слушающий сокет, а новый сокет для связи с клиентом.","a":true,"e":"Слушающий сокет продолжает ждать новые соединения, у каждого клиента свой сокет."},
+   {"s":"Два сообщения, отправленные по TCP двумя send(), всегда приходят двумя отдельными recv().","a":false,"e":"TCP — поток байтов: сообщения могут прийти слитыми или разорванными."},
+   {"s":"Если recv() вернул пустые байты (b''), другая сторона закрыла соединение.","a":true,"e":"Это признак конца потока (EOF)."},
+   {"s":"Клиент тоже обязательно должен вызывать bind().","a":false,"e":"Клиент обычно не делает bind: при connect() ОС сама выбирает временный порт."}]
   </script></div>
 </section>
 
@@ -864,23 +864,23 @@ ESTAB   0      0           127.0.0.1:53814     127.0.0.1:5000   users:(("python3
     // [mijoz API, yo‘nalish (r: mijoz->server, l: server->mijoz, n: yo‘q), paket, server API, mijoz holati, server holati, izoh]
     var S={
       ok:[
-        ['','n','','socket() → bind(5000) → listen()','CLOSED','LISTEN','Server tinglashni boshladi. Hali hech qanday paket yuborilmadi — listen() faqat yadroga «shu portga kelgan ulanishlarni qabul qil» deydi.'],
-        ['connect()','r','SYN seq=1000','','SYN_SENT','LISTEN','connect() yadroga ulanish so‘rovini beradi: SYN paketi yuboriladi, mijoz javob kutadi.'],
-        ['','l','SYN+ACK seq=5000 ack=1001','(yadro o‘zi javob beradi)','SYN_SENT','SYN_RCVD','Server yadrosi SYN ni qabul qilib, o‘z SYN i va tasdiq (ACK) yubordi. accept() hali qaytmagan!'],
-        ['connect() qaytdi','r','ACK ack=5001','accept() → yangi socket','ESTABLISHED','ESTABLISHED','Qo‘l siqish tugadi. Mijozda connect() qaytdi, serverda accept() yangi socket (fd=4) qaytardi.'],
-        ['sendall(b"salom")','r','DATA 5 bayt seq=1001','recv() → b"salom"','ESTABLISHED','ESTABLISHED','Ma’lumot yuborildi. Yadro buferga oldi va tasdiqlaydi; ilova recv() orqali baytlarni oladi.'],
-        ['recv() → b"SALOM"','l','DATA 5 байт + ACK','sendall(b"SALOM")','ESTABLISHED','ESTABLISHED','Ответ сервера. Байты в каждом направлении рассчитываются отдельными порядковыми номерами (следующими).'],
-        ['close()','r','FIN','','FIN_WAIT_1','ESTABLISHED','Клиент закрыл соединение: FIN отправлен нет дополнительной информации от меню.'],
-        ['','l','ACK','recv() → b""','FIN_WAIT_2','CLOSE_WAIT','Server FIN ni tasdiqladi. Server ilovasida recv() bo‘sh bayt qaytardi — tsikldan chiqish vaqti.'],
-        ['','l','FIN','close()','FIN_WAIT_2','LAST_ACK','Сервер тоже закрылся и отправил свой FIN.'],
-        ['','r','ACK','','TIME_WAIT','CLOSED','Клиент отправил последнее подтверждение и перешел в TIME_WAIT: ожидает некоторое время (2×MSL), чтобы пакеты с задержкой не мешали новому соединению.'],
-        ['(2×MSL o‘tdi)','n','','','CLOSED','CLOSED','Подключение полностью отключено. 4 пакета закрытия: FIN, ACK, FIN, ACK.']
+        ['','n','','socket() → bind(5000) → listen()','CLOSED','LISTEN','Сервер начал слушать. Ни один пакет ещё не отправлен — listen() лишь говорит ядру: «принимай соединения на этот порт».'],
+        ['connect()','r','SYN seq=1000','','SYN_SENT','LISTEN','connect() передаёт ядру запрос на соединение: отправляется пакет SYN, клиент ждёт ответа.'],
+        ['','l','SYN+ACK seq=5000 ack=1001','(ядро отвечает само)','SYN_SENT','SYN_RCVD','Ядро сервера приняло SYN и отправило свой SYN и подтверждение (ACK). accept() ещё не вернулся!'],
+        ['connect() qaytdi','r','ACK ack=5001','accept() → новый сокет','ESTABLISHED','ESTABLISHED','Рукопожатие завершено. У клиента connect() вернулся, у сервера accept() вернул новый сокет (fd=4).'],
+        ['sendall(b"salom")','r','DATA 5 bayt seq=1001','recv() → b"salom"','ESTABLISHED','ESTABLISHED','Данные отправлены. Ядро приняло их в буфер и подтверждает; приложение получает байты через recv().'],
+        ['recv() → b"SALOM"','l','DATA 5 байт + ACK','sendall(b"SALOM")','ESTABLISHED','ESTABLISHED','Ответ сервера. Байты в каждом направлении считаются отдельными порядковыми номерами (seq).'],
+        ['close()','r','FIN','','FIN_WAIT_1','ESTABLISHED','Клиент закрыл соединение: отправлен FIN — «от меня больше данных нет».'],
+        ['','l','ACK','recv() → b""','FIN_WAIT_2','CLOSE_WAIT','Сервер подтвердил FIN. В приложении сервера recv() вернул пустые байты — пора выходить из цикла.'],
+        ['','l','FIN','close()','FIN_WAIT_2','LAST_ACK','Сервер тоже закрыл и отправил свой FIN.'],
+        ['','r','ACK','','TIME_WAIT','CLOSED','Клиент отправил последнее подтверждение и перешёл в TIME_WAIT: некоторое время (2×MSL) ждёт, чтобы запоздавшие пакеты не запутали новое соединение.'],
+        ['(прошло 2×MSL)','n','','','CLOSED','CLOSED','Соединение полностью закрыто. При закрытии 4 пакета: FIN, ACK, FIN, ACK.']
       ],
       ref:[
-        ['','n','','(server ishga tushmagan)','CLOSED','CLOSED','Никто не слушает на порту 5000.'],
-        ['connect()','r','SYN seq=1000','','SYN_SENT','CLOSED','Клиент отправил обычный SYN.'],
-        ['','l','RST','(yadro: bu portda socket yo‘q)','CLOSED','CLOSED','Ядро серверного компьютера ответило с помощью RST (reset).'],
-        ['ConnectionRefusedError','n','','','CLOSED','CLOSED','В Python: ConnectionRefusedError: [Errno 111] Connection refused (WinError 10061 в Windows). TimeoutError, если никакого ответа не приходит (потому что файрвол забросил пакет)']
+        ['','n','','(сервер не запущен)','CLOSED','CLOSED','На порту 5000 никто не слушает.'],
+        ['connect()','r','SYN seq=1000','','SYN_SENT','CLOSED','Клиент, как обычно, отправил SYN.'],
+        ['','l','RST','(ядро: на этом порту нет сокета)','CLOSED','CLOSED','Ядро серверного компьютера ответило RST (reset).'],
+        ['ConnectionRefusedError','n','','','CLOSED','CLOSED','В Python: ConnectionRefusedError: [Errno 111] Connection refused (в Windows WinError 10061). Если ответа нет вовсе (firewall отбрасывает пакет) — TimeoutError.']
       ]
     };
     var s='ok', i=0, sq=w.querySelector('.a16-seq'), nt=w.querySelector('.a16-note'), cs=w.querySelector('.a16-c'), ss=w.querySelector('.a16-s');
@@ -984,10 +984,10 @@ men ham shu yerdaman</pre></div>
 
   <h3>Эксперименты: сначала прогноз, затем проверка</h3>
   <div class="w-trials" data-title="Предскажите результат заранее"><script type="application/json">
-  [{"t":"str yuborish","task":"<pre class=\"code\">s.sendall(\"salom\")</pre>","predict":{"q":"Что будет в Python 3?","o":["Xabar yuboriladi","TypeError: требуется объект типа bytes","Отправка пустого сообщения","UnicodeError"],"a":1},"result":"<b>Ошибка типа</b>: a bytes-like object is required, not 'str' (не требуется объект типа байт)","why":"Сокет работает только с байтами.","more":"<code>s.sendall(\"salom\".encode())</code> yoki <code>b\"salom\"</code>."},
-   {"t":"Двойная занятость порта","task":"<p>Сервер работает на порту 5000. Вы запускаете этот же сервер в другом терминале.</p>","predict":{"q":"Nima bo‘ladi?","o":["Работают оба","Ошибка: Адрес уже в использовании","Первый сервер остановлен","Второй получает порт 5001"],"a":1},"result":"<b>ОСОшибка</b>: [Errno 98] Адрес уже в использовании","why":"Bitta manzil:port ga odatda faqat bitta tinglovchi socket bog‘lanadi.","more":"Выберите другой порт или остановите первый сервер. SO_REUSEADDR предотвращает ошибки, связанные с устаревшими соединениями в состоянии TIME_WAIT"},
-   {"t":"Server yo‘q","task":"<pre class=\"code\">socket.create_connection((\"127.0.0.1\", 5999))</pre><p>5999-portda hech narsa ishlamayapti.</p>","predict":{"q":"Natija?","o":["Kutib qoladi","ConnectionRefusedError","b'' qaytaradi","Ничего не произойдёт"],"a":1},"result":"<b>ConnectionRefusedError</b>","why":"Ядро отвечает на SYN с помощью RST сценарий \"Port closed\" в анимации.","more":"Если файрвол удаленного сервера выбросил пакет, то ошибка появится позже timeout."},
-   {"t":"recv() va katta xabar","task":"<p>Mijoz 100 000 baytli faylni bitta <code>sendall()</code> bilan yubordi. Server <code>data = conn.recv(100000)</code> bir marta chaqirdi.</p>","predict":{"q":"Какова будет длина данных?","o":["Har doim 100 000","Может быть меньше 100 000","Har doim 1024","0"],"a":1},"result":"Чаще всего от 100 000 <b>не менее</b> (например, 65 483)","why":"recv(n) — «ko‘pi bilan n bayt». Qolgani keyingi recv() larda keladi.","more":"Shuning uchun kerakli uzunlik yig‘ilguncha recv() ni siklda chaqirish kerak — bu freymingning asosi."}]
+  [{"t":"Отправка str","task":"<pre class=\"code\">s.sendall(\"salom\")</pre>","predict":{"q":"Что произойдёт в Python 3?","o":["Сообщение отправится","TypeError: a bytes-like object is required","Отправится пустое сообщение","UnicodeError"],"a":1},"result":"<b>TypeError</b>: a bytes-like object is required, not 'str'","why":"Сокет работает только с байтами.","more":"<code>s.sendall(\"salom\".encode())</code> или <code>b\"salom\"</code>."},
+   {"t":"Занять порт дважды","task":"<p>На порту 5000 работает сервер. Во втором терминале вы запускаете тот же сервер ещё раз.</p>","predict":{"q":"Что произойдёт?","o":["Работают оба","OSError: Address already in use","Первый сервер остановится","Второй займёт порт 5001"],"a":1},"result":"<b>OSError</b>: [Errno 98] Address already in use","why":"К одному адрес:порт обычно привязывается только один слушающий сокет.","more":"Выберите другой порт или остановите первый сервер. SO_REUSEADDR в основном предотвращает ошибку из-за старых соединений в TIME_WAIT."},
+   {"t":"Сервера нет","task":"<pre class=\"code\">socket.create_connection((\"127.0.0.1\", 5999))</pre><p>На порту 5999 ничего не запущено.</p>","predict":{"q":"Результат?","o":["Будет ждать","ConnectionRefusedError","Вернёт b''","Ничего не произойдёт"],"a":1},"result":"<b>ConnectionRefusedError</b>","why":"Ядро отвечает на SYN пакетом RST — сценарий «Порт закрыт» в анимации.","more":"Если на удалённом сервере firewall отбрасывает пакет, ошибка придёт поздно — timeout."},
+   {"t":"recv() и большое сообщение","task":"<p>Клиент отправил файл в 100 000 байт одним <code>sendall()</code>. Сервер один раз вызвал <code>data = conn.recv(100000)</code>.</p>","predict":{"q":"Какой будет длина data?","o":["Всегда 100 000","Может быть меньше 100 000","Всегда 1024","0"],"a":1},"result":"Часто <b>меньше</b> 100 000 (например, 65 483)","why":"recv(n) — это «не более n байт». Остальное придёт в следующих recv().","more":"Поэтому recv() нужно вызывать в цикле, пока не наберётся нужная длина, — это основа фрейминга."}]
   </script></div>
 </section>
 
@@ -1003,7 +1003,7 @@ for _ in range(n):
     xabar = input()
     # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"2\nsalom\ndunyo","out":"5:salom\n5:dunyo\nJami bayt: 14","nom":"lotin harflari"},{"in":"2\no‘qish\nAssalomu alaykum","out":"8:o‘qish\n16:Assalomu alaykum\nJami bayt: 29","nom":"o‘ belgisi 3 bayt"},{"in":"1\nPING","out":"4:PING\nJami bayt: 6"}]</script>
+  <script type="application/json" class="testlar">[{"in":"2\nsalom\ndunyo","out":"5:salom\n5:dunyo\nJami bayt: 14","nom":"латинские буквы"},{"in":"2\no‘qish\nAssalomu alaykum","out":"8:o‘qish\n16:Assalomu alaykum\nJami bayt: 29","nom":"символ o‘ занимает 3 байта"},{"in":"1\nPING","out":"4:PING\nJami bayt: 6"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 jami = 0
@@ -1023,7 +1023,7 @@ for _ in range(n):
     bufer += input()
     # buferdan to‘liq freymlarni ajrating
   </script>
-  <script type="application/json" class="testlar">[{"in":"3\n5:sal\nom3:ab\nc11:hello world4:","out":"Xabar: salom\nXabar: abc\nXabar: hello world\nQoldiq: 2 bayt","nom":"bo‘lingan xabarlar"},{"in":"1\n4:PING4:PONG3:BYE","out":"Xabar: PING\nXabar: PONG\nXabar: BYE\nQoldiq: 0 bayt","nom":"birlashgan xabarlar"},{"in":"3\n1\n0:0123456789\n2:ok","out":"Xabar: 0123456789\nXabar: ok\nQoldiq: 0 bayt","nom":"uzunlik ham bo‘lingan"},{"in":"2\n8:qal\naysa","out":"Qoldiq: 9 bayt","nom":"hali to‘liq emas"}]</script>
+  <script type="application/json" class="testlar">[{"in":"3\n5:sal\nom3:ab\nc11:hello world4:","out":"Xabar: salom\nXabar: abc\nXabar: hello world\nQoldiq: 2 bayt","nom":"разделённые сообщения"},{"in":"1\n4:PING4:PONG3:BYE","out":"Xabar: PING\nXabar: PONG\nXabar: BYE\nQoldiq: 0 bayt","nom":"слипшиеся сообщения"},{"in":"3\n1\n0:0123456789\n2:ok","out":"Xabar: 0123456789\nXabar: ok\nQoldiq: 0 bayt","nom":"разделена и длина"},{"in":"2\n8:qal\naysa","out":"Qoldiq: 9 bayt","nom":"ещё не полное"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 bufer = ""
@@ -1049,7 +1049,7 @@ while True:
     buyruq = qism[0].upper()
     # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"PING\nECHO salom dunyo\nADD 2 40\nQUIT","out":"PONG\nsalom dunyo\n42\nBYE","nom":"asosiy buyruqlar"},{"in":"ping\nUPPER uzum market\nadd 5 x\nFOO bar\nQUIT\nPING","out":"PONG\nUZUM MARKET\nERR noto‘g‘ri argument\nERR noma’lum buyruq: FOO\nBYE","nom":"xatolar va QUIT dan keyingi qator"},{"in":"ECHO\nADD 1\nADD -3 3\nADD 1 2 3\nquit","out":"ERR argument kerak\nERR noto‘g‘ri argument\n0\nERR noto‘g‘ri argument\nBYE","nom":"chegaraviy holatlar"}]</script>
+  <script type="application/json" class="testlar">[{"in":"PING\nECHO salom dunyo\nADD 2 40\nQUIT","out":"PONG\nsalom dunyo\n42\nBYE","nom":"основные команды"},{"in":"ping\nUPPER uzum market\nadd 5 x\nFOO bar\nQUIT\nPING","out":"PONG\nUZUM MARKET\nERR noto‘g‘ri argument\nERR noma’lum buyruq: FOO\nBYE","nom":"ошибки и строка после QUIT"},{"in":"ECHO\nADD 1\nADD -3 3\nADD 1 2 3\nquit","out":"ERR argument kerak\nERR noto‘g‘ri argument\n0\nERR noto‘g‘ri argument\nBYE","nom":"граничные случаи"}]</script>
   <script type="text/plain" class="yechim">
 while True:
     qator = input()
@@ -1100,7 +1100,7 @@ def javob(kod, matn, tana):
 
 # shu yerdan davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"GET / HTTP/1.1\nHost: localhost\n","out":"HTTP/1.1 200 OK\nContent-Length: 11\nContent-Type: text/plain; charset=utf-8\n\nBosh sahifa","nom":"GET /"},{"in":"GET /talabalar HTTP/1.1\nHost: adu.uz\nUser-Agent: curl/8.5\n","out":"HTTP/1.1 200 OK\nContent-Length: 20\nContent-Type: text/plain; charset=utf-8\n\nTalabalar ro‘yxati","nom":"o‘ belgili tana"},{"in":"POST /talabalar HTTP/1.1\nhost: adu.uz\n","out":"HTTP/1.1 405 Method Not Allowed\nContent-Length: 13\nContent-Type: text/plain; charset=utf-8\n\nRuxsat yo‘q","nom":"POST"},{"in":"GET /admin HTTP/1.1\nHost: adu.uz\n","out":"HTTP/1.1 404 Not Found\nContent-Length: 9\nContent-Type: text/plain; charset=utf-8\n\nTopilmadi","nom":"404"},{"in":"GET / HTTP/1.1\nAccept: */*\n","out":"HTTP/1.1 400 Bad Request\nContent-Length: 10\nContent-Type: text/plain; charset=utf-8\n\nHost kerak","nom":"Host yo‘q"},{"in":"SALOM\nHost: x\n","out":"HTTP/1.1 400 Bad Request\nContent-Length: 22\nContent-Type: text/plain; charset=utf-8\n\nNoto‘g‘ri so‘rov","nom":"buzuq so‘rov qatori"}]</script>
+  <script type="application/json" class="testlar">[{"in":"GET / HTTP/1.1\nHost: localhost\n","out":"HTTP/1.1 200 OK\nContent-Length: 11\nContent-Type: text/plain; charset=utf-8\n\nBosh sahifa","nom":"GET /"},{"in":"GET /talabalar HTTP/1.1\nHost: adu.uz\nUser-Agent: curl/8.5\n","out":"HTTP/1.1 200 OK\nContent-Length: 20\nContent-Type: text/plain; charset=utf-8\n\nTalabalar ro‘yxati","nom":"тело с символом o‘"},{"in":"POST /talabalar HTTP/1.1\nhost: adu.uz\n","out":"HTTP/1.1 405 Method Not Allowed\nContent-Length: 13\nContent-Type: text/plain; charset=utf-8\n\nRuxsat yo‘q","nom":"POST"},{"in":"GET /admin HTTP/1.1\nHost: adu.uz\n","out":"HTTP/1.1 404 Not Found\nContent-Length: 9\nContent-Type: text/plain; charset=utf-8\n\nTopilmadi","nom":"404"},{"in":"GET / HTTP/1.1\nAccept: */*\n","out":"HTTP/1.1 400 Bad Request\nContent-Length: 10\nContent-Type: text/plain; charset=utf-8\n\nHost kerak","nom":"нет Host"},{"in":"SALOM\nHost: x\n","out":"HTTP/1.1 400 Bad Request\nContent-Length: 22\nContent-Type: text/plain; charset=utf-8\n\nNoto‘g‘ri so‘rov","nom":"повреждённая строка запроса"}]</script>
   <script type="text/plain" class="yechim">
 sorov = input().split()
 sarlavhalar = {}
@@ -1148,7 +1148,7 @@ for h in input().split():
     pass  # davom ettiring
 print("Yakuniy holat:", holat)
   </script>
-  <script type="application/json" class="testlar">[{"in":"connect synack close ack fin timeout","out":"CLOSED -> SYN_SENT\nSYN_SENT -> ESTABLISHED\nESTABLISHED -> FIN_WAIT_1\nFIN_WAIT_1 -> FIN_WAIT_2\nFIN_WAIT_2 -> TIME_WAIT\nTIME_WAIT -> CLOSED\nYakuniy holat: CLOSED","nom":"faol yopish"},{"in":"connect rst","out":"CLOSED -> SYN_SENT\nSYN_SENT -> CLOSED\nYakuniy holat: CLOSED","nom":"port yopiq"},{"in":"connect synack fin close ack","out":"CLOSED -> SYN_SENT\nSYN_SENT -> ESTABLISHED\nESTABLISHED -> CLOSE_WAIT\nCLOSE_WAIT -> LAST_ACK\nLAST_ACK -> CLOSED\nYakuniy holat: CLOSED","nom":"passiv yopish"},{"in":"connect fin synack","out":"CLOSED -> SYN_SENT\nXATO: SYN_SENT holatida fin kutilmagan\nYakuniy holat: SYN_SENT","nom":"noto‘g‘ri hodisa"}]</script>
+  <script type="application/json" class="testlar">[{"in":"connect synack close ack fin timeout","out":"CLOSED -> SYN_SENT\nSYN_SENT -> ESTABLISHED\nESTABLISHED -> FIN_WAIT_1\nFIN_WAIT_1 -> FIN_WAIT_2\nFIN_WAIT_2 -> TIME_WAIT\nTIME_WAIT -> CLOSED\nYakuniy holat: CLOSED","nom":"активное закрытие"},{"in":"connect rst","out":"CLOSED -> SYN_SENT\nSYN_SENT -> CLOSED\nYakuniy holat: CLOSED","nom":"порт закрыт"},{"in":"connect synack fin close ack","out":"CLOSED -> SYN_SENT\nSYN_SENT -> ESTABLISHED\nESTABLISHED -> CLOSE_WAIT\nCLOSE_WAIT -> LAST_ACK\nLAST_ACK -> CLOSED\nYakuniy holat: CLOSED","nom":"пассивное закрытие"},{"in":"connect fin synack","out":"CLOSED -> SYN_SENT\nXATO: SYN_SENT holatida fin kutilmagan\nYakuniy holat: SYN_SENT","nom":"неверное событие"}]</script>
   <script type="text/plain" class="yechim">
 otish = {
     ("CLOSED", "connect"): "SYN_SENT",
@@ -1188,7 +1188,7 @@ for _ in range(n):
     qism = input().split(" ", 2)
     # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"5\nJOIN ali 101\nJOIN vali 101\nSAY ali salom\nSAY guli hey\nLEAVE vali","out":"ali (2): * vali xonaga kirdi | * vali chiqdi\nvali (1): [101] ali: salom\nguli (1): ! avval xonaga kiring","nom":"asosiy"},{"in":"6\nJOIN a lab\nJOIN b lab\nJOIN c kino\nJOIN b kino\nSAY b bugun film bor\nSAY a yolg‘izman","out":"a (2): * b xonaga kirdi | * b chiqdi\nb (0): -\nc (2): * b xonaga kirdi | [kino] b: bugun film bor","nom":"xona almashtirish"},{"in":"3\nSAY x salom\nLEAVE x\nJOIN x 1","out":"x (1): ! avval xonaga kiring","nom":"bo‘sh xona"}]</script>
+  <script type="application/json" class="testlar">[{"in":"5\nJOIN ali 101\nJOIN vali 101\nSAY ali salom\nSAY guli hey\nLEAVE vali","out":"ali (2): * vali xonaga kirdi | * vali chiqdi\nvali (1): [101] ali: salom\nguli (1): ! avval xonaga kiring","nom":"основной"},{"in":"6\nJOIN a lab\nJOIN b lab\nJOIN c kino\nJOIN b kino\nSAY b bugun film bor\nSAY a yolg‘izman","out":"a (2): * b xonaga kirdi | * b chiqdi\nb (0): -\nc (2): * b xonaga kirdi | [kino] b: bugun film bor","nom":"смена комнаты"},{"in":"3\nSAY x salom\nLEAVE x\nJOIN x 1","out":"x (1): ! avval xonaga kiring","nom":"пустая комната"}]</script>
   <script type="text/plain" class="yechim">
 from collections import deque
 
@@ -1237,7 +1237,7 @@ for _ in range(n):
     ip, port = lokal.rsplit(":", 1)
     # davom ettiring
   </script>
-  <script type="application/json" class="testlar">[{"in":"5\nLISTEN 0.0.0.0:22 0.0.0.0:*\nLISTEN 0.0.0.0:80 0.0.0.0:*\nESTAB 192.168.1.10:22 10.0.0.5:51544\nESTAB 192.168.1.10:80 10.0.0.5:51600\nTIME-WAIT 192.168.1.10:80 10.0.0.9:50122","out":"Tinglayotgan portlar: 22, 80\nESTAB: 2\nLISTEN: 2\nTIME-WAIT: 1\nEng faol mijoz: 10.0.0.5 (2 ulanish)","nom":"oddiy server"},{"in":"6\nLISTEN 0.0.0.0:5000 0.0.0.0:*\nLISTEN 127.0.0.1:631 0.0.0.0:*\nLISTEN 0.0.0.0:5000 0.0.0.0:*\nESTAB 127.0.0.1:5000 127.0.0.1:53814\nESTAB 10.0.0.2:5000 10.0.0.30:40001\nSYN-RECV 10.0.0.2:5000 10.0.0.31:40100","out":"Tinglayotgan portlar: 631, 5000\nESTAB: 2\nLISTEN: 3\nSYN-RECV: 1\nEng faol mijoz: 10.0.0.30 (1 ulanish)","nom":"son tartibi va teng holat"},{"in":"2\nTIME-WAIT 10.0.0.2:443 10.0.0.7:50000\nCLOSE-WAIT 10.0.0.2:443 10.0.0.8:50001","out":"Tinglayotgan portlar: yo‘q\nCLOSE-WAIT: 1\nTIME-WAIT: 1\nEng faol mijoz: yo‘q","nom":"tinglovchisiz"}]</script>
+  <script type="application/json" class="testlar">[{"in":"5\nLISTEN 0.0.0.0:22 0.0.0.0:*\nLISTEN 0.0.0.0:80 0.0.0.0:*\nESTAB 192.168.1.10:22 10.0.0.5:51544\nESTAB 192.168.1.10:80 10.0.0.5:51600\nTIME-WAIT 192.168.1.10:80 10.0.0.9:50122","out":"Tinglayotgan portlar: 22, 80\nESTAB: 2\nLISTEN: 2\nTIME-WAIT: 1\nEng faol mijoz: 10.0.0.5 (2 ulanish)","nom":"обычный сервер"},{"in":"6\nLISTEN 0.0.0.0:5000 0.0.0.0:*\nLISTEN 127.0.0.1:631 0.0.0.0:*\nLISTEN 0.0.0.0:5000 0.0.0.0:*\nESTAB 127.0.0.1:5000 127.0.0.1:53814\nESTAB 10.0.0.2:5000 10.0.0.30:40001\nSYN-RECV 10.0.0.2:5000 10.0.0.31:40100","out":"Tinglayotgan portlar: 631, 5000\nESTAB: 2\nLISTEN: 3\nSYN-RECV: 1\nEng faol mijoz: 10.0.0.30 (1 ulanish)","nom":"числовой порядок и равенство"},{"in":"2\nTIME-WAIT 10.0.0.2:443 10.0.0.7:50000\nCLOSE-WAIT 10.0.0.2:443 10.0.0.8:50001","out":"Tinglayotgan portlar: yo‘q\nCLOSE-WAIT: 1\nTIME-WAIT: 1\nEng faol mijoz: yo‘q","nom":"tinglovchisiz"}]</script>
   <script type="text/plain" class="yechim">
 n = int(input())
 portlar = set()
@@ -1288,7 +1288,7 @@ while i < len(s):
     print(soz)
     i = j + uz
   </script>
-  <script type="application/json" class="testlar">[{"in":"5:salom,3:abc,","out":"salom\nabc"},{"in":"11:hello world,2:ok,","out":"hello world\nok"},{"in":"4:PING,4:PONG","out":"PING\nXATO: vergul yo‘q","nom":"oxirgi vergul yo‘q"},{"in":"3:abcd,","out":"XATO: vergul yo‘q","nom":"uzunlik noto‘g‘ri"}]</script>
+  <script type="application/json" class="testlar">[{"in":"5:salom,3:abc,","out":"salom\nabc"},{"in":"11:hello world,2:ok,","out":"hello world\nok"},{"in":"4:PING,4:PONG","out":"PING\nXATO: vergul yo‘q","nom":"нет последней запятой"},{"in":"3:abcd,","out":"XATO: vergul yo‘q","nom":"неверная длина"}]</script>
   <script type="text/plain" class="yechim">
 s = input()
 i = 0
@@ -1336,7 +1336,7 @@ for _ in range(n):
 for cid, q in inbox.items():
     print(f"{cid}: " + (" | ".join(q) if q else "-"))
     </script>
-    <script type="application/json" class="testlar">[{"in":"7\nc1 8:NICK ali\nc2 9:NICK vali\nc1 9:MSG sa\nc1 lom\nc3 8:MSG test\nc3 9:NICK vali\nc2 4:QUIT","out":"c1: OK ali | * vali qo‘shildi | * vali chiqdi\nc2: OK vali | ali: salom | BYE\nc3: ERR avval NICK | ERR band: vali","nom":"asosiy ssenariy"},{"in":"6\na 8:NICK bob6:MSG hi1\nb 8:NICK ann\na 0:MSG salom!\nb 5:HELLO\na 4:QUIT8:NICK zed\na 8:NICK zed","out":"a: OK bob | * ann qo‘shildi | BYE\nb: OK ann | bob: salom! | ERR noma’lum | * bob chiqdi","nom":"birlashgan freymlar va QUIT"},{"in":"4\nx 8:NICK max\nx 8:NICK mix\ny 4:QUIT\nz 6:MSG yo","out":"x: OK max | ERR nick bor\ny: BYE\nz: ERR avval NICK","nom":"chegaraviy holatlar"}]</script>
+    <script type="application/json" class="testlar">[{"in":"7\nc1 8:NICK ali\nc2 9:NICK vali\nc1 9:MSG sa\nc1 lom\nc3 8:MSG test\nc3 9:NICK vali\nc2 4:QUIT","out":"c1: OK ali | * vali qo‘shildi | * vali chiqdi\nc2: OK vali | ali: salom | BYE\nc3: ERR avval NICK | ERR band: vali","nom":"основной сценарий"},{"in":"6\na 8:NICK bob6:MSG hi1\nb 8:NICK ann\na 0:MSG salom!\nb 5:HELLO\na 4:QUIT8:NICK zed\na 8:NICK zed","out":"a: OK bob | * ann qo‘shildi | BYE\nb: OK ann | bob: salom! | ERR noma’lum | * bob chiqdi","nom":"слипшиеся кадры и QUIT"},{"in":"4\nx 8:NICK max\nx 8:NICK mix\ny 4:QUIT\nz 6:MSG yo","out":"x: OK max | ERR nick bor\ny: BYE\nz: ERR avval NICK","nom":"граничные случаи"}]</script>
     <script type="text/plain" class="yechim">
 from collections import deque
 
@@ -1408,11 +1408,11 @@ for cid, q in inbox.items():
 <section class="sec" data-toc="Закрепление" data-sub="Упражнения">
   <h2>Закрепление</h2>
   <div class="w-quiz" data-title="5 вопросов"><script type="application/json">
-  [{"q":"Каков правильный порядок вызовов на сервере?","o":["socket → bind → listen → accept → recv/send → close (включает в себя)","socket → connect → listen → accept (подключение к сокету)","bind → socket → accept → listen","socket → accept → bind → listen"],"a":0,"e":"В случае с клиентом: socket → connect → send/recv → close."},
-   {"q":"Правильная последовательность рукопожатий?","o":["SYN → SYN+ACK → ACK","СИН → ACK → FIN","ACK → SYN → SYN+ACK","FIN → ACK → SYN"],"a":0,"e":"После этого обе стороны ESTABLISHED."},
-   {"q":"Faol yopuvchi tomon (birinchi close() chaqirgan) qaysi holatda bir muddat kutadi?","o":["TIME_WAIT","CLOSE_WAIT","LAST_ACK","SYN_RCVD"],"a":0,"e":"Чтобы задержка пакетов не мешала новому соединению."},
-   {"q":"«5:salom3:abc» oqimidan nechta to‘liq xabar ajraladi va qoldiq qancha?","o":["2 сообщения, остаток 0","1 сообщение, остаток 5","2 сообщения, остаток 1","Ajratib bo‘lmaydi"],"a":0,"e":"Привет и abc полны."},
-   {"q":"Чем UDP отличается от TCP?","o":["Сохранение границ сообщения (датаграммы), но не гарантированная доставка","Устанавливает подключение и гарантирует порядок","Работает только в локальной сети","Port ishlatmaydi"],"a":0,"e":"UDP без соединения, без гарантии, но датграммы отдельные."}]
+  [{"q":"Каков правильный порядок вызовов на сервере?","o":["socket → bind → listen → accept → recv/send → close","socket → connect → listen → accept","bind → socket → accept → listen","socket → accept → bind → listen"],"a":0,"e":"А на клиенте: socket → connect → send/recv → close."},
+   {"q":"Правильная последовательность рукопожатия?","o":["SYN → SYN+ACK → ACK","SYN → ACK → FIN","ACK → SYN → SYN+ACK","FIN → ACK → SYN"],"a":0,"e":"После этого обе стороны ESTABLISHED."},
+   {"q":"В каком состоянии некоторое время ждёт активно закрывающая сторона (первой вызвавшая close())?","o":["TIME_WAIT","CLOSE_WAIT","LAST_ACK","SYN_RCVD"],"a":0,"e":"Чтобы запоздавшие пакеты не запутали новое соединение."},
+   {"q":"Сколько полных сообщений выделится из потока «5:salom3:abc» и каков остаток?","o":["2 сообщения, остаток 0","1 сообщение, остаток 5","2 сообщения, остаток 1","Разделить нельзя"],"a":0,"e":"salom и abc — оба полные."},
+   {"q":"Чем UDP отличается от TCP?","o":["Границы сообщений (датаграмм) сохраняются, но доставка не гарантируется","Устанавливает соединение и гарантирует порядок","Работает только в локальной сети","Порт не использует"],"a":0,"e":"UDP — без соединения и гарантий, но датаграммы раздельны."}]
   </script></div>
 </section>
 
@@ -1439,18 +1439,18 @@ for cid, q in inbox.items():
     <li>Тестирование: снимки экрана минимум 3 сценариев (обычный, с ошибкой, с разрывом соединения) и результат <code>ss</code>/<code>netstat</code>.</li>
   </ol>
   <div class="w-variant" data-title="Индивидуальное задание"><script type="application/json">
-  ["Сервер калькулятора: команды ADD/SUB/MUL/DIV, ошибка деления на ноль, строчный фрейм.",
+  ["Сервер-калькулятор: команды ADD/SUB/MUL/DIV, ошибка деления на ноль, построчный фрейминг.",
    "Передача файлов: клиент отправляет файл с префиксом длины, сервер сохраняет его и возвращает сумму SHA-256.",
-   "Guruh chati: NICK, MSG, LIST (onlayn foydalanuvchilar), QUIT; threading bilan.",
-   "Viktorina serveri: savol yuboradi, javobni tekshiradi, ballarni hisoblaydi; bir nechta o‘yinchi.",
-   "Kalit-qiymat ombori (mini-Redis): SET, GET, DEL, KEYS; ma’lumotlar xotirada.",
-   "Valyuta kursi xizmati: mijoz valyuta kodini yuboradi, server kursni qaytaradi; noma’lum kod — xato.",
-   "Студенческая последовательность: учитель открывает группу, студент отправляет \"запись\", сервер регистрирует.",
-   "Сравнение UDP и TCP: запишите одну и ту же услугу эхо на обоих протоколах и измерьте время отправки 1000 сообщений.",
-   "Mini HTTP server: socket ustida GET / va /vaqt sahifalari, 404; brauzer bilan sinov.",
-   "Пинг-понговый измеритель: клиент отправляет 100 PING, рассчитывает среднее время отклика (RTT).",
-   "Navbat xizmati (mini message broker): PUBLISH kanal xabar, SUBSCRIBE kanal; obunachilarga tarqatish.",
-   "asyncio chat serveri: threading o‘rniga asyncio.start_server bilan; 3 mijozda sinov."]
+   "Групповой чат: NICK, MSG, LIST (пользователи в сети), QUIT; с threading.",
+   "Сервер викторины: отправляет вопрос, проверяет ответ, считает баллы; несколько игроков.",
+   "Хранилище «ключ — значение» (мини-Redis): SET, GET, DEL, KEYS; данные в памяти.",
+   "Служба курсов валют: клиент отправляет код валюты, сервер возвращает курс; неизвестный код — ошибка.",
+   "Посещаемость студентов: клиент преподавателя открывает группу, клиенты студентов отправляют «я здесь», сервер ведёт список.",
+   "Сравнение UDP и TCP: напишите один и тот же echo-сервис на обоих протоколах и измерьте время отправки 1000 сообщений.",
+   "Мини HTTP-сервер: страницы GET / и /vaqt поверх сокета, 404; проверка в браузере.",
+   "Измеритель ping-pong: клиент 100 раз отправляет PING и вычисляет среднее время ответа (RTT).",
+   "Служба очередей (мини message broker): PUBLISH канал сообщение, SUBSCRIBE канал; рассылка подписчикам.",
+   "Чат-сервер на asyncio: вместо threading — asyncio.start_server; проверка с 3 клиентами."]
   </script></div>
   <div class="table-wrap"><div class="cap">Критерии оценивания (индивидуальное задание)</div>
   <table><thead><tr><th>Критерий</th><th>Баллы</th></tr></thead><tbody>
@@ -1671,7 +1671,7 @@ $$('.w-flip').forEach(function(w){
   var data=readJSON(w); if(!data) return; shell(w,'Ключевые понятия','Нажмите на карточку, чтобы увидеть определение');
   var g=el('div','flip-grid'); w.appendChild(g); var opened=0;
   data.forEach(function(d){ var f=el('div','flip','<div class="fi"><div class="ff"><b>'+d.t+'</b><small>нажмите — определение</small></div><div class="fbk">'+d.d+'</div></div>'); f.tabIndex=0; f.setAttribute('role','button');
-    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' ochildi';} }
+    function tog(){ f.classList.toggle('on'); if(!f.dataset.o){f.dataset.o=1;opened++; $('.w-score',w).textContent=opened+' / '+data.length+' открыто';} }
     f.addEventListener('click',tog); f.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();tog();} }); g.appendChild(f); });
   var row=el('div','row'); row.style.marginTop='14px'; var a=el('button','btn sm','Развернуть все'), b=el('button','btn sm','Свернуть все'), s=el('button','btn sm','↻ Перемешать'); a.type=b.type=s.type='button';
   a.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.add('on');});}; b.onclick=function(){$$('.flip',g).forEach(function(f){f.classList.remove('on');});}; s.onclick=function(){shuffle($$('.flip',g)).forEach(function(f){g.appendChild(f);});};
@@ -1794,7 +1794,7 @@ Array.prototype.forEach.call(blocks,function(w,wi){
   head.innerHTML='<span class="w-badge">Опыты</span><span class="w-title">'+esc(w.dataset.title||'Попробуйте и объясните')+'</span><span class="w-score"></span>';
   w.insertBefore(head,w.firstChild);
   var desc=document.createElement('p'); desc.className='w-desc';
-  desc.innerHTML=w.dataset.desc||'Выполните каждый опыт в программе: сначала <b>предскажите</b> результат, затем <b>понаблюдайте</b>, потом откройте <b>пояснение</b> и запишите свой вывод. Все отметки сохраняются в этом браузере.';
+  desc.innerHTML=w.dataset.desc||'Выполните каждый опыт в программе: сначала <b>предскажите</b> результат, затем <b>понаблюдайте</b>, после этого откройте <b>объяснение</b> и запишите свой вывод. Все отметки сохраняются в этом браузере.';
   head.insertAdjacentElement('afterend',desc);
   var sum=document.createElement('div'); sum.className='tr-sum'; sum.innerHTML='<span class="v"></span><div class="bar"><i></i></div><button class="btn sm" type="button">Развернуть все</button>'; w.appendChild(sum);
   var list=document.createElement('div'); list.className='trials'; w.appendChild(list);
