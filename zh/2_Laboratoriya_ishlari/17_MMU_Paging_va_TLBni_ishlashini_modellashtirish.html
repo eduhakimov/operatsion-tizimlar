@@ -6,7 +6,7 @@
 <title>实验课 17. 模拟 MMU Paging 和 TLB 的工作 — 操作系统</title>
 <meta name="description" content="在第7讲中你看到，每个虚拟地址都通过页表转换成物理地址。但如果每次访问都要先从内存读页表，程序就会慢一倍（4级页表则慢五倍！）。今天你将在模拟器中观察处理器的MMU单元及其“随身小本”——TLB是如何工作的，手工和用代码进行地址转换，计算有效访问时间，最后编写一个完整的MMU模拟器。">
 <meta name="author" content="Hakimov Bahtiyorjon Muzaffar o‘g‘li">
-<link rel="canonical" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html">
+<link rel="canonical" href="https://eduhakimov.uz/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html">
 <meta name="theme-color" content="#F3F8FC">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('ot26:theme')||'light')}catch(e){}</script>
@@ -628,7 +628,7 @@ code{color:var(--accent)}
 }
 
 </style>
-<link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html">
+<link rel="alternate" hreflang="uz" href="https://eduhakimov.uz/operatsion-tizimlar/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.uz/operatsion-tizimlar/en/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.uz/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.uz/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.uz/operatsion-tizimlar/2_Laboratoriya_ishlari/17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html">
 </head>
 <body data-prog="ot">
 <script type="application/json" id="lesson-meta">{"id": "A17", "kind": "laboratoriya", "num": 17, "prog": "ot", "title": "模拟 MMU Paging 和 TLB 的工作", "lead": "在第7讲中你看到，每个虚拟地址都通过页表转换成物理地址。但如果每次访问都要先从内存读页表，程序就会慢一倍（4级页表则慢五倍！）。今天你将在模拟器中观察处理器的<b>MMU</b>单元及其“随身小本”——<b>TLB</b>是如何工作的，手工和用代码进行地址转换，计算有效访问时间，最后编写一个完整的MMU模拟器。", "duration": "2课时（80分钟）", "goals": ["将虚拟地址拆分为页号（VPN）和页内偏移（offset），并根据页面大小确定位宽", "根据页表进行地址转换，并区分缺页与段错误", "计算多级页表的索引（32 位 10+10+12，x86-64 9+9+9+9+12）", "在 LRU 和 FIFO 置换策略下模拟 TLB 的命中与未命中，并求出命中率", "用公式计算有效访问时间（EAT），评估 TLB 的影响", "编写结合 TLB、页表和页框置换的 MMU 模拟器"], "plan": ["模拟 MMU Paging 和 TLB 的工作"], "file": "17_MMU_Paging_va_TLBni_ishlashini_modellashtirish.html"}</script>
@@ -1344,7 +1344,7 @@ print("Diskka yozish:", yozish)
   <div class="row" style="margin-top:16px"><button class="btn sm" id="resetBtn" type="button">↻ 清除成绩</button></div>
 </section>
 <nav class="pager"><a class="prev" href="16_TCP_IP_orqali_socket_dasturlash_client_server.html"><small>← 上一课</small><b>实验课 16. 基于 TCP/IP 的 socket 编程（client-server）</b></a><a class="next" href="18_Linux_ACL_root_regular_user_rollari_sudo_chmod.html"><small>下一课 →</small><b>实验课 18. Linux ACL、root/regular user 角色、sudo、chmod</b></a></nav>
-<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · 依据《操作系统》课程大纲（OPT12606） · 安集延国立大学 · <a href="../index.html">课程主页</a> · <a href="https://eduhakimov.github.io/?lang=zh" rel="author">:ik-uy: 首页 · eduhakimov.github.io</a></footer>
+<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · 依据《操作系统》课程大纲（OPT12606） · 安集延国立大学 · <a href="../index.html">课程主页</a> · <a href="https://eduhakimov.uz/?lang=zh" rel="author">:ik-uy: 首页 · eduhakimov.uz</a></footer>
 </main>
 </div>
 <button class="icon-btn to-top" type="button" aria-label="返回顶部">↑</button>

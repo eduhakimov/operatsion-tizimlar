@@ -6,7 +6,7 @@
 <title>实验课 20. Android kernel、RTOS 或 Xv6 分析 — 操作系统</title>
 <meta name="description" content="整个课程中我们一直从“外部”观察操作系统——通过命令、Task Manager和终端。今天我们打开引擎盖：在教学内核Xv6中一步步追踪系统调用从用户程序到内核走过的路径，在模拟器中检验为什么RTOS调度程序不会“耽误”汽车刹车，并通过adb分析你的Android手机内核。">
 <meta name="author" content="Hakimov Bahtiyorjon Muzaffar o‘g‘li">
-<link rel="canonical" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html">
+<link rel="canonical" href="https://eduhakimov.uz/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html">
 <meta name="theme-color" content="#F3F8FC">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('ot26:theme')||'light')}catch(e){}</script>
@@ -628,7 +628,7 @@ code{color:var(--accent)}
 }
 
 </style>
-<link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html">
+<link rel="alternate" hreflang="uz" href="https://eduhakimov.uz/operatsion-tizimlar/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.uz/operatsion-tizimlar/en/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.uz/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.uz/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.uz/operatsion-tizimlar/2_Laboratoriya_ishlari/20_Android_kernel_RTOS_yoki_Xv6_tahlili.html">
 </head>
 <body data-prog="ot">
 <script type="application/json" id="lesson-meta">{"id": "A20", "kind": "laboratoriya", "num": 20, "prog": "ot", "title": "Android kernel、RTOS 或 Xv6 分析", "lead": "整个课程中我们一直从“外部”观察操作系统——通过命令、Task Manager和终端。今天我们打开引擎盖：在教学内核<b>Xv6</b>中一步步追踪系统调用从用户程序到内核走过的路径，在模拟器中检验为什么<b>RTOS</b>调度程序不会“耽误”汽车刹车，并通过adb分析你的<b>Android</b>手机内核。", "duration": "2课时（80分钟）", "goals": ["从架构、调度和应用领域比较Linux/Android、RTOS（FreeRTOS）和Xv6内核", "在QEMU中编译并运行Xv6，找到其源码中的主要文件", "在寄存器层面解释系统调用的路径（usys.S → ecall → trampoline → usertrap → syscall → sys_*）", "知道向Xv6添加新系统调用需要修改哪些文件", "从截止时间（deadline）的角度评价固定优先级（RM）、EDF和Round Robin调度", "通过adb分析Android内核版本以及Binder、lmkd等特有部分", "用Python编写syscall表、RTOS响应时间分析和迷你内核分派器"], "plan": ["Android kernel、RTOS 或 Xv6 分析"], "file": "20_Android_kernel_RTOS_yoki_Xv6_tahlili.html"}</script>
@@ -1477,7 +1477,7 @@ while True:
   <div class="row" style="margin-top:16px"><button class="btn sm" id="resetBtn" type="button">↻ 清除成绩</button></div>
 </section>
 <nav class="pager"><a class="prev" href="19_Docker_bilan_virtual_muhit_yaratish.html"><small>← 上一课</small><b>实验课 19. 使用 Docker 创建虚拟环境</b></a><a class="next" href="21_Eski_tizim_migratsiya_amaliyoti.html"><small>下一课 →</small><b>实验课 21. 旧系统迁移实践</b></a></nav>
-<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · 依据《操作系统》课程大纲（OPT12606） · 安集延国立大学 · <a href="../index.html">课程主页</a> · <a href="https://eduhakimov.github.io/?lang=zh" rel="author">:ik-uy: 首页 · eduhakimov.github.io</a></footer>
+<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · 依据《操作系统》课程大纲（OPT12606） · 安集延国立大学 · <a href="../index.html">课程主页</a> · <a href="https://eduhakimov.uz/?lang=zh" rel="author">:ik-uy: 首页 · eduhakimov.uz</a></footer>
 </main>
 </div>
 <button class="icon-btn to-top" type="button" aria-label="返回顶部">↑</button>

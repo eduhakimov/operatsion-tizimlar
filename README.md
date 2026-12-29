@@ -2,7 +2,7 @@
 
 Operatsion tizimlar – interaktiv darslik
 
-**Ochish:** https://eduhakimov.github.io/operatsion-tizimlar/
+**Ochish:** https://eduhakimov.uz/operatsion-tizimlar/
 
 O'rnatish talab qilinmaydi: brauzerda ishlaydi.
 

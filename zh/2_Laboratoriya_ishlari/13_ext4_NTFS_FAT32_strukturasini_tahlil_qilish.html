@@ -6,7 +6,7 @@
 <title>实验课 13. 分析 ext4、NTFS、FAT32 的结构 — 操作系统</title>
 <meta name="description" content="你不小心删掉了U盘里的照片——还能找回来吗？5 GB的电影明明空间够用，却拷不进U盘——为什么？为什么在Linux中重命名文件时，文件“原地不动”？这些问题的答案在于文件系统在磁盘上的结构。">
 <meta name="author" content="Hakimov Bahtiyorjon Muzaffar o‘g‘li">
-<link rel="canonical" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html">
+<link rel="canonical" href="https://eduhakimov.uz/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html">
 <meta name="theme-color" content="#F3F8FC">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('ot26:theme')||'light')}catch(e){}</script>
@@ -628,7 +628,7 @@ code{color:var(--accent)}
 }
 
 </style>
-<link rel="alternate" hreflang="uz" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.github.io/operatsion-tizimlar/en/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.github.io/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.github.io/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.github.io/operatsion-tizimlar/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html">
+<link rel="alternate" hreflang="uz" href="https://eduhakimov.uz/operatsion-tizimlar/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"><link rel="alternate" hreflang="en" href="https://eduhakimov.uz/operatsion-tizimlar/en/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"><link rel="alternate" hreflang="ru" href="https://eduhakimov.uz/operatsion-tizimlar/ru/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"><link rel="alternate" hreflang="zh" href="https://eduhakimov.uz/operatsion-tizimlar/zh/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"><link rel="alternate" hreflang="x-default" href="https://eduhakimov.uz/operatsion-tizimlar/2_Laboratoriya_ishlari/13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html">
 </head>
 <body data-prog="ot">
 <script type="application/json" id="lesson-meta">{"id": "A13", "kind": "laboratoriya", "num": 13, "prog": "ot", "title": "分析 ext4、NTFS、FAT32 的结构", "lead": "你不小心删掉了U盘里的照片——还能找回来吗？5 GB的电影明明空间够用，却拷不进U盘——为什么？为什么在Linux中重命名文件时，文件“原地不动”？这些问题的答案在于文件系统在磁盘上的<b>结构</b>。本实验课中你将从“内部”打开FAT32、ext4和NTFS：读取引导扇区的字节、追踪FAT链、计算inode和区段（extent）、逐字节分析MFT记录。", "duration": "2课时（80分钟）", "goals": ["画图并解释 FAT32、ext4 和 NTFS 在磁盘上的主要区域（引导扇区、FAT、超级块、块组、inode 表、MFT）", "从十六进制视图读取 FAT32 引导扇区（BPB）字段，并将簇地址换算为扇区", "沿 FAT 表追踪文件的簇链，并阐述删除与恢复的工作方式", "计算 ext4 中 inode 的位置，并通过传统块映射和 extent 计算文件的数据块", "从字节中解析 NTFS MFT 记录的记录头和属性，区分常驻数据与非常驻数据", "使用 Windows 工具（fsutil、chkdsk）和 Linux 工具（dumpe2fs、stat、debugfs、xxd）读取文件系统信息"], "plan": ["分析 ext4、NTFS、FAT32 的结构"], "file": "13_ext4_NTFS_FAT32_strukturasini_tahlil_qilish.html"}</script>
@@ -1307,7 +1307,7 @@ print("$DATA:", data)
   <div class="row" style="margin-top:16px"><button class="btn sm" id="resetBtn" type="button">↻ 清除成绩</button></div>
 </section>
 <nav class="pager"><a class="prev" href="12_Operatsion_tizim_xavfsizligi_va_foydalanuvchi_huquqlari.html"><small>← 上一课</small><b>实验课 12. 操作系统安全与用户权限</b></a><a class="next" href="14_Vazifalar_dispetcheri_Task_Manager_bilan_ishlash.html"><small>下一课 →</small><b>实验课 14. 使用任务管理器（Task Manager）</b></a></nav>
-<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · 依据《操作系统》课程大纲（OPT12606） · 安集延国立大学 · <a href="../index.html">课程主页</a> · <a href="https://eduhakimov.github.io/?lang=zh" rel="author">:ik-uy: 首页 · eduhakimov.github.io</a></footer>
+<footer class="foot">© 2026 Hakimov Bahtiyorjon Muzaffar o‘g‘li · 依据《操作系统》课程大纲（OPT12606） · 安集延国立大学 · <a href="../index.html">课程主页</a> · <a href="https://eduhakimov.uz/?lang=zh" rel="author">:ik-uy: 首页 · eduhakimov.uz</a></footer>
 </main>
 </div>
 <button class="icon-btn to-top" type="button" aria-label="返回顶部">↑</button>
